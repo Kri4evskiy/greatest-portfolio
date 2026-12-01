@@ -1,0 +1,30 @@
+name: Render API Keep-Alive
+
+on:
+  schedule:
+    # Render Free web services spin down after 15 minutes of inactivity.
+    # Running every 10 minutes provides a 5-minute buffer for GitHub Actions cron jitter.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: api-keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Ping NestJS API Health Endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wake or keep warm Render API
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL || 'https://workfolio-api.onrender.com/api/health' }}
+        run: |
+          set -euo pipefail
+          response=$(curl --fail --silent --show-error --max-time 75 --retry 2 --retry-delay 5 \
+            --write-out "\nHTTP_STATUS:%{http_code}\nTIME_TOTAL:%{time_total}s" \
+            "$API_HEALTH_URL")
+          echo "$response"

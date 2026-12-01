@@ -9,6 +9,7 @@
 - **Workflows:**
   - `.github/workflows/ci.yml` — главный CI-конвейер (триггеры: `push` в `main`, `pull_request` в `main`, `workflow_dispatch`, права строго `permissions: contents: read`).
   - `.github/workflows/security-audit.yml` — еженедельный (`schedule: cron '0 6 * * 1'`) аудит прод-зависимостей `pnpm audit --prod --audit-level=high` и `docker compose config --quiet` (без установки `node_modules` и без перезапуска Playwright/build).
+  - `.github/workflows/api-keep-alive.yml` — легковесный keep-alive пинг (`schedule: cron '*/10 * * * *'` + `workflow_dispatch`, `permissions: {}`, без `checkout`) для Render Free `GET /api/health` с 5-минутным запасом к 15-минутному порогу spin-down (URL переопределяется через Repository Variable `API_HEALTH_URL`).
 - **Dependabot:** `.github/dependabot.yml` — еженедельные обновления для экосистем `npm` (с группировкой `minor`/`patch`) и `github-actions`.
 - **Composite Action:** `.github/actions/setup-workspace/action.yml` — единый переиспользуемый шаг подготовки окружения (`pnpm` из `packageManager`, `Node.js 22`, кэш `pnpm store`, `pnpm install --frozen-lockfile`, опциональная кодогенерация `prepare-codegen`).
 - **Граф задач и глобальные зависимости:** `turbo.json` (`globalDependencies: ["tsconfig.base.json", "pnpm-workspace.yaml"]`, `globalEnv: ["API_INTERNAL_URL", "NEXT_PUBLIC_SITE_URL"]`, задачи `build`, `build-storybook`, `typecheck`, `lint`, `test`, `test:coverage`, `test:e2e`).
