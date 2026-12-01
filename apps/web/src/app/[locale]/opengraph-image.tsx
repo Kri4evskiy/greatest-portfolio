@@ -29,7 +29,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ENGINEER • 5+ YEARS',
     fullName: 'Stanislav Krychevskyi',
     tagline: 'Interactive Editorial Workfolio, Architecture Case Studies & Engineering Knowledge Base',
-    footerBadge: 'pnpm + Turborepo Monorepo',
+    footerBadge: 'Node 24 • pnpm + Turborepo',
   },
   uk: {
     editionLabel: 'UA • УКРАЇНСЬКА ВЕРСІЯ',
@@ -37,7 +37,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ІНЖЕНЕР • 5+ РОКІВ',
     fullName: 'Станіслав Кричевський',
     tagline: 'Інтерактивне Workfolio-резюме, архітектурні кейси та інженерна База Знань',
-    footerBadge: 'pnpm + Turborepo Монорепозиторій',
+    footerBadge: 'Node 24 • pnpm + Turborepo',
   },
   ru: {
     editionLabel: 'RU • РУССКАЯ ВЕРСИЯ',
@@ -45,7 +45,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ИНЖЕНЕР • 5+ ЛЕТ',
     fullName: 'Станислав Кричевский',
     tagline: 'Интерактивное Workfolio-резюме, архитектурные кейсы и инженерная База Знаний',
-    footerBadge: 'pnpm + Turborepo Монорепозиторий',
+    footerBadge: 'Node 24 • pnpm + Turborepo',
   },
 }
 
@@ -232,7 +232,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ loc
             </span>
             <span
               style={{
-                fontSize: 25,
+                fontSize: 22,
                 fontWeight: 400,
                 color: '#A1A19A',
                 lineHeight: 1.35,
@@ -293,24 +293,25 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ loc
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 24,
             borderTop: '1.5px solid #262624',
             paddingTop: 20,
-            fontSize: 15,
+            fontSize: 14,
             color: '#8E8E86',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ color: '#10B981', fontWeight: 700 }}>●</span>
-              <span>Edge Web Crypto JWT (HS256)</span>
+              <span>Edge Web Crypto JWT</span>
             </div>
             <span style={{ color: '#3F3F3B' }}>|</span>
-            <span>Zero-Eval HAST MDX & Shiki</span>
+            <span>Zero-Eval MDX & Shiki</span>
             <span style={{ color: '#3F3F3B' }}>|</span>
-            <span>IndexedDB Offline-First Cache</span>
+            <span>IndexedDB Offline Cache</span>
           </div>
 
-          <span style={{ color: '#F5F2EB', fontWeight: 700 }}>{copy.footerBadge}</span>
+          <span style={{ color: '#F5F2EB', fontWeight: 700, whiteSpace: 'nowrap' }}>{copy.footerBadge}</span>
         </div>
       </div>
     </div>,
