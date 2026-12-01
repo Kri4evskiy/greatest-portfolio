@@ -1,25 +1,21 @@
-name: Render API Keep-Alive
+name: Manual API Warmup & Healthcheck
 
 on:
-  schedule:
-    # Render Free web services spin down after 15 minutes of inactivity.
-    # Running every 10 minutes provides a 5-minute buffer for GitHub Actions cron jitter.
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: api-keep-alive
+  group: api-warmup
   cancel-in-progress: true
 
 jobs:
   ping:
-    name: Ping NestJS API Health Endpoint
+    name: Wake or Verify Render API Health Endpoint
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Wake or keep warm Render API
+      - name: Ping Render API health endpoint
         env:
           API_HEALTH_URL: ${{ vars.API_HEALTH_URL || 'https://workfolio-api.onrender.com/api/health' }}
         run: |
