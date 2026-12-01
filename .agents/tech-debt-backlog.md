@@ -19,7 +19,7 @@
 
 ### Приоритет №1 (ДО Redis): Первый Live Production Deploy & Agent-Assisted Verification — ✅ ЗАВЕРШЁН
 
-> **Фактический боевой стек (`$0/мес`, верифицирован 2026-12-01):** **Vercel Hobby** (`https://greatest-workfolio.vercel.app`) + **Render Free (EU Frankfurt)** (`https://workfolio-api.onrender.com`, `docker/api.Dockerfile`, graceful local telemetry mode) + **Neon.tech (PostgreSQL 18, AWS EU Central 1 Frankfurt)**. *(Koyeb закрыл открытую Free-регистрацию после поглощения Mistral AI в 2026 году — миграция на Render прошла с нулём правок в `docker/api.Dockerfile`.)*
+> **Фактический боевой стек (`$0/мес`, верифицирован 2026-12-01):** **Vercel Hobby** (`https://greatest-workfolio.vercel.app`) + **Render Free (EU Frankfurt)** (`https://workfolio-api.onrender.com`, `docker/api.Dockerfile`, graceful local telemetry mode) + **Neon.tech (PostgreSQL 18, AWS EU Central 1 Frankfurt)**. _(Koyeb закрыл открытую Free-регистрацию после поглощения Mistral AI в 2026 году — миграция на Render прошла с нулём правок в `docker/api.Dockerfile`.)_
 
 - [x] **Шаг 1 — Инфраструктурный деплой (завершён):**
   1. **Neon.tech (EU Frankfurt, PostgreSQL 18):** создана БД `workfolio-prod` (`?sslmode=require`), накачены схема и 10 стартовых записей `ArticleMetrics` (`pnpm --filter @repo/api prisma:push` + `prisma:seed` через `DIRECT_URL`).
@@ -199,13 +199,13 @@
 
 ## ☁️ Архитектура бесплатного продакшен-деплоя (Runbook)
 
-| Компонент               | Стек                      | Совместимость с Vercel Hobby                                      | Где хостить бесплатно                                |
-| :---------------------- | :------------------------ | :---------------------------------------------------------------- | :--------------------------------------------------- |
-| **`apps/web`**          | `Next.js 16 (App Router)` | **100% совместимо** (SSG/SSR/RSC, Edge Proxy, Turbo Remote Cache) | **Vercel** (Hobby, $0)                               |
-| **`apps/api`**          | `NestJS 12`               | Несовместимо (долгоживущий процесс, SSE `@Sse('stream')`)         | **Render.com** / **Fly.io** (Docker, $0)             |
-| **`apps/telemetry-ms`** | `NestJS Microservice`     | Несовместимо (постоянный TCP `:4001`)                             | Docker Compose / фоновый воркер рядом с API ($0)     |
-| **БД**                  | `PostgreSQL 18`           | Нет встроенной БД                                                 | **Neon.tech** (Serverless Postgres, 0.5 GB)          |
-| **Кэш / Rate Limiter**  | `Redis` (Upstash)         | Совместимо (Serverless REST / TCP)                                | **Upstash Redis** (Free tier, 10k req/day)           |
+| Компонент               | Стек                      | Совместимость с Vercel Hobby                                      | Где хостить бесплатно                            |
+| :---------------------- | :------------------------ | :---------------------------------------------------------------- | :----------------------------------------------- |
+| **`apps/web`**          | `Next.js 16 (App Router)` | **100% совместимо** (SSG/SSR/RSC, Edge Proxy, Turbo Remote Cache) | **Vercel** (Hobby, $0)                           |
+| **`apps/api`**          | `NestJS 12`               | Несовместимо (долгоживущий процесс, SSE `@Sse('stream')`)         | **Render.com** / **Fly.io** (Docker, $0)         |
+| **`apps/telemetry-ms`** | `NestJS Microservice`     | Несовместимо (постоянный TCP `:4001`)                             | Docker Compose / фоновый воркер рядом с API ($0) |
+| **БД**                  | `PostgreSQL 18`           | Нет встроенной БД                                                 | **Neon.tech** (Serverless Postgres, 0.5 GB)      |
+| **Кэш / Rate Limiter**  | `Redis` (Upstash)         | Совместимо (Serverless REST / TCP)                                | **Upstash Redis** (Free tier, 10k req/day)       |
 
 ```text
 [ Браузер ] ──(1) HTML / RSC / Edge Proxy──────────► [ Vercel Hobby: apps/web ] (rewrites /api/*)
