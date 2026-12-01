@@ -251,3 +251,38 @@ concurrency:
    - `unit-tests` выполняется параллельно в Stage 1 (`prepare-codegen: "true"`, `turbo run test --affected` + `pnpm --filter @repo/api test:e2e`).
    - `e2e` запускается в Stage 2 (`needs: [ lint, typecheck, build ]`), восстанавливает `.turbo` и `~/.cache/ms-playwright`, проверяет RBAC-флоу (`GuestPassModal` -> `HttpOnly` кука -> открытие `.mdx` и `/system-status`) и выгружает отчёты/трейсы через `actions/upload-artifact@v7` при падении.
 5. **Следующий шаг — раздельный CD (Continuous Delivery):** отдельные per-service деплои (`apps/web` на Vercel с Remote Cache; `apps/api` и `apps/telemetry-ms` через `docker/*.Dockerfile` с `turbo prune --docker`), чтобы добавление новых `.mdx`-конспектов не пересобирало Docker-образы бэкенда.
+
+---
+
+## 8. Продакшен Keep-Alive: внешний `cron-job.org` vs GitHub Actions `schedule`
+
+### Боевая Free-Tier конфигурация (`$0/мес`, EU Frankfurt)
+
+В продакшене `apps/api` работает на **Render Free (EU Frankfurt)** (`https://workfolio-api.onrender.com`) в связке с **Vercel Hobby** (`https://greatest-workfolio.vercel.app`) и **Neon.tech PostgreSQL 18 (EU Frankfurt)**. Render Free автоматически усыпляет веб-сервис после **15 минут** без входящих HTTP-запросов (квота аккаунта — **750 бесплатных часов/мес**, а 1 круглосуточный сервис потребляет `744 ч/мес`, поэтому на аккаунте держим строго 1 Free-сервис).
+
+Чтобы убрать холодный старт (~40–60 сек) и не засорять историю GitHub Actions, мы разделили ответственность:
+
+1. **Регулярный Keep-Alive и алерты (`cron-job.org`):**
+   - Пингует `GET https://workfolio-api.onrender.com/api/health` каждые **10 минут** (`*/10 * * * *`), давая 5-минутный буфер до 15-минутного порога spin-down (~97 мс от серверов Германии до Render Frankfurt).
+   - Настроен алерт **после 2 падений подряд** (отсеивает штатные 30–60s рестарты контейнера во время деплоев) + автоматическое письмо при восстановлении сервиса.
+2. **Ручной прогрев и проверка (`.github/workflows/api-keep-alive.yml`):**
+   - Намеренно оставлен **только `on: workflow_dispatch`** (`permissions: {}`, без `actions/checkout`, `timeout-minutes: 2`, `curl --fail --max-time 75 --retry 2`).
+   - Читает переменную репозитория GitHub **`vars.API_HEALTH_URL`** (с дефолтом `https://workfolio-api.onrender.com/api/health`) — доступен в левом меню вкладки Actions для ручного запуска в 1 клик при **нуле автоматического шума** в ленте CI.
+
+### Почему `cron-job.org` лучше GitHub Actions `schedule` на Free-Tier
+
+| Критерий | GitHub Actions `schedule` | Внешний `cron-job.org` (наш выбор) | Enterprise (платный стек) |
+| :--- | :--- | :--- | :--- |
+| **Точность расписания** | Задержки очереди `5–30` мин в пиковые часы UTC (Render успевает уснуть) | Секундная точность (`*/10 * * * *` бьёт стабильно по графику) | Always-on контейнеры + K8s `CronJob` / AWS EventBridge |
+| **Чистота вкладки Actions** | Забивает ленту CI (`144` запуска в сутки) | Ноль шума — видны только реальные `CI` и `Security Audit` | Выделенный мониторинг (Datadog / Grafana Synthetics) |
+| **Пауза при неактивности** | Авто-отключение через **60 дней** без коммитов | Работает бессрочно (пауза только при длительном падении сервера) | Управляемый SLA |
+| **Стоимость** | `$0` на public-репо (на private сжигает лимит `2 000 мин/мес`) | **`$0` бессрочно** (без карты, донатный open-source проект) | Платные инстансы + SaaS |
+
+### Практическая шпаргалка: для чего ещё полезен `cron-job.org`
+
+Помимо keep-alive пингов, бэкенд- и DevOps-инженеры часто используют `cron-job.org` для следующих задач:
+
+- **Защищённые Cron-вебхуки (`POST /api/cron/*`):** передача кастомного заголовка `Authorization: Bearer <CRON_SECRET>` (с проверкой через `crypto.timingSafeEqual` на бэкенде) для ночной очистки БД, удаления просроченных сессий или рассылки дайджестов — особенно актуально для Vercel Hobby, где встроенный Vercel Cron ограничен **1 запуском в сутки**.
+- **Синтетический мониторинг и графики задержки:** бесплатная история таймингов (`DNS` / `Connect` / `TLS` / `TTFB`), email-алерты при падении/восстановлении и **уведомления об истечении TLS-сертификата** (например, за 7 дней).
+- **Прогрев кэша / ISR и фоновая синхронизация:** периодический вызов On-Demand ISR эндпоинтов Next.js или обновление кэшей внешних API (статистика GitHub, фиды, метаданные) без поднятия отдельной очереди воркеров.
+- **Автоматизация через REST API:** у `cron-job.org` есть API, позволяющий программно создавать, ставить на паузу и обновлять задачи прямо из CI/CD-скриптов.

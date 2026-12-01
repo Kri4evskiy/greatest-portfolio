@@ -251,3 +251,38 @@ Setting `prepare-codegen: "true"` in `typecheck` and `unit-tests` builds `@repo/
    - `unit-tests` runs in parallel in Stage 1 (`prepare-codegen: "true"`, `turbo run test --affected`, plus `pnpm --filter @repo/api test:e2e`).
    - `e2e` runs in Stage 2 (`needs: [ lint, typecheck, build ]`), restoring `.turbo` + `~/.cache/ms-playwright`, verifying `GuestPassModal` -> `HttpOnly` JWT cookie -> `.mdx` unlock & `/system-status`, and uploading failure traces via `actions/upload-artifact@v7`.
 5. **Next Evolution — Decoupled Continuous Deployment (CD):** separate per-service CD workflows (`apps/web` to Vercel with Remote Cache; `apps/api` and `apps/telemetry-ms` via `docker/*.Dockerfile` + `turbo prune --docker`) so editing `.mdx` notes never rebuilds backend Docker images.
+
+---
+
+## 8. Production Keep-Alive: External `cron-job.org` vs GitHub Actions `schedule`
+
+### Live Free-Tier Operational Setup (`$0/mo` EU Stack)
+
+In production, `apps/api` runs on **Render Free (EU Frankfurt)** (`https://workfolio-api.onrender.com`) alongside **Vercel Hobby** (`https://greatest-workfolio.vercel.app`) and **Neon.tech PostgreSQL 18 (EU Frankfurt)**. Render Free spins down inactive web services after **15 minutes** without inbound HTTP traffic (with a **750 free instance hours/month** workspace budget — 1 always-on service uses `744 h/mo`).
+
+To eliminate ~40–60s cold starts without cluttering GitHub Actions history, we split responsibilities cleanly:
+
+1. **Scheduled Keep-Alive & Uptime Alerting (`cron-job.org`):**
+   - Pings `GET https://workfolio-api.onrender.com/api/health` every **10 minutes** (`*/10 * * * *`), leaving a 5-minute safety margin before Render's 15-minute idle spin-down threshold (~97 ms latency from Germany to Render Frankfurt).
+   - Configured with **Notify after 2 consecutive failures** (filters out brief 30–60s container restarts during normal deploys) plus automatic recovery email notifications.
+2. **Manual Warmup & Healthcheck (`.github/workflows/api-keep-alive.yml`):**
+   - Intentionally configured with **`on: workflow_dispatch` only** (`permissions: {}`, no `actions/checkout`, `timeout-minutes: 2`, `curl --fail --max-time 75 --retry 2`).
+   - Targets GitHub Repository Variable **`vars.API_HEALTH_URL`** (falling back to `https://workfolio-api.onrender.com/api/health`), remaining visibly available in the GitHub Actions sidebar for 1-click manual warmup/checks while producing **zero automated run noise**.
+
+### Why `cron-job.org` Wins Over GitHub Actions `schedule` on Free Tier
+
+| Criterion | GitHub Actions `schedule` | External `cron-job.org` (Our Choice) | Enterprise Paid Stack |
+| :--- | :--- | :--- | :--- |
+| **Timing precision** | 5–30 min queue jitter during peak UTC hours (can miss 15-min Render spin-down) | Second-level accuracy (`*/10 * * * *` fires reliably on schedule) | Always-on containers + K8s `CronJob` / AWS EventBridge |
+| **Actions UI hygiene** | Floods CI history with 144 ping runs/day | Zero noise — CI tab shows only real `CI` & `Security Audit` runs | Dedicated observability (Datadog / Grafana Synthetics) |
+| **Inactivity pause** | Auto-disables after **60 days** without commits | Runs indefinitely (pauses only on sustained endpoint outages) | Managed SLA |
+| **Cost** | `$0` on public repos (burns 2,000 min/mo quota on private repos) | **`$0` forever** (donation-funded, no card required) | Paid compute + SaaS monitoring |
+
+### Practical Playbook: What Else `cron-job.org` Is Useful For
+
+Beyond Free-Tier keep-alive pings, backend and DevOps engineers regularly use `cron-job.org` for:
+
+- **Authenticated Scheduled Webhooks (`POST /api/cron/*`):** attach a custom `Authorization: Bearer <CRON_SECRET>` header (validated server-side with `crypto.timingSafeEqual`) to run periodic DB cleanup, expired-session pruning, or digest jobs — especially valuable on Vercel Hobby, where built-in Vercel Cron is capped at **1 run per day**.
+- **Lightweight Synthetic Monitoring & Latency Charts:** free response-time history (`DNS` / `Connect` / `TLS` / `TTFB`) plus failure/recovery email alerts and **TLS certificate expiry warnings** (e.g., 7 days before expiration).
+- **Cache / ISR Revalidation & External API Syncs:** trigger on-demand Next.js ISR endpoints or periodic background syncs (e.g., GitHub stats, feeds, or search metadata) without provisioning a dedicated worker queue.
+- **Automated Job Management via REST API:** `cron-job.org` exposes an API so CI/CD pipelines or Terraform/scripts can provision and pause monitors programmatically.

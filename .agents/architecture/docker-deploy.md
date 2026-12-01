@@ -49,3 +49,15 @@
 
 Подробная архитектурная спецификация Nginx, пакета `@repo/redis`, интеграции с Cloudflare R2 / AWS S3 и работы системы в автономном режиме («The Big Toggle») задокументирована в:
 👉 **[enterprise-infrastructure-roadmap.md](./enterprise-infrastructure-roadmap.md)**.
+
+## 5. Боевой Cloud Free-Tier стек и инвариант Keep-Alive (`cron-job.org`)
+
+- **Живой продакшен (`$0/мес`, EU Frankfurt):**
+  - Frontend (`apps/web`): **Vercel Hobby** — `https://greatest-workfolio.vercel.app` (`NEXT_PUBLIC_SITE_URL`, `API_INTERNAL_URL`, `JWT_SECRET`).
+  - Backend (`apps/api`): **Render Free (EU Frankfurt)** — `https://workfolio-api.onrender.com` (`docker/api.Dockerfile`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, graceful local telemetry mode).
+  - Database: **Neon.tech (PostgreSQL 18, AWS EU Central 1 Frankfurt)** (`DATABASE_URL` pooled + `DIRECT_URL` direct).
+- **Keep-Alive через внешний `cron-job.org` (обязательный инвариант для агентов):**
+  - Render Free усыпляет сервис после **15 минут** без входящих HTTP-запросов (лимит аккаунта — **750 бесплатных часов/мес**; 1 круглосуточный сервис = `744 ч/мес`, поэтому **нельзя** поднимать второй always-on Free-сервис на том же аккаунте Render).
+  - На внешнем **`cron-job.org`** настроена постоянная задача: `GET https://workfolio-api.onrender.com/api/health` каждые **10 минут** (`*/10 * * * *`), алерт на email после **2 падений подряд** (фильтрует 30–60s рестарты при деплоях) + уведомление о восстановлении.
+  - **Правило для `apps/api`:** эндпоинт `GET /api/health` должен оставаться быстрым, публичным (`200 OK`) и не ломать обратную совместимость контракта.
+  - Воркфлоу `.github/workflows/api-keep-alive.yml` намеренно переведён строго на ручной **`workflow_dispatch`** (`permissions: {}`, без `checkout`, URL переопределяется через GitHub Repository Variable `API_HEALTH_URL`, дефолт — `https://workfolio-api.onrender.com/api/health`), чтобы не засорять историю GitHub Actions. **Не** возвращай туда `schedule: cron` без явного запроса пользователя.
