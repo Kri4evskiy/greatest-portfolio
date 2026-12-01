@@ -50,14 +50,36 @@
 Подробная архитектурная спецификация Nginx, пакета `@repo/redis`, интеграции с Cloudflare R2 / AWS S3 и работы системы в автономном режиме («The Big Toggle») задокументирована в:
 👉 **[enterprise-infrastructure-roadmap.md](./enterprise-infrastructure-roadmap.md)**.
 
-## 5. Боевой Cloud Free-Tier стек и инвариант Keep-Alive (`cron-job.org`)
+## 5. Боевой Cloud Free-Tier стек, лимиты и инвариант Keep-Alive (`cron-job.org`)
 
-- **Живой продакшен (`$0/мес`, EU Frankfurt):**
-  - Frontend (`apps/web`): **Vercel Hobby** — `https://greatest-workfolio.vercel.app` (`NEXT_PUBLIC_SITE_URL`, `API_INTERNAL_URL`, `JWT_SECRET`).
-  - Backend (`apps/api`): **Render Free (EU Frankfurt)** — `https://workfolio-api.onrender.com` (`docker/api.Dockerfile`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, graceful local telemetry mode).
-  - Database: **Neon.tech (PostgreSQL 18, AWS EU Central 1 Frankfurt)** (`DATABASE_URL` pooled + `DIRECT_URL` direct).
+- **Живой продакшен (`$0/мес`, EU Frankfurt, Node.js 24 LTS):**
+  - **Frontend (`apps/web`) — Vercel Hobby (`fra1` Frankfurt):**
+    - URL: `https://greatest-workfolio.vercel.app`, Root Directory: `apps/web`, Node.js `24.x`, Fluid Compute: `Enabled`, Deployment Protection: `Standard` (только Preview), Vercel Toolbar в Production: **OFF** (иначе конфликт со строгим CSP).
+    - **Skip Deployments:** включён нативный пропуск (`Ignored Build Step ➔ Behavior: Automatic` — не использовать устаревший `npx turbo-ignore`).
+    - **Env (строго Production):** 🔒 Secret: `JWT_SECRET`, `API_INTERNAL_URL`; `<>` Config: `NEXT_PUBLIC_SITE_URL`, `NEXT_TELEMETRY_DISABLED=1`, `TURBO_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`.
+  - **Backend (`apps/api`) — Render Free (`EU Frankfurt`):**
+    - URL: `https://workfolio-api.onrender.com`, Runtime: Docker (`docker/api.Dockerfile`, context `.`), Health Check: `/api/health`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, `NODE_OPTIONS=--max-old-space-size=384` (защита от OOM на 512 MB RAM), graceful local telemetry mode.
+    - **Секреты рантайма:** `DIRECT_URL` и `WORKFOLIO_DEMO_MODE` **удалены** из Render Environment (в рантайме используется только pooled `DATABASE_URL`; `DIRECT_URL` применяется только локально для Prisma миграций).
+    - **Build Filters:**
+      - `Included Paths`: `apps/api/**`, `packages/shared-schemas/**`, `docker/api.Dockerfile`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`, `tsconfig.base.json`, `turbo.json`.
+      - `Ignored Paths`: `apps/api/**/*.md`, `apps/api/test/**`.
+  - **Database — Neon.tech Free (`PostgreSQL 18`, `AWS EU Central 1 Frankfurt`):**
+    - Compute Autoscaling: **`0.25 CU` (~1 GB RAM) ➔ `0.5 CU` (~2 GB RAM)** (ограничивает расход CU-hours при спайках), **Scale to Zero: `5 minutes`** (минимум Free), **History window: `6h`** (максимум Free), **Logical Replication: `Not enabled`**.
+    - В Render используется только **Pooled** URL (`-pooler`, PgBouncer до 10,000 подключений, `?sslmode=require`).
+
 - **Keep-Alive через внешний `cron-job.org` (обязательный инвариант для агентов):**
   - Render Free усыпляет сервис после **15 минут** без входящих HTTP-запросов (лимит аккаунта — **750 бесплатных часов/мес**; 1 круглосуточный сервис = `744 ч/мес`, поэтому **нельзя** поднимать второй always-on Free-сервис на том же аккаунте Render).
   - На внешнем **`cron-job.org`** настроена постоянная задача: `GET https://workfolio-api.onrender.com/api/health` каждые **10 минут** (`*/10 * * * *`), алерт на email после **2 падений подряд** (фильтрует 30–60s рестарты при деплоях) + уведомление о восстановлении.
-  - **Правило для `apps/api`:** эндпоинт `GET /api/health` должен оставаться быстрым, публичным (`200 OK`) и не ломать обратную совместимость контракта.
+  - **Критический инвариант `GET /api/health`:** эндпоинт должен оставаться быстрым, публичным (`200 OK`) и **НЕ выполнять SQL-запросы к PostgreSQL** (возвращать кэшированный `this.prisma.isDatabaseConnected()`). Благодаря этому `cron-job.org` держит тёплым Render, но **не будит Neon** — база засыпает через 5 минут после реального трафика и не сжигает лимит `100 CU-hours/мес`.
   - Воркфлоу `.github/workflows/api-keep-alive.yml` намеренно переведён строго на ручной **`workflow_dispatch`** (`permissions: {}`, без `checkout`, URL переопределяется через GitHub Repository Variable `API_HEALTH_URL`, дефолт — `https://workfolio-api.onrender.com/api/health`), чтобы не засорять историю GitHub Actions. **Не** возвращай туда `schedule: cron` без явного запроса пользователя.
+
+- **Cloud Limits & AI Troubleshooting Runbook (быстрая диагностика инцидентов):**
+
+| Симптом / Ошибка                                                   | Вероятная причина (Cloud Quota / Guardrail)                                                                        | Что проверить агенту / инженеру                                                                                                                               |
+| :----------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Render API упал с `exit code 137` / перезагружается под нагрузкой  | Linux OOM-killer на лимите **Render Free `512 MB RAM`**                                                            | Проверить `NODE_OPTIONS=--max-old-space-size=384` в Render Env, график RAM в Render `Metrics` и лимиты SSE (`MAX_SSE_STREAMS_GLOBAL = 50`)                    |
+| Коммит в `main` не пересобрал API на Render или Web на Vercel      | Штатная работа **Render Build Filters** или **Vercel Skip Deployments**                                            | Проверить, входят ли изменённые файлы в `Included Paths` (Render) / граф `@repo/web` (Vercel); при смене корневых конфигов убедиться, что путь есть в фильтре |
+| `/api/capabilities` показывает `persistence: "in-memory-fallback"` | Превышен лимит **Neon Free (`100 CU-hours/мес` или `0.5–1 GB` storage)**, либо обрыв при старте контейнера         | Проверить Neon `All projects ➔ Billing`, убедиться, что `/api/health` не делает SQL-запросов, и проверить логи старта `PrismaService`                         |
+| Render `503` / холодный старт `50s+` или исчерпаны `750 ч/мес`     | Остановлен `cron-job.org` (после серии ошибок) или запущен 2-й сервис на Render Free                               | Проверить статус джобы на `cron-job.org`, при необходимости дёрнуть `Manual API Warmup & Healthcheck` в GitHub Actions                                        |
+| Vercel возвращает паузу проекта / ошибки CSP в консоли владельца   | Исчерпаны квоты Vercel Hobby (уведомление на email при 75%/90%) или случайно включён **Vercel Production Toolbar** | Проверить `Usage` в Vercel Account и убедиться, что Vercel Toolbar выключен для Production                                                                    |
+| Preview URL (`*.vercel.app`) получает `403` на `POST /api/*`       | Штатная защита `CsrfOriginMiddleware` (`WEB_ORIGIN` разрешает только продовый домен)                               | Не расширять `WEB_ORIGIN` до wildcard `*.vercel.app`, чтобы тестовые превью не мутировали продовую БД                                                         |
