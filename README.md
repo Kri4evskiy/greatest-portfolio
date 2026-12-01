@@ -1,5 +1,6 @@
 # Greatest Portfolio & Engineering Knowledge Base
 
+[![Live Production](https://img.shields.io/badge/Live_Demo-greatest--workfolio.vercel.app-10B981?style=flat-square&logo=vercel&logoColor=white)](https://greatest-workfolio.vercel.app)
 [![CI](https://github.com/Kri4evskiy/greatest-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/Kri4evskiy/greatest-portfolio/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)
@@ -11,6 +12,8 @@
 ![pnpm](https://img.shields.io/badge/pnpm-12-F69220?style=flat-square&logo=pnpm&logoColor=white)
 ![Biome](https://img.shields.io/badge/Biome-2.6-60A5FA?style=flat-square&logo=biome&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat-square&logo=docker&logoColor=white)
+
+> **Live Production (`$0/mo` EU Stack):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** — Frontend on **Vercel Hobby** (`Next.js 16` SSG/RSC + Edge Web Crypto JWT) · Backend API on **Render Free (EU Frankfurt)** (`docker/api.Dockerfile`, `NestJS 12 ESM`) · Serverless Database on **Neon.tech (PostgreSQL 18, EU Frankfurt)**.
 
 Production-grade Full-Stack monorepo featuring a personal portfolio (styled in **Editorial Workfolio** aesthetics) and a protected interactive **Engineering Knowledge Base**, showcasing modern enterprise architecture (`Next.js 16`, `Tailwind CSS v4`, `NestJS 12 Native ESM`, `Prisma 7 ORM`, `Microservices TCP + SSE`, `TanStack Query v5 + IndexedDB`, `D3.js`).
 
@@ -215,7 +218,7 @@ greatest-portfolio/
 │   ├── testing/                # Testing pyramid guide (Vitest, SWC ESM, MSW v3, Supertest, Playwright)
 │   ├── frontend/               # Next.js rules, Workfolio UI, Storybook, State, Auth
 │   └── backend/                # NestJS standards, JWT Security, Prisma, Microservices & SSE
-├── .github/                    # GitHub Actions CI/CD (ci.yml + setup-workspace composite action)
+├── .github/                    # GitHub Actions CI/CD (ci.yml, security-audit.yml, api-keep-alive.yml, setup-workspace)
 ├── apps/
 │   ├── web/                    # Next.js 16 App Router (FSD-Modular: app ➔ widgets ➔ features ➔ entities ➔ shared)
 │   ├── api/                    # Core NestJS 12 backend (ESM) + Prisma + SSE Stream

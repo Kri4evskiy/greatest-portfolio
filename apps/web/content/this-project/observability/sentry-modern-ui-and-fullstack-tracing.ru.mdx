@@ -97,7 +97,7 @@ Sentry.init({
 
 ### Паттерн 5: Сквозная корреляция `Next.js ➔ NestJS` (`X-Request-Id` + `setUser`)
 - **Фронтенд (`<ObservabilityIdentityBridge />`):** когда `useVisitorProfile()` возвращает авторизованный профиль (`role !== 'GUEST'`), вызывается `Sentry.setUser({ id: profile.id, username: profile.displayName ?? undefined })` + теги `visitorType` и `role`. При `logout` — обязательный сброс `Sentry.setUser(null)`.
-- **Бэкенд (`apps/api/src/common/filters/sentry-exception.filter.ts`):** перед отправкой 5xx-исключений крепятся `scope.setTag('requestId', requestId)` и `req.user` ➔ ошибка в Sentry мгновенно связывается с логами Koyeb и фронтенд-событием.
+- **Бэкенд (`apps/api/src/common/filters/sentry-exception.filter.ts`):** перед отправкой 5xx-исключений крепятся `scope.setTag('requestId', requestId)` и `req.user` ➔ ошибка в Sentry мгновенно связывается с логами Render и фронтенд-событием.
 
 ### Паттерн 6: Ноль ручного мониторинга через Telegram Webhook
 Чтобы не заходить в Sentry каждый день, настраивается Webhook на `POST /api/webhooks/sentry` (с проверкой HMAC-SHA256 подписи `Sentry-Hook-Signature`) ➔ новая ошибка на проде сама прилетает в твой приватный `TELEGRAM_ADMIN_CHAT_ID` с `X-Request-Id`, именем посетителя и кнопкой **`[Open in Sentry]`**.
@@ -189,8 +189,8 @@ if (status >= 500) {
 - `Sentry.prismaIntegration()` автоматически фиксирует длительность запросов Prisma 7 (`@prisma/adapter-pg`), наполняя раздел **`Insights ➔ Queries`**.
 
 ### Нюанс 4: Graceful Shutdown (`Sentry.close`) и TCP-микросервис `apps/telemetry-ms`
-- В `apps/api/src/main.ts` уже включён `app.enableShutdownHooks()`. При редеплое (`SIGTERM` на Koyeb/Docker) асинхронная очередь Sentry может не успеть сбросить последнюю ошибку — добавляем `onApplicationShutdown() { return Sentry.close(2000) }` в `ObservabilityModule`, а в `bootstrap().catch(...)` вызываем `Sentry.captureException(error)` + `await Sentry.close(2000)` перед `process.exit(1)`.
-- **`apps/telemetry-ms` (Docker / VPS):** на Koyeb Free отдельный контейнер микросервиса не поднимается (`apps/api` использует локальный in-memory fallback). В self-hosted Docker/VPS-топологии подключаем тот же `instrument.ts` с тегом `service: 'telemetry-ms'` (можно в тот же DSN `workfolio-api` или 3-й проект `workfolio-telemetry-ms` в той же бесплатной организации), ловим RPC-исключения через `RpcExceptionFilter` и делаем `await Sentry.close(2000)` при `SIGTERM`.
+- В `apps/api/src/main.ts` уже включён `app.enableShutdownHooks()`. При редеплое (`SIGTERM` на Render/Docker) асинхронная очередь Sentry может не успеть сбросить последнюю ошибку — добавляем `onApplicationShutdown() { return Sentry.close(2000) }` в `ObservabilityModule`, а в `bootstrap().catch(...)` вызываем `Sentry.captureException(error)` + `await Sentry.close(2000)` перед `process.exit(1)`.
+- **`apps/telemetry-ms` (Docker / VPS):** на Render Free отдельный контейнер микросервиса не поднимается (`apps/api` использует локальный in-memory fallback). В self-hosted Docker/VPS-топологии подключаем тот же `instrument.ts` с тегом `service: 'telemetry-ms'` (можно в тот же DSN `workfolio-api` или 3-й проект `workfolio-telemetry-ms` в той же бесплатной организации), ловим RPC-исключения через `RpcExceptionFilter` и делаем `await Sentry.close(2000)` при `SIGTERM`.
 
 ---
 

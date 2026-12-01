@@ -20,7 +20,7 @@
 
 | Сценарий                                      | Стек хостинга                                                   | Стоимость    | Роль Nginx                                                  |
 | :-------------------------------------------- | :-------------------------------------------------------------- | :----------- | :---------------------------------------------------------- |
-| **Сценарий 1: Облачный PaaS (Рекомендуемый)** | **Vercel** (web) + **Render.com / Koyeb** (api + ms в Docker)   | **$0.00**    | **Не нужен:** Render и Vercel сами дают HTTPS и роутинг     |
+| **Сценарий 1: Облачный PaaS (Рекомендуемый, Active Prod)** | **Vercel** (web) + **Render.com** (api в Docker) | **$0.00** | **Не нужен:** Render и Vercel сами дают HTTPS и роутинг |
 | **Сценарий 2: Собственный VPS (Self-Hosted)** | **1 VPS Linux** (1 vCPU, 2GB RAM: Hetzner / Timeweb / FirstVDS) | **$2–3/мес** | **Нужен как Reverse Proxy:** принимает 80/443 и раздает SSL |
 
 > [!NOTE] Почему нам НЕ нужен балансировщик нагрузки (Load Balancer)
@@ -108,12 +108,12 @@ packages/redis/
 
 | Сервис               | Облачный режим (Cloud Hybrid, $0)     | Локальный офлайн-режим (Air-Gapped Local, $0)  |
 | :------------------- | :------------------------------------ | :--------------------------------------------- |
-| **База данных**      | Neon.tech PostgreSQL (Serverless TLS) | Локальный `postgres:16-alpine` (Docker Volume) |
-| **Кэш / Throttler**  | Upstash Redis (Serverless TCP/REST)   | Локальный `redis:7-alpine` или In-Memory RAM   |
-| **Хранилище файлов** | Cloudflare R2 (S3 API, $0 Egress)     | Локальный `minio:alpine` (Docker)              |
-| **Телеметрия**       | Sentry Cloud + PostHog Cloud          | Локальный fallback (Console Logger / No-op)    |
-| **Фронтенд & MDX**   | Vercel Edge Network                   | Локальный `next start` (чтение файлов с диска) |
-| **Микросервис**      | Приватная сеть Render/Koyeb           | Внутренний контейнер `telemetry-ms` (TCP 4001) |
+| **База данных**      | Neon.tech PostgreSQL 18 (Serverless TLS) | Локальный `postgres:16-alpine` (Docker Volume) |
+| **Кэш / Throttler**  | Upstash Redis (Serverless TCP/REST)      | Локальный `redis:7-alpine` или In-Memory RAM   |
+| **Хранилище файлов** | Cloudflare R2 (S3 API, $0 Egress)        | Локальный `minio:alpine` (Docker)              |
+| **Телеметрия**       | Sentry Cloud + PostHog Cloud             | Локальный fallback (Console Logger / No-op)    |
+| **Фронтенд & MDX**   | Vercel Edge Network                      | Локальный `next start` (чтение файлов с диска) |
+| **Микросервис**      | Render Free (graceful local fallback в `apps/api`) | Внутренний контейнер `telemetry-ms` (TCP 4001) |
 
 ### Команда автономного пуска:
 

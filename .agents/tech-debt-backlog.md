@@ -13,23 +13,23 @@
 ## 🔥 Приоритетная очередь разработки (Next Up)
 
 > **Политика ролей (`RoleEnum`):** строго 3 роли доступа — `GUEST` (без куки), `USER` (прошёл auth) и `ADMIN` (владелец портфолио). `VisitorRoleTypeEnum` используется исключительно как бейдж профиля визитора, не как уровень прав.
-> **Политика Free-Tier:** все лимиты (rate limiting, SSE, in-memory fallback, пагинация, TTL) проектируются жёстко, чтобы исключить исчерпание бесплатных квот Vercel Hobby / Render / Koyeb / Neon.tech / Upstash.
+> **Политика Free-Tier:** все лимиты (rate limiting, SSE, in-memory fallback, пагинация, TTL) проектируются жёстко, чтобы исключить исчерпание бесплатных квот Vercel Hobby / Render Free / Neon.tech / Upstash.
 
 ---
 
-### Приоритет №1 (ДО Redis): Первый Live Production Deploy & Agent-Assisted Verification
+### Приоритет №1 (ДО Redis): Первый Live Production Deploy & Agent-Assisted Verification — ✅ ЗАВЕРШЁН
 
-> **Зачем делать ДО Redis:** первый выход на боевой HTTPS (**Vercel Hobby + Koyeb Frankfurt + Neon.tech Frankfurt**) валидирует `HttpOnly; Secure` куки, CORS, CSP, `TRUST_PROXY_HOPS=2`, SEO (`sitemap.xml`, `robots.txt`, `og:image`, GSC) и реальный Lighthouse/CrUX до усложнения архитектуры кэшем Redis и S3.
+> **Фактический боевой стек (`$0/мес`, верифицирован 2026-12-01):** **Vercel Hobby** (`https://greatest-workfolio.vercel.app`) + **Render Free (EU Frankfurt)** (`https://workfolio-api.onrender.com`, `docker/api.Dockerfile`, graceful local telemetry mode) + **Neon.tech (PostgreSQL 18, AWS EU Central 1 Frankfurt)**. *(Koyeb закрыл открытую Free-регистрацию после поглощения Mistral AI в 2026 году — миграция на Render прошла с нулём правок в `docker/api.Dockerfile`.)*
 
-- [ ] **Шаг 1 — Инфраструктурный деплой (выполняет пользователь, ~15–20 мин):**
-  1. **Neon.tech (EU Frankfurt):** создать PostgreSQL (`?sslmode=require`), скопировать **Pooled** `DATABASE_URL` и **Direct** `DIRECT_URL`, накатить схему и сид снаружи (`pnpm --filter @repo/api prisma:push` + `pnpm --filter @repo/api prisma:seed` — `prisma.config.ts` использует `DIRECT_URL || DATABASE_URL`).
-  2. **Backend на Koyeb (`https://app.koyeb.com`, Free Web Service, Frankfurt `fra`, 1 сервис без отдельного `telemetry-ms`):** развернуть `docker/api.Dockerfile` (Build context `.`, порт `4000`, HTTP Health Check `/api/health`), задать `NODE_ENV=production`, `PORT=4000`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET` (`>= 32` символов), `ADMIN_SECRET_PASSCODE` (`>= 16` символов), `TRUST_PROXY_HOPS=2` (`Vercel Edge Rewrite + Koyeb Edge Proxy = 2 хопа`), временный `WEB_ORIGIN=http://localhost:3000` (без `WORKFOLIO_DEMO_MODE`). Проверить `https://<service>.koyeb.app/api/health` и `/api/capabilities` (`persistence: "postgresql"`). _(Альтернатива без карты: Render Free.)_
-  3. **Frontend на Vercel Hobby:** подключить репозиторий (Node `22.x`, build command `pnpm turbo run build --filter=@repo/web...`), задать `API_INTERNAL_URL=https://<service>.koyeb.app`, `JWT_SECRET` (идентичный API!). После получения домена `https://<app>.vercel.app` добавить `NEXT_PUBLIC_SITE_URL=https://<app>.vercel.app` (без слэша на конце) и сделать **Redeploy**, чтобы SSG-артефакты (`sitemap.xml`, `canonical`, `og:url`) запеклись с реальным HTTPS-доменом (`NODE_ENV=production` Vercel выставляет автоматически; `APP_ENV` не требуется).
-  4. **Замкнуть `WEB_ORIGIN`:** в Koyeb заменить `WEB_ORIGIN` с `http://localhost:3000` на `https://<app>.vercel.app` (авто-редеплой) и передать боевой HTTPS URL ИИ-агенту для Шага 2.
-- [ ] **Шаг 2 — Автоматическая приёмка боевого деплоя (выполняет ИИ-агент через `run_command` + `browser`-субагент):**
-  1. **HTTP Security & SEO Smoke-Check:** проверить отсутствие `localhost:3000` в `/robots.txt`, `/sitemap.xml`, `/llms.txt`; убедиться, что все URL из `sitemap.xml` отдают `200 OK` (ноль `307`!); проверить заголовки `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options`, `Cross-Origin-Resource-Policy`, `X-Request-Id`; проверить `GET /api/health` и `GET /api/capabilities` (`mode: 'production'`, `persistence: 'postgresql'`); проверить `403` на неверный `adminPasscode`, `429` на превышение лимита, `Set-Cookie` с `HttpOnly; Secure; SameSite=Lax`, а также поведение `GET /api/telemetry/stream` (учесть, что Vercel Hobby `rewrites()` может обрывать долгий SSE через 30–60s — клиентский backoff в `use-telemetry-stream.ts` должен переподключаться без ошибок).
-  2. **Live Browser E2E (`browser`-субагент):** пройти по `/`, `/cv` (проверить SSR-резюме), `/knowledge-base/this-project/...` (открывается без auth), закрытому разделу `/knowledge-base/react/...` (редирект ➔ `GuestPassModal` без подсказки `workfolio-admin-2026` ➔ вход ➔ доступ к статье), `/system-status` (`SSE LIVE`, 0 дублей событий, пагинация, 0 консольных ошибок), `/opengraph-image`.
-  3. **Post-Deploy SEO Indexing (пользователь):** подключить домен в Google Search Console, отправить `sitemap.xml`, прописать боевой URL в GitHub / LinkedIn / Telegram / PDF-резюме (`sameAs` Entity Graph).
+- [x] **Шаг 1 — Инфраструктурный деплой (завершён):**
+  1. **Neon.tech (EU Frankfurt, PostgreSQL 18):** создана БД `workfolio-prod` (`?sslmode=require`), накачены схема и 10 стартовых записей `ArticleMetrics` (`pnpm --filter @repo/api prisma:push` + `prisma:seed` через `DIRECT_URL`).
+  2. **Backend на Render Free (`https://dashboard.render.com`, Frankfurt EU Central, 1 сервис без отдельного `telemetry-ms`):** развёрнут `docker/api.Dockerfile` (Build context `.`, порт `4000`, HTTP Health Check `/api/health`, `NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `ADMIN_SECRET_PASSCODE`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, без `WORKFOLIO_DEMO_MODE`). `GET /api/health` и `/api/capabilities` отдают `200 OK` (`mode: "production"`, `persistence: "postgresql"`).
+  3. **Frontend на Vercel Hobby:** Root Directory `apps/web`, Node `22.x`, build command `cd ../.. && pnpm turbo run build --filter=@repo/web...`, env `API_INTERNAL_URL=https://workfolio-api.onrender.com`, `JWT_SECRET` (идентичный API!), `NEXT_PUBLIC_SITE_URL=https://greatest-workfolio.vercel.app` (`Type: Config`) + чистый Redeploy без build cache (`223/223` SSG страниц).
+  4. **Замкнут `WEB_ORIGIN`:** в Render обновлён `WEB_ORIGIN=https://greatest-workfolio.vercel.app` и подтверждён в живой приёмке.
+- [x] **Шаг 2 — Автоматическая приёмка боевого деплоя (100% PASS):**
+  1. **HTTP Security & SEO Smoke-Check:** `/robots.txt`, `/llms.txt`, `/sitemap.xml` без `localhost:3000`, **87/87 URL из `sitemap.xml` отдают `200 OK`** (0 `307`); подтверждены `CSP` (`upgrade-insecure-requests`, без `unsafe-eval`), `HSTS` (`preload`), `X-Frame-Options: DENY` (`SAMEORIGIN` на `/cv/*.pdf`), `CORP: same-origin`, `X-Request-Id`; `403` на неверный `adminPasscode` и чужой `Origin`; `Set-Cookie` с `HttpOnly; Secure; SameSite=Lax`; Edge Proxy Web Crypto JWT пропускает валидную куку на `/knowledge-base/react`; `TRUST_PROXY_HOPS=2` устойчив к спуфингу `X-Forwarded-For`; `GET /api/telemetry/stream` доставляет `SYSTEM_HEARTBEAT` через Vercel Rewrites.
+  2. **Live Browser E2E (`browser`-субагент, 6/6 PASS, 0 консольных ошибок):** `/`, `/cv` (PDF + SSR ATS), `/knowledge-base/this-project/...` (публично без auth), `/knowledge-base/react/...` (редирект ➔ `GuestPassModal` без демо-подсказки `workfolio-admin-2026` ➔ вход ➔ доступ), `/system-status` (`PRODUCTION`, `PostgreSQL Active`, `SSE LIVE`, 0 дублей, пагинация 3 страниц), `/en/opengraph-image` (`1200×630` PNG).
+  3. **Post-Deploy SEO Indexing:** добавлен мета-тег `google-site-verification` в `apps/web/src/app/[locale]/layout.tsx`, подтверждён ресурс в Google Search Console, отправлен `sitemap.xml`, прогреты OG-превью в Telegram и LinkedIn (`Featured` + `Contact Info`).
 
 ---
 
@@ -202,21 +202,21 @@
 | Компонент               | Стек                      | Совместимость с Vercel Hobby                                      | Где хостить бесплатно                                |
 | :---------------------- | :------------------------ | :---------------------------------------------------------------- | :--------------------------------------------------- |
 | **`apps/web`**          | `Next.js 16 (App Router)` | **100% совместимо** (SSG/SSR/RSC, Edge Proxy, Turbo Remote Cache) | **Vercel** (Hobby, $0)                               |
-| **`apps/api`**          | `NestJS 12`               | Несовместимо (долгоживущий процесс, SSE `@Sse('stream')`)         | **Render.com** / **Koyeb** / **Fly.io** (Docker, $0) |
+| **`apps/api`**          | `NestJS 12`               | Несовместимо (долгоживущий процесс, SSE `@Sse('stream')`)         | **Render.com** / **Fly.io** (Docker, $0)             |
 | **`apps/telemetry-ms`** | `NestJS Microservice`     | Несовместимо (постоянный TCP `:4001`)                             | Docker Compose / фоновый воркер рядом с API ($0)     |
-| **БД**                  | `PostgreSQL 16`           | Нет встроенной БД                                                 | **Neon.tech** (Serverless Postgres, 0.5 GB)          |
+| **БД**                  | `PostgreSQL 18`           | Нет встроенной БД                                                 | **Neon.tech** (Serverless Postgres, 0.5 GB)          |
 | **Кэш / Rate Limiter**  | `Redis` (Upstash)         | Совместимо (Serverless REST / TCP)                                | **Upstash Redis** (Free tier, 10k req/day)           |
 
 ```text
-[ Браузер ] ──(1) HTML / RSC────────────────────────► [ Vercel: apps/web ] (NEXT_PUBLIC_API_URL)
-            └─(2) REST / SSE / HttpOnly Cookies────► [ Render/Koyeb: apps/api ] ──TCP :4001──► [ telemetry-ms ]
-                                                                 ├──DATABASE_URL──► [ Neon.tech Postgres ]
+[ Браузер ] ──(1) HTML / RSC / Edge Proxy──────────► [ Vercel Hobby: apps/web ] (rewrites /api/*)
+            └─(2) REST / SSE / HttpOnly Cookies────► [ Render Free: apps/api ] ──(opt TCP :4001)──► [ telemetry-ms ]
+                                                                 ├──DATABASE_URL──► [ Neon.tech Postgres 18 ]
                                                                  └──REDIS_URL─────► [ Upstash Redis ]
 ```
 
-1. **Neon.tech (EU Frankfurt):** создать БД с `?sslmode=require`, накатить схему локально (`pnpm --filter @repo/api prisma:push` + `prisma:seed`, т.к. прод-образ `api` очищен через `pnpm prune --prod`).
-2. **Backend на Koyeb (`docker/api.Dockerfile`, Frankfurt `fra`, порт `4000`, healthcheck `/api/health`):** задать `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET` (`>= 32` символов, не dev-дефолт), `ADMIN_SECRET_PASSCODE` (`>= 16` символов, не dev-дефолт), `TRUST_PROXY_HOPS=2` (`Vercel rewrite -> Koyeb`; `1` — только при прямом доступе без Vercel rewrite), `WEB_ORIGIN=https://<vercel-app>`, `NODE_ENV=production` (отдельный `telemetry-ms` на Free Tier не требуется).
-3. **Frontend (`Vercel Hobby`):** Node `22.x` (`Corepack` подхватит `"packageManager": "pnpm@12.21.0"` и `pnpm-workspace.yaml`), build command `pnpm turbo run build --filter=@repo/web...`, env `NEXT_PUBLIC_SITE_URL=https://<vercel-domain>`, `API_INTERNAL_URL=https://<service>.koyeb.app`, `JWT_SECRET` (идентичный `api`!).
+1. **Neon.tech (EU Frankfurt, PostgreSQL 18):** создать БД с `?sslmode=require`, накатить схему локально (`pnpm --filter @repo/api prisma:push` + `prisma:seed`, т.к. прод-образ `api` очищен через `pnpm prune --prod`).
+2. **Backend на Render Free (`docker/api.Dockerfile`, Frankfurt EU Central, порт `4000`, healthcheck `/api/health`):** задать `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET` (`>= 32` символов, не dev-дефолт), `ADMIN_SECRET_PASSCODE` (`>= 16` символов, не dev-дефолт), `TRUST_PROXY_HOPS=2` (`Vercel rewrite -> Render`; `1` — только при прямом доступе без Vercel rewrite), `WEB_ORIGIN=https://<vercel-app>`, `NODE_ENV=production` (отдельный `telemetry-ms` на Free Tier не требуется).
+3. **Frontend (`Vercel Hobby`):** Root Directory `apps/web`, Node `22.x` (`Corepack` подхватит `"packageManager": "pnpm@12.21.0"` и `pnpm-workspace.yaml`), build command `cd ../.. && pnpm turbo run build --filter=@repo/web...`, env `NEXT_PUBLIC_SITE_URL=https://<vercel-domain>` (`Type: Config`), `API_INTERNAL_URL=https://<service>.onrender.com`, `JWT_SECRET` (идентичный `api`!).
 4. **Обязательный Post-Deploy SEO & Indexing Checklist (Агент обязан напомнить пользователю сразу после деплоя на Vercel):**
    - [ ] **Проверить `NEXT_PUBLIC_SITE_URL` в Vercel Environment Variables:** боевой HTTPS-домен без слэша на конце + пересборка, чтобы в `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `canonical` и `og:image` был реальный домен.
    - [ ] **Google Search Console:** добавить домен, подтвердить владение, отправить `https://<domain>/sitemap.xml` и запросить индексацию `/`, `/ua`, `/ru`, `/cv`, `/knowledge-base/this-project`.

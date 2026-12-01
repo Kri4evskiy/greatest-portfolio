@@ -38,7 +38,7 @@ import { PrismaService } from '../../prisma/prisma.service.js'
 
 export const TELEMETRY_MS_CLIENT = 'TELEMETRY_MS_CLIENT'
 
-// Strict Free-Tier SSE capacity bounds (prevents FD exhaustion and Render/Koyeb memory spikes)
+// Strict Free-Tier SSE capacity bounds (prevents FD exhaustion and Render Free 512 MB memory spikes)
 export const MAX_SSE_STREAMS_GLOBAL = 50
 export const MAX_SSE_STREAMS_PER_IP = 2
 export const MAX_SSE_STREAM_LIFETIME_MS = 15 * 60 * 1000 // 15 minutes

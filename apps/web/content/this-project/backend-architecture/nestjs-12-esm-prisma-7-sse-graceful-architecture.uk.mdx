@@ -46,7 +46,7 @@ tldr:
 
 ### Топологія проксі, захист від JSON DoS та від CRLF Log Injection
 1. **Валідований `TRUST_PROXY_HOPS` (`apps/api/src/config/app.config.ts` та `main.ts`):**
-   `AppEnvSchema` обмежує `TRUST_PROXY_HOPS` цілим числом `0..5` (за замовчуванням `1`). У продакшені при `appConfig.trustProxyHops > 0` у `main.ts` викликається `app.set('trust proxy', appConfig.trustProxyHops)`, щоб Express і `ThrottlerGuard` витягували реальний IP клієнта з `X-Forwarded-For` без підміни IP і колізій лімітів у різних топологіях (Render/Koyeb = `1`, Nginx + Next.js rewrite = `2`).
+   `AppEnvSchema` обмежує `TRUST_PROXY_HOPS` цілим числом `0..5` (за замовчуванням `1`). У продакшені при `appConfig.trustProxyHops > 0` у `main.ts` викликається `app.set('trust proxy', appConfig.trustProxyHops)`, щоб Express і `ThrottlerGuard` витягували реальний IP клієнта з `X-Forwarded-For` без підміни IP і колізій лімітів у різних топологіях (Render напряму = `1`, Vercel Edge Rewrite + Render / Nginx + Next.js = `2`).
 2. **Суворий JSON-only ліміт `100kb` (`apps/api/src/main.ts`):**
    Ініціалізація `NestFactory.create(..., { bodyParser: false })` та `app.useBodyParser('json', { limit: '100kb' })` повністю вимикає парсер `urlencoded` (закриваючи класичний HTML `<form>` CSRF) і захищає V8 від перевантаження пам’яті великими JSON-тілами.
 3. **Валідація `X-Request-Id` у `apps/api/src/common/utils/request-id.util.ts`:**

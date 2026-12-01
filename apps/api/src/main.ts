@@ -18,7 +18,7 @@ async function bootstrap(): Promise<void> {
 
   // Configure exact reverse-proxy hop count from validated env (TRUST_PROXY_HOPS, default 1)
   // so ThrottlerGuard extracts the real client IP from X-Forwarded-For without IP spoofing
-  // or shared-proxy bucket collisions across topologies (Render/Koyeb = 1, Nginx + Next.js rewrite = 2).
+  // or shared-proxy bucket collisions across topologies (Render direct = 1, Vercel rewrite + Render = 2).
   if (appConfig.isProduction && appConfig.trustProxyHops > 0) {
     app.set('trust proxy', appConfig.trustProxyHops)
   }

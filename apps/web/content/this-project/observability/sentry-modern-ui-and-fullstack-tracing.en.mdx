@@ -97,7 +97,7 @@ Without Source Maps, Sentry stack traces show unreadable minified chunks (`chunk
 
 ### Pattern 5: Full-Stack User & Request Correlation (`X-Request-Id` + `setUser`)
 - **Frontend (`<ObservabilityIdentityBridge />`):** When `useVisitorProfile()` resolves an authenticated session (`profile.role !== 'GUEST'`), call `Sentry.setUser({ id: profile.id, username: profile.displayName ?? undefined })` plus `Sentry.setTag('visitorType', ...)` and `Sentry.setTag('role', ...)`. On logout, **always** call `Sentry.setUser(null)`.
-- **Backend (`apps/api/src/common/filters/sentry-exception.filter.ts`):** Bind `scope.setTag('requestId', requestId)` and `req.user` (`id`, `displayName`, `role`) before capturing 5xx exceptions—connecting frontend errors, Koyeb container logs, and NestJS traces into one timeline.
+- **Backend (`apps/api/src/common/filters/sentry-exception.filter.ts`):** Bind `scope.setTag('requestId', requestId)` and `req.user` (`id`, `displayName`, `role`) before capturing 5xx exceptions—connecting frontend errors, Render container logs, and NestJS traces into one timeline.
 
 ### Pattern 6: Zero-Manual-Monitoring via Telegram Webhook
 Instead of refreshing Sentry daily, configure a Sentry Internal Integration / Alert Webhook pointing to `POST /api/webhooks/sentry` (verified via HMAC-SHA256 `Sentry-Hook-Signature`) so new production errors immediately post to your private `TELEGRAM_ADMIN_CHAT_ID` channel with `[Open in Sentry]`, `X-Request-Id`, and the visitor label.
@@ -189,8 +189,8 @@ All `4xx` errors stay in structured logs (while security signals like `ADMIN_ESC
 - `Sentry.prismaIntegration()` traces Prisma 7 (`@prisma/adapter-pg`) queries automatically, populating **`Insights ➔ Queries`**.
 
 ### Pitfall 4: Graceful Shutdown (`Sentry.close`) & `apps/telemetry-ms` TCP Microservice
-- `apps/api/src/main.ts` already calls `app.enableShutdownHooks()`. During container redeploys (`SIGTERM` on Koyeb/Docker), in-flight Sentry events can be dropped unless we flush them: implement `onApplicationShutdown() { return Sentry.close(2000) }` in `ObservabilityModule`, and call `Sentry.captureException(error)` + `await Sentry.close(2000)` in `bootstrap().catch(...)` before `process.exit(1)`.
-- **`apps/telemetry-ms` (Docker / VPS):** On Koyeb Free, `telemetry-ms` is not deployed separately (`apps/api` falls back to in-memory telemetry). In self-hosted Docker/VPS topologies, load the same `instrument.ts` tagged with `service: 'telemetry-ms'` (reusing the `workfolio-api` DSN or adding a 3rd `workfolio-telemetry-ms` project in the same free org), capture RPC errors in `RpcExceptionFilter`, and call `await Sentry.close(2000)` on `SIGTERM`.
+- `apps/api/src/main.ts` already calls `app.enableShutdownHooks()`. During container redeploys (`SIGTERM` on Render/Docker), in-flight Sentry events can be dropped unless we flush them: implement `onApplicationShutdown() { return Sentry.close(2000) }` in `ObservabilityModule`, and call `Sentry.captureException(error)` + `await Sentry.close(2000)` in `bootstrap().catch(...)` before `process.exit(1)`.
+- **`apps/telemetry-ms` (Docker / VPS):** On Render Free, `telemetry-ms` is not deployed separately (`apps/api` falls back to in-memory telemetry). In self-hosted Docker/VPS topologies, load the same `instrument.ts` tagged with `service: 'telemetry-ms'` (reusing the `workfolio-api` DSN or adding a 3rd `workfolio-telemetry-ms` project in the same free org), capture RPC errors in `RpcExceptionFilter`, and call `await Sentry.close(2000)` on `SIGTERM`.
 
 ---
 
