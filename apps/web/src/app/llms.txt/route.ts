@@ -1,12 +1,26 @@
 import { DEFAULT_LOCALE, getTechRadarItems } from '@repo/shared-schemas'
-import { getKnowledgeTree } from '@/entities/knowledge-content'
+import { getKnowledgeTree, type KnowledgeTreeNode, type MdxArticleFrontmatter } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, COMMERCIAL_EXPERIENCE } from '@/entities/workfolio-profile/author-profile'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { resolvePublicSiteUrl } from '@/shared/config/env'
+import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { buildLocalizedUrl } from '@/shared/lib/seo'
 
 export const dynamic = 'force-static'
 
+function collectArticles(nodes: readonly KnowledgeTreeNode[]): MdxArticleFrontmatter[] {
+  const articles: MdxArticleFrontmatter[] = []
+  for (const node of nodes) {
+    if (node.type === 'article') {
+      articles.push(node.article)
+    } else {
+      articles.push(...collectArticles(node.children))
+    }
+  }
+  return articles
+}
+
 export function GET() {
+  const siteUrl = resolvePublicSiteUrl()
   const tree = getKnowledgeTree(DEFAULT_LOCALE)
   const techRadar = getTechRadarItems(DEFAULT_LOCALE)
   const thisProjectFolder = tree.find((node) => node.segment === 'this-project')
@@ -33,9 +47,12 @@ export function GET() {
     `- [Interactive Workfolio Home (EN)](${buildLocalizedUrl(APP_ROUTES.home, 'en')}): Full architecture showcase, case studies, Tech Radar (16 ADRs), and living engineering backlog.`,
     `- [Interactive Workfolio Home (UA)](${buildLocalizedUrl(APP_ROUTES.home, 'uk')}): Українська версія портфоліо та бази знань.`,
     `- [Interactive Workfolio Home (RU)](${buildLocalizedUrl(APP_ROUTES.home, 'ru')}): Русскоязычная версия портфолио и базы знаний.`,
-    `- [Full Resume / ATS CV & Downloadable PDF](${buildLocalizedUrl(APP_ROUTES.cv, 'en')}): Complete commercial timeline, hard skills matrix, and original PDF resume.`,
+    `- [Full Resume / ATS CV & Interactive Viewer](${buildLocalizedUrl(APP_ROUTES.cv, 'en')}): Complete commercial timeline, hard skills matrix, and embedded PDF resume.`,
+    `- [Direct Download: Original PDF Resume](${siteUrl}/cv/Stanislav_Krychevskyi_CV.pdf): Ready-to-share ATS-friendly PDF resume.`,
     `- [System Observability & API Inspector](${buildLocalizedUrl(APP_ROUTES.systemStatus, 'en')}): Live capabilities matrix, Cursor-paginated SSE telemetry log, and Offset-paginated Knowledge Base leaderboard.`,
+    `- [Live System Capabilities JSON](${siteUrl}/api/capabilities): Public runtime proof endpoint returning live production mode, PostgreSQL persistence, and integration capabilities.`,
     `- [Engineering Knowledge Base Hub & "This Project" Blueprint](${buildLocalizedUrl(`${APP_ROUTES.knowledgeBase}/this-project`, 'en')}): Public architectural documentation of this monorepo (EN/UA/RU), plus protected personal study notes unlockable in 1 click via Guest Pass.`,
+    `- [Public Sitemap XML](${siteUrl}/sitemap.xml): Complete index of all public multilingual (EN / UA / RU) pages and architectural deep-dives.`,
     `- [GitHub Profile](${AUTHOR_PROFILE.contacts.githubUrl}) | [Monorepo Source Code](${AUTHOR_PROFILE.contacts.repoUrl})`,
     `- [LinkedIn](${AUTHOR_PROFILE.contacts.linkedinUrl}) | [Telegram](${AUTHOR_PROFILE.contacts.telegramUrl}) | Email: ${AUTHOR_PROFILE.contacts.email}`,
     '',
@@ -86,16 +103,29 @@ export function GET() {
     'Stands apart as a complete, transparent engineering specification of this monorepo itself — documenting every production mechanism, trade-off, and custom subsystem built from scratch:',
   )
   if (thisProjectFolder) {
-    const subtopicLabels = thisProjectFolder.children
-      .filter((child) => child.type === 'folder')
-      .map((child) => `\`${child.label}\``)
-    if (subtopicLabels.length > 0) {
-      lines.push(`- **Architectural Subsystems Covered:** ${subtopicLabels.join(', ')}.`)
+    const subtopicFolders = thisProjectFolder.children.filter((child) => child.type === 'folder')
+    if (subtopicFolders.length > 0) {
+      lines.push(
+        `- **Architectural Subsystems Covered:** ${subtopicFolders.map((child) => `\`${child.label}\``).join(', ')}.`,
+      )
     }
+    lines.push(
+      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification, `NestJS 12 ESM` 4-tier enterprise backend, `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, and `A+ CSP / Helmet / Throttler` security hardening.',
+    )
+    lines.push('')
+    lines.push('#### Public Architectural Guides (Direct Links — No Auth Required)')
+    for (const subtopic of subtopicFolders) {
+      const subtopicArticles = collectArticles(subtopic.children)
+      for (const article of subtopicArticles) {
+        const articleUrl = buildLocalizedUrl(buildKnowledgeBasePath(article.routePath), 'en')
+        lines.push(`- [${article.title}](${articleUrl}): ${article.summary}`)
+      }
+    }
+  } else {
+    lines.push(
+      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification, `NestJS 12 ESM` 4-tier enterprise backend, `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, and `A+ CSP / Helmet / Throttler` security hardening.',
+    )
   }
-  lines.push(
-    '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification, `NestJS 12 ESM` 4-tier enterprise backend, `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, and `A+ CSP / Helmet / Throttler` security hardening.',
-  )
   lines.push('')
   lines.push('### 2. Protected Domain Engineering Study Notes (Guest Pass RBAC)')
   lines.push(
