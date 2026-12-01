@@ -58,6 +58,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     authors: [{ name: 'Stanislav Krychevskyi', url: 'https://github.com/Kri4evskiy' }],
     creator: 'Stanislav Krychevskyi',
     publisher: 'Stanislav Krychevskyi',
+    verification: {
+      google: 'H603de6CQVQrTxTCrVYBraRV-wuoT62sf3AsPoHYaBU',
+    },
     robots: {
       index: true,
       follow: true,
