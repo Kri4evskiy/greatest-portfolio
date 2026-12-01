@@ -16,7 +16,7 @@ tldr:
 
 ## 1. `pnpm 12.21.0` Workspace Layout, `allowBuilds` & Package `sideEffects`
 
-Root `package.json` pins `"packageManager": "pnpm@12.21.0"` and `"engines": { "node": ">=22.0.0" }`, while all workspace topology and supply-chain settings live **strictly in `pnpm-workspace.yaml`**—never inside a legacy `"pnpm"` section (such as `onlyBuiltDependencies`) in `package.json`. In **pnpm 12**, third-party `postinstall` scripts are blocked by default; only explicitly listed native packages under `allowBuilds` may run build scripts:
+Root `package.json` pins `"packageManager": "pnpm@12.21.0"` and `"engines": { "node": ">=24.0.0" }`, while all workspace topology and supply-chain settings live **strictly in `pnpm-workspace.yaml`**—never inside a legacy `"pnpm"` section (such as `onlyBuiltDependencies`) in `package.json`. In **pnpm 12**, third-party `postinstall` scripts are blocked by default; only explicitly listed native packages under `allowBuilds` may run build scripts:
 
 ```yaml title="pnpm-workspace.yaml"
 packages:

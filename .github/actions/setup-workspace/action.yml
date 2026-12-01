@@ -1,5 +1,5 @@
 name: Setup Monorepo Workspace
-description: Install pnpm (from packageManager), Node.js 22 with pnpm store cache, frozen dependencies, and optional codegen.
+description: Install pnpm (from packageManager), Node.js 24 with pnpm store cache, frozen dependencies, and optional codegen.
 
 inputs:
   prepare-codegen:
@@ -16,7 +16,7 @@ runs:
     - name: Setup Node.js
       uses: actions/setup-node@v6
       with:
-        node-version: "22"
+        node-version: "24"
         cache: pnpm
 
     - name: Install dependencies

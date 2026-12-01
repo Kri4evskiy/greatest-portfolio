@@ -20,7 +20,7 @@ All workspace packages are linked automatically. **Do NOT run `cd` into subdirec
 
 ## 🛠️ Prerequisites & Setup
 
-1. **Node.js:** `>= 22.0.0`
+1. **Node.js:** `>= 24.0.0`
 2. **pnpm:** `>= 12.x` (enable via `corepack enable` or install via `npm i -g pnpm@latest`)
 
 ```bash

@@ -11,7 +11,7 @@
   - `.github/workflows/security-audit.yml` — еженедельный (`schedule: cron '0 6 * * 1'`) аудит прод-зависимостей `pnpm audit --prod --audit-level=high` и `docker compose config --quiet` (без установки `node_modules` и без перезапуска Playwright/build).
   - `.github/workflows/api-keep-alive.yml` — ручной `workflow_dispatch` (`permissions: {}`, без `checkout`) для мгновенного прогрева и проверки `GET /api/health` на Render Free (URL переопределяется через Repository Variable `API_HEALTH_URL`); регулярный keep-alive пинг каждые 10–14 мин вынесен во внешний `cron-job.org`, чтобы не засорять историю Actions.
 - **Dependabot:** `.github/dependabot.yml` — еженедельные обновления для экосистем `npm` (с группировкой `minor`/`patch`) и `github-actions`.
-- **Composite Action:** `.github/actions/setup-workspace/action.yml` — единый переиспользуемый шаг подготовки окружения (`pnpm` из `packageManager`, `Node.js 22`, кэш `pnpm store`, `pnpm install --frozen-lockfile`, опциональная кодогенерация `prepare-codegen`).
+- **Composite Action:** `.github/actions/setup-workspace/action.yml` — единый переиспользуемый шаг подготовки окружения (`pnpm` из `packageManager`, `Node.js 24`, кэш `pnpm store`, `pnpm install --frozen-lockfile`, опциональная кодогенерация `prepare-codegen`).
 - **Граф задач и глобальные зависимости:** `turbo.json` (`globalDependencies: ["tsconfig.base.json", "pnpm-workspace.yaml"]`, `globalEnv: ["API_INTERNAL_URL", "NEXT_PUBLIC_SITE_URL"]`, задачи `build`, `build-storybook`, `typecheck`, `lint`, `test`, `test:coverage`, `test:e2e`).
 
 > Папка `.github/` **не** входит в `.gitignore` и коммитится в Git — оттуда GitHub Actions автоматически считывает конфигурацию.

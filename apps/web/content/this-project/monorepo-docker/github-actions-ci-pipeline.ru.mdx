@@ -94,7 +94,7 @@ Stage 1 (Параллельный Fail-Fast и граф типов)             
 
 ## 3. DRY-инициализация воркспейса (`.github/actions/setup-workspace/action.yml`)
 
-Чтобы не дублировать настройку `pnpm`, `Node.js 22` и кэша стора в 6 джобах, вся подготовка вынесена в локальный Composite Action:
+Чтобы не дублировать настройку `pnpm`, `Node.js 24` и кэша стора в 6 джобах, вся подготовка вынесена в локальный Composite Action:
 
 ```yaml title=".github/actions/setup-workspace/action.yml"
 inputs:
@@ -112,7 +112,7 @@ runs:
     - name: Setup Node.js
       uses: actions/setup-node@v6
       with:
-        node-version: "22"
+        node-version: "24"
         cache: pnpm
 
     - name: Install dependencies
@@ -221,7 +221,7 @@ concurrency:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet

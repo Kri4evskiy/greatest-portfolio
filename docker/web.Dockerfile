@@ -1,5 +1,5 @@
 # Stage 1: Prune monorepo subgraph for @repo/web
-FROM node:22-alpine AS pruner
+FROM node:24-alpine AS pruner
 RUN apk add --no-cache libc6-compat
 ENV DO_NOT_TRACK=1
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -9,7 +9,7 @@ COPY . .
 RUN turbo prune @repo/web --docker
 
 # Stage 2: Install dependencies and build
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 RUN apk add --no-cache libc6-compat
 ENV DO_NOT_TRACK=1
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -39,7 +39,7 @@ ENV NEXT_PUBLIC_POSTHOG_HOST=$NEXT_PUBLIC_POSTHOG_HOST
 RUN pnpm turbo run build --filter=@repo/web...
 
 # Stage 3: Production non-root runner
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

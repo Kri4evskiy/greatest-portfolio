@@ -12,7 +12,7 @@ order: 1
 tldr:
   - "`TanStack Query v5` зберігає кеш у асинхронній **IndexedDB** (`idb-keyval`, `gcTime: 24h`), даючи **0 мс** відгуку навіть без мережі."
   - "`reactCompiler: true` + `optimizePackageImports` + RSC-нарізка локалей скорочують First Load JS на **32%+** без нестабільних рантайм-шимів."
-  - "Триступенева збірка `turbo prune --docker` ізолює мінімальний продакшен-артефакт на `node:22-alpine`."
+  - "Триступенева збірка `turbo prune --docker` ізолює мінімальний продакшен-артефакт на `node:24-alpine`."
 ---
 
 ## 1. Offline-First кешування в браузерній БД `IndexedDB`
@@ -38,4 +38,4 @@ tldr:
 Усі три сервіси (`web`, `api`, `telemetry-ms`) упаковані в multi-stage `Dockerfile` у папці `docker/`:
 1. **Stage 1 (`pruner`):** Виконує `turbo prune @repo/<app> --docker`, вирізаючи лише потрібні пакети монорепозиторію.
 2. **Stage 2 (`builder`):** Кешує шари `pnpm install --frozen-lockfile` та збирає проєкт через `turbo build`.
-3. **Stage 3 (`runner`):** Чистий `node:22-alpine` під непривілейованим користувачем (`non-root`), що запускається єдиною командою `docker compose up --build`.
+3. **Stage 3 (`runner`):** Чистий `node:24-alpine` під непривілейованим користувачем (`non-root`), що запускається єдиною командою `docker compose up --build`.

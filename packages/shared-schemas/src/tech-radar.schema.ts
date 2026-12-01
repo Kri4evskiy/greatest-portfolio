@@ -217,7 +217,7 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
       'Гарантирует идентичность окружений и минимальный размер образов за счет вырезания только нужных подграфов монорепозитория через turbo prune.',
     adrWhere: 'Папка docker/ и корневой docker-compose.yml.',
     adrHow:
-      'Этапы pruner -> builder -> runner (node:22-alpine) и единый docker compose up --build с локальным Postgres.',
+      'Этапы pruner -> builder -> runner (node:24-alpine) и единый docker compose up --build с локальным Postgres.',
   },
   {
     id: 'sentry-posthog',
@@ -446,7 +446,7 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     adrWhy:
       'Guarantees environment parity and minimal image sizes by extracting only the required workspace subgraph via turbo prune.',
     adrWhere: 'docker/ directory and root docker-compose.yml.',
-    adrHow: 'pruner -> builder -> runner (node:22-alpine) stages orchestrated via docker compose up --build.',
+    adrHow: 'pruner -> builder -> runner (node:24-alpine) stages orchestrated via docker compose up --build.',
   },
   {
     id: 'sentry-posthog',
@@ -675,7 +675,7 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
       'Гарантує ідентичність середовищ і мінімальний розмір образів за рахунок вирізання лише потрібних підграфів монорепозиторію через turbo prune.',
     adrWhere: 'Папка docker/ та кореневий docker-compose.yml.',
     adrHow:
-      'Етапи pruner -> builder -> runner (node:22-alpine) та єдиний docker compose up --build із локальним Postgres.',
+      'Етапи pruner -> builder -> runner (node:24-alpine) та єдиний docker compose up --build із локальним Postgres.',
   },
   {
     id: 'sentry-posthog',

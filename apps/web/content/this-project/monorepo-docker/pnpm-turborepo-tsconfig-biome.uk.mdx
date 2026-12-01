@@ -16,7 +16,7 @@ tldr:
 
 ## 1. Структура воркспейсу `pnpm 12.21.0`, захист `allowBuilds` та `sideEffects`
 
-Кореневий `package.json` фіксує `"packageManager": "pnpm@12.21.0"` і `"engines": { "node": ">=22.0.0" }`, а всі налаштування воркспейсу й безпеки ланцюга постачання живуть **суворо в `pnpm-workspace.yaml`** — ніколи в застарілій секції `"pnpm"` (на кшталт `onlyBuiltDependencies`) всередині `package.json`. У **pnpm 12** будь-які сторонні `postinstall`-скрипти заблоковані за замовчуванням; компілювати нативні бінарники дозволено лише пакетам із `allowBuilds`:
+Кореневий `package.json` фіксує `"packageManager": "pnpm@12.21.0"` і `"engines": { "node": ">=24.0.0" }`, а всі налаштування воркспейсу й безпеки ланцюга постачання живуть **суворо в `pnpm-workspace.yaml`** — ніколи в застарілій секції `"pnpm"` (на кшталт `onlyBuiltDependencies`) всередині `package.json`. У **pnpm 12** будь-які сторонні `postinstall`-скрипти заблоковані за замовчуванням; компілювати нативні бінарники дозволено лише пакетам із `allowBuilds`:
 
 ```yaml title="pnpm-workspace.yaml"
 packages:

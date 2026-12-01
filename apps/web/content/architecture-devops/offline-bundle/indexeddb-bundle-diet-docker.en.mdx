@@ -12,7 +12,7 @@ order: 1
 tldr:
   - "`TanStack Query v5` persists API state into asynchronous **IndexedDB** (`idb-keyval`, `gcTime: 24h`) for **0ms** offline reads."
   - "`reactCompiler: true` + `optimizePackageImports` + RSC locale slicing cut First Load JS by **32%+** without experimental runtime shims."
-  - "3-stage `turbo prune --docker` containers run as non-root `node:22-alpine` processes."
+  - "3-stage `turbo prune --docker` containers run as non-root `node:24-alpine` processes."
 ---
 
 ## 1. Offline-First Caching in Browser `IndexedDB`
@@ -38,4 +38,4 @@ In `apps/web/next.config.ts`, we enabled the official `babel-plugin-react-compil
 All three services (`web`, `api`, `telemetry-ms`) are packaged into multi-stage `Dockerfile` definitions inside `docker/`:
 1. **Stage 1 (`pruner`):** Executes `turbo prune @repo/<app> --docker`, isolating only the required monorepo packages.
 2. **Stage 2 (`builder`):** Caches `pnpm install --frozen-lockfile` layers and builds the target via `turbo build`.
-3. **Stage 3 (`runner`):** Clean `node:22-alpine` image running as a non-root user, launched with a single `docker compose up --build` command.
+3. **Stage 3 (`runner`):** Clean `node:24-alpine` image running as a non-root user, launched with a single `docker compose up --build` command.
