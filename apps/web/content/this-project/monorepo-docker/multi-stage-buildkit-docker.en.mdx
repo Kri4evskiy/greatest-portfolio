@@ -147,3 +147,19 @@ Every production service applies least-privilege Linux kernel constraints and ex
 | **`telemetry-ms`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | Node `node:net` TCP socket connect to `127.0.0.1:4001` |
 | **`api`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | `wget -qO- http://127.0.0.1:4000/api/health \|\| exit 1` |
 | **`web`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp, /app/apps/web/.next/cache]` | Node `fetch('http://127.0.0.1:3000/robots.txt')` |
+
+---
+
+## 5. Live Cloud Guardrails & FinOps (`$0/mo` EU Frankfurt Stack)
+
+Outside self-hosted Docker Compose, the live production instance runs on a co-located EU Frankfurt free-tier topology (`Vercel Hobby fra1` ➔ `Render Free Docker` ➔ `Neon PostgreSQL 18`). Keeping a full-stack application responsive 24/7 inside free quotas requires explicit capacity and build guardrails on every layer:
+
+| Cloud Layer | Active Guardrails & Settings | Engineering Rationale |
+| :--- | :--- | :--- |
+| **Vercel Hobby** (`apps/web`, `fra1`) | Native **Skip Deployments** (`Behavior: Automatic`), `Node.js 24.x`, `Fluid Compute`, Production Toolbar **OFF**, `JWT_SECRET` & `API_INTERNAL_URL` stored as write-only Secrets | Skips frontend builds when only backend/CI files change (without deprecated `turbo-ignore`), avoids CSP script conflicts from the owner toolbar, and co-locates edge rewrites with Render in Frankfurt |
+| **Render Free** (`apps/api`, `512 MB RAM`) | **Build Filters** (`Included`: `apps/api/**`, `packages/shared-schemas/**`, `docker/api.Dockerfile`, root configs; `Ignored`: `apps/api/**/*.md`, `apps/api/test/**`), `NODE_OPTIONS=--max-old-space-size=384`, `DIRECT_URL` omitted at runtime | Preserves monthly build minutes and prevents unnecessary API restarts on frontend/docs commits; keeps V8 GC well below the `512 MB` Linux cgroup OOM ceiling (`exit 137`) |
+| **Neon Free** (`PostgreSQL 18`, EU) | Autoscaling capped at **`0.25–0.5 CU`** (`~1–2 GB RAM`), **Scale to Zero = `5 min`**, **History window = `6h`**, Logical Replication **OFF**, pooled `-pooler` TLS connection string | Prevents traffic spikes from burning the `100 CU-hours/mo` quota at `2 CU`, retains 6-hour Point-in-Time Restore, and avoids unnecessary WAL growth |
+| **Decoupled Keep-Alive** (`cron-job.org`) | `GET /api/health` every `10 min` returns cached `prisma.isDatabaseConnected()` **with zero SQL queries** | Keeps Render Free warm (`744h / 750h` monthly quota) while letting Neon sleep cleanly after `5 min` of real-user inactivity |
+
+> [!IMPORTANT]
+> **Critical FinOps Invariant:** `GET /api/health` must **never** execute a SQL query against PostgreSQL. Because `cron-job.org` polls `/api/health` 24/7 to prevent Render Free spin-down, adding a database ping there would keep Neon compute awake continuously and exhaust the free `100 CU-hours/mo` allowance.

@@ -147,3 +147,19 @@ CMD ["node", "apps/web/server.js"]
 | **`telemetry-ms`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | Node `node:net` TCP-подключение к `127.0.0.1:4001` |
 | **`api`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | `wget -qO- http://127.0.0.1:4000/api/health \|\| exit 1` |
 | **`web`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp, /app/apps/web/.next/cache]` | Node `fetch('http://127.0.0.1:3000/robots.txt')` |
+
+---
+
+## 5. Боевые Cloud-ограничения и FinOps (`$0/мес` EU Frankfurt стек)
+
+Помимо локального и VPS Docker Compose, живой продакшен развёрнут в едином регионе EU Frankfurt на бесплатных тарифах (`Vercel Hobby fra1` ➔ `Render Free Docker` ➔ `Neon PostgreSQL 18`). Чтобы full-stack система стабильно работала 24/7 в рамках бесплатных квот, на каждом уровне включены явные guardrails:
+
+| Облачный слой | Активные настройки и лимиты | Инженерное обоснование |
+| :--- | :--- | :--- |
+| **Vercel Hobby** (`apps/web`, `fra1`) | Нативный **Skip Deployments** (`Behavior: Automatic`), `Node.js 24.x`, `Fluid Compute`, Production Toolbar **OFF**, `JWT_SECRET` и `API_INTERNAL_URL` как write-only Secrets | Пропускает сборку фронта при правках в бэкенде/CI (без устаревшего `turbo-ignore`), исключает конфликт тулбара со строгим CSP и держит edge-проксирование в одном регионе с Render |
+| **Render Free** (`apps/api`, `512 MB RAM`) | **Build Filters** (`Included`: `apps/api/**`, `packages/shared-schemas/**`, `docker/api.Dockerfile`, корневые конфиги; `Ignored`: `apps/api/**/*.md`, `apps/api/test/**`), `NODE_OPTIONS=--max-old-space-size=384`, `DIRECT_URL` убрана из рантайма | Экономит билд-минуты и убирает лишние рестарты API при правках фронта/документации; заставляет V8 запускать GC заранее, защищая контейнер от OOM-killer (`exit 137`) на `512 MB` |
+| **Neon Free** (`PostgreSQL 18`, EU) | Autoscaling ограничен **`0.25–0.5 CU`** (`~1–2 GB RAM`), **Scale to Zero = `5 min`**, **History window = `6h`**, Logical Replication **OFF**, pooled `-pooler` TLS-подключение | Не даёт случайным всплескам сжечь квоту `100 CU-hours/мес` на `2 CU`, сохраняет 6-часовой Point-in-Time Restore и не раздувает WAL-логи |
+| **Разделённый Keep-Alive** (`cron-job.org`) | `GET /api/health` каждые `10 мин` возвращает кэшированный `prisma.isDatabaseConnected()` **без SQL-запросов** | Держит тёплым Render Free (`744 ч / 750 ч` в месяц), но позволяет Neon спокойно засыпать через `5 мин` после реальных посетителей |
+
+> [!IMPORTANT]
+> **Критический FinOps-инвариант:** эндпоинт `GET /api/health` **никогда не должен** выполнять SQL-запрос к PostgreSQL. Поскольку `cron-job.org` опрашивает `/api/health` круглосуточно для предотвращения засыпания Render Free, запрос к БД внутри healthcheck держал бы Neon постоянно активным и исчерпал бы бесплатный лимит `100 CU-hours/мес`.
