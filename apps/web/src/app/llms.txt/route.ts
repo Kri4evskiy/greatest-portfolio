@@ -59,10 +59,17 @@ export function GET() {
     '## Live Production Cloud Topology ($0/mo EU Frankfurt)',
     '',
     '- **Frontend (`apps/web`):** Deployed on `Vercel Hobby` (`fra1` Frankfurt, `Node.js 24 LTS`, `Fluid Compute`) with Edge Web Crypto HS256 JWT route protection, strict `A+` CSP/HSTS headers, native monorepo `Skip Deployments`, and same-origin `/api/*` edge rewrites.',
-    '- **Backend (`apps/api`):** Deployed on `Render Free` (`EU Frankfurt`) via a multi-stage `turbo prune` Docker image (`node:24-alpine`, `NestJS 12 Native ESM`, `Prisma 7 Wasm + @prisma/adapter-pg`) with `TRUST_PROXY_HOPS=2`, strict CORS/CSRF origin guards, bounded SSE telemetry streams, and graceful local telemetry mode.',
+    '- **Backend (`apps/api`):** Deployed on `Render Free` (`EU Frankfurt`) via a multi-stage `turbo prune` Docker image (`node:24-alpine`, `NestJS 12 Native ESM`, `Prisma 7 Wasm + @prisma/adapter-pg`) with `TRUST_PROXY_HOPS=2`, strict CORS/CSRF origin guards, bounded SSE telemetry streams (`2/IP`, `50` global), and intentional single-container in-process telemetry fallback (within the 1-service `750h/mo` Render Free quota; full TCP `telemetry-ms` boots via `docker compose up --build -d`).',
     '- **Database:** `Neon.tech` Serverless `PostgreSQL 18` (`AWS EU Central 1 Frankfurt`) with PgBouncer connection pooling (`-pooler` + TLS), `0.25–0.5 CU` autoscaling, `5-minute` Scale-to-Zero, and `6h` Point-in-Time Restore history.',
     '- **Availability & FinOps Design:** External `cron-job.org` probes `GET /api/health` every 10 minutes to keep the Render API warm 24/7 without running SQL queries — allowing Neon to sleep cleanly between visitor sessions inside the `$0/mo` EU free-tier envelope.',
+    '- **Observability Status (Transparent Capability Parity):** Graceful no-op hooks for `Sentry` and `PostHog` are wired in code (`GET /api/capabilities` truthfully reports live integration state); live cloud DSN activation (`Sentry` + `PostHog` + `Telegram Admin Ops`) is Priority #1 next on the public roadmap.',
     '- **Local Docker Parity:** Full 4-service stack (`web`, `api`, `telemetry-ms`, `postgres`) boots in 1 command via `docker compose up --build -d` (Zero-Friction Demo Mode) alongside a kernel-hardened `docker-compose.prod.yml` (`read_only`, `cap_drop: [ALL]`, `no-new-privileges`).',
+    '',
+    '## Engineering Methodology & Automated Verification',
+    '',
+    '- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes `AGENTS.md` and domain-scoped specs (`.agents/`) as architectural guardrails — human-owned system design (16 ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.',
+    '- **Automated 3-Tier QA Pyramid:** `72` Vitest unit & integration tests (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Edge Proxy, CSRF, Rate Limiting, SSE bounds, and Hybrid KB indexing (planned expansion to `100+` tests after the upcoming `UI v2` redesign).',
+    '- **Hard CI Quality Gates:** Strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, cached `actionlint`, weekly `security-audit`, and `Dependabot`.',
     '',
     '## Commercial Experience Highlights (2020 – 2026)',
     '',
@@ -85,10 +92,12 @@ export function GET() {
   }
   lines.push('')
 
-  lines.push('## 16 Architecture Decision Records (Tech Radar Summary)')
+  lines.push('## 16 Architecture Decision Records (Tech Radar — Engineer Proficiency)')
   lines.push('')
   for (const item of techRadar) {
-    lines.push(`- **${item.name}** (${item.category} • ${item.level}, ${item.experienceYears} yrs): ${item.adrWhy}`)
+    lines.push(
+      `- **${item.name}** (${item.category} • Engineer Proficiency: ${item.level}, ${item.experienceYears} yrs): ${item.adrWhy}`,
+    )
   }
   lines.push('')
 
