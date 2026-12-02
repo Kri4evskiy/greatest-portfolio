@@ -192,6 +192,10 @@
 - [ ] **Расширение раздела «Архитектура» (`architecture-devops/`):**
   1. `architecture-devops/caching/caching-strategies-and-redis-patterns.{en,ru,uk}.mdx` — Top 5 Caching Strategies & Redis Patterns.
   2. `architecture-devops/networking/nginx-reverse-proxy-load-balancing-and-sse.{en,ru,uk}.mdx` — Top 8 NGINX Use Cases & SSE Streaming.
+- [ ] **Новая подтема `architecture-devops/performance-profiling/` (Performance, Bundle Analysis & Browser Profiling — добавить ключ `'performance-profiling'` в `LOCALIZED_SUBTOPIC_LABELS` в `packages/shared-schemas/src/knowledge.schema.ts` + реальные скриншоты интерфейсов):**
+  1. `architecture-devops/performance-profiling/nextjs-bundle-analyzer-treemap-guide.{en,ru,uk}.mdx` — **Next.js `@next/bundle-analyzer` (`client.html` / `nodejs.html` / `edge.html`)**: чтение treemap (`Stat` / `Parsed` / `Gzipped`), поиск утечек server-only библиотек в клиентский бандл, дубликаты, `optimizePackageImports`, динамические импорты и разбор реального бандла портфолио.
+  2. `architecture-devops/performance-profiling/react-devtools-profiler-and-performance-tracks.{en,ru,uk}.mdx` — **React DevTools Profiler & React 19 Performance Tracks**: визуальный гид со скриншотами по Flamegraph, Ranked Chart, Timeline, «Why did this render?», Commit-фазам и проверке работы `React Compiler`.
+  3. `architecture-devops/performance-profiling/chrome-devtools-performance-memory-network-and-cwv.{en,ru,uk}.mdx` — **Chrome DevTools Deep Dive (не только Core Web Vitals)**: Main Thread Flame Chart и Long Tasks (`>50ms`), Network Waterfall & Priority/Caching, Memory (Heap Snapshots, Allocation Timeline, поиск утечек памяти и Detached DOM), Coverage (Unused JS/CSS), Rendering (Paint Flashing, Layout Shift Regions, Layers) и диагностика LCP/INP/CLS.
 - [ ] **Свежие возможности `React 19.2+` в `react/react-19/`:**
   - `react/react-19/react-19-2-activity-effect-event-and-view-transitions.{en,ru,uk}.mdx` — `<Activity>`, `useEffectEvent`, `<ViewTransition>`, `React Performance Tracks`.
 - [ ] **Новые инженерные статьи `.mdx` по бэкенду:** `nestjs/` (`DI & Custom Providers`, `Guards / Pipes / Interceptors`, `NestJS Microservices + SSE`).
