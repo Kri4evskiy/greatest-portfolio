@@ -11,3 +11,9 @@ allowBuilds:
   lefthook: true
   prisma: true
   sharp: true
+
+# Temporary security overrides for CVE-2026-140009 (GHSA-37g9-w4hg-h9qr, ws Ping/Pong OOM DoS).
+# Safe to remove once upstream packages (webpack-bundle-analyzer, storybook) resolve patched ws directly.
+overrides:
+  "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"
