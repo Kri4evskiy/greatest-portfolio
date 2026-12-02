@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common'
+import { ForbiddenException, Inject, Injectable, Logger, Optional } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import {
   type GuestPassFormInput,
@@ -11,6 +11,7 @@ import {
   type SessionProfile,
   VISITOR_ROLE_LABELS,
 } from '@repo/shared-schemas'
+import { PostHogService } from '../../common/observability/posthog.service.js'
 import { appConfig } from '../../config/app.config.js'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { TelemetryService } from '../telemetry/telemetry.service.js'
@@ -25,6 +26,7 @@ export class AuthService {
     @Inject(JwtService) private readonly jwtService: JwtService,
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TelemetryService) private readonly telemetry: TelemetryService,
+    @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
   ) {}
 
   private isPasscodeMatch(candidate: string, expected: string): boolean {
@@ -55,6 +57,9 @@ export class AuthService {
         this.logger.warn(
           `[Security] ADMIN_ESCALATION_FAILED: invalid admin passcode attempt (visitorType=${input.visitorType})`,
         )
+        this.posthog?.captureAnonymous('admin_escalation_failed', {
+          visitorType: input.visitorType,
+        })
         throw new ForbiddenException('Invalid admin passcode')
       }
       assignedRole = 'ADMIN'
@@ -87,6 +92,17 @@ export class AuthService {
       message: `Guest Pass activated (${VISITOR_ROLE_LABELS[session.visitorType]})`,
       actorRole: session.visitorType,
     })
+
+    // Share the exact session.id with browser posthog.identify(profile.id) to stitch server & client timelines
+    this.posthog?.captureForUser(session.id, 'guest_pass_issued', {
+      visitorType: session.visitorType,
+      role: session.role,
+    })
+    if (session.role === 'ADMIN') {
+      this.posthog?.captureForUser(session.id, 'admin_escalation_succeeded', {
+        visitorType: session.visitorType,
+      })
+    }
 
     return {
       profile: {

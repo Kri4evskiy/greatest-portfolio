@@ -9,6 +9,7 @@ import helmet from 'helmet'
 import { AppModule } from './app.module.js'
 import { SentryExceptionFilter } from './common/filters/sentry-exception.filter.js'
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js'
+import { PostHogService } from './common/observability/posthog.service.js'
 import { appConfig } from './config/app.config.js'
 
 async function bootstrap(): Promise<void> {
@@ -40,7 +41,7 @@ async function bootstrap(): Promise<void> {
     }),
   )
   app.use(cookieParser())
-  app.useGlobalFilters(new SentryExceptionFilter())
+  app.useGlobalFilters(new SentryExceptionFilter(app.get(PostHogService)))
   app.useGlobalInterceptors(new LoggingInterceptor())
 
   app.enableCors({

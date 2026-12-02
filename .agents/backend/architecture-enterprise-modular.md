@@ -27,7 +27,7 @@ apps/api/
     │   ├── filters/                # sentry-exception.filter.ts (5xx-only Sentry + headersSent guard + __tests__/sentry-exception.filter.spec.ts)
     │   ├── interceptors/           # logging.interceptor.ts, timeout.interceptor.ts
     │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts
-    │   ├── observability/          # observability.module.ts (Sentry.close(2000) при SIGTERM)
+    │   ├── observability/          # observability.module.ts (Sentry.close(2000) при SIGTERM), posthog.service.ts (+ __tests__/posthog.service.spec.ts)
     │   ├── pipes/                  # zod-validation.pipe.ts
     │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
     │

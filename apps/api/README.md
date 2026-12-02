@@ -30,7 +30,7 @@ apps/api/
     │   ├── guards/                 # Директория для общих гардов (.gitkeep)
     │   ├── interceptors/           # LoggingInterceptor (debug + log-sanitization) и TimeoutInterceptor (15s с обходом SSE)
     │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type + Origin/Sec-Fetch-Site на мутациях)
-    │   ├── observability/          # ObservabilityModule (глобальный lifecycle flush Sentry.close(2000) при SIGTERM)
+    │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService на posthog-node с batching/shutdown + __tests__/posthog.service.spec.ts)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
     │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
     │

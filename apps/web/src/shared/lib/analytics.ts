@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs'
-import { resolvePublicPosthogHost } from '@/shared/config/env'
+import posthog from 'posthog-js'
+import { isWebPosthogEnabled } from '@/shared/config/posthog/posthog.config'
 import { isWebSentryEnabled } from '@/shared/config/sentry/sentry.config'
 
 export type AnalyticsEventName =
@@ -14,6 +15,11 @@ export type AnalyticsEventName =
   | 'theme_toggled'
   | 'palette_changed'
 
+/**
+ * Product analytics event hook backed by PostHog (`posthog-js` via same-origin `/ingest` proxy).
+ * Stays silent in development/test by default so free-tier quotas are never burned,
+ * unless explicitly opted in via `NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV=true`.
+ */
 export function trackEvent(
   event: AnalyticsEventName,
   properties?: Record<string, string | number | boolean | null | undefined>,
@@ -22,33 +28,18 @@ export function trackEvent(
     return
   }
 
-  const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
-  const posthogHost = resolvePublicPosthogHost()
-
-  if (!posthogKey) {
-    // Graceful no-op in local development when NEXT_PUBLIC_POSTHOG_KEY is unset
+  if (!isWebPosthogEnabled()) {
     if (process.env.NODE_ENV === 'development') {
       console.debug(`[PostHog Telemetry No-Op] ${event}`, properties ?? {})
     }
     return
   }
 
-  void fetch(`${posthogHost}/capture/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      api_key: posthogKey,
-      event,
-      properties: {
-        distinct_id: 'portfolio-visitor',
-        ...properties,
-      },
-      timestamp: new Date().toISOString(),
-    }),
-    keepalive: true,
-  }).catch(() => {
+  try {
+    posthog.capture(event, properties)
+  } catch {
     // Non-blocking analytics
-  })
+  }
 }
 
 /**

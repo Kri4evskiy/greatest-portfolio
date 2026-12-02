@@ -1,4 +1,6 @@
 import * as Sentry from '@sentry/nextjs'
+import posthog from 'posthog-js'
+import { isWebPosthogEnabled } from './shared/config/posthog/posthog.config'
 import {
   isWebSentryEnabled,
   resolvePublicSentryDsn,
@@ -20,6 +22,22 @@ Sentry.init({
   tracePropagationTargets: ['localhost', /^\/api\//, ...(siteUrl ? [siteUrl] : [])],
   denyUrls: SENTRY_DENY_URLS,
   ignoreErrors: SENTRY_IGNORE_ERRORS,
+  beforeSend(event) {
+    // Attach a 1-click deep-link to the exact second in PostHog Session Replay
+    // (saves ~30 KB gzip by omitting Sentry.replayIntegration() and uses PostHog's 5,000 free replays/mo).
+    if (isWebPosthogEnabled()) {
+      try {
+        const replayUrl = posthog.get_session_replay_url?.({ withTimestamp: true })
+        if (typeof replayUrl === 'string' && replayUrl.startsWith('https://')) {
+          event.tags = { ...event.tags, posthogReplay: 'attached' }
+          event.contexts = { ...event.contexts, posthog: { replay_url: replayUrl } }
+        }
+      } catch {
+        // Never block error reporting if PostHog hasn't finished initializing
+      }
+    }
+    return event
+  },
 })
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

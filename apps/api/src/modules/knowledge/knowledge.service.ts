@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common'
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import {
   type ArticleMeta,
   type KnowledgeCategory,
@@ -7,6 +7,7 @@ import {
   type SessionProfile,
   VISITOR_ROLE_LABELS,
 } from '@repo/shared-schemas'
+import { PostHogService } from '../../common/observability/posthog.service.js'
 import { KNOWN_KNOWLEDGE_SLUGS } from '../../migrations/scripts/seed-data.js'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { TelemetryService } from '../telemetry/telemetry.service.js'
@@ -26,6 +27,7 @@ export class KnowledgeService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TelemetryService) private readonly telemetry: TelemetryService,
+    @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
   ) {}
 
   private assertKnownArticleSlug(slug: string): void {
@@ -94,6 +96,16 @@ export class KnowledgeService {
       actorRole: actor?.visitorType ?? undefined,
       slug,
     })
+
+    if (actor?.id) {
+      this.posthog?.captureForUser(actor.id, 'article_helpful_recorded', {
+        slug,
+        category,
+        visitorType: actor.visitorType ?? 'OTHER',
+      })
+    } else {
+      this.posthog?.captureAnonymous('article_helpful_recorded', { slug, category })
+    }
 
     return updated
   }

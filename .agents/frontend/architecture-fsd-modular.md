@@ -36,7 +36,7 @@ apps/web/
 │   └── specs/                  # Спеки сценариев (rbac-and-observability.spec.ts)
 │
 └── src/
-    ├── proxy.ts                # Next.js 16 Edge Proxy (Web Crypto JWT + next-intl; исключает /monitoring)
+    ├── proxy.ts                # Next.js 16 Edge Proxy (Web Crypto JWT + next-intl; исключает /monitoring, /ingest)
     ├── instrumentation.ts      # Next.js 16 Server/Edge Sentry entrypoint (register + onRequestError)
     ├── instrumentation-client.ts # Next.js 16 Browser Sentry entrypoint (tunnel: '/monitoring')
     │
@@ -70,7 +70,7 @@ apps/web/
     │
     ├── features/               # [Слой 3: User Scenarios & Interactions]
     │   │                       # Интерактивные фичи с действиями пользователя
-    │   ├── auth/               # GuestPassModalLoader (next/dynamic) + GuestPassModal + AuthCrossTabSyncBridge + lib/auth-cross-tab-sync.ts + queries/use-visitor-profile
+    │   ├── auth/               # GuestPassModalLoader (next/dynamic) + GuestPassModal + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/auth-cross-tab-sync.ts + queries/use-visitor-profile
     │   ├── search/             # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod),
     │   │                       # lib/filter-command-entries.ts (MiniSearch), ui/{command-palette-modal,command-palette-item},
     │   │                       # + __tests__/filter-command-entries.test.ts
@@ -95,11 +95,11 @@ apps/web/
     │
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
         │                       # Фундамент, не знающий о специфике бизнес-фичей
-        ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts (+ __tests__)
+        ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/* + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/              # Браузерные DOM/ScrollSpy UI-хуки (use-section-navigation.ts) + read-only auth cache subscriber (use-cached-auth.ts)
         ├── i18n/               # app-routes.ts (Hybrid KB policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
         ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, analytics.ts, palette.ts
-        ├── providers/          # ThemeProvider, QueryProvider (IDB allowlist + __tests__/query-provider.test.tsx)
+        ├── providers/          # ThemeProvider, PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist + __tests__/query-provider.test.tsx)
         ├── store/              # Zustand (use-ui-store: actions + атомарные use* хуки + uiStore + __tests__/use-ui-store.test.ts)
         └── ui/                 # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon для lucide-react v1)
 ```

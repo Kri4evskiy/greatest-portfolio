@@ -1,11 +1,15 @@
 import { Global, Logger, Module, type OnApplicationShutdown } from '@nestjs/common'
 import * as Sentry from '@sentry/nestjs'
 import { appConfig } from '../../config/app.config.js'
+import { PostHogService } from './posthog.service.js'
 
 const SENTRY_FLUSH_TIMEOUT_MS = 2_000
 
 @Global()
-@Module({})
+@Module({
+  providers: [PostHogService],
+  exports: [PostHogService],
+})
 export class ObservabilityModule implements OnApplicationShutdown {
   private readonly logger = new Logger(ObservabilityModule.name)
 

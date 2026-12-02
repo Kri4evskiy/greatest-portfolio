@@ -5,9 +5,15 @@ import { appConfig } from '../../config/app.config.js'
 import type { RequestWithSession } from '../utils/express-request.util.js'
 import { sanitizeLogValue } from '../utils/log-sanitizer.util.js'
 
+export interface RateLimitEventReporter {
+  captureAnonymous(event: 'rate_limit_triggered', properties?: Record<string, unknown>): void
+}
+
 @Catch()
 export class SentryExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(SentryExceptionFilter.name)
+
+  constructor(private readonly rateLimitReporter?: RateLimitEventReporter) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp()
@@ -20,6 +26,13 @@ export class SentryExceptionFilter implements ExceptionFilter {
 
     const exceptionResponse =
       exception instanceof HttpException ? exception.getResponse() : { message: 'Internal server error' }
+
+    if (status === HttpStatus.TOO_MANY_REQUESTS) {
+      this.rateLimitReporter?.captureAnonymous('rate_limit_triggered', {
+        method: request.method,
+        path: safeUrl,
+      })
+    }
 
     // Capture strictly 5xx server failures so 4xx client/bot noise (400/401/403/404/429) never burns Sentry free quota.
     if (status >= 500) {

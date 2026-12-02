@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   poweredByHeader: false,
   reactStrictMode: true,
+  // Required for PostHog `/ingest/e/` endpoints whose paths end with a trailing slash
+  skipTrailingSlashRedirect: true,
   reactCompiler: {
     compilationMode: 'infer',
     panicThreshold: 'none',
@@ -44,6 +46,14 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      {
+        source: '/ingest/static/:path*',
+        destination: 'https://eu-assets.i.posthog.com/static/:path*',
+      },
+      {
+        source: '/ingest/:path*',
+        destination: 'https://eu.i.posthog.com/:path*',
+      },
       {
         source: '/api/:path*',
         destination: `${apiInternalUrl}/api/:path*`,

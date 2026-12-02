@@ -25,7 +25,7 @@ apps/web/
 ├── vitest.config.ts                      # Конфигурация Vitest + jsdom + tsconfig paths
 ├── vitest.setup.ts                       # @testing-library/jest-dom + afterEach(cleanup)
 └── src/
-    ├── proxy.ts                          # Next.js 16 Edge Proxy: Web Crypto JWT + next-intl роутинг (исключает /monitoring)
+    ├── proxy.ts                          # Next.js 16 Edge Proxy: Web Crypto JWT + next-intl роутинг (исключает /monitoring, /ingest)
     ├── instrumentation.ts                # Next.js 16 Server/Edge Sentry entrypoint (register + onRequestError)
     ├── instrumentation-client.ts         # Next.js 16 Browser Sentry entrypoint (tunnel: '/monitoring', onRouterTransitionStart)
     │
@@ -57,7 +57,7 @@ apps/web/
     │   └── section-nav/                  # PageSectionNavigator (плавающий outline / мобильная pill-кнопка)
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
-    │   ├── auth/                         # GuestPassModalLoader (next/dynamic) + GuestPassModal + AuthCrossTabSyncBridge + lib/auth-cross-tab-sync.ts + queries/use-visitor-profile.ts
+    │   ├── auth/                         # GuestPassModalLoader (next/dynamic) + GuestPassModal + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/auth-cross-tab-sync.ts + queries/use-visitor-profile.ts
     │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod)
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx
     │   │                                 # + __tests__/filter-command-entries.test.ts
@@ -77,11 +77,11 @@ apps/web/
     │                                     # + queries/use-knowledge-metrics.ts
     │
     └── shared/                           # [Слой 5: Infrastructure & Common Tools]
-        ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts (+ __tests__)
+        ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/                        # DOM/ScrollSpy-хуки (use-section-navigation.ts) и read-only auth cache subscriber (use-cached-auth.ts на skipToken)
         ├── i18n/                         # app-routes.ts (Hybrid KB access + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, palette.ts, analytics.ts
-        ├── providers/                    # ThemeProvider (next-themes), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
+        ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
         ├── store/                        # useUIStore (Zustand — модалки, фильтры, папки сайдбара, palette + __tests__/use-ui-store.test.ts)
         └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon для lucide-react v1)
 ```
@@ -146,6 +146,9 @@ apps/web/
    - **Cascade Layers & Baseline UX:** в `@layer base` включены `scrollbar-gutter: stable`, `scrollbar-width: thin`, `scroll-padding-top`, `text-wrap: balance` (заголовки) и `text-wrap: pretty` (абзацы); `.shiki`, `@starting-style` анимации входа `Dialog` и синхронизированные с Radix Popper `@keyframes` входа/выхода для `Popover` и `Tooltip` изолированы в `@layer components`; `@media (prefers-reduced-motion: reduce)` вынесено вне `@layer`, чтобы перекрывать утилиты без `!important`.
    - **2D Appearance и Zero-CLS шрифты:** `ThemeToggle` объединяет тему (`Light / Dark / System`) и семантическую палитру (`Warm Paper / Graphite / Sepia`) с синхронным Zero-FOUC `<script>` в `<head>` (`PALETTE_INIT_SCRIPT`); `Inter` и `JetBrains Mono` (`latin + cyrillic`) встраиваются на этапе сборки через `next/font/google`.
    - **Точечные `@container` queries и компромиссы:** `Card` и `ArticleImageGrid` адаптируются от ширины собственного контейнера (`@xs`, `@sm`, `@md`); для модальных окон и `CommandPaletteModal` осознанно оставлен `Radix UI Dialog` (фокус-трап и scroll-lock) с CSS `@starting-style` вместо нативного `<dialog>`, а `CSS Anchor Positioning` и `light-dark()` отложены до полного соответствия нашему `browserslist` (`Chrome >= 111`, `Edge >= 111`, `Firefox >= 128`, `Safari >= 16.4`).
+6. **Production Observability (`Sentry v11` + `PostHog EU` + `ObservabilityIdentityBridge`):**
+   - Оба SDK работают **строго в `production`** по умолчанию (на `dev` включаются только вручную флагами `NEXT_PUBLIC_*_ENABLE_IN_DEV=true`) и проксируются через `'self'` (`/monitoring` ➔ `@sentry/nextjs/tunnel` и `/ingest/*` ➔ EU Cloud `eu.i.posthog.com`, исключённые в `src/proxy.ts`), что обходит AdBlockers и сохраняет строгий `CSP`.
+   - Корневой мост `features/auth/observability-identity-bridge.tsx` (рядом с `AuthCrossTabSyncBridge` в `app/[locale]/layout.tsx`) синхронизирует `SessionProfile` с `posthog.identify(profile.id)` и `Sentry.setUser(...)` (дедуплицируя рефетчи), сбрасывает обе системы и теги Sentry при явном `logout` **или** истечении 1-дневной `HttpOnly` cookie на новой вкладке, а `instrumentation-client.ts` прикрепляет 1-клик ссылку `posthog.get_session_replay_url()` в `Sentry.beforeSend`.
 
 ---
 

@@ -9,11 +9,13 @@ import { getMessages, getTranslations } from 'next-intl/server'
 import { type ReactNode, Suspense } from 'react'
 import { AuthCrossTabSyncBridge } from '@/features/auth/auth-cross-tab-sync-bridge'
 import { GuestPassModalLoader } from '@/features/auth/guest-pass-modal-loader'
+import { ObservabilityIdentityBridge } from '@/features/auth/observability-identity-bridge'
 import { CommandPaletteLoader } from '@/features/search/command-palette-loader'
 import { resolvePublicSiteUrl } from '@/shared/config/env'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { PALETTE_INIT_SCRIPT } from '@/shared/lib/palette'
 import { buildOpenGraphMetadata, buildPageAlternates } from '@/shared/lib/seo'
+import { PostHogProvider } from '@/shared/providers/posthog-provider'
 import { QueryProvider } from '@/shared/providers/query-provider'
 import { ThemeProvider } from '@/shared/providers/theme-provider'
 import { WorkfolioFooter } from '@/widgets/footer/workfolio-footer'
@@ -121,20 +123,23 @@ export default async function LocaleRootLayout({
       >
         <NextIntlClientProvider locale={parsed.data} messages={rootClientMessages}>
           <ThemeProvider>
-            <QueryProvider>
-              <AuthCrossTabSyncBridge />
-              <TooltipProvider delayDuration={300} skipDelayDuration={200}>
-                <div className="flex min-h-screen flex-col">
-                  <WorkfolioHeader />
-                  <Suspense fallback={null}>
-                    <GuestPassModalLoader />
-                  </Suspense>
-                  <CommandPaletteLoader locale={parsed.data} />
-                  <main className="flex-1">{children}</main>
-                  <WorkfolioFooter locale={parsed.data} />
-                </div>
-              </TooltipProvider>
-            </QueryProvider>
+            <PostHogProvider>
+              <QueryProvider>
+                <AuthCrossTabSyncBridge />
+                <ObservabilityIdentityBridge />
+                <TooltipProvider delayDuration={300} skipDelayDuration={200}>
+                  <div className="flex min-h-screen flex-col">
+                    <WorkfolioHeader />
+                    <Suspense fallback={null}>
+                      <GuestPassModalLoader />
+                    </Suspense>
+                    <CommandPaletteLoader locale={parsed.data} />
+                    <main className="flex-1">{children}</main>
+                    <WorkfolioFooter locale={parsed.data} />
+                  </div>
+                </TooltipProvider>
+              </QueryProvider>
+            </PostHogProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>
