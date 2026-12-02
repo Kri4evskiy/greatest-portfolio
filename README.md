@@ -13,9 +13,19 @@
 ![Biome](https://img.shields.io/badge/Biome-2.6-60A5FA?style=flat-square&logo=biome&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-> **Live Production (`$0/mo` EU Stack):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** — Frontend on **Vercel Hobby** (`Next.js 16` SSG/RSC + Edge Web Crypto JWT) · Backend API on **Render Free (EU Frankfurt)** (`docker/api.Dockerfile`, `NestJS 12 ESM`) · Serverless Database on **Neon.tech (PostgreSQL 18, EU Frankfurt)**.
+> **Live Production (`$0/mo` EU Stack, Node.js 24 LTS):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** ([`/llms.txt`](https://greatest-workfolio.vercel.app/llms.txt) · [`/api/capabilities`](https://greatest-workfolio.vercel.app/api/capabilities)) — Frontend on **Vercel Hobby (`fra1`)** (`Next.js 16` SSG/RSC + Edge Web Crypto JWT) · Backend API on **Render Free (EU Frankfurt)** (`docker/api.Dockerfile`, `NestJS 12 ESM`, graceful in-process telemetry mode; full 4-container TCP `telemetry-ms` stack launches locally in 1 command via `docker compose up --build -d`) · Serverless Database on **Neon.tech (PostgreSQL 18, EU Frankfurt, Scale-to-Zero)**.
 
 Production-grade Full-Stack monorepo featuring a personal portfolio (styled in **Editorial Workfolio** aesthetics) and a protected interactive **Engineering Knowledge Base**, showcasing modern enterprise architecture (`Next.js 16`, `Tailwind CSS v4`, `NestJS 12 Native ESM`, `Prisma 7 ORM`, `Microservices TCP + SSE`, `TanStack Query v5 + IndexedDB`, `D3.js`).
+
+---
+
+## 🤖 Spec-Driven & AI-Native Engineering Workflow
+
+This repository intentionally ships [`AGENTS.md`](./AGENTS.md) and domain-scoped specifications under [`.agents/`](./.agents/) as part of a disciplined **Spec-Driven, AI-Native Engineering Workflow**:
+
+- **Human Architect Ownership:** All architectural decisions (16 ADRs), `FSD-Modular` & 4-tier `NestJS` boundaries, Zero-Trust security invariants, `$0/mo` EU FinOps capacity limits, and release verifications are designed, reviewed, and owned by the author.
+- **Bounded Context Routing:** Instead of ad-hoc prompting, [`AGENTS.md`](./AGENTS.md) routes AI agents to narrow domain specs (`.agents/{frontend,backend,architecture,testing}/*`), preventing architectural drift, circular imports, and token waste.
+- **Mechanical Quality Gates:** Every change is enforced by strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, `actionlint`, and a 3-tier automated test pyramid (`Vitest` + `Supertest` + `Playwright`) in GitHub Actions.
 
 ---
 
@@ -201,9 +211,9 @@ The repository is engineered according to the **Zero-Friction Onboarding** princ
 10. **Core Backend:** `NestJS 12` (Native ESM, modular DI architecture)
 11. **Security:** `JWT` in `HttpOnly Cookies` (`kb_access_token`) + `RBAC` (`GUEST` / `USER` / `ADMIN`)
 12. **Database & ORM:** `PostgreSQL` (`Neon.tech` / Docker Postgres) + `Prisma 7 ORM` (Rust-free Wasm + Native ESM + `@prisma/adapter-pg`)
-13. **Microservices & Real-Time:** `@nestjs/microservices` (`apps/telemetry-ms`, TCP `:4001`) + `Server-Sent Events (@Sse)`
-14. **Infrastructure:** `Docker` (Multi-stage builds with `turbo prune`) + `Docker Compose`
-15. **Observability:** `Sentry` (Error Tracking) + `PostHog` (Product Analytics)
+13. **Microservices & Real-Time:** `@nestjs/microservices` (`apps/telemetry-ms`, TCP `:4001` in Docker Compose / VPS, graceful in-process fallback on single-container Render Free) + `Server-Sent Events (@Sse)`
+14. **Infrastructure:** `Docker` (Multi-stage builds with `turbo prune`, `node:24-alpine`) + `Docker Compose`
+15. **Observability:** `Sentry` (Error Tracking) + `PostHog` (Product Analytics) — graceful no-op hooks built in; live cloud DSN rollout tracked as Priority #1 in [`.agents/tech-debt-backlog.md`](./.agents/tech-debt-backlog.md)
 16. **Localization (i18n):** `next-intl` (App Router RSC, `EN` default + `UA` / `RU`) + colocated `*.{en,uk,ru}.mdx` articles
 
 ---
