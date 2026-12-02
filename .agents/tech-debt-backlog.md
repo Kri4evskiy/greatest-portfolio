@@ -1,45 +1,31 @@
 # 🛠️ Tech Debt & Post-MVP Backlog
 
-## 📌 Текущая база (Production Baseline — `v0.10.0`)
+## 📌 Текущая база (Production Baseline — `v0.10.1`)
 
-Архитектурное ядро и pre-deploy hardening gate (`Security`, `Stability`, `CWV`, `SEO`, `CI Hardening`, `Docker Build Hygiene`) полностью завершены в `v0.10.0` (подробности и 16 ADR — в `.agents/{frontend,backend,architecture}/*` и статьях `this-project/`):
+Архитектурное ядро, pre-deploy hardening gate, переезд на **Node.js 24 LTS**, живой `$0/мес` EU-деплой и облачные guardrails завершены (подробности и 16 ADR — в `.agents/{frontend,backend,architecture}/*` и статьях `this-project/`):
 
-- **Monorepo & DX:** `pnpm 12.21.0` + `Turborepo 2.11` + `TypeScript 7.0.2` (native Go compiler) + `Biome 2.6.8` (`noImportCycles: error`) + `Lefthook` · `@repo/shared-schemas` (`Zod v4`: `SystemCapabilitiesSchema`, `KnowledgeSearchPayloadSchema`, `API_ENDPOINTS` + `resolveEndpoint`, `LOCALE_METADATA`, Offset/Cursor контракты) + `@repo/ui` (`Tailwind CSS v4.3.5` + `Storybook 10` на `Vite 8.3`, 100% coverage, 12/12 компонентов включая `Collapsible`) · 3-уровневое QA (`Vitest 5`: 18 файлов / 72 теста + `V8 coverage` + `Vitest UI :5124`, `Supertest` HTTP E2E, `Playwright` POM + `test.step`, `INITIAL_ARTICLE_SEEDS` из 10 слагов) · Multi-stage `Docker` (`docker-compose.yml` demo + hardened `docker-compose.prod.yml` с `build.args`) + 7-джобный `GitHub Actions CI/CD` (`actionlint v1.7.12`, еженедельный `security-audit.yml`, `dependabot.yml`).
-- **Frontend (`apps/web`):** `Next.js 16.4.6` (`React 19 Compiler`) · `FSD-Modular` (`app` ➔ `widgets` ➔ `features` ➔ `entities` ➔ `shared`, `APP_ROUTES`, декомпозиция KB `sidebar/` + `directory/` + `search/`) · `next-intl` (`EN/UK/RU` SSG, `pickIntlMessages` slicing) · Hybrid KB Soft-Lock UX (`this-project/**` публично, закрытые ветки с `Tooltip` + in-place `GuestPassModal`, `useCachedAuth` на `skipToken`, `214` SSG страниц, `96` MDX-файлов включая раздел `Next.js`) · `TanStack Table v9` (`useTable`, `tableFeatures`, `metaHelper`) · `Cmd+K` SSG-индекс + `MiniSearch` (fuzzy/prefix) · `/[locale]/system-status` · `CvDocumentShowcase` Server Island · `robots.ts` + `sitemap.ts` + `/llms.txt` + `JSON-LD` + локализованный `opengraph-image.tsx` · `Zero-Eval HAST MDX Engine` (`mtimeMs` кэш + `Dual-Theme Shiki v4` FIFO) · `TanStack Query v5` (`IndexedDB` allowlist `['knowledge']` + `Axios` `apiClient`) · ref-counted `bfcache`-безопасный `EventSource` SSE · fail-closed `Edge Web Crypto JWT` + строгий `CSP` / `CORP`.
-- **Backend (`apps/api` & `apps/telemetry-ms`):** `NestJS 12 ESM` (`common`/`config`/`migrations`/`modules`, `CsrfOriginMiddleware`, `Helmet`, `@nestjs/throttler` 60 req/min, configurable `TRUST_PROXY_HOPS`, `enableShutdownHooks()` + `takeUntil(shutdown$)`, `X-Request-Id`, `TimeoutInterceptor` 15s) + `Prisma 7` (`@prisma/adapter-pg` + bounded In-Memory fallback + `KNOWN_KNOWLEDGE_SLUGS` allowlist + UUID dedup) + `1d` HS256 `HttpOnly JWT` + `@Roles('ADMIN')` diagnostics stub + TCP-микросервис телеметрии (`:4001`) с лимитами SSE (`2/IP`, `50` global, `15m` TTL).
+- **Monorepo & DX:** `Node.js 24 LTS` + `pnpm 12.21.0` + `Turborepo 2.11` + `TypeScript 7.0.2` (native Go compiler) + `Biome 2.6.9` (`noImportCycles: error`, TS/JS/JSON/CSS/MD/YAML) + `Lefthook` · `@repo/shared-schemas` (`Zod v4`) + `@repo/ui` (`Tailwind CSS v4.3.5` + `Storybook 10`, 12/12 компонентов) · 3-уровневое QA (`Vitest 5`: 18 файлов / 72 теста + `V8 coverage` + `Vitest UI :5124`, `Supertest` HTTP E2E, `Playwright` POM) · Multi-stage `Docker` (`node:24-alpine`, `docker-compose.yml` demo + hardened `docker-compose.prod.yml`) + 7-джобный `GitHub Actions CI/CD` (кэшированный `actionlint v1.7.12` с retry, `security-audit.yml`, ручной `api-keep-alive.yml`, `dependabot.yml`).
+- **Frontend (`apps/web`):** `Next.js 16.4.6` (`React 19 Compiler`) · `FSD-Modular` · `next-intl` (`EN/UK/RU`, `223` SSG страниц, `pickIntlMessages` slicing) · Hybrid KB Soft-Lock UX (`this-project/**` публично, закрытые ветки за `Edge Web Crypto JWT` + `GuestPassModal`) · `TanStack Table v9` · `Cmd+K` SSG-индекс + `MiniSearch` · `/[locale]/system-status` · `CvDocumentShowcase` Server Island · `robots.ts` + `sitemap.ts` + `/llms.txt` (автокаталог 16 публичных гайдов + прямые PDF/API ссылки) + `JSON-LD` + `opengraph-image.tsx` (`1200×630` + `summary_large_image`) · `Zero-Eval HAST MDX Engine` + `Dual-Theme Shiki v4` · `TanStack Query v5` (`IndexedDB` allowlist `['knowledge']`) · ref-counted `EventSource` SSE · строгий `A+` `CSP` / `HSTS` / `CORP`.
+- **Backend (`apps/api` & `apps/telemetry-ms`):** `NestJS 12 ESM` (`CsrfOriginMiddleware`, `Helmet`, `@nestjs/throttler` 60 req/min, `TRUST_PROXY_HOPS`, `enableShutdownHooks()` + `takeUntil(shutdown$)`, `X-Request-Id`, `TimeoutInterceptor` 15s) + `Prisma 7` (`@prisma/adapter-pg` + bounded In-Memory fallback + `KNOWN_KNOWLEDGE_SLUGS` allowlist + UUID dedup) + `1d` HS256 `HttpOnly JWT` + `@Roles('ADMIN')` diagnostics + TCP-микросервис телеметрии (`:4001`, SSE лимиты `2/IP`, `50` global, `15m` TTL).
+- **Live Cloud Production (`$0/мес`, EU Frankfurt — детали и Troubleshooting Runbook в `.agents/architecture/docker-deploy.md` §5):** **Vercel Hobby (`fra1`, Node `24.x`, native Skip Deployments, Toolbar OFF)** (`https://greatest-workfolio.vercel.app`) ➔ **Render Free Docker (`Build Filters`, `NODE_OPTIONS=--max-old-space-size=384`, `TRUST_PROXY_HOPS=2`, graceful in-process telemetry mode)** (`https://workfolio-api.onrender.com`) ➔ **Neon.tech Free (`PostgreSQL 18`, `0.25–0.5 CU`, `Scale to Zero 5 min`, `History 6h`)** + внешний **`cron-job.org`** (`*/10` на `/api/health` без SQL-запросов) + Google Search Console / OG-индексация.
 
 ---
 
-## 🔥 Приоритетная очередь разработки (Next Up)
+## 🔥 Приоритетная очередь разработки (Next Up — Инженерно-чистый порядок)
 
 > **Политика ролей (`RoleEnum`):** строго 3 роли доступа — `GUEST` (без куки), `USER` (прошёл auth) и `ADMIN` (владелец портфолио). `VisitorRoleTypeEnum` используется исключительно как бейдж профиля визитора, не как уровень прав.
-> **Политика Free-Tier:** все лимиты (rate limiting, SSE, in-memory fallback, пагинация, TTL) проектируются жёстко, чтобы исключить исчерпание бесплатных квот Vercel Hobby / Render Free / Neon.tech / Upstash.
+> **Политика Free-Tier:** все лимиты (rate limiting, SSE, in-memory fallback, пагинация, TTL, V8 heap, Neon CU) проектируются жёстко, чтобы исключить исчерпание бесплатных квот Vercel Hobby / Render Free / Neon.tech / Upstash.
+> **Инвариант `/llms.txt` & `/api/capabilities` (ОБЯЗАТЕЛЬНО после каждого этапа):** после добавления/изменения роутов (особенно `UI v2` и `/[locale]/lab`), подключения интеграций (`Sentry`, `PostHog`, `Redis`, `S3/R2`) или роста числа тестов агент **обязан** проверить `apps/web/src/app/llms.txt/route.ts` и `README.md` — публичная спецификация должна на 100% совпадать с живым ответом `GET /api/capabilities`.
 
 ---
 
-### Приоритет №1 (ДО Redis): Первый Live Production Deploy & Agent-Assisted Verification — ✅ ЗАВЕРШЁН
+### Приоритет №1: Production Observability — Live Sentry (`web` + `api`), PostHog & Telegram Admin Ops Bot (Фаза 1)
 
-> **Фактический боевой стек (`$0/мес`, верифицирован 2026-12-01):** **Vercel Hobby** (`https://greatest-workfolio.vercel.app`) + **Render Free (EU Frankfurt)** (`https://workfolio-api.onrender.com`, `docker/api.Dockerfile`, graceful local telemetry mode) + **Neon.tech (PostgreSQL 18, AWS EU Central 1 Frankfurt)**. _(Koyeb закрыл открытую Free-регистрацию после поглощения Mistral AI в 2026 году — миграция на Render прошла с нулём правок в `docker/api.Dockerfile`.)_
-
-- [x] **Шаг 1 — Инфраструктурный деплой (завершён):**
-  1. **Neon.tech (EU Frankfurt, PostgreSQL 18):** создана БД `workfolio-prod` (`?sslmode=require`), накачены схема и 10 стартовых записей `ArticleMetrics` (`pnpm --filter @repo/api prisma:push` + `prisma:seed` через `DIRECT_URL`).
-  2. **Backend на Render Free (`https://dashboard.render.com`, Frankfurt EU Central, 1 сервис без отдельного `telemetry-ms`):** развёрнут `docker/api.Dockerfile` (Build context `.`, порт `4000`, HTTP Health Check `/api/health`, `NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `ADMIN_SECRET_PASSCODE`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, без `WORKFOLIO_DEMO_MODE`). `GET /api/health` и `/api/capabilities` отдают `200 OK` (`mode: "production"`, `persistence: "postgresql"`).
-  3. **Frontend на Vercel Hobby:** Root Directory `apps/web`, Node `24.x`, build command `cd ../.. && pnpm turbo run build --filter=@repo/web...`, env `API_INTERNAL_URL=https://workfolio-api.onrender.com`, `JWT_SECRET` (идентичный API!), `NEXT_PUBLIC_SITE_URL=https://greatest-workfolio.vercel.app` (`Type: Config`) + чистый Redeploy без build cache (`223/223` SSG страниц).
-  4. **Замкнут `WEB_ORIGIN`:** в Render обновлён `WEB_ORIGIN=https://greatest-workfolio.vercel.app` и подтверждён в живой приёмке.
-- [x] **Шаг 2 — Автоматическая приёмка боевого деплоя (100% PASS):**
-  1. **HTTP Security & SEO Smoke-Check:** `/robots.txt`, `/llms.txt`, `/sitemap.xml` без `localhost:3000`, **87/87 URL из `sitemap.xml` отдают `200 OK`** (0 `307`); подтверждены `CSP` (`upgrade-insecure-requests`, без `unsafe-eval`), `HSTS` (`preload`), `X-Frame-Options: DENY` (`SAMEORIGIN` на `/cv/*.pdf`), `CORP: same-origin`, `X-Request-Id`; `403` на неверный `adminPasscode` и чужой `Origin`; `Set-Cookie` с `HttpOnly; Secure; SameSite=Lax`; Edge Proxy Web Crypto JWT пропускает валидную куку на `/knowledge-base/react`; `TRUST_PROXY_HOPS=2` устойчив к спуфингу `X-Forwarded-For`; `GET /api/telemetry/stream` доставляет `SYSTEM_HEARTBEAT` через Vercel Rewrites.
-  2. **Live Browser E2E (`browser`-субагент, 6/6 PASS, 0 консольных ошибок):** `/`, `/cv` (PDF + SSR ATS), `/knowledge-base/this-project/...` (публично без auth), `/knowledge-base/react/...` (редирект ➔ `GuestPassModal` без демо-подсказки `workfolio-admin-2026` ➔ вход ➔ доступ), `/system-status` (`PRODUCTION`, `PostgreSQL Active`, `SSE LIVE`, 0 дублей, пагинация 3 страниц), `/en/opengraph-image` (`1200×630` PNG).
-  3. **Post-Deploy SEO Indexing:** добавлен мета-тег `google-site-verification` в `apps/web/src/app/[locale]/layout.tsx`, подтверждён ресурс в Google Search Console, отправлен `sitemap.xml`, прогреты OG-превью в Telegram и LinkedIn (`Featured` + `Contact Info`).
-
----
-
-### Приоритет №2 (Сразу после боевого деплоя): Production Observability — Live Sentry (`web` + `api`), PostHog & Telegram Admin Ops Bot (Фаза 1)
-
-> **Почему сразу после деплоя (Приоритет №2):** как только боевая ссылка пойдёт рекрутерам и тимлидам, критично видеть реальные ошибки на фронте и бэке, понимать, кто именно заходил и что смотрел, и получать мгновенные алерты прямо в свой приватный Telegram-канал за `$0/мес`.
+> **Почему строго №1:** закрывает главное реальное расхождение на живом проде (`sentryObservability: false` в `/api/capabilities`), не зависит от визуального редизайна и даст живые ошибки + Session Replays прямо во время и после `UI v2`.
 > - **Sentry Free (Developer Plan):** 1 организация, 1 seat, **несколько проектов** (`workfolio-web` + `workfolio-api` с двумя отдельными DSN), общий пул `5 000` errors/мес, `5M` performance spans/мес, `50` replays/мес, 30 дней хранения (hard-cap).
-> - **PostHog Free:** 1 проект (индустриальный стандарт продуктовой аналитики + Session Replays), `1 000 000` events/мес, `5 000` web replays/мес, `1 000 000` feature flags/мес, 1 год хранения (hard-cap).
+> - **PostHog Free:** 1 проект (продуктовая аналитика + Session Replays), `1 000 000` events/мес, `5 000` web replays/мес, `1 000 000` feature flags/мес, 1 год хранения (hard-cap).
 > - **Telegram Bot API (`@GreatestWorkfolioBot`, 1 бот на всё):** 100% бесплатно; Фаза 1 — приватный Admin Ops канал (`TELEGRAM_ADMIN_CHAT_ID`), Фаза 2 — персональный Welcome и беспарольный вход для гостей через Deep Link (`?start=welcome_<nonce>` / `?start=auth_<nonce>`).
-> - **📚 Обязательное напоминание для ИИ-агента при старте Приоритета №2 (и Telegram Фазы 2):** в начале реализации обязательно скинуть пользователю подборку ссылок (официальная документация Telegram Bot API Deep Linking `t.me/<bot>?start=<payload>` и `secret_token` webhooks, Sentry/PostHog Webhooks, а также проверенные инженерные статьи/разборы про паттерн _Passwordless Telegram Deep Link Auth + SSE tab unlock_), чтобы пользователь мог спокойно изучить механику.
+> - **📚 Обязательное напоминание для ИИ-агента при старте Приоритета №1 (и Telegram Фазы 2):** в начале реализации обязательно скинуть пользователю подборку ссылок (официальная документация Telegram Bot API Deep Linking `t.me/<bot>?start=<payload>` и `secret_token` webhooks, Sentry/PostHog Webhooks, а также проверенные инженерные статьи/разборы про паттерн _Passwordless Telegram Deep Link Auth + SSE tab unlock_), чтобы пользователь мог спокойно изучить механику.
 
 - [ ] **Sentry Full-Stack (`@sentry/nextjs` + `@sentry/nestjs`):**
   - Подключить два проекта в одной бесплатной организации Sentry: `workfolio-web` (`NEXT_PUBLIC_SENTRY_DSN`) и `workfolio-api` (`SENTRY_DSN`).
@@ -61,20 +47,24 @@
   - Перевести существующий хелпер `apps/web/src/shared/lib/analytics.ts` (`trackEvent`) на реальный `posthog.capture(...)` с graceful no-op без `NEXT_PUBLIC_POSTHOG_KEY`.
 - [ ] **Telegram Admin Ops Channel — Фаза 1 (`TelegramNotifierService` в `apps/api`, zero-dep `fetch`):**
   - Один бот `@GreatestWorkfolioBot` (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_ADMIN_CHAT_ID`, опционально `message_thread_id` для топиков `#errors` / `#visitors` / `#alerts`), graceful no-op без токена + in-memory cooldown/dedup против флуда одинаковых ошибок.
-  - Отправлять в твой приватный канал: новые входы визиторов (`GuestPass`), `ADMIN_ESCALATION_FAILED`, реакции `ARTICLE_HELPFUL`, а также входящие вебхуки **Sentry (`POST /api/webhooks/sentry` с проверкой HMAC-SHA256 `Sentry-Hook-Signature` и кнопкой `[Open in Sentry]`)** и **PostHog Alerts (`POST /api/webhooks/posthog`)**.
+  - Отправлять в приватный канал: новые входы визиторов (`GuestPass`), `ADMIN_ESCALATION_FAILED`, реакции `ARTICLE_HELPFUL`, а также входящие вебхуки **Sentry (`POST /api/webhooks/sentry` с проверкой HMAC-SHA256 `Sentry-Hook-Signature` и кнопкой `[Open in Sentry]`)** и **PostHog Alerts (`POST /api/webhooks/posthog`)**.
 - [ ] **Интеграция в `/system-status` и Admin-Only UI Guard:**
   - _(Опционально, через серверные Read-Only ключи с кэшем 5–10 мин)_ добавить в `apps/api` безопасный агрегатор: публичная сводка на `/system-status` (`unresolvedIssues24h` без стектрейсов и PII + агрегированные счётчики), а детальный список ошибок/профилей, `GET /api/telemetry/admin-diagnostics` и прямые deep-links в Sentry/PostHog — строго под `@Roles('ADMIN')`.
   - **Admin-Only UI Guard на `/system-status`:** на клиенте запрашивать приватные админ-метрики строго при `enabled: profile?.role === 'ADMIN'` (для `GUEST` и `USER` запросы вообще не отправляются — ноль лишних `403` в Network), а вместо данных показывать заблюренную плашку (`Admin-Only Diagnostics`) с кнопкой открытия `GuestPassModal` для входа по `ADMIN_SECRET_PASSCODE`.
-- [ ] **Синхронизация 2 статей-плейбуков в `this-project/observability/` (уже созданы заранее как Blueprint — прочитать ДО старта и перевести в статус Shipped после внедрения):**
-  1. `this-project/observability/sentry-modern-ui-and-fullstack-tracing.{en,ru,uk}.mdx` — **Sentry (новый UI 2025/2026 + Production Patterns):** вкладки `Issues` (`Issue Views`), `Explore`, `Insights`, `Monitors` + `Alerts`, `tunnelRoute` против AdBlockers (+ исключение в `proxy.ts`), защита квоты (`ignoreErrors`/`denyUrls`), умный Sampling (`replaysOnErrorSampleRate` vs `PostHog Cross-Link`), безопасные Source Maps (`deleteSourcemapsAfterUpload`) и `X-Request-Id`.
-  2. `this-project/observability/posthog-modern-ui-identification-and-replays.{en,ru,uk}.mdx` — **PostHog (новый 5-секционный UI 2025/2026 + Production Patterns):** `Home`, `Analytics` (`Web Analytics`, `Product Analytics`, `HogQL SQL`), `People ➔ Persons` (`identify()` + `reset()` + `identified_only`), Reverse Proxy `/ingest` против AdBlockers (+ `proxy.ts`), EU Cloud, SPA `PageView`, `Session Replay` (`maskAllInputs` + `data-ph-no-capture`), `Alerts` и Query API.
+- [ ] **Прозрачность `/api/capabilities` и тюнинг `pg.Pool` под Neon Scale-to-Zero (`apps/api` + `@repo/shared-schemas`):**
+  - Добавить явное поле `telemetryMode: 'tcp-microservice' | 'in-process-fallback'` (и статус `posthogAnalytics`) в `SystemCapabilitiesSchema` и `AppController`, чтобы внешний инспектор и `/system-status` чётко отличали осознанный single-container fallback на Render Free от аварии микросервиса.
+  - Задать в `apps/api/src/prisma/prisma.service.ts` явные лимиты `pg.Pool` под Render 512 MB + Neon Scale-to-Zero (`max: 5`, `idleTimeoutMillis: 30_000`, `connectionTimeoutMillis: 10_000`).
+- [ ] **Синхронизация 2 статей-плейбуков в `this-project/observability/` + `/llms.txt` & `README.md`:**
+  1. `this-project/observability/sentry-modern-ui-and-fullstack-tracing.{en,ru,uk}.mdx` — перевести из Blueprint в Shipped после внедрения.
+  2. `this-project/observability/posthog-modern-ui-identification-and-replays.{en,ru,uk}.mdx` — перевести из Blueprint в Shipped после внедрения.
+  3. **Пост-релизный чек:** обновить `apps/web/src/app/llms.txt/route.ts` и `README.md` — подтвердить `sentryObservability: true`, `posthogAnalytics: true` и `telemetryMode` в живом `/api/capabilities`.
 
 ---
 
-### Приоритет №3: Внедрение Redis (Distributed Rate Limiting, Response Cache & Session Revocation)
+### Приоритет №2: Внедрение Redis (Distributed Rate Limiting, Response Cache & Session Revocation)
 
 > **⛔ Pre-Flight Readiness Gate (проверить ДО написания первой строчки Redis-кода):**
-> 1. Завершён `Приоритет №1` (боевой HTTPS стабильно работает; `TRUST_PROXY_HOPS`, fail-closed `edge-jwt.ts`, IndexedDB allowlist, allowlist слагов и лимиты SSE уже готовы в `v0.10.0`).
+> 1. Боевой HTTPS стабильно работает (`Baseline v0.10.1`: `TRUST_PROXY_HOPS`, fail-closed `edge-jwt.ts`, IndexedDB allowlist, allowlist слагов и лимиты SSE готовы).
 > 2. Совместимость с NestJS 12 ESM (`"type": "module"`): вместо CJS-проблемного `@nest-lab/throttler-storage-redis` написать собственный легковесный `RedisThrottlerStorage implements ThrottlerStorage` поверх `ioredis` с атомарным Lua-скриптом (`INCR` + `PEXPIRE`).
 > 3. **Не создавать преждевременно `packages/redis`:** подключать `ioredis` напрямую в `apps/api`; выносить в общий пакет только если `apps/telemetry-ms` перейдёт на Redis Pub/Sub.
 
@@ -88,14 +78,15 @@
   - **Graceful In-Memory Fallback:** при отсутствии `REDIS_URL` автоматический откат на встроенный `In-Memory Throttler` и прямое чтение из БД.
   - **Docker:** `redis:7-alpine` (~30 МБ) в `backend-network` (`127.0.0.1:${REDIS_HOST_PORT:-6379}:6379` в `docker-compose.yml`, без хост-порта в `docker-compose.prod.yml`, healthcheck `redis-cli ping`, `cap_drop: ALL`, `no-new-privileges`).
   - **Спецификация:** `.agents/backend/security-jwt.md` (Секция 5).
-- [ ] **Обязательная статья в `this-project` (`apps/web/content/this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation.{en,ru,uk}.mdx`):**
+- [ ] **Обязательная статья в `this-project` (`apps/web/content/this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation.{en,ru,uk}.mdx`) + пост-релизный чек `/llms.txt`:**
   - Раздел **«Pre-Flight Readiness Checklist: что проверить ДО внедрения Redis»** + разбор реализации `RedisModule`, Lua rate-limiter, Cache-Aside + TTL Jitter и `maxmemory-policy allkeys-lru`.
+  - Обновить `apps/web/src/app/llms.txt/route.ts` и `README.md` (активный `Upstash / Docker Redis`, `rateLimiter: "redis"` в `/api/capabilities`).
 
 ---
 
-### Приоритет №4: Визуальный редизайн (`UI v2`) + Интерактивная лаборатория `/[locale]/lab` (XYFlow & Sandboxes)
+### Приоритет №3: Визуальный редизайн (`UI v2`) + Интерактивная лаборатория `/[locale]/lab` (XYFlow & Sandboxes)
 
-> База знаний (`/knowledge-base`) остаётся быстрой статической документацией (0 KB лишнего JS, удобно копировать статьи как промпты), а тяжёлые интерактивные библиотеки переезжают в выделенный полноэкранный раздел `/lab`.
+> **Почему после Приоритетов №1–№2:** бэкенд (Observability + Redis) уже полностью стабилен и готов питать новые виджеты (`Live System Bento Card`, `/lab/redis-playground`), а База Знаний (`/knowledge-base`) остаётся быстрой статической документацией (0 KB лишнего JS) с выносом тяжёлых песочниц в `/[locale]/lab`.
 
 - [ ] **Авторский редизайн Workfolio (`UI v2`) + Feature Discoverability UX:**
   - **Полная мастер-спецификация (ОБЯЗАТЕЛЬНО прочитать перед стартом!):** `.agents/frontend/ui-v2-redesign-spec.md`.
@@ -112,16 +103,23 @@
     - _Клиентские лаборатории (работают всегда, включая offline/demo):_
       1. `@xyflow/react` Interactive Architecture Canvas — drag-and-drop узлы, кастомные edges, режимы Monorepo / Request Lifecycle / Edge Auth, мини-карта, экспорт графа + переходы в `/knowledge-base/this-project/*`.
       2. React 19 Compiler & Render Tree Lab — расширение D3-демо в интерактивную песочницу мемоизации и TanStack Query кэша.
-    - _Full-Stack лаборатории (поверх Приоритета №3 — Redis):_
+    - _Full-Stack лаборатории (поверх Приоритета №2 — Redis):_
       3. **Redis Rate Limiter & Cache-Aside Sandbox (`/lab/redis-playground`):** кнопка «Burst 10 requests» в песочный эндпоинт NestJS — в UI в реальном времени видны `Cache MISS (PostgreSQL)` ➔ `Cache HIT (Redis)` через `Server-Timing`, остаток окна лимитера, реальный `429 Too Many Requests` и живые события в SSE-логе (с graceful fallback в `In-Memory Simulation Mode` по `/api/capabilities`, если `REDIS_URL` не задан).
       4. _(Опционально)_ сохранение пользовательских пресетов/графов в PostgreSQL (Prisma) для `USER`/`ADMIN`.
+- [ ] **Обязательная пост-редизайн синхронизация (`/llms.txt`, `sitemap.ts`, `opengraph-image.tsx`):**
+  - После изменения секций Workfolio, навигации и добавления `/[locale]/lab` (и любых новых роутов) обязательно перепроверить `apps/web/src/app/llms.txt/route.ts`, `apps/web/src/app/sitemap.ts` и `opengraph-image.tsx`, чтобы AI-спецификация отражала все новые публичные маршруты и не вела на старые секции.
 
 ---
 
-### Приоритет №5: `S3/R2 Object Storage` (Фаза 1) + 4 инженерных «Вау-эффекта»
+### Приоритет №4: QA & Test Pyramid Expansion (`100+` тестов поверх `UI v2`) + `S3/R2` & 4 инженерных «Вау-эффекта»
 
-> **Перед стартом проверить:** Приоритеты №1–№3 завершены, боевой HTTPS-домен работает стабильно, Sentry/PostHog и Redis активны для мониторинга, rate-limiting и кэширования новых эндпоинтов.
+> **Почему расширение тестов стоит СТРОГО ПОСЛЕ `UI v2 Redesign` (Приоритет №3):** чтобы не переписывать UI/route-тесты дважды во время смены разметки, кнопок и добавления `/[locale]/lab`.
+> **Перед стартом проверить:** Приоритеты №1–№3 завершены — боевой HTTPS-домен, Sentry/PostHog, Redis и финальный `UI v2` активны.
 
+- [ ] **Расширение тестовой пирамиды (`72 ➔ 100+` высокоценных тестов, без «воды»):**
+  - **Frontend (`apps/web`):** `config/__tests__/security-headers.config.test.ts` (CSP без `unsafe-eval`, HSTS, `/cv/` `SAMEORIGIN` vs `/` `DENY`), `app/llms.txt/__tests__/route.test.ts` (полнота каталога публичных гайдов `this-project`, отсутствие `localhost` и закрытых разделов), `app/__tests__/sitemap.test.ts` (Hybrid KB индекс без утечки protected-веток), тесты на `LAB_REGISTRY` (0 битых `routePath`) и обновлённые Playwright E2E-сценарии под `UI v2` + `/[locale]/lab`.
+  - **Backend (`apps/api`):** `app.controller.spec.ts` (гарантия отсутствия SQL-запросов в `GET /api/health` и корректный контракт `/api/capabilities` с `telemetryMode`), `telemetry.service.spec.ts` (лимиты SSE `50 global / 2 per IP` и graceful shutdown), а также тесты на `SentryExceptionFilter`, `PostHogService` и `RedisThrottlerStorage`.
+  - **Синхронизация метрик:** после выхода на `100+` тестов обновить цифры в `apps/web/src/app/llms.txt/route.ts` и `README.md`.
 - [ ] **Фаза 1 — `S3-compatible Object Storage` (`@aws-sdk/client-s3` для `Cloudflare R2` + локальный `MinIO`):**
   - Оформить `StorageModule` через `ConfigurableModuleBuilder` (`forRoot` / `forRootAsync`, DI-токены в `storage.constants.ts`), выделить `StorageService` в `apps/api` (IAM least-privilege, Presigned URLs, проверка MIME/размера) и подключить `minio` в `docker-compose`.
   - Перевести на `StorageService` отдачу PDF-резюме (`/cv/*.pdf`) с graceful fallback на `public/cv/*.pdf`; переключить индикатор `s3ObjectStorage` на `/system-status`.
@@ -138,9 +136,11 @@
 
 ---
 
-### Приоритет №6 (Deferred / Learning Track): Nginx Reverse Proxy (VPS) & Re-Scoped Postgres KB Index
+### Приоритет №5 (Deferred / Paid VPS Track): Full 4-Service Docker Deploy (`Hetzner ~€4` / `Fly.io ~$5`) + Nginx Reverse Proxy & Re-Scoped Postgres KB Index
 
-> **Почему отложено в конец:** текущие `.mdx` статьи занимают `< 1 MB` (~96 файлов / 32 статьи × 3 локали), а Git + Zero-Eval HAST SSG даёт нулевой TTFB, PR-диффы и `$0` инфраструктуры. При росте до 500–1000+ файлов первый шаг — On-Demand ISR; перенос метаданных/поиска в Postgres `tsvector` — только при необходимости поиска по абзацам или серверной фильтрации RBAC.
+> **Почему отложено в конец:**
+> 1. На `$0/мес` Render Free доступен 1 круглосуточный контейнер (`750 ч/мес`), поэтому `telemetry-ms` работает в `in-process-fallback` (SSE и PostgreSQL `SystemEventLog` полностью живы). Если когда-нибудь понадобится выкатить **все 4 контейнера в проде** (`api` + `telemetry-ms` TCP `:4001` с `telemetryTcpConnected: true` + `redis` + `nginx` без засыпаний и `cron-job.org`), оптимальный апгрейд — **Hetzner Cloud CX22 (~€4/мес, 2 vCPU / 4 GB RAM, Германия)** под готовый `docker-compose.prod.yml` (или `Fly.io ~$5/мес` с приватной WireGuard-сетью `*.internal`).
+> 2. Текущие `.mdx` статьи занимают `~430 КБ` на язык (`×3` локали), а Git + Zero-Eval HAST SSG даёт нулевой TTFB, PR-диффы и `$0` инфраструктуры. При росте до 500–1000+ файлов первый шаг — On-Demand ISR; перенос метаданных/поиска в Postgres `tsvector` — только при необходимости поиска по абзацам или серверной фильтрации RBAC.
 
 - [ ] **Nginx Reverse Proxy (`docker-compose.prod.yml` — Self-Hosted / VPS Learning Track):**
   1. **Прямая маршрутизация `/api/*` из Nginx в `api:4000`** (убирает двойной хоп через Next.js `rewrites()`, сохраняет `TRUST_PROXY_HOPS=1` и разгружает сокеты `web` от SSE).
@@ -159,7 +159,7 @@
 ### 1. Security & Auth Extensions (`apps/web`, `apps/api`)
 
 - [ ] **Telegram Bot — Фаза 2: Персональный Welcome + Беспарольный вход через Deep Link & SSE (`@GreatestWorkfolioBot`, `apps/api`, `PostgreSQL`):**
-  1. Переиспользовать того же бота из Приоритета №2 (`TELEGRAM_BOT_TOKEN`, 32+ символьный `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_ADMIN_CHAT_ID`); `grammy` (native ESM) или zero-dep `fetch` + модели одноразовых токенов в Prisma 7.
+  1. Переиспользовать того же бота из Приоритета №1 (`TELEGRAM_BOT_TOKEN`, 32+ символьный `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_ADMIN_CHAT_ID`); `grammy` (native ESM) или zero-dep `fetch` + модели одноразовых токенов в Prisma 7.
   2. **Два сценария Deep Link (обход антиспам-запрета Telegram писать первым по `@username`/телефону):**
      - `?start=welcome_<nonce>`: кнопка _«Получить Welcome и PDF CV в Telegram»_ ➔ пользователь жмёт `Start` ➔ бот присылает персональное приветствие по имени из `VisitorSession` с Inline-кнопками (`PDF CV`, `16 ADR`, `Написать @Kri4evskiy`).
      - `?start=auth_<nonce>`: _«Войти в 1 клик через Telegram»_ (`POST /api/auth/telegram/init` сохраняет `SHA-256` хэш 24-байтного `nonce` на `10 мин` + QR-код) ➔ пользователь жмёт `Start` ➔ бот шлёт Welcome, а вкладка на сайте **автоматически разблокируется через SSE** (`POST /api/auth/telegram/exchange` ➔ `HttpOnly` JWT) + резервный одноразовый invite-код для рекрутеров без Telegram.
@@ -168,11 +168,12 @@
 - [ ] **Throttler ESM Upgrade Cleanup (`apps/api`):** отслеживать переход `@nestjs/throttler` на нативный ESM и удалить временный CJS/ESM мост для `Reflector` в `apps/api/src/app.module.ts`.
 - [ ] **`next-themes` React 19 Dev Warning Cleanup (`apps/web`):** отслеживать upstream-фикс `pacocoursey/next-themes#385` и удалить закомментированный блок из `apps/web/src/shared/providers/theme-provider.tsx`.
 
-### 2. Observability & Deployment Extensions
+### 2. Observability, SEO & Deployment Extensions
 
 - [ ] **Расширение Capability-Gated UI для новых фич (Redis, S3/R2, MCP, GitHub Pulse, Telegram Bot):** показывать фичу `disabled` / `aria-disabled` с локализованной плашкой при отсутствии ключа.
 - [ ] **Cross-Domain API Deployment (`NEXT_PUBLIC_API_URL`):** при выносе `apps/api` на отдельный домен добавить `NEXT_PUBLIC_API_URL` в `.env`, `.env.example`, `turbo.json`, пробросить `baseURL` в `apiClient` и `EventSource`, и добавить домен в CSP `connect-src`.
 - [ ] **Article-Level OpenGraph Previews (`/knowledge-base/[...slug]/opengraph-image.tsx`):** опциональный генератор превью второго уровня из `title`, `category` и `#tags`.
+- [ ] **Опционально — завершить `sameAs` Entity Graph:** добавить боевой URL в About репозитория GitHub и шапку PDF-резюме (`public/cv/*.pdf`) (в LinkedIn `Featured` + `Contact Info` уже добавлен).
 - [ ] _(Отложено / `deferred`)_ **Живой агент `@nestjs/ai`:** не нужен, пока поиск закрывает `Cmd+K` и Read-Only MCP за `$0/мес`; при возврате — строго за `@UseGuards(JwtRolesGuard)` с `maxOutputTokens`.
 
 ---
@@ -182,7 +183,7 @@
 > Инфраструктура `.mdx` (`Zero-Eval HAST`) и клиентские острова полностью готовы. Тяжёлые песочницы развиваются в `/[locale]/lab` с двусторонними ссылками из статей.
 
 - [ ] **Новые архитектурные статьи в `this-project/`:**
-  1. `this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation.{en,ru,uk}.mdx` — **Redis & Pre-Flight Readiness Checklist** (создаётся в Приоритете №3).
+  1. `this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation.{en,ru,uk}.mdx` — **Redis & Pre-Flight Readiness Checklist** (создаётся в Приоритете №2).
   2. `this-project/frontend-architecture/system-status-observability-and-offline-query-cache.{en,ru,uk}.mdx` — **System Observability (`/system-status`), Capability-Gated UI, Offline `TanStack Query` + `IndexedDB` Allowlist, `BroadcastChannel` Sync & Native `next/root-params`** (плюс CJS/ESM `Reflector` мост в NestJS 12).
 - [ ] **Цикл из 3 профильных статей по безопасности в `others/security/`:**
   1. `frontend-browser-security-playbook.{en,ru,uk}.mdx` — CSP, `HttpOnly`/`__Host-`, DOM/AST-санитизация, Open Redirect, Clickjacking, WebAuthn/Turnstile.
@@ -197,29 +198,13 @@
 
 ---
 
-## ☁️ Архитектура бесплатного продакшен-деплоя (Runbook)
+## ☁️ Архитектура боевого Cloud-деплоя (Краткая карта)
 
-| Компонент               | Стек                      | Совместимость с Vercel Hobby                                      | Где хостить бесплатно                            |
-| :---------------------- | :------------------------ | :---------------------------------------------------------------- | :----------------------------------------------- |
-| **`apps/web`**          | `Next.js 16 (App Router)` | **100% совместимо** (SSG/SSR/RSC, Edge Proxy, Turbo Remote Cache) | **Vercel** (Hobby, $0)                           |
-| **`apps/api`**          | `NestJS 12`               | Несовместимо (долгоживущий процесс, SSE `@Sse('stream')`)         | **Render.com** / **Fly.io** (Docker, $0)         |
-| **`apps/telemetry-ms`** | `NestJS Microservice`     | Несовместимо (постоянный TCP `:4001`)                             | Docker Compose / фоновый воркер рядом с API ($0) |
-| **БД**                  | `PostgreSQL 18`           | Нет встроенной БД                                                 | **Neon.tech** (Serverless Postgres, 0.5 GB)      |
-| **Кэш / Rate Limiter**  | `Redis` (Upstash)         | Совместимо (Serverless REST / TCP)                                | **Upstash Redis** (Free tier, 10k req/day)       |
+> Полная конфигурация env-переменных, лимитов, Build Filters, `cron-job.org` и **Cloud Troubleshooting Runbook** для AI-агентов вынесена в **`.agents/architecture/docker-deploy.md` (Раздел 5)**.
 
 ```text
-[ Браузер ] ──(1) HTML / RSC / Edge Proxy──────────► [ Vercel Hobby: apps/web ] (rewrites /api/*)
-            └─(2) REST / SSE / HttpOnly Cookies────► [ Render Free: apps/api ] ──(opt TCP :4001)──► [ telemetry-ms ]
-                                                                 ├──DATABASE_URL──► [ Neon.tech Postgres 18 ]
-                                                                 └──REDIS_URL─────► [ Upstash Redis ]
+[ Браузер ] ──(1) HTML / RSC / Edge Proxy──────────► [ Vercel Hobby fra1: apps/web ] (rewrites /api/*)
+            └─(2) REST / SSE / HttpOnly Cookies────► [ Render Free EU: apps/api ] ──(opt TCP :4001)──► [ telemetry-ms (Docker/VPS) ]
+                                                                 ├──DATABASE_URL──► [ Neon.tech Postgres 18 (0.25–0.5 CU) ]
+                                                                 └──REDIS_URL─────► [ Upstash Redis (Приоритет №2) ]
 ```
-
-1. **Neon.tech (EU Frankfurt, PostgreSQL 18):** создать БД с `?sslmode=require`, накатить схему локально (`pnpm --filter @repo/api prisma:push` + `prisma:seed`, т.к. прод-образ `api` очищен через `pnpm prune --prod`).
-2. **Backend на Render Free (`docker/api.Dockerfile`, Frankfurt EU Central, порт `4000`, healthcheck `/api/health`):** задать `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET` (`>= 32` символов, не dev-дефолт), `ADMIN_SECRET_PASSCODE` (`>= 16` символов, не dev-дефолт), `TRUST_PROXY_HOPS=2` (`Vercel rewrite -> Render`; `1` — только при прямом доступе без Vercel rewrite), `WEB_ORIGIN=https://<vercel-app>`, `NODE_ENV=production` (отдельный `telemetry-ms` на Free Tier не требуется).
-3. **Frontend (`Vercel Hobby`):** Root Directory `apps/web`, Node `24.x` (`Corepack` подхватит `"packageManager": "pnpm@12.21.0"` и `pnpm-workspace.yaml`), build command `cd ../.. && pnpm turbo run build --filter=@repo/web...`, env `NEXT_PUBLIC_SITE_URL=https://<vercel-domain>` (`Type: Config`), `API_INTERNAL_URL=https://<service>.onrender.com`, `JWT_SECRET` (идентичный `api`!).
-4. **Render Free Keep-Alive (`cron-job.org` + ручной `workflow_dispatch`):** внешний `cron-job.org` пингует `GET https://workfolio-api.onrender.com/api/health` каждые **10 мин** (буфер 5 мин до 15-мин spin-down; алерт после 2 падений подряд; укладывается в `744/750` бесплатных часов Render при 1 сервисе). В GitHub Actions `.github/workflows/api-keep-alive.yml` оставлен только ручной `workflow_dispatch` (переменная репозитория `API_HEALTH_URL`).
-5. **Обязательный Post-Deploy SEO & Indexing Checklist (Агент обязан напомнить пользователю сразу после деплоя на Vercel):**
-   - [ ] **Проверить `NEXT_PUBLIC_SITE_URL` в Vercel Environment Variables:** боевой HTTPS-домен без слэша на конце + пересборка, чтобы в `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `canonical` и `og:image` был реальный домен.
-   - [ ] **Google Search Console:** добавить домен, подтвердить владение, отправить `https://<domain>/sitemap.xml` и запросить индексацию `/`, `/ua`, `/ru`, `/cv`, `/knowledge-base/this-project`.
-   - [ ] **Трастовые внешние ссылки (`sameAs` Entity Graph):** добавить боевой URL в профиль GitHub (`github.com/Kri4evskiy`), About репозитория `greatest-portfolio`, LinkedIn (`in/kri4evskiy`), био Telegram (`@Kri4evskiy`) и шапку PDF-резюме (`public/cv/*.pdf`).
-   - [ ] **Проверка превью и AI-манифеста:** открыть `https://<domain>/opengraph-image`, `/llms.txt`, `/robots.txt`, прогреть превью `1200×630` в Telegram Saved Messages и LinkedIn Post Inspector.
