@@ -47,7 +47,8 @@ apps/web/
     ├── icon.tsx                # Фавиконка 32×32 (Obsidian Terminal Prompt >_)
     ├── apple-icon.tsx          # Иконка 180×180 для Apple / мобильных закладок
     ├── llms.txt/route.ts       # Статический SSG /llms.txt для AI-поисковиков (force-static)
-    ├── monitoring/route.ts     # Same-origin Sentry v11 туннель (/monitoring ➔ @sentry/nextjs/tunnel)
+    ├── monitoring/route.ts     # Same-origin stealth Sentry v11 туннель (/monitoring ➔ @sentry/nextjs/tunnel)
+    ├── sentry-tunnel/route.ts  # Типизированный managed tunnel handler для Vercel builds (против untyped route.js)
     ├── robots.ts               # Статический SSG /robots.txt (force-static)
     ├── sitemap.ts              # Статический SSG /sitemap.xml с матрицей hreflang (force-static)
     ├── [locale]/

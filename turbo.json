@@ -3,7 +3,7 @@
   "ui": "stream",
   "globalDependencies": ["tsconfig.base.json", "pnpm-workspace.yaml"],
   "globalEnv": ["API_INTERNAL_URL", "NEXT_PUBLIC_SITE_URL"],
-  "globalPassThroughEnv": ["FORCE_PNPM"],
+  "globalPassThroughEnv": ["FORCE_PNPM", "DO_NOT_TRACK", "JWT_SECRET"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
