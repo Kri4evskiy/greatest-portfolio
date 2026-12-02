@@ -65,6 +65,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
       .send({ category: 'typescript' })
       .expect(403)
     await request(httpServer).get('/api/telemetry/admin-diagnostics').expect(403)
+    await request(httpServer).post('/api/telemetry/admin-test-error').expect(403)
 
     // 3. CSRF guards reject urlencoded cross-site forms (415) and disallowed Origins (403)
     await request(httpServer)
@@ -129,6 +130,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     expect(ArticleMetaSchema.parse(helpfulSecondRes.body).helpfulCount).toBe(helpfulFirst.helpfulCount)
 
     await request(httpServer).get('/api/telemetry/admin-diagnostics').set('Cookie', cookiePair).expect(403)
+    await request(httpServer).post('/api/telemetry/admin-test-error').set('Cookie', cookiePair).expect(403)
 
     // 7. ADMIN session accesses /api/telemetry/admin-diagnostics cleanly
     const adminPassRes = await request(httpServer)

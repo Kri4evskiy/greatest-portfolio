@@ -18,18 +18,19 @@ apps/api/
 │   └── auth-and-observability.e2e-spec.ts # Full AppModule + Supertest E2E
 │
 └── src/
-    ├── main.ts                     # Bootstrap: JSON-only bodyParser, Helmet (strict CSP), CORS (exposedHeaders: X-Request-Id), TRUST_PROXY_HOPS, enableShutdownHooks(), CookieParser
-    ├── app.module.ts               # Root Module: ThrottlerModule (60 req/min + shared auth bucket), APP_GUARD, APP_INTERCEPTOR, LoggingMiddleware + CsrfOriginMiddleware
-    ├── app.controller.ts           # Healthcheck (GET /api/health) и матрица возможностей (GET /api/capabilities)
-│
+    ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js, prismaIntegration, PII scrubbing) + __tests__/instrument.spec.ts
+    ├── main.ts                     # Bootstrap: ранний import instrument.js, JSON-only bodyParser, Helmet (strict CSP), CORS, TRUST_PROXY_HOPS, enableShutdownHooks(), Sentry flush on fatal crash
+    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, ThrottlerModule (60 req/min + shared auth bucket), APP_GUARD, APP_INTERCEPTOR, LoggingMiddleware + CsrfOriginMiddleware
+    ├── app.controller.ts           # Healthcheck (GET /api/health — 0 SQL) и матрица возможностей (GET /api/capabilities с telemetryMode) + __tests__/app.controller.spec.ts
     │
     ├── common/                     # Сквозные механизмы фреймворка (Cross-Cutting Concerns)
     │   ├── decorators/             # @Public() и @SkipTimeout()
     │   ├── dto/                    # PaginationQuerySchema / PaginationQueryDto (заготовка под пагинацию логов и MCP)
-    │   ├── filters/                # SentryExceptionFilter (глобальный @Catch(), guard headersSent для SSE, санитизация URL, requestId)
+    │   ├── filters/                # SentryExceptionFilter (5xx-only захват в Sentry + requestId/sessionProfile + guard headersSent для SSE + __tests__/sentry-exception.filter.spec.ts)
     │   ├── guards/                 # Директория для общих гардов (.gitkeep)
     │   ├── interceptors/           # LoggingInterceptor (debug + log-sanitization) и TimeoutInterceptor (15s с обходом SSE)
     │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type + Origin/Sec-Fetch-Site на мутациях)
+    │   ├── observability/          # ObservabilityModule (глобальный lifecycle flush Sentry.close(2000) при SIGTERM)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
     │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
     │
@@ -161,6 +162,7 @@ apps/api/
 | `GET /api/telemetry/events`            | Public (`60/min`)                                | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                      |
 | `GET /api/telemetry/stats`             | Public (`60/min`)                                | Статистика из TCP-микросервиса `apps/telemetry-ms`                                       |
 | `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                  |
+| `POST /api/telemetry/admin-test-error` | `@Roles('ADMIN')`, `3/min`                       | Контролируемый `500` smoke-тест для проверки Sentry + Telegram алертов                   |
 
 ---
 

@@ -25,7 +25,9 @@ apps/web/
 ├── vitest.config.ts                      # Конфигурация Vitest + jsdom + tsconfig paths
 ├── vitest.setup.ts                       # @testing-library/jest-dom + afterEach(cleanup)
 └── src/
-    ├── proxy.ts                          # Next.js 16 Edge Proxy: Web Crypto JWT + next-intl роутинг
+    ├── proxy.ts                          # Next.js 16 Edge Proxy: Web Crypto JWT + next-intl роутинг (исключает /monitoring)
+    ├── instrumentation.ts                # Next.js 16 Server/Edge Sentry entrypoint (register + onRequestError)
+    ├── instrumentation-client.ts         # Next.js 16 Browser Sentry entrypoint (tunnel: '/monitoring', onRouterTransitionStart)
     │
     ├── app/                              # [Слой 1: Routing & Composition]
     │   ├── globals.css                   # Composition Root Tailwind v4 (@import "@repo/ui/theme.css" + @source)
@@ -33,6 +35,7 @@ apps/web/
     │   ├── icon.tsx                      # Статическая фавиконка 32×32 (Obsidian Terminal Prompt >_)
     │   ├── apple-icon.tsx                # Иконка 180×180 для Apple / мобильных закладок
     │   ├── llms.txt/route.ts             # Статический SSG AI-манифест /llms.txt для LLM-поисковиков (force-static)
+    │   ├── monitoring/route.ts           # Same-origin Sentry v11 туннель (/monitoring ➔ @sentry/nextjs/tunnel, защита от AdBlock & SSRF)
     │   ├── robots.ts                     # Статический SSG /robots.txt (force-static)
     │   ├── sitemap.ts                    # Статический SSG /sitemap.xml со всеми локалями и hreflang (force-static)
     │   ├── search-index/[locale]/
@@ -74,7 +77,7 @@ apps/web/
     │                                     # + queries/use-knowledge-metrics.ts
     │
     └── shared/                           # [Слой 5: Infrastructure & Common Tools]
-        ├── config/                       # env.ts (Zod env validation + fail-closed resolveEdgeJwtSecretStrict)
+        ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts (+ __tests__)
         ├── hooks/                        # DOM/ScrollSpy-хуки (use-section-navigation.ts) и read-only auth cache subscriber (use-cached-auth.ts на skipToken)
         ├── i18n/                         # app-routes.ts (Hybrid KB access + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, palette.ts, analytics.ts
@@ -176,6 +179,7 @@ apps/web/
 | `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout     |
 | `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)   |
 | `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 16 ADR и каталога статей для AI-агентов      |
+| `/monitoring`                        | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)  |
 | `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                |
 
 ### Команды разработки

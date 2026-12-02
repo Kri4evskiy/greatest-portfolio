@@ -7,10 +7,12 @@ import {
 } from '@nestjs/common'
 import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core'
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
+import { SentryModule } from '@sentry/nestjs/setup'
 import { AppController } from './app.controller.js'
 import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor.js'
 import { CsrfOriginMiddleware } from './common/middleware/csrf-origin.middleware.js'
 import { LoggingMiddleware } from './common/middleware/logging.middleware.js'
+import { ObservabilityModule } from './common/observability/observability.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js'
 import { TelemetryModule } from './modules/telemetry/telemetry.module.js'
@@ -31,6 +33,8 @@ const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | und
 
 @Module({
   imports: [
+    SentryModule.forRoot(),
+    ObservabilityModule,
     ThrottlerModule.forRoot({
       throttlers: [
         {

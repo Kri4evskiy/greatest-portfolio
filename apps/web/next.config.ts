@@ -1,4 +1,5 @@
 import bundleAnalyzer from '@next/bundle-analyzer'
+import { withSentryConfig } from '@sentry/nextjs/config'
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 import { getSecurityHeaders } from './config/security-headers.config'
@@ -51,4 +52,25 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withNextIntl(withBundleAnalyzer(nextConfig))
+const composedConfig = withNextIntl(withBundleAnalyzer(nextConfig))
+
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN?.trim()
+
+export default withSentryConfig(composedConfig, {
+  org: process.env.SENTRY_ORG || 'kri4evskiy',
+  project: process.env.SENTRY_PROJECT || 'workfolio-web',
+  ...(sentryAuthToken ? { authToken: sentryAuthToken } : {}),
+  silent: !process.env.CI,
+  telemetry: false,
+  widenClientFileUpload: true,
+  sourcemaps: {
+    upload: Boolean(sentryAuthToken),
+    delete: true,
+  },
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+})

@@ -11,12 +11,16 @@
         "DOCKER_STANDALONE",
         "WORKFOLIO_DEMO_MODE",
         "NEXT_PUBLIC_SENTRY_DSN",
+        "NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV",
+        "SENTRY_ORG",
+        "SENTRY_PROJECT",
         "NEXT_PUBLIC_POSTHOG_KEY",
-        "NEXT_PUBLIC_POSTHOG_HOST"
+        "NEXT_PUBLIC_POSTHOG_HOST",
+        "NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**", "src/generated/**", "storybook-static/**"],
-      "passThroughEnv": ["SWC_NATIVE_BINDING_CACHE"]
+      "passThroughEnv": ["SWC_NATIVE_BINDING_CACHE", "SENTRY_AUTH_TOKEN"]
     },
     "build-storybook": {
       "dependsOn": ["^build"],

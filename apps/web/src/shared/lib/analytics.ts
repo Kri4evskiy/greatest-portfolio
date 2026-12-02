@@ -1,4 +1,6 @@
+import * as Sentry from '@sentry/nextjs'
 import { resolvePublicPosthogHost } from '@/shared/config/env'
+import { isWebSentryEnabled } from '@/shared/config/sentry/sentry.config'
 
 export type AnalyticsEventName =
   | 'guest_pass_modal_opened'
@@ -50,8 +52,9 @@ export function trackEvent(
 }
 
 /**
- * Production-only client exception hook for Sentry / observability.
- * Guarantees that development/test exceptions NEVER leak to Sentry.
+ * Client exception hook for Sentry observability.
+ * Stays silent in development/test by default so free-tier quotas are never burned,
+ * unless explicitly opted in via `NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV=true`.
  */
 export function captureClientException(
   error: unknown,
@@ -61,16 +64,12 @@ export function captureClientException(
     return
   }
 
-  if (process.env.NODE_ENV !== 'production') {
-    console.debug('[Sentry Dev No-Op — disabled outside production]', error, context ?? {})
+  if (!isWebSentryEnabled()) {
+    if (process.env.NODE_ENV === 'development') {
+      console.debug('[Sentry Dev No-Op — disabled outside production]', error, context ?? {})
+    }
     return
   }
 
-  const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()
-  if (!sentryDsn) {
-    return
-  }
-
-  // Integration hook for `@sentry/nextjs` (`Sentry.captureException(error, { extra: context })`)
-  void sentryDsn
+  Sentry.captureException(error, context ? { extra: context } : undefined)
 }

@@ -36,6 +36,9 @@ apps/web/
 │   └── specs/                  # Спеки сценариев (rbac-and-observability.spec.ts)
 │
 └── src/
+    ├── proxy.ts                # Next.js 16 Edge Proxy (Web Crypto JWT + next-intl; исключает /monitoring)
+    ├── instrumentation.ts      # Next.js 16 Server/Edge Sentry entrypoint (register + onRequestError)
+    ├── instrumentation-client.ts # Next.js 16 Browser Sentry entrypoint (tunnel: '/monitoring')
     │
     ├── app/                    # [Слой 1: Routing & Composition]
     │                           # ТОЛЬКО тонкие Server Components: layout, page, route
@@ -44,6 +47,7 @@ apps/web/
     ├── icon.tsx                # Фавиконка 32×32 (Obsidian Terminal Prompt >_)
     ├── apple-icon.tsx          # Иконка 180×180 для Apple / мобильных закладок
     ├── llms.txt/route.ts       # Статический SSG /llms.txt для AI-поисковиков (force-static)
+    ├── monitoring/route.ts     # Same-origin Sentry v11 туннель (/monitoring ➔ @sentry/nextjs/tunnel)
     ├── robots.ts               # Статический SSG /robots.txt (force-static)
     ├── sitemap.ts              # Статический SSG /sitemap.xml с матрицей hreflang (force-static)
     ├── [locale]/
@@ -91,7 +95,7 @@ apps/web/
     │
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
         │                       # Фундамент, не знающий о специфике бизнес-фичей
-        ├── config/             # env.ts (Zod env validation + fail-closed Edge JWT secret resolver)
+        ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts (+ __tests__)
         ├── hooks/              # Браузерные DOM/ScrollSpy UI-хуки (use-section-navigation.ts) + read-only auth cache subscriber (use-cached-auth.ts)
         ├── i18n/               # app-routes.ts (Hybrid KB policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
         ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, analytics.ts, palette.ts

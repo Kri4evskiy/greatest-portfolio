@@ -1,4 +1,15 @@
-import { Controller, Get, Inject, MessageEvent, Query, Req, Sse, UseGuards } from '@nestjs/common'
+import {
+  Controller,
+  Get,
+  Inject,
+  InternalServerErrorException,
+  MessageEvent,
+  Post,
+  Query,
+  Req,
+  Sse,
+  UseGuards,
+} from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import type { PaginatedSystemEventsResponse, TelemetryAdminDiagnostics } from '@repo/shared-schemas'
 import type { Request } from 'express'
@@ -46,5 +57,15 @@ export class TelemetryController {
   @Roles('ADMIN')
   getAdminDiagnostics(): TelemetryAdminDiagnostics {
     return this.telemetryService.getAdminDiagnostics()
+  }
+
+  // Strictly ADMIN-only controlled 500 trigger for end-to-end Sentry + Telegram alert verification
+  // in production or opt-in dev (`SENTRY_ENABLE_IN_DEV=true`). Guests/USERs receive 403 Forbidden.
+  @Post('admin-test-error')
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @UseGuards(JwtRolesGuard)
+  @Roles('ADMIN')
+  triggerAdminTestError(): never {
+    throw new InternalServerErrorException('Admin-triggered Sentry smoke test error')
   }
 }

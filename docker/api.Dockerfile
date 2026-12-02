@@ -41,4 +41,4 @@ COPY --from=builder --chown=node:node /app/apps/api/node_modules ./apps/api/node
 
 USER node
 EXPOSE 4000
-CMD ["node", "apps/api/dist/main.js"]
+CMD ["node", "--import", "./apps/api/dist/instrument.js", "apps/api/dist/main.js"]

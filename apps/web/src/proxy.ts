@@ -40,6 +40,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 // so future Knowledge Base slugs containing dots (e.g. `next.js-16`) never bypass Edge Auth.
 export const config = {
   matcher: [
-    '/((?!api|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
+    '/((?!api|monitoring|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
   ],
 }

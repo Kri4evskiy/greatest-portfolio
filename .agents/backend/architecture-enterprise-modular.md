@@ -16,17 +16,18 @@ apps/api/
 │   └── auth-and-observability.e2e-spec.ts # Full AppModule + Supertest E2E
 │
 └── src/
-    ├── main.ts                     # Bootstrap: Helmet, CORS, CookieParser, Filters, Interceptors
-    ├── app.module.ts               # Root Module: импорт core-модулей, ThrottlerGuard, TimeoutInterceptor, LoggingMiddleware
-    ├── app.controller.ts           # Healthcheck (/api/health) и матрица возможностей (/api/capabilities)
-
+    ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js) + __tests__/instrument.spec.ts
+    ├── main.ts                     # Bootstrap: ранний import instrument.js, Helmet, CORS, CookieParser, Filters, Interceptors
+    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, ThrottlerGuard, TimeoutInterceptor, LoggingMiddleware
+    ├── app.controller.ts           # Healthcheck (/api/health — 0 SQL) и матрица возможностей (/api/capabilities с telemetryMode) + __tests__/app.controller.spec.ts
     │
     ├── common/                     # Общий код фреймворка (Cross-Cutting Concerns)
     │   ├── decorators/             # public.decorator.ts (@Public), skip-timeout.decorator.ts (@SkipTimeout)
     │   ├── dto/                    # pagination-query.dto.ts
-    │   ├── filters/                # sentry-exception.filter.ts (headersSent guard + log sanitization)
+    │   ├── filters/                # sentry-exception.filter.ts (5xx-only Sentry + headersSent guard + __tests__/sentry-exception.filter.spec.ts)
     │   ├── interceptors/           # logging.interceptor.ts, timeout.interceptor.ts
     │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts
+    │   ├── observability/          # observability.module.ts (Sentry.close(2000) при SIGTERM)
     │   ├── pipes/                  # zod-validation.pipe.ts
     │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
     │

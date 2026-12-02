@@ -1,8 +1,9 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common'
+import * as Sentry from '@sentry/nestjs'
 import type { Response } from 'express'
 import { appConfig } from '../../config/app.config.js'
+import type { RequestWithSession } from '../utils/express-request.util.js'
 import { sanitizeLogValue } from '../utils/log-sanitizer.util.js'
-import type { RequestWithCorrelationId } from '../utils/request-id.util.js'
 
 @Catch()
 export class SentryExceptionFilter implements ExceptionFilter {
@@ -11,7 +12,7 @@ export class SentryExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp()
     const response = ctx.getResponse<Response>()
-    const request = ctx.getRequest<RequestWithCorrelationId>()
+    const request = ctx.getRequest<RequestWithSession>()
     const requestId = request.requestId
     const safeUrl = sanitizeLogValue(request.url)
 
@@ -20,11 +21,32 @@ export class SentryExceptionFilter implements ExceptionFilter {
     const exceptionResponse =
       exception instanceof HttpException ? exception.getResponse() : { message: 'Internal server error' }
 
+    // Capture strictly 5xx server failures so 4xx client/bot noise (400/401/403/404/429) never burns Sentry free quota.
     if (status >= 500) {
       this.logger.error(
-        `[5xx Exception] ${request.method} ${safeUrl} [reqId:${requestId ?? 'n/a'}] (Sentry DSN: ${appConfig.sentryDsn ? 'active' : 'noop'})`,
+        `[5xx Exception] ${request.method} ${safeUrl} [reqId:${requestId ?? 'n/a'}] (Sentry: ${appConfig.sentryEnabled ? 'active' : 'noop'})`,
         exception instanceof Error ? exception.stack : String(exception),
       )
+
+      Sentry.withScope((scope) => {
+        scope.setTag('requestId', requestId ?? 'n/a')
+        scope.setTag('http.status_code', String(status))
+        scope.setExtra('path', safeUrl)
+        scope.setExtra('method', request.method)
+
+        if (request.sessionProfile?.id) {
+          scope.setUser({
+            id: request.sessionProfile.id,
+            ...(request.sessionProfile.displayName ? { username: request.sessionProfile.displayName } : {}),
+          })
+          scope.setTag('role', request.sessionProfile.role)
+          if (request.sessionProfile.visitorType) {
+            scope.setTag('visitorType', request.sessionProfile.visitorType)
+          }
+        }
+
+        Sentry.captureException(exception)
+      })
     }
 
     // Guard against ERR_HTTP_HEADERS_SENT crashes: when an error occurs mid-stream
