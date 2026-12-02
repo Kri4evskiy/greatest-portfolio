@@ -293,10 +293,12 @@
     "apiOfflineTitle": "Бекенд API зараз недоступний",
     "apiOfflineHint": "Статична SSG-оболонка продовжує працювати через кеш IndexedDB. Запустіть apps/api (:4000) і натисніть «Оновити».",
     "rateLimiterLabel": "Rate Limiter",
+    "telemetryModeLabel": "Телеметрія",
     "sentryLabel": "Sentry SDK",
+    "posthogLabel": "PostHog",
     "configured": "Підключено",
     "noApiKeyShort": "Немає ключа (No-Op)",
-    "tcpProcessedLabel": "Подій оброблено TCP-воркером",
+    "tcpProcessedLabel": "Подій телеметрії оброблено",
     "nodes": {
       "edge-proxy": {
         "title": "Next.js 16 Edge Proxy",
@@ -311,8 +313,8 @@
         "desc": "PostgreSQL (@prisma/adapter-pg) з автоматичним переходом в In-Memory сховище."
       },
       "telemetry-tcp": {
-        "title": "TCP Microservice :4001",
-        "desc": "Ізольований воркер apps/telemetry-ms, що приймає події та статистику через TCP RPC."
+        "title": "Телеметрія (TCP / In-Process)",
+        "desc": "Стрімить живі SSE-події через воркер apps/telemetry-ms (:4001) або локальний in-process fallback в одноконтейнерній хмарі."
       },
       "redis-cache": {
         "title": "Redis Cache & Limiter",

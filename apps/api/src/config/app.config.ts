@@ -2,8 +2,17 @@ import { DEFAULT_DEV_JWT_SECRET, resolveJwtSecret, type SystemIntegrations } fro
 import { z } from 'zod'
 
 const DEFAULT_DEV_ADMIN_PASSCODE = 'workfolio-admin-2026'
+const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
 const MIN_PROD_JWT_SECRET_LENGTH = 32
 const MIN_PROD_ADMIN_PASSCODE_LENGTH = 16
+
+const OptionalUrlSchema = z
+  .string()
+  .trim()
+  .optional()
+  .refine((val) => !val || z.url().safeParse(val).success, {
+    message: 'Must be a valid URL when set',
+  })
 
 const AppEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -15,7 +24,11 @@ const AppEnvSchema = z.object({
   ADMIN_SECRET_PASSCODE: z.string().trim().min(1).default(DEFAULT_DEV_ADMIN_PASSCODE),
   TELEMETRY_MS_HOST: z.string().trim().min(1).default('127.0.0.1'),
   TELEMETRY_MS_PORT: z.coerce.number().int().min(1).max(65535).default(4001),
-  SENTRY_DSN: z.string().trim().optional(),
+  SENTRY_DSN: OptionalUrlSchema,
+  SENTRY_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
+  POSTHOG_API_KEY: z.string().trim().optional(),
+  POSTHOG_HOST: OptionalUrlSchema,
+  POSTHOG_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
   REDIS_URL: z.string().trim().optional(),
   S3_ENDPOINT: z.string().trim().optional(),
   S3_BUCKET: z.string().trim().optional(),
@@ -37,6 +50,10 @@ export interface AppConfig {
   telemetryMsHost: string
   telemetryMsPort: number
   sentryDsn: string | undefined
+  sentryEnabled: boolean
+  posthogApiKey: string | undefined
+  posthogHost: string
+  posthogEnabled: boolean
   integrations: SystemIntegrations
 }
 
@@ -92,6 +109,10 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ? configuredOrigins
       : Array.from(new Set([...configuredOrigins, 'http://localhost:3000', 'http://127.0.0.1:3000']))
 
+  const sentryDsn = data.SENTRY_DSN || undefined
+  const posthogApiKey = data.POSTHOG_API_KEY || undefined
+  const posthogHost = data.POSTHOG_HOST || DEFAULT_POSTHOG_HOST
+
   return {
     nodeEnv: data.NODE_ENV,
     isProduction,
@@ -104,14 +125,19 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     adminSecretPasscode: data.ADMIN_SECRET_PASSCODE,
     telemetryMsHost: data.TELEMETRY_MS_HOST,
     telemetryMsPort: data.TELEMETRY_MS_PORT,
-    sentryDsn: data.SENTRY_DSN || undefined,
+    sentryDsn,
+    sentryEnabled: Boolean(sentryDsn) && (isProduction || data.SENTRY_ENABLE_IN_DEV === 'true'),
+    posthogApiKey,
+    posthogHost,
+    posthogEnabled: Boolean(posthogApiKey) && (isProduction || data.POSTHOG_ENABLE_IN_DEV === 'true'),
     integrations: {
       redisCache: Boolean(data.REDIS_URL),
       s3ObjectStorage: Boolean(
         data.S3_ENDPOINT && data.S3_BUCKET && data.S3_ACCESS_KEY_ID && data.S3_SECRET_ACCESS_KEY,
       ),
       telegramBotAuth: Boolean(data.TELEGRAM_BOT_TOKEN),
-      sentryObservability: Boolean(data.SENTRY_DSN),
+      sentryObservability: Boolean(sentryDsn),
+      posthogAnalytics: Boolean(posthogApiKey),
     },
   }
 }

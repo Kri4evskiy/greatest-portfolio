@@ -70,12 +70,14 @@ describe('apiClient (Axios instance & interceptors)', () => {
           mode: 'demo',
           persistence: 'in-memory-fallback',
           rateLimiter: 'in-memory',
+          telemetryMode: 'in-process-fallback',
           telemetryTcpConnected: false,
           integrations: {
             redisCache: false,
             s3ObjectStorage: false,
             telegramBotAuth: false,
             sentryObservability: false,
+            posthogAnalytics: false,
           },
           timestamp: '2026-11-23T10:00:00.000Z',
         })

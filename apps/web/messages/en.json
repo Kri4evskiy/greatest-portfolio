@@ -293,10 +293,12 @@
     "apiOfflineTitle": "Backend API is currently unreachable",
     "apiOfflineHint": "The static SSG shell stays functional via IndexedDB cache. Start apps/api (:4000) and click Refresh.",
     "rateLimiterLabel": "Rate Limiter",
+    "telemetryModeLabel": "Telemetry",
     "sentryLabel": "Sentry SDK",
+    "posthogLabel": "PostHog",
     "configured": "Configured",
     "noApiKeyShort": "No API key (No-Op)",
-    "tcpProcessedLabel": "Microservice TCP events processed",
+    "tcpProcessedLabel": "Telemetry events processed",
     "nodes": {
       "edge-proxy": {
         "title": "Next.js 16 Edge Proxy",
@@ -311,8 +313,8 @@
         "desc": "PostgreSQL (@prisma/adapter-pg) with automatic In-Memory store fallback."
       },
       "telemetry-tcp": {
-        "title": "TCP Microservice :4001",
-        "desc": "Isolated apps/telemetry-ms worker processing events and stats over TCP RPC."
+        "title": "Telemetry Engine (TCP / In-Process)",
+        "desc": "Streams live SSE events via apps/telemetry-ms (:4001) or seamless in-process fallback on single-container cloud."
       },
       "redis-cache": {
         "title": "Redis Cache & Limiter",

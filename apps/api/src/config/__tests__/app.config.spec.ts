@@ -18,7 +18,11 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       s3ObjectStorage: false,
       telegramBotAuth: false,
       sentryObservability: false,
+      posthogAnalytics: false,
     })
+    expect(cfg.sentryEnabled).toBe(false)
+    expect(cfg.posthogEnabled).toBe(false)
+    expect(cfg.posthogHost).toBe('https://eu.i.posthog.com')
 
     const withPartialS3 = loadAppConfig({
       NODE_ENV: 'development',
@@ -26,14 +30,30 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       S3_ENDPOINT: 'http://localhost:9000',
       S3_BUCKET: 'workfolio',
       TELEGRAM_BOT_TOKEN: 'bot-token',
-      SENTRY_DSN: 'https://sentry.example/1',
+      SENTRY_DSN: 'https://public@sentry.example/1',
+      POSTHOG_API_KEY: 'phc_test_key',
     })
     expect(withPartialS3.integrations).toEqual({
       redisCache: true,
       s3ObjectStorage: false,
       telegramBotAuth: true,
       sentryObservability: true,
+      posthogAnalytics: true,
     })
+    // Guard free-tier quotas: in development, SDK transmission stays off unless opt-in flag is set
+    expect(withPartialS3.sentryEnabled).toBe(false)
+    expect(withPartialS3.posthogEnabled).toBe(false)
+
+    const withDevOptIn = loadAppConfig({
+      NODE_ENV: 'development',
+      SENTRY_DSN: 'https://public@sentry.example/1',
+      SENTRY_ENABLE_IN_DEV: 'true',
+      POSTHOG_API_KEY: 'phc_test_key',
+      POSTHOG_HOST: 'https://eu.i.posthog.com',
+      POSTHOG_ENABLE_IN_DEV: 'true',
+    })
+    expect(withDevOptIn.sentryEnabled).toBe(true)
+    expect(withDevOptIn.posthogEnabled).toBe(true)
   })
 
   it('rejects default or short JWT_SECRET and default ADMIN_SECRET_PASSCODE in production', () => {

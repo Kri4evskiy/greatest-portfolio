@@ -182,9 +182,20 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
                   </span>
                   <span>•</span>
                   <span>
+                    {t('telemetryModeLabel')}: <strong className="text-foreground">{capabilities.telemetryMode}</strong>
+                  </span>
+                  <span>•</span>
+                  <span>
                     {t('sentryLabel')}:{' '}
                     <strong className="text-foreground">
                       {capabilities.integrations.sentryObservability ? t('configured') : t('noApiKeyShort')}
+                    </strong>
+                  </span>
+                  <span>•</span>
+                  <span>
+                    {t('posthogLabel')}:{' '}
+                    <strong className="text-foreground">
+                      {capabilities.integrations.posthogAnalytics ? t('configured') : t('noApiKeyShort')}
                     </strong>
                   </span>
                 </div>

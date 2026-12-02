@@ -30,7 +30,7 @@ export function buildArchitectureNodes(
   totalEventsProcessed?: number,
 ): ArchitectureNodeDescriptor[] {
   const isPostgres = capabilities.persistence === 'postgresql'
-  const tcpConnected = capabilities.telemetryTcpConnected
+  const isTcpMicroservice = capabilities.telemetryMode === 'tcp-microservice'
 
   return [
     {
@@ -55,15 +55,21 @@ export function buildArchitectureNodes(
       capabilityGated: false,
       badgeVariant: isPostgres ? 'success' : 'warning',
       statusKind: isPostgres ? 'online' : 'fallback',
-      metaValue: isPostgres ? 'PostgreSQL 16' : 'In-Memory Store',
+      metaValue: isPostgres ? 'PostgreSQL' : 'In-Memory Store',
     },
     {
       id: 'telemetry-tcp',
-      active: tcpConnected,
+      active: isTcpMicroservice,
       capabilityGated: false,
-      badgeVariant: tcpConnected ? 'success' : 'warning',
-      statusKind: tcpConnected ? 'online' : 'fallback',
-      metaValue: typeof totalEventsProcessed === 'number' ? `${totalEventsProcessed} events` : 'TCP :4001',
+      badgeVariant: isTcpMicroservice ? 'success' : 'info',
+      statusKind: isTcpMicroservice ? 'online' : 'fallback',
+      metaValue: isTcpMicroservice
+        ? typeof totalEventsProcessed === 'number'
+          ? `TCP :4001 • ${totalEventsProcessed}`
+          : 'TCP :4001'
+        : typeof totalEventsProcessed === 'number'
+          ? `In-Process • ${totalEventsProcessed}`
+          : 'In-Process Fallback',
     },
     {
       id: 'redis-cache',

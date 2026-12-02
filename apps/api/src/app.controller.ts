@@ -30,6 +30,7 @@ export class AppController {
       mode,
       persistence: this.prisma.isDatabaseConnected() ? 'postgresql' : 'in-memory-fallback',
       rateLimiter: 'in-memory',
+      telemetryMode: telemetryTcpConnected ? 'tcp-microservice' : 'in-process-fallback',
       telemetryTcpConnected,
       integrations: appConfig.integrations,
       timestamp: new Date().toISOString(),

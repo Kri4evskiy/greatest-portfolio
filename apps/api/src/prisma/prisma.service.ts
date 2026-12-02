@@ -36,6 +36,15 @@ const MAX_MEMORY_SYSTEM_EVENTS = 200
 export const MAX_MEMORY_SESSIONS = 200
 export const MAX_MEMORY_METRICS = 200
 
+/**
+ * Explicit pg.Pool limits tuned for Render Free (512 MB RAM) + Neon Scale-to-Zero (5 min idle).
+ * Keeping `max` low avoids PgBouncer saturation and memory spikes, `idleTimeoutMillis` releases
+ * idle sockets so Neon can auto-suspend, and `connectionTimeoutMillis` tolerates cold-start wake-ups.
+ */
+export const PG_POOL_MAX_CONNECTIONS = 5
+export const PG_POOL_IDLE_TIMEOUT_MS = 30_000
+export const PG_POOL_CONNECTION_TIMEOUT_MS = 10_000
+
 const SEEDED_METRIC_SLUGS = new Set(INITIAL_ARTICLE_SEEDS.map((item) => item.slug))
 
 function parseKnowledgeCategory(raw: unknown, fallback: KnowledgeCategory = 'others'): KnowledgeCategory {
@@ -101,7 +110,12 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      const pool = new Pool({ connectionString: databaseConfig.databaseUrl })
+      const pool = new Pool({
+        connectionString: databaseConfig.databaseUrl,
+        max: PG_POOL_MAX_CONNECTIONS,
+        idleTimeoutMillis: PG_POOL_IDLE_TIMEOUT_MS,
+        connectionTimeoutMillis: PG_POOL_CONNECTION_TIMEOUT_MS,
+      })
       pool.on('error', (error) => {
         this.logger.warn(`PostgreSQL pool error: ${error.message}`)
       })

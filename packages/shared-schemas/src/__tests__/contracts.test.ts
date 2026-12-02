@@ -31,12 +31,14 @@ describe('SystemCapabilitiesSchema', () => {
     mode: 'demo' as const,
     persistence: 'in-memory-fallback' as const,
     rateLimiter: 'in-memory' as const,
+    telemetryMode: 'in-process-fallback' as const,
     telemetryTcpConnected: false,
     integrations: {
       redisCache: false,
       s3ObjectStorage: false,
       telegramBotAuth: false,
       sentryObservability: false,
+      posthogAnalytics: false,
     },
     timestamp: VALID_ISO,
   }
@@ -49,20 +51,23 @@ describe('SystemCapabilitiesSchema', () => {
       mode: 'production' as const,
       persistence: 'postgresql' as const,
       rateLimiter: 'redis' as const,
+      telemetryMode: 'tcp-microservice' as const,
       telemetryTcpConnected: true,
       integrations: {
         redisCache: true,
         s3ObjectStorage: true,
         telegramBotAuth: true,
         sentryObservability: true,
+        posthogAnalytics: true,
       },
     }
     expect(SystemCapabilitiesSchema.parse(prodPayload)).toEqual(prodPayload)
   })
 
-  it('rejects non-boolean integrations, invalid status, or non-ISO timestamps', () => {
+  it('rejects non-boolean integrations, invalid status/telemetryMode, or non-ISO timestamps', () => {
     expect(SystemCapabilitiesSchema.safeParse({ ...validPayload, status: 'degraded' }).success).toBe(false)
     expect(SystemCapabilitiesSchema.safeParse({ ...validPayload, persistence: 'sqlite' }).success).toBe(false)
+    expect(SystemCapabilitiesSchema.safeParse({ ...validPayload, telemetryMode: 'grpc' }).success).toBe(false)
     expect(SystemCapabilitiesSchema.safeParse({ ...validPayload, timestamp: '23-11-2026' }).success).toBe(false)
     expect(
       SystemCapabilitiesSchema.safeParse({

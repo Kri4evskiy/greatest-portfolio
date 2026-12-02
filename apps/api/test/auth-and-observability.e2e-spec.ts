@@ -52,6 +52,8 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     const capabilitiesRes = await request(httpServer).get('/api/capabilities').expect(200)
     const capabilities = SystemCapabilitiesSchema.parse(capabilitiesRes.body)
     expect(capabilities.persistence).toBe('in-memory-fallback')
+    expect(capabilities.telemetryMode).toBe('in-process-fallback')
+    expect(capabilities.telemetryTcpConnected).toBe(false)
 
     // 2. Public read-only metrics are accessible; write mutations & admin diagnostics return 403 for GUEST
     const publicMetricsRes = await request(httpServer).get('/api/knowledge/metrics').expect(200)
