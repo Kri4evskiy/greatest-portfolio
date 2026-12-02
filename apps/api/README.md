@@ -30,7 +30,7 @@ apps/api/
     │   ├── guards/                 # Директория для общих гардов (.gitkeep)
     │   ├── interceptors/           # LoggingInterceptor (debug + log-sanitization) и TimeoutInterceptor (15s с обходом SSE)
     │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type + Origin/Sec-Fetch-Site на мутациях)
-    │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService на posthog-node с batching/shutdown + __tests__/posthog.service.spec.ts)
+    │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService + TelegramNotifierService zero-dep fetch/cooldown + __tests__)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
     │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
     │
@@ -65,12 +65,17 @@ apps/api/
         │   ├── knowledge.controller.ts
         │   ├── knowledge.service.ts
         │   └── knowledge.module.ts
-        └── telemetry/              # Прокси к apps/telemetry-ms (TCP :4001) + Cursor-лог + SSE-стрим (2/IP, 50 global, 15m TTL) + ADMIN diagnostics
-            ├── __tests__/          # telemetry.service.spec.ts
-            ├── dto/                # telemetry.dto.ts (SystemEventsQuerySchema)
-            ├── telemetry.controller.ts
-            ├── telemetry.service.ts
-            └── telemetry.module.ts
+        ├── telemetry/              # Прокси к apps/telemetry-ms (TCP :4001) + Cursor-лог + SSE-стрим (2/IP, 50 global, 15m TTL) + ADMIN diagnostics & smoke test
+        │   ├── __tests__/          # telemetry.service.spec.ts
+        │   ├── dto/                # telemetry.dto.ts (SystemEventsQuerySchema)
+        │   ├── telemetry.controller.ts
+        │   ├── telemetry.service.ts
+        │   └── telemetry.module.ts
+        └── webhooks/               # Входящие подписанные вебхуки Sentry (HMAC-SHA256 по rawBody) и PostHog (X-PostHog-Webhook-Secret) ➔ Telegram Ops
+            ├── __tests__/          # webhooks.service.spec.ts
+            ├── webhooks.controller.ts
+            ├── webhooks.service.ts
+            └── webhooks.module.ts
 ```
 
 ---
@@ -163,6 +168,8 @@ apps/api/
 | `GET /api/telemetry/stats`             | Public (`60/min`)                                | Статистика из TCP-микросервиса `apps/telemetry-ms`                                       |
 | `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                  |
 | `POST /api/telemetry/admin-test-error` | `@Roles('ADMIN')`, `3/min`                       | Контролируемый `500` smoke-тест для проверки Sentry + Telegram алертов                   |
+| `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`    | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram   |
+| `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`             | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                     |
 
 ---
 

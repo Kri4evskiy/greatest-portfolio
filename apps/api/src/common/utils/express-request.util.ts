@@ -4,6 +4,7 @@ import type { Request } from 'express'
 export interface RequestWithSession extends Request {
   requestId?: string
   sessionProfile?: SessionProfile
+  rawBody?: Buffer
 }
 
 /**

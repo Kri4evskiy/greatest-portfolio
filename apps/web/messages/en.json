@@ -360,6 +360,18 @@
     "colViews": "Views",
     "colHelpful": "Helpful",
     "prevPageBtn": "Prev",
-    "nextPageBtn": "Next"
+    "nextPageBtn": "Next",
+    "adminCardTitle": "Admin-Only Diagnostics & Ops Control",
+    "adminCardSubtitle": "Protected operational metrics, direct Sentry/PostHog links, and controlled 500 smoke-test trigger (zero requests sent for non-ADMIN sessions).",
+    "adminLockedBadge": "Admin-Only Diagnostics",
+    "adminLockedHint": "Sign in via Guest Pass with the owner ADMIN_SECRET_PASSCODE to inspect live SSE slot capacity and observability links. No 403 requests are fired while locked.",
+    "adminUnlockBtn": "Unlock Admin Mode",
+    "adminFetchError": "Failed to load admin diagnostics from /api/telemetry/admin-diagnostics.",
+    "adminSseSlotsLabel": "Active SSE Slots",
+    "adminMemoryLabel": "RAM Buffers",
+    "adminEventsLabel": "Total Events",
+    "adminUptimeLabel": "API Uptime",
+    "adminSmokeBtn": "Trigger 500 Smoke Test",
+    "adminSmokeSent": "500 sent to Sentry"
   }
 }

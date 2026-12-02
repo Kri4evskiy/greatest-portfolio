@@ -6,6 +6,7 @@ import { Activity, ArrowLeft, Radio, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Link } from '@/shared/i18n/navigation'
 import { useTelemetryStream } from '../use-telemetry-stream'
+import { AdminDiagnosticsCard } from './admin-diagnostics-card'
 import { CapabilitiesMatrixCard } from './capabilities-matrix-card'
 import { KnowledgeLeaderboardCard } from './knowledge-leaderboard-card'
 import { LiveEventLogCard } from './live-event-log-card'
@@ -62,12 +63,14 @@ export function SystemStatusDashboard({ locale }: { locale: SupportedLocale }) {
 
         <TabsContent value="all" className="space-y-6">
           <CapabilitiesMatrixCard locale={locale} />
+          <AdminDiagnosticsCard />
           <LiveEventLogCard locale={locale} sseConnected={sseConnected} recentLiveEvents={recentEvents} />
           <KnowledgeLeaderboardCard locale={locale} />
         </TabsContent>
 
-        <TabsContent value="capabilities">
+        <TabsContent value="capabilities" className="space-y-6">
           <CapabilitiesMatrixCard locale={locale} />
+          <AdminDiagnosticsCard />
         </TabsContent>
 
         <TabsContent value="events">

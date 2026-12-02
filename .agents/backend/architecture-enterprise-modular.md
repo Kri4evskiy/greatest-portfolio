@@ -27,7 +27,7 @@ apps/api/
     │   ├── filters/                # sentry-exception.filter.ts (5xx-only Sentry + headersSent guard + __tests__/sentry-exception.filter.spec.ts)
     │   ├── interceptors/           # logging.interceptor.ts, timeout.interceptor.ts
     │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts
-    │   ├── observability/          # observability.module.ts (Sentry.close(2000) при SIGTERM), posthog.service.ts (+ __tests__/posthog.service.spec.ts)
+    │   ├── observability/          # observability.module.ts, posthog.service.ts, telegram-notifier.service.ts (+ __tests__)
     │   ├── pipes/                  # zod-validation.pipe.ts
     │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
     │
@@ -61,12 +61,18 @@ apps/api/
         │   ├── knowledge.service.ts
         │   └── knowledge.module.ts
         │
-        └── telemetry/              # Модуль телеметрии, SSE (2/IP, 50 global, 15m TTL) и ADMIN diagnostics
-            ├── __tests__/          # telemetry.service.spec.ts
-            ├── dto/                # telemetry.dto.ts (SystemEventsQuerySchema из @repo/shared-schemas)
-            ├── telemetry.controller.ts
-            ├── telemetry.service.ts
-            └── telemetry.module.ts
+        ├── telemetry/              # Модуль телеметрии, SSE (2/IP, 50 global, 15m TTL) и ADMIN diagnostics
+        │   ├── __tests__/          # telemetry.service.spec.ts
+        │   ├── dto/                # telemetry.dto.ts (SystemEventsQuerySchema из @repo/shared-schemas)
+        │   ├── telemetry.controller.ts
+        │   ├── telemetry.service.ts
+        │   └── telemetry.module.ts
+        │
+        └── webhooks/               # Подписанные вебхуки Sentry (HMAC-SHA256 rawBody) и PostHog ➔ Telegram Ops
+            ├── __tests__/          # webhooks.service.spec.ts
+            ├── webhooks.controller.ts
+            ├── webhooks.service.ts
+            └── webhooks.module.ts
 ```
 
 ---

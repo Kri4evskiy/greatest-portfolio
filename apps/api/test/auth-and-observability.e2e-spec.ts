@@ -177,5 +177,9 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     const eventsRes = await request(httpServer).get('/api/telemetry/events?limit=5').expect(200)
     const eventsPage = PaginatedSystemEventsResponseSchema.parse(eventsRes.body)
     expect(eventsPage.items.some((ev) => ev.type === 'GUEST_PASS_ISSUED')).toBe(true)
+
+    // 10. Unsigned webhook requests fail closed with 401 Unauthorized
+    await request(httpServer).post('/api/webhooks/sentry').send({ action: 'created' }).expect(401)
+    await request(httpServer).post('/api/webhooks/posthog').send({ event: 'test' }).expect(401)
   })
 })

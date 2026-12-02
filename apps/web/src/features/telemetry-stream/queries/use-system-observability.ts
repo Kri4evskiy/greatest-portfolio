@@ -6,16 +6,20 @@ import {
   PaginatedSystemEventsResponseSchema,
   type SystemCapabilities,
   SystemCapabilitiesSchema,
+  type TelemetryAdminDiagnostics,
+  TelemetryAdminDiagnosticsSchema,
   type TelemetryEventType,
   type TelemetryStatsResponse,
   TelemetryStatsResponseSchema,
 } from '@repo/shared-schemas'
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
 import { apiClient } from '@/shared/lib/api-client'
 
 export const SYSTEM_CAPABILITIES_QUERY_KEY = ['system', 'capabilities'] as const
 export const TELEMETRY_STATS_QUERY_KEY = ['telemetry', 'stats'] as const
 export const TELEMETRY_EVENTS_QUERY_KEY = ['telemetry', 'events'] as const
+export const TELEMETRY_ADMIN_DIAGNOSTICS_QUERY_KEY = ['telemetry', 'admin-diagnostics'] as const
 
 export interface FetchPaginatedTelemetryEventsParams {
   limit: number
@@ -83,6 +87,26 @@ export function paginatedTelemetryEventsQueryOptions(params: UsePaginatedTelemet
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.nextCursor ?? undefined) : undefined),
     staleTime: 1000 * 15,
+  })
+}
+
+export function fetchAdminDiagnostics(signal?: AbortSignal): Promise<TelemetryAdminDiagnostics> {
+  return apiClient.get(API_ENDPOINTS.telemetryAdminDiagnostics, TelemetryAdminDiagnosticsSchema, { signal })
+}
+
+export function useAdminDiagnostics(enabled: boolean) {
+  return useQuery({
+    queryKey: TELEMETRY_ADMIN_DIAGNOSTICS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchAdminDiagnostics(signal),
+    enabled,
+    staleTime: 1000 * 15,
+    retry: false,
+  })
+}
+
+export function useTriggerAdminTestErrorMutation() {
+  return useMutation({
+    mutationFn: () => apiClient.post(API_ENDPOINTS.telemetryAdminTestError, z.unknown(), {}),
   })
 }
 

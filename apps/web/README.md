@@ -62,9 +62,9 @@ apps/web/
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx
     │   │                                 # + __tests__/filter-command-entries.test.ts
     │   ├── telemetry-stream/             # FooterSseStatus + use-telemetry-stream.ts (single ref-counted EventSource + backoff) + queries/use-system-observability.ts
-    │   │                                 # + lib/system-status-helpers.ts + ui/{system-status-dashboard,capabilities-matrix-card,live-event-log-card,knowledge-leaderboard-card}.tsx
+    │   │                                 # + lib/system-status-helpers.ts + ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,live-event-log-card,knowledge-leaderboard-card}.tsx
     │   │                                 # + ui/table/{observability-data-table,knowledge-leaderboard-columns,live-event-log-columns}.tsx
-    │   │                                 # + __tests__/knowledge-leaderboard-card.integration.test.tsx (RTL + MSW v3)
+    │   │                                 # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx} (RTL + MSW v3)
     │   └── kb-sandboxes/ui/              # Ленивые клиентские острова (mdx-client-widgets.tsx через next/dynamic, точечный D3, MCP)
     │
     ├── entities/                         # [Слой 4: Business Data Representation]

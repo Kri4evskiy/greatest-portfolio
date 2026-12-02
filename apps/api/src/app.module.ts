@@ -16,6 +16,7 @@ import { ObservabilityModule } from './common/observability/observability.module
 import { AuthModule } from './modules/auth/auth.module.js'
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js'
 import { TelemetryModule } from './modules/telemetry/telemetry.module.js'
+import { WebhooksModule } from './modules/webhooks/webhooks.module.js'
 import { PrismaModule } from './prisma/prisma.module.js'
 
 // NOTE / TODO (Dependency Maintenance):
@@ -57,6 +58,7 @@ const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | und
     TelemetryModule,
     AuthModule,
     KnowledgeModule,
+    WebhooksModule,
   ],
   controllers: [AppController],
   providers: [

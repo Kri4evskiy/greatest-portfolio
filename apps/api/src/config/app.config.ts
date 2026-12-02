@@ -14,6 +14,21 @@ const OptionalUrlSchema = z
     message: 'Must be a valid URL when set',
   })
 
+const OptionalPositiveIntSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((val) => {
+    if (!val) {
+      return undefined
+    }
+    const parsed = Number.parseInt(val, 10)
+    return Number.isSafeInteger(parsed) && parsed > 0 && String(parsed) === val ? parsed : Number.NaN
+  })
+  .refine((val) => val === undefined || !Number.isNaN(val), {
+    message: 'Must be a positive integer when set',
+  })
+
 const AppEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   WORKFOLIO_DEMO_MODE: z.enum(['true', 'false']).optional().default('false'),
@@ -26,16 +41,28 @@ const AppEnvSchema = z.object({
   TELEMETRY_MS_PORT: z.coerce.number().int().min(1).max(65535).default(4001),
   SENTRY_DSN: OptionalUrlSchema,
   SENTRY_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
+  SENTRY_WEBHOOK_SECRET: z.string().trim().optional(),
   POSTHOG_API_KEY: z.string().trim().optional(),
   POSTHOG_HOST: OptionalUrlSchema,
   POSTHOG_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
+  POSTHOG_WEBHOOK_SECRET: z.string().trim().optional(),
   REDIS_URL: z.string().trim().optional(),
   S3_ENDPOINT: z.string().trim().optional(),
   S3_BUCKET: z.string().trim().optional(),
   S3_ACCESS_KEY_ID: z.string().trim().optional(),
   S3_SECRET_ACCESS_KEY: z.string().trim().optional(),
   TELEGRAM_BOT_TOKEN: z.string().trim().optional(),
+  TELEGRAM_ADMIN_CHAT_ID: z.string().trim().optional(),
+  TELEGRAM_ERRORS_THREAD_ID: OptionalPositiveIntSchema,
+  TELEGRAM_VISITORS_THREAD_ID: OptionalPositiveIntSchema,
+  TELEGRAM_ALERTS_THREAD_ID: OptionalPositiveIntSchema,
 })
+
+export interface TelegramTopicThreads {
+  errors: number | undefined
+  visitors: number | undefined
+  alerts: number | undefined
+}
 
 export interface AppConfig {
   nodeEnv: 'development' | 'production' | 'test'
@@ -51,9 +78,14 @@ export interface AppConfig {
   telemetryMsPort: number
   sentryDsn: string | undefined
   sentryEnabled: boolean
+  sentryWebhookSecret: string | undefined
   posthogApiKey: string | undefined
   posthogHost: string
   posthogEnabled: boolean
+  posthogWebhookSecret: string | undefined
+  telegramBotToken: string | undefined
+  telegramAdminChatId: string | undefined
+  telegramThreads: TelegramTopicThreads
   integrations: SystemIntegrations
 }
 
@@ -112,6 +144,8 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const sentryDsn = data.SENTRY_DSN || undefined
   const posthogApiKey = data.POSTHOG_API_KEY || undefined
   const posthogHost = data.POSTHOG_HOST || DEFAULT_POSTHOG_HOST
+  const telegramBotToken = data.TELEGRAM_BOT_TOKEN || undefined
+  const telegramAdminChatId = data.TELEGRAM_ADMIN_CHAT_ID || undefined
 
   return {
     nodeEnv: data.NODE_ENV,
@@ -127,15 +161,24 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     telemetryMsPort: data.TELEMETRY_MS_PORT,
     sentryDsn,
     sentryEnabled: Boolean(sentryDsn) && (isProduction || data.SENTRY_ENABLE_IN_DEV === 'true'),
+    sentryWebhookSecret: data.SENTRY_WEBHOOK_SECRET || undefined,
     posthogApiKey,
     posthogHost,
     posthogEnabled: Boolean(posthogApiKey) && (isProduction || data.POSTHOG_ENABLE_IN_DEV === 'true'),
+    posthogWebhookSecret: data.POSTHOG_WEBHOOK_SECRET || undefined,
+    telegramBotToken,
+    telegramAdminChatId,
+    telegramThreads: {
+      errors: data.TELEGRAM_ERRORS_THREAD_ID,
+      visitors: data.TELEGRAM_VISITORS_THREAD_ID,
+      alerts: data.TELEGRAM_ALERTS_THREAD_ID,
+    },
     integrations: {
       redisCache: Boolean(data.REDIS_URL),
       s3ObjectStorage: Boolean(
         data.S3_ENDPOINT && data.S3_BUCKET && data.S3_ACCESS_KEY_ID && data.S3_SECRET_ACCESS_KEY,
       ),
-      telegramBotAuth: Boolean(data.TELEGRAM_BOT_TOKEN),
+      telegramBotAuth: Boolean(telegramBotToken),
       sentryObservability: Boolean(sentryDsn),
       posthogAnalytics: Boolean(posthogApiKey),
     },

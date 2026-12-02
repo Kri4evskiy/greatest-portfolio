@@ -16,6 +16,7 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger('NestAPI')
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
+    rawBody: true,
   })
   app.useBodyParser('json', { limit: '100kb' })
 

@@ -12,6 +12,7 @@ import {
   VISITOR_ROLE_LABELS,
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../common/observability/posthog.service.js'
+import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
 import { appConfig } from '../../config/app.config.js'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { TelemetryService } from '../telemetry/telemetry.service.js'
@@ -27,6 +28,7 @@ export class AuthService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TelemetryService) private readonly telemetry: TelemetryService,
     @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
+    @Optional() @Inject(TelegramNotifierService) private readonly telegram?: TelegramNotifierService,
   ) {}
 
   private isPasscodeMatch(candidate: string, expected: string): boolean {
@@ -59,6 +61,17 @@ export class AuthService {
         )
         this.posthog?.captureAnonymous('admin_escalation_failed', {
           visitorType: input.visitorType,
+        })
+        void this.telegram?.sendNotification({
+          topic: 'alerts',
+          dedupKey: `admin-escalation-failed:${input.visitorType}`,
+          cooldownMs: 60_000,
+          html: [
+            '🚨 <b>Security Alert: ADMIN_ESCALATION_FAILED</b>',
+            `Visitor type: <code>${escapeTelegramHtml(input.visitorType)}</code>`,
+            `Display name: <code>${escapeTelegramHtml(input.displayName)}</code>`,
+            'Action: rejected with HTTP 403 (fail-closed).',
+          ].join('\n'),
         })
         throw new ForbiddenException('Invalid admin passcode')
       }
@@ -101,6 +114,23 @@ export class AuthService {
     if (session.role === 'ADMIN') {
       this.posthog?.captureForUser(session.id, 'admin_escalation_succeeded', {
         visitorType: session.visitorType,
+      })
+      void this.telegram?.sendNotification({
+        topic: 'alerts',
+        html: [
+          '🛡️ <b>Admin Session Activated</b>',
+          `Actor: <b>${escapeTelegramHtml(session.displayName)}</b>`,
+          `Role badge: <code>${escapeTelegramHtml(VISITOR_ROLE_LABELS[session.visitorType])}</code>`,
+        ].join('\n'),
+      })
+    } else {
+      void this.telegram?.sendNotification({
+        topic: 'visitors',
+        html: [
+          '👋 <b>New Guest Pass Issued</b>',
+          `Visitor: <b>${escapeTelegramHtml(session.displayName)}</b>`,
+          `Profile: <code>${escapeTelegramHtml(VISITOR_ROLE_LABELS[session.visitorType])}</code>`,
+        ].join('\n'),
       })
     }
 
