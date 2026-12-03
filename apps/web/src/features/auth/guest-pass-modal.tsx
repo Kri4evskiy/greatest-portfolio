@@ -27,7 +27,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
-import { normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import { trackEvent } from '@/shared/lib/analytics'
 import { useIsGuestPassModalOpen, usePendingRedirectPath, useUIActions } from '@/shared/store/use-ui-store'
@@ -127,7 +127,8 @@ export function GuestPassModal() {
       return
     }
     inFlightRef.current = true
-    const redirectTarget = normalizeKbRedirectPath(pendingRedirectPath)
+    const stayOnSystemStatus = pendingRedirectPath === APP_ROUTES.systemStatus && pathname === APP_ROUTES.systemStatus
+    const redirectTarget = stayOnSystemStatus ? null : normalizeKbRedirectPath(pendingRedirectPath)
 
     try {
       const profile = await issueGuestPass(values)
@@ -136,7 +137,9 @@ export function GuestPassModal() {
         role: profile.role,
       })
       closeModal()
-      router.push(redirectTarget)
+      if (redirectTarget) {
+        router.push(redirectTarget)
+      }
       router.refresh()
     } catch {
       // Handled reactively via `isIssuePassError` / `issuePassError` (no unhandled rejection)

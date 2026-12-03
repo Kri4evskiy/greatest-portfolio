@@ -35,15 +35,17 @@
   - `api`: основной бэкенд NestJS 12. Подключен к **обеим сетям**, выступает защищенным шлюзом. Оснащен встроенным healthcheck (`wget http://127.0.0.1:4000/api/health`).
   - `web`: фронтенд Next.js 16 (порт `3000:3000`). Подключен только к `frontend-network`, не имеет прямого доступа к базе данных и TCP-микросервису. Запускается строго после успешного healthcheck API (`condition: service_healthy`).
 
-## 3. Наблюдаемость (`Sentry` + `PostHog`)
+## 3. Наблюдаемость (`Sentry v11` + `PostHog EU` + `Telegram Admin Ops`)
 
-- **Sentry:**
-  - В `apps/web`: `global-error.tsx` и клиентский/серверный перехват исключений.
-  - В `apps/api`: `SentryExceptionFilter` (глобальный фильтр исключений NestJS, логирующий 5xx ошибки с контекстом запроса).
-  - Работает по принципу Graceful Degradation: если `SENTRY_DSN` не задан в `.env`, приложение работает штатно без падений.
-- **PostHog:**
-  - Легковесный провайдер в `apps/web` для продуктовой аналитики: отслеживает события `guest_pass_modal_opened`, `guest_pass_unlocked`, `adr_popover_inspected`, `article_read`.
-  - Если `NEXT_PUBLIC_POSTHOG_KEY` пуст — переходит в no-op режим разработки.
+- **Sentry v11 (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`):**
+  - В `apps/web`: `src/instrumentation.ts`, `src/instrumentation-client.ts`, модульные конфиги в `src/shared/config/sentry/*`, same-origin туннели `/monitoring` + типизированный `/sentry-tunnel` (исключены в `src/proxy.ts`), автозагрузка и удаление `.js.map` на билде (`sourcemaps: { upload, delete: true }`), а также прикрепление ссылки `posthog.get_session_replay_url({ withTimestamp: true })` в `beforeSend`.
+  - В `apps/api`: ранняя ESM-инициализация `src/instrument.ts` (в `docker/api.Dockerfile` процесс стартует через `node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`), `SentryModule.forRoot()` из `@sentry/nestjs/setup`, `SentryExceptionFilter` (строго `status >= 500` + защита SSE `headersSent`), `beforeSend` scrubbing (`Cookie`, `Authorization`, `adminPasscode`, webhook-секреты) и `await Sentry.close(2000)` при `OnApplicationShutdown` / фатальном падении `bootstrap()`.
+- **PostHog EU (`posthog-js` + `posthog-node`):**
+  - В `apps/web`: EU reverse proxy `/ingest/static/:path*` и `/ingest/:path*` в `next.config.ts` (`skipTrailingSlashRedirect: true`, исключён в `src/proxy.ts`), `person_profiles: 'identified_only'`, `maskAllInputs: true`, `data-ph-no-capture="true"` на админской диагностике, ручные SPA `$pageview` и `<ObservabilityIdentityBridge />` (`identify()` / `reset()` с очисткой при протухании 1d-куки).
+  - В `apps/api`: `PostHogService implements OnModuleDestroy` (`flushAt: 20`, `flushInterval: 10_000`, `await client.shutdown()` при `SIGTERM`, `$process_person_profile: false` для анонимных security-событий).
+- **Telegram Admin Ops & Signed Webhooks:**
+  - `TelegramNotifierService` (zero-dep `fetch`, роутинг по топикам `#errors` / `#visitors` / `#alerts`, bounded cooldown против флуда) + fail-closed вебхуки `POST /api/webhooks/sentry` (HMAC-SHA256 по `req.rawBody`) и `POST /api/webhooks/posthog` (`X-PostHog-Webhook-Secret` `timingSafeEqual`).
+- **Graceful Dev Default:** все три интеграции по умолчанию отключены в локальном `dev` (`*_ENABLE_IN_DEV=false`) и безопасно уходят в no-op при отсутствии ключей.
 
 ## 4. Nginx Reverse Proxy, Load Balancer и Dual-Mode (Офлайн vs Облако)
 
@@ -56,9 +58,10 @@
   - **Frontend (`apps/web`) — Vercel Hobby (`fra1` Frankfurt):**
     - URL: `https://greatest-workfolio.vercel.app`, Root Directory: `apps/web`, Node.js `24.x`, Fluid Compute: `Enabled`, Deployment Protection: `Standard` (только Preview), Vercel Toolbar в Production: **OFF** (иначе конфликт со строгим CSP).
     - **Skip Deployments:** включён нативный пропуск (`Ignored Build Step ➔ Behavior: Automatic` — не использовать устаревший `npx turbo-ignore`).
-    - **Env (строго Production):** 🔒 Secret: `JWT_SECRET`, `API_INTERNAL_URL`; `<>` Config: `NEXT_PUBLIC_SITE_URL`, `NEXT_TELEMETRY_DISABLED=1`, `TURBO_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`.
+    - **Env (строго Production):** 🔒 Secret: `JWT_SECRET`, `API_INTERNAL_URL`, `SENTRY_AUTH_TOKEN`; `<>` Config: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG=kri4evskiy`, `SENTRY_PROJECT=workfolio-web`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com`, `NEXT_TELEMETRY_DISABLED=1`, `TURBO_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`.
   - **Backend (`apps/api`) — Render Free (`EU Frankfurt`):**
-    - URL: `https://workfolio-api.onrender.com`, Runtime: Docker (`docker/api.Dockerfile`, context `.`), Health Check: `/api/health`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, `NODE_OPTIONS=--max-old-space-size=384` (защита от OOM на 512 MB RAM), graceful local telemetry mode.
+    - URL: `https://workfolio-api.onrender.com`, Runtime: Docker (`docker/api.Dockerfile`, context `.`, entrypoint `node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`), Health Check: `/api/health`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, `NODE_OPTIONS=--max-old-space-size=384` (защита от OOM на 512 MB RAM), `telemetryMode: "in-process-fallback"`, явные лимиты `pg.Pool` (`max: 5`, `idleTimeoutMillis: 30_000`, `connectionTimeoutMillis: 10_000`).
+    - **Observability & Ops Env (Render Production):** `SENTRY_DSN`, `POSTHOG_API_KEY`, `POSTHOG_HOST=https://eu.i.posthog.com`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID`, `TELEGRAM_ERRORS_THREAD_ID`, `TELEGRAM_VISITORS_THREAD_ID`, `TELEGRAM_ALERTS_THREAD_ID`, `SENTRY_WEBHOOK_SECRET`, `POSTHOG_WEBHOOK_SECRET`.
     - **Секреты рантайма:** `DIRECT_URL` и `WORKFOLIO_DEMO_MODE` **удалены** из Render Environment (в рантайме используется только pooled `DATABASE_URL`; `DIRECT_URL` применяется только локально для Prisma миграций).
     - **Build Filters:**
       - `Included Paths`: `apps/api/**`, `packages/shared-schemas/**`, `docker/api.Dockerfile`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`, `tsconfig.base.json`, `turbo.json`.

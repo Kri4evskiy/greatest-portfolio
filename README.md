@@ -13,7 +13,7 @@
 ![Biome](https://img.shields.io/badge/Biome-2.6-60A5FA?style=flat-square&logo=biome&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-> **Live Production (`$0/mo` EU Stack, Node.js 24 LTS):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** ([`/llms.txt`](https://greatest-workfolio.vercel.app/llms.txt) · [`/api/capabilities`](https://greatest-workfolio.vercel.app/api/capabilities)) — Frontend on **Vercel Hobby (`fra1`)** (`Next.js 16` SSG/RSC + Edge Web Crypto JWT) · Backend API on **Render Free (EU Frankfurt)** (`docker/api.Dockerfile`, `NestJS 12 ESM`, graceful in-process telemetry mode; full 4-container TCP `telemetry-ms` stack launches locally in 1 command via `docker compose up --build -d`) · Serverless Database on **Neon.tech (PostgreSQL 18, EU Frankfurt, Scale-to-Zero)**.
+> **Live Production (`$0/mo` EU Stack, Node.js 24 LTS):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** ([`/llms.txt`](https://greatest-workfolio.vercel.app/llms.txt) · [`/api/capabilities`](https://greatest-workfolio.vercel.app/api/capabilities)) — Frontend on **Vercel Hobby (`fra1`)** (`Next.js 16` SSG/RSC + Edge Web Crypto JWT + `/monitoring` & `/ingest` observability proxies) · Backend API on **Render Free (EU Frankfurt)** (`docker/api.Dockerfile`, `NestJS 12 ESM`, `telemetryMode: "in-process-fallback"`; full 4-container TCP `telemetry-ms` stack launches locally in 1 command via `docker compose up --build -d`) · Serverless Database on **Neon.tech (PostgreSQL 18, EU Frankfurt, Scale-to-Zero)** · Live Observability via **Sentry v11 + PostHog EU + Telegram Admin Ops**.
 
 Production-grade Full-Stack monorepo featuring a personal portfolio (styled in **Editorial Workfolio** aesthetics) and a protected interactive **Engineering Knowledge Base**, showcasing modern enterprise architecture (`Next.js 16`, `Tailwind CSS v4`, `NestJS 12 Native ESM`, `Prisma 7 ORM`, `Microservices TCP + SSE`, `TanStack Query v5 + IndexedDB`, `D3.js`).
 
@@ -213,7 +213,7 @@ The repository is engineered according to the **Zero-Friction Onboarding** princ
 12. **Database & ORM:** `PostgreSQL` (`Neon.tech` / Docker Postgres) + `Prisma 7 ORM` (Rust-free Wasm + Native ESM + `@prisma/adapter-pg`)
 13. **Microservices & Real-Time:** `@nestjs/microservices` (`apps/telemetry-ms`, TCP `:4001` in Docker Compose / VPS, graceful in-process fallback on single-container Render Free) + `Server-Sent Events (@Sse)`
 14. **Infrastructure:** `Docker` (Multi-stage builds with `turbo prune`, `node:24-alpine`) + `Docker Compose`
-15. **Observability:** `Sentry` (Error Tracking) + `PostHog` (Product Analytics) — graceful no-op hooks built in; live cloud DSN rollout tracked as Priority #1 in [`.agents/tech-debt-backlog.md`](./.agents/tech-debt-backlog.md)
+15. **Observability:** **Live Production Stack** — `Sentry v11` (`workfolio-web` `/monitoring` tunnel + `workfolio-api` Node ESM `--import` & 5xx-only `SentryExceptionFilter`), `PostHog EU` (`posthog-js` `/ingest` proxy + `posthog-node` + Session Replay cross-linking), and `Telegram Admin Ops` (signed `/api/webhooks/sentry` & `/api/webhooks/posthog` + Admin-Only UI Guard on `/system-status`); graceful no-op in local `dev` unless `*_ENABLE_IN_DEV=true`
 16. **Localization (i18n):** `next-intl` (App Router RSC, `EN` default + `UA` / `RU`) + colocated `*.{en,uk,ru}.mdx` articles
 
 ---

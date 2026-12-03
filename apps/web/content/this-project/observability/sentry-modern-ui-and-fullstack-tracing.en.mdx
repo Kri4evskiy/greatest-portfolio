@@ -1,117 +1,127 @@
 ---
 title: "Sentry Production Playbook: Modern UI, AdBlock Tunneling, Quota Defense & Full-Stack Tracing"
 sidebarLabel: "Sentry: Tracing, Quotas & Modern UI"
-summary: "Senior/Staff guide and Priority #2 architectural blueprint for production Sentry across Next.js 16 and NestJS 12 ESM: Free Developer plan quotas (2 projects in 1 org), tunnelRoute vs AdBlockers, quota defense, backend instrument.ts + 5xx-only SentryExceptionFilter, Prisma tracing, graceful shutdown, and navigating the redesigned Sentry UI."
+summary: "Shipped v0.11.0 Senior/Staff guide for production Sentry v11 across Next.js 16 and NestJS 12 ESM: Free Developer plan quotas (2 projects in 1 org), same-origin /monitoring + typed /sentry-tunnel vs AdBlockers, quota defense, backend ESM --import instrument.ts + 5xx-only SentryExceptionFilter, signed HMAC-SHA256 Telegram webhook, and 60-second incident triage in the modern Sentry UI."
 category: "this-project"
 format: "deep-dive"
 tags: ["sentry", "observability", "nextjs", "nestjs", "security", "performance", "tracing"]
-readingTime: "12 min"
-publishedAt: "2026-11-26"
+readingTime: "14 min"
+publishedAt: "2026-12-03"
 order: 1
 tldr:
-  - "One free **Sentry Developer** organization supports **both** `workfolio-web` (Next.js) and `workfolio-api` (NestJS) via two separate DSNs sharing a hard-capped monthly pool (`5,000` errors, `5M` spans, `50` replays, `30d` retention—zero surprise billing)."
-  - "On the frontend, routing through **`tunnelRoute: '/monitoring'`** (excluded in `src/proxy.ts`), filtering noise via `ignoreErrors`/`denyUrls`, and enabling `deleteSourcemapsAfterUpload: true` prevents ~70% AdBlock loss and source-map leaks."
-  - "On the backend (`NestJS 12 ESM`), production reliability requires an **early `instrument.ts`** (`node --import ./dist/instrument.js`), **5xx-only** capture in `SentryExceptionFilter` (no `4xx` spam, keeping the SSE `headersSent` guard), server-side `Cookie`/`adminPasscode` scrubbing, and `await Sentry.close(2000)` on shutdown."
-  - "When paired with PostHog (`5,000` free replays/mo), disabling Sentry's `replayIntegration()` saves **~30 KB** of client JS while attaching `posthog.get_session_replay_url()` in `Sentry.beforeSend` gives 1-click video replay on every error."
+  - "One free **Sentry Developer** organization runs **both** `workfolio-web` (Next.js 16) and `workfolio-api` (NestJS 12 ESM) via two separate DSNs sharing a hard-capped monthly pool (`5,000` errors, `5M` spans, `50` replays, `30d` retention — zero surprise billing)."
+  - "On the frontend (`@sentry/nextjs@11.21.0`), routing browser envelopes through **`/monitoring`** (`@sentry/nextjs/tunnel` + typed `/sentry-tunnel/route.ts`, both excluded in `src/proxy.ts`), filtering noise via `ignoreErrors`/`denyUrls`, and setting `sourcemaps: { upload, delete: true }` defeats ~70% AdBlock loss and prevents source-map leaks."
+  - "On the backend (`@sentry/nestjs@11.21.0`), production reliability relies on early ESM preload (**`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**), **5xx-only** capture in `SentryExceptionFilter` (preserving SSE `headersSent` guard), server-side `Cookie`/`adminPasscode` scrubbing, `Sentry.close(2000)` on shutdown, and a fail-closed HMAC-SHA256 webhook (`POST /api/webhooks/sentry`) to Telegram `#errors`."
+  - "Paired with PostHog EU (`5,000` free replays/mo), skipping Sentry's `replayIntegration()` saves **~30 KB** of client JS while attaching `posthog.get_session_replay_url({ withTimestamp: true })` in `beforeSend` gives 1-click video replay on every frontend crash."
 ---
 
-> [!NOTE]
-> **Implementation Status (Priority #2 Blueprint):** The observability foundation (`SentryExceptionFilter` with `X-Request-Id` & log sanitization, `captureClientException`, `QueryCache.onError` filtering, and `GET /api/capabilities` `sentryObservability` flag) is already shipped in `v0.10.0`. Installing live `@sentry/nextjs` + `@sentry/nestjs` transports, `/monitoring` tunneling, and Telegram webhook forwarding is scheduled as **Priority #2** (immediately after initial production deploy).
+> [!TIP]
+> **Implementation Status (Shipped in `v0.11.0` — Priority #1 Live in Production):** Full-stack Sentry v11 (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`) is live on Vercel (`workfolio-web`) and Render (`workfolio-api`), verified via `GET /api/capabilities` (`sentryObservability: true`) and our Admin-Only `POST /api/telemetry/admin-test-error` 500 smoke test. Local development defaults to graceful no-op unless `NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV=true` / `SENTRY_ENABLE_IN_DEV=true` is explicitly set.
 
 ---
 
 ## 1. Free Tier Economics: Frontend + Backend in One Organization
 
-Sentry's **Free Developer Plan** is ideal for a solo-owned Senior portfolio & full-stack monorepo because it enforces **hard caps** (events are simply dropped if a monthly ceiling is reached—never billed automatically):
+Sentry's **Free Developer Plan** is ideal for a solo-owned Senior portfolio & full-stack monorepo because it enforces **hard caps** (with no credit card attached, events are simply dropped if a monthly ceiling is reached — never billed automatically):
 
-| Quota Resource | Monthly Allowance (Free Developer) | Scope & Practical Strategy |
+| Quota Resource | Monthly Allowance (Free Developer) | Scope & Live Production Strategy |
 | :--- | :--- | :--- |
-| **Projects** | **Multiple projects** in 1 organization (`1` user seat) | Create **`workfolio-web`** (`NEXT_PUBLIC_SENTRY_DSN`) + **`workfolio-api`** (`SENTRY_DSN`) |
-| **Error Events** | **5,000 errors / month** (shared pool) | Protect aggressively with `ignoreErrors` + `denyUrls` + `beforeSend` |
-| **Performance Spans** | **5,000,000 spans / month** | Set `tracesSampleRate: 0.2` in production (`0` in local `dev`) |
-| **Session Replays** | **50 replays / month** | Use `replaysSessionSampleRate: 0` + `replaysOnErrorSampleRate: 1.0`, **OR** disable Sentry Replay (-30 KB JS) and cross-link to PostHog (`5,000` replays/mo) |
-| **Logs & Retention** | **5 GB logs**, **30-day retention** | Sufficient for production incident triage and release regression checks |
+| **Projects** | **Multiple projects** in 1 EU organization (`1` user seat) | **`workfolio-web`** (`NEXT_PUBLIC_SENTRY_DSN`) + **`workfolio-api`** (`SENTRY_DSN`) |
+| **Error Events** | **5,000 errors / month** (shared pool) | Protected with `ignoreErrors`, `denyUrls`, `beforeSend`, and **5xx-only** backend filter |
+| **Performance Spans** | **5,000,000 spans / month** | `tracesSampleRate: 0.2` in production (`0` in local `dev`) |
+| **Session Replays** | **50 replays / month** | Disabled in Sentry (`-30 KB` JS) — every browser error cross-links to PostHog EU (`5,000` replays/mo) |
+| **Logs & Retention** | **5 GB logs**, **30-day retention** | Sufficient for production incident triage, release diffs, and smoke-test verification |
 
 ---
 
-## 2. Six Production Patterns (Beyond "Paste the DSN")
+## 2. Six Production Patterns Shipped in `apps/web` (`@sentry/nextjs@11.21.0`)
 
-### Pattern 1: Bypassing AdBlockers with `tunnelRoute: '/monitoring'` (+ `proxy.ts` Trap!)
-Roughly 70–80% of engineers and Tech Leads browse with **uBlock Origin**, **AdGuard**, or **Brave Shields**. Because `sentry.io` sits on *EasyPrivacy* blocklists, direct browser requests fail with `ERR_BLOCKED_BY_CLIENT`—making real bugs invisible.
+### Pattern 1: Bypassing AdBlockers via `/monitoring` Tunnel (+ Next.js 16 & Vercel v11 Gotcha!)
+Roughly 70–80% of engineers and Tech Leads browse with **uBlock Origin**, **AdGuard**, or **Brave Shields**. Because `sentry.io` sits on *EasyPrivacy* blocklists, direct browser requests fail with `ERR_BLOCKED_BY_CLIENT` — making real bugs invisible.
 
-```typescript title="apps/web/next.config.ts (Priority #2 target)"
+In Sentry JS SDK v11 (`11.21.0`), `withSentryConfig` moved to `@sentry/nextjs/config`, and we mount an explicit App Router tunnel route (`apps/web/src/app/monitoring/route.ts` with `export { POST } from '@sentry/nextjs/tunnel'`) paired with `tunnel: '/monitoring'` in `instrumentation-client.ts`:
+
+```typescript title="apps/web/next.config.ts (Shipped v0.11.0)"
+import { withSentryConfig } from '@sentry/nextjs/config'
+
 export default withSentryConfig(withNextIntl(withBundleAnalyzer(nextConfig)), {
-  tunnelRoute: '/monitoring',
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
   sourcemaps: {
-    deleteSourcemapsAfterUpload: true,
+    upload: Boolean(process.env.SENTRY_AUTH_TOKEN),
+    delete: true, // Deletes .js.map files from .next/static right after upload!
+  },
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
   },
 })
 ```
 
 > [!WARNING]
-> **Critical Next.js 16 + `next-intl` Gotcha:**
-> Whenever you enable `tunnelRoute: '/monitoring'`, you **must** exclude `monitoring` in `apps/web/src/proxy.ts` (`config.matcher`), right alongside `api` and `search-index`! Otherwise `next-intl` intercepts `/monitoring` as a missing-locale path and breaks Sentry ingestion with a redirect.
-> **CSP Bonus:** Tunneling through `/monitoring` routes all Sentry traffic through `'self'`, so `security-headers.config.ts` does not need to widen `connect-src`.
+> **Two Real-World Next.js 16 + Vercel + Sentry v11 Traps We Caught in Production:**
+> 1. **`next-intl` Proxy Matcher:** You **must** exclude both `monitoring` and `sentry-tunnel` in `apps/web/src/proxy.ts` (`config.matcher`), alongside `api`, `ingest`, and `search-index`. Otherwise `next-intl` intercepts the tunnel as a missing-locale path and breaks Sentry ingestion with a redirect.
+> 2. **Vercel Auto-Generated `.js` Tunnel (`TS7016`):** On Vercel (`VERCEL=1`), Sentry v11 can auto-emit an untyped `src/app/sentry-tunnel/route.js` if no TypeScript route exists there — failing strict `TypeScript 7` builds. Keeping a typed `apps/web/src/app/sentry-tunnel/route.ts` (`export { POST } from '@sentry/nextjs/tunnel'`) prevents the untyped injection while browser traffic continues flowing through stealth `/monitoring`.
+> 3. **CSP Bonus:** Tunneling through `/monitoring` routes all browser Sentry envelopes through `'self'`, keeping `security-headers.config.ts` strict.
 
-### Pattern 2: Quota Defense (`ignoreErrors`, `denyUrls` & `beforeSend`)
-On public websites, **60–80% of browser exceptions come from third-party extensions, crawlers, or transient network drops**, not your application code. One noisy browser extension can burn 5,000 monthly events in a single day.
+### Pattern 2: Quota Defense (`ignoreErrors`, `denyUrls` & PostHog Replay Cross-Link)
+On public websites, **60–80% of browser exceptions come from third-party extensions, crawlers, or transient network drops**, not your application code. Centralizing shared rules in `apps/web/src/shared/config/sentry/sentry.config.ts` and wiring them in `apps/web/src/instrumentation-client.ts` keeps our 5,000/month pool clean:
 
-```typescript title="Noise & secret defense blueprint (sentry.client.config.ts)"
-Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  enabled: process.env.NODE_ENV === 'production' && Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN),
-  sendDefaultPii: false,
-  tracesSampleRate: 0.2,
-  denyUrls: [
-    /^chrome-extension:\/\//i,
-    /^moz-extension:\/\//i,
-    /^safari-web-extension:\/\//i,
-  ],
-  ignoreErrors: [
-    'ResizeObserver loop limit exceeded',
-    'ResizeObserver loop completed with undelivered notifications',
-    'AbortError',
-    /^NetworkError when attempting to fetch resource/i,
-    /^Failed to fetch$/i,
-  ],
-  beforeSend(event) {
-    // Attach 1-click link to PostHog Session Replay (5,000 free replays/mo)
-    const replayUrl = posthog?.get_session_replay_url?.({ withTimestamp: true })
-    if (replayUrl) {
-      event.tags = { ...event.tags, posthogReplay: 'attached' }
-      event.contexts = { ...event.contexts, posthog: { replay_url: replayUrl } }
-    }
-    return event
-  },
-})
+```typescript title="apps/web/src/instrumentation-client.ts (Shipped v0.11.0)"
+import * as Sentry from '@sentry/nextjs'
+import posthog from 'posthog-js'
+import { getBrowserSentryOptions, isBrowserSentryEnabled } from '@/shared/config/sentry/sentry.config'
+
+if (isBrowserSentryEnabled()) {
+  Sentry.init({
+    ...getBrowserSentryOptions(),
+    tunnel: '/monitoring',
+    beforeSend(event) {
+      // Attach 1-click link to PostHog EU Session Replay (5,000 free replays/mo)
+      const replayUrl = posthog.get_session_replay_url?.({ withTimestamp: true })
+      if (replayUrl) {
+        event.tags = { ...event.tags, posthogReplay: 'attached' }
+        event.contexts = { ...event.contexts, posthog: { replay_url: replayUrl } }
+      }
+      return event
+    },
+  })
+}
 ```
 
-### Pattern 3: Smart Session Replay Sampling (50 Sentry Replays vs 5,000 PostHog Replays)
-You have two clean production options—choose **one**, never pay double bundle weight for both:
+Key v11 notes:
+- `sendDefaultPii` was removed from v11 `BrowserOptions`/`NodeOptions`; privacy is enforced via explicit `beforeSend` scrubbing + Sentry Organization **Data Scrubber** & **Prevent Storing of IP Addresses** settings.
+- `isBrowserSentryEnabled()` checks `Boolean(NEXT_PUBLIC_SENTRY_DSN)` AND `(NODE_ENV === 'production' || NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV === 'true')`, so local `pnpm run dev` stays 100% quiet by default.
 
-1. **Recommended Hybrid (with PostHog enabled):** Do **not** register `Sentry.replayIntegration()` at all. You save **~30 KB gzipped** in the client bundle and get video recordings of every error via the `posthog.get_session_replay_url()` cross-link inside `Sentry.beforeSend` (powered by PostHog's `5,000`/mo free tier).
-2. **Standalone Sentry (without PostHog):** Register `replayIntegration({ maskAllText: false, maskAllInputs: true })` with **`replaysSessionSampleRate: 0`** and **`replaysOnErrorSampleRate: 1.0`**. Sentry buffers the last 60 seconds in memory and consumes a replay quota slot **only when an error actually fires**.
+### Pattern 3: Smart Session Replay Sampling (Zero Double Bundle Weight)
+Instead of paying ~30 KB gzipped to bundle Sentry's rrweb recorder on top of PostHog:
+1. **Our Shipped Hybrid:** We omit `Sentry.replayIntegration()` completely and strip replay workers via `bundleSizeOptimizations`, saving **~30 KB gzipped** while attaching `posthog.get_session_replay_url({ withTimestamp: true })` inside `Sentry.beforeSend`.
+2. **Standalone Sentry Alternative (if you don't use PostHog):** Register `replayIntegration({ maskAllText: false, maskAllInputs: true })` with `replaysSessionSampleRate: 0` and `replaysOnErrorSampleRate: 1.0` so Sentry only consumes a replay slot when an error actually fires.
 
-### Pattern 4: Secure Source Maps (`deleteSourcemapsAfterUpload: true`)
-Without Source Maps, Sentry stack traces show unreadable minified chunks (`chunk-8a9f.js:1:48219`). Uploading Source Maps at build time via `SENTRY_AUTH_TOKEN` restores exact TypeScript file/line frames inside Sentry—and setting **`deleteSourcemapsAfterUpload: true`** removes `.js.map` files from `.next/static` before deploy so original source maps are never publicly downloadable.
+### Pattern 4: Secure Source Maps (`sourcemaps: { upload, delete: true }`)
+`SENTRY_AUTH_TOKEN` lives strictly in **Vercel Production Environment Variables** (never in local `.env`). During `vercel build`, Sentry uploads `.js.map` files so stack traces display original TypeScript frames, then immediately deletes them from `.next/static` before deployment so source maps are never publicly downloadable.
 
 ### Pattern 5: Full-Stack User & Request Correlation (`X-Request-Id` + `setUser`)
-- **Frontend (`<ObservabilityIdentityBridge />`):** When `useVisitorProfile()` resolves an authenticated session (`profile.role !== 'GUEST'`), call `Sentry.setUser({ id: profile.id, username: profile.displayName ?? undefined })` plus `Sentry.setTag('visitorType', ...)` and `Sentry.setTag('role', ...)`. On logout, **always** call `Sentry.setUser(null)`.
-- **Backend (`apps/api/src/common/filters/sentry-exception.filter.ts`):** Bind `scope.setTag('requestId', requestId)` and `req.user` (`id`, `displayName`, `role`) before capturing 5xx exceptions—connecting frontend errors, Render container logs, and NestJS traces into one timeline.
+- **Frontend (`apps/web/src/features/auth/observability-identity-bridge.tsx`):** When `useVisitorProfile()` resolves an authenticated session (`role !== 'GUEST'`), calls `Sentry.setUser({ id, username })` plus `Sentry.setTag('visitorType', ...)` and `Sentry.setTag('role', ...)`. On logout (or expired 1-day cookie), clears `Sentry.setUser(null)` and resets both tags to `undefined`.
+- **Backend (`apps/api/src/common/filters/sentry-exception.filter.ts`):** Attaches `scope.setTag('requestId', requestId)`, `scope.setTag('http.status_code', String(status))`, and `request.sessionProfile` before capturing `5xx` exceptions.
 
-### Pattern 6: Zero-Manual-Monitoring via Telegram Webhook
-Instead of refreshing Sentry daily, configure a Sentry Internal Integration / Alert Webhook pointing to `POST /api/webhooks/sentry` (verified via HMAC-SHA256 `Sentry-Hook-Signature`) so new production errors immediately post to your private `TELEGRAM_ADMIN_CHAT_ID` channel with `[Open in Sentry]`, `X-Request-Id`, and the visitor label.
+### Pattern 6: Zero-Manual-Monitoring via HMAC-Signed Telegram Webhook
+A Sentry Internal Integration (`Workfolio Telegram Ops`, scoped strictly to `Issue & Event: Read`) sends `Issues: Created & Unresolved` webhooks to **`POST /api/webhooks/sentry`**. `WebhooksService` verifies the **`Sentry-Hook-Signature`** header (`HMAC-SHA256` over raw request bytes via NestJS `rawBody: true` + `crypto.timingSafeEqual`, fail-closed `401`) and pushes a formatted alert with an inline **`[Open in Sentry]`** button straight to our private Telegram `#errors` topic (`TELEGRAM_ERRORS_THREAD_ID`).
 
 ---
 
-## 3. Backend Implementation & Pitfalls (`@sentry/nestjs` in `apps/api` & `apps/telemetry-ms`)
+## 3. Backend Implementation (`@sentry/nestjs@11.21.0` in `apps/api`)
 
-Wiring Sentry into a `NestJS 12 ESM` (`"type": "module"`) backend requires far more care than dropping `Sentry.init()` inside `main.ts`. Below are the four backend pitfalls Priority #2 explicitly addresses.
+Wiring Sentry into a `NestJS 12 ESM` (`"type": "module"`) backend requires strict preload ordering and status filtering.
 
-### Pitfall 1: Early `instrument.ts` Before Any App Imports + Node ESM `--import`
-In Node.js ESM, Sentry's OpenTelemetry auto-instrumentation must load **before** `express`, `@nestjs/core`, or `@prisma/client` are imported. Calling `Sentry.init()` inside `bootstrap()` still catches exceptions, but **silently breaks HTTP spans, Prisma SQL tracing, and end-to-end frontend-to-backend trace waterfalls**.
+### Pitfall 1: Early `instrument.ts` Preload via Node ESM `--import`
+In Node.js ESM, Sentry's OpenTelemetry auto-instrumentation must load **before** `express`, `@nestjs/core`, or `@prisma/client` are evaluated. Calling `Sentry.init()` inside `bootstrap()` catches errors, but silently breaks HTTP spans and Prisma SQL tracing.
 
-```typescript title="apps/api/src/instrument.ts (Priority #2 target implementation)"
+```typescript title="apps/api/src/instrument.ts (Shipped v0.11.0)"
 import * as Sentry from '@sentry/nestjs'
 import { appConfig } from './config/app.config.js'
 
@@ -120,96 +130,98 @@ const SENSITIVE_HEADERS = new Set([
   'authorization',
   'x-telegram-bot-api-secret-token',
   'sentry-hook-signature',
+  'x-posthog-webhook-secret',
 ])
 
-Sentry.init({
-  dsn: appConfig.sentryDsn,
-  enabled: appConfig.isProduction && Boolean(appConfig.sentryDsn),
-  environment: appConfig.nodeEnv,
-  sendDefaultPii: false,
-  tracesSampleRate: 0.2,
-  integrations: [Sentry.prismaIntegration()],
-  beforeSend(event) {
-    if (event.request) {
-      delete event.request.cookies
-      if (event.request.headers) {
-        for (const key of Object.keys(event.request.headers)) {
-          if (SENSITIVE_HEADERS.has(key.toLowerCase())) {
-            event.request.headers[key] = '[Filtered]'
+if (appConfig.sentryEnabled && appConfig.sentryDsn) {
+  Sentry.init({
+    dsn: appConfig.sentryDsn,
+    environment: appConfig.nodeEnv,
+    tracesSampleRate: appConfig.isProduction ? 0.2 : 1.0,
+    integrations: [Sentry.prismaIntegration()],
+    beforeSend(event) {
+      if (event.request) {
+        delete event.request.cookies
+        if (event.request.headers) {
+          for (const key of Object.keys(event.request.headers)) {
+            if (SENSITIVE_HEADERS.has(key.toLowerCase())) {
+              event.request.headers[key] = '[Filtered]'
+            }
           }
         }
-      }
-      if (event.request.data && typeof event.request.data === 'object') {
-        const sanitized = { ...(event.request.data as Record<string, unknown>) }
-        for (const secretKey of ['adminPasscode', 'passcode', 'password', 'token']) {
-          if (secretKey in sanitized) sanitized[secretKey] = '[Filtered]'
+        if (event.request.data && typeof event.request.data === 'object') {
+          const sanitized = { ...(event.request.data as Record<string, unknown>) }
+          for (const secretKey of ['adminPasscode', 'passcode', 'password', 'token']) {
+            if (secretKey in sanitized) sanitized[secretKey] = '[Filtered]'
+          }
+          event.request.data = sanitized
         }
-        event.request.data = sanitized
       }
-    }
-    return event
-  },
-})
+      return event
+    },
+  })
+}
 ```
 
-- **Entrypoint:** Import `import './instrument.js'` as line 1 of `apps/api/src/main.ts`, and in `docker/api.Dockerfile` boot Node with **`node --import ./dist/instrument.js dist/main.js`** so OpenTelemetry ESM loader hooks patch Express and Prisma cleanly.
-- **Module registration:** Register `SentryModule.forRoot()` inside `apps/api/src/app.module.ts`.
+- **Docker / Production Entrypoint (`docker/api.Dockerfile` & `apps/api/package.json`):** `node --import ./apps/api/dist/instrument.js apps/api/dist/main.js` ensures OpenTelemetry ESM hooks patch Express and Prisma before any application module loads.
+- **Module Registration (`apps/api/src/app.module.ts`):** `SentryModule.forRoot()` imported from **`@sentry/nestjs/setup`** (v11 subpath).
 
-### Pitfall 2: Custom `SentryExceptionFilter` Conflict (Capture `5xx` Only—Zero `4xx` Spam!)
-`apps/api/src/common/filters/sentry-exception.filter.ts` already defines our global `@Catch()` filter with URL sanitization and the `if (response.headersSent) return` guard protecting active SSE streams.
-
+### Pitfall 2: 5xx-Only `SentryExceptionFilter` (Zero `4xx` Quota Spam!)
 > [!WARNING]
-> **Classic Production Mistake:** Blindly applying `@SentryExceptionCaptured()` onto a global `@Catch()` filter without status filtering. Every validation error (`400`), unauthenticated hit (`401`), wrong `adminPasscode` (`403`), missing route (`404`), and `ThrottlerGuard` hit (`429`) would flood Sentry—letting one scanner bot burn the entire `5,000`/month quota in an hour!
+> **Classic Production Mistake:** Putting `@SentryExceptionCaptured()` blindly on a global `@Catch()` filter without status filtering. Every `400`, `401`, `403`, `404`, and `429` from bots would flood Sentry and burn the `5,000`/month quota in hours.
 
-The production pattern inside `SentryExceptionFilter` captures **strictly `status >= 500`** with full request scope:
+In `apps/api/src/common/filters/sentry-exception.filter.ts`, we capture **strictly `status >= 500`** (while HTTP `429` routes to `PostHogService.captureAnonymous('rate_limit_triggered')` via a decoupled interface) and keep `if (response.headersSent) return` so active SSE streams never throw `ERR_HTTP_HEADERS_SENT`:
 
-```typescript title="apps/api/src/common/filters/sentry-exception.filter.ts (5xx branch)"
+```typescript title="apps/api/src/common/filters/sentry-exception.filter.ts (Shipped 5xx branch)"
 if (status >= 500) {
   Sentry.withScope((scope) => {
     scope.setTag('requestId', requestId ?? 'n/a')
     scope.setTag('http.status_code', String(status))
     scope.setExtra('path', safeUrl)
-    if (request.user) {
+    if (request.sessionProfile) {
       scope.setUser({
-        id: request.user.id,
-        username: request.user.displayName ?? undefined,
+        id: request.sessionProfile.id,
+        username: request.sessionProfile.displayName ?? undefined,
       })
-      scope.setTag('role', request.user.role)
+      scope.setTag('role', request.sessionProfile.role)
     }
     Sentry.captureException(exception)
   })
 }
 ```
 
-All `4xx` errors stay in structured logs (while security signals like `ADMIN_ESCALATION_FAILED` route to Telegram and `posthog-node`), and `if (response.headersSent) return` keeps `/api/telemetry/stream` safe from `ERR_HTTP_HEADERS_SENT`.
+### Pitfall 3: Distributed Tracing (`Next.js ➔ NestJS ➔ Prisma 7`) & CORS
+- `tracePropagationTargets` in `shared/config/sentry/sentry.config.ts` propagates `sentry-trace` and `baggage` headers onto same-origin `/api/*` calls so `Explore ➔ Traces` stitches browser clicks, Express handlers, and Neon PostgreSQL queries (`Sentry.prismaIntegration()`) into one waterfall.
+- If `apps/api/src/main.ts` ever switches from reflected CORS headers to an explicit `allowedHeaders` list, always include `'sentry-trace'` and `'baggage'`.
 
-### Pitfall 3: Distributed Tracing (`Next.js ➔ NestJS ➔ Prisma 7`) & CORS Headers
-- To link a browser click, NestJS Express route, and Neon PostgreSQL query into **one unified waterfall** in `Explore ➔ Traces`, `@sentry/nextjs` attaches **`sentry-trace`** and **`baggage`** headers (configure `tracePropagationTargets: ['localhost', /^\/api\//, process.env.NEXT_PUBLIC_SITE_URL]` in `sentry.client.config.ts`).
-- **CORS Gotcha:** `apps/api/src/main.ts` currently omits a restrictive `allowedHeaders` list (reflecting requested headers), but if you ever lock down `allowedHeaders`, you **must** include `'sentry-trace'` and `'baggage'`—otherwise browser CORS preflight `OPTIONS` requests will fail!
-- `Sentry.prismaIntegration()` traces Prisma 7 (`@prisma/adapter-pg`) queries automatically, populating **`Insights ➔ Queries`**.
-
-### Pitfall 4: Graceful Shutdown (`Sentry.close`) & `apps/telemetry-ms` TCP Microservice
-- `apps/api/src/main.ts` already calls `app.enableShutdownHooks()`. During container redeploys (`SIGTERM` on Render/Docker), in-flight Sentry events can be dropped unless we flush them: implement `onApplicationShutdown() { return Sentry.close(2000) }` in `ObservabilityModule`, and call `Sentry.captureException(error)` + `await Sentry.close(2000)` in `bootstrap().catch(...)` before `process.exit(1)`.
-- **`apps/telemetry-ms` (Docker / VPS):** On Render Free, `telemetry-ms` is not deployed separately (`apps/api` falls back to in-memory telemetry). In self-hosted Docker/VPS topologies, load the same `instrument.ts` tagged with `service: 'telemetry-ms'` (reusing the `workfolio-api` DSN or adding a 3rd `workfolio-telemetry-ms` project in the same free org), capture RPC errors in `RpcExceptionFilter`, and call `await Sentry.close(2000)` on `SIGTERM`.
+### Pitfall 4: Graceful Shutdown (`Sentry.close(2000)`) & Smoke Testing
+- `apps/api/src/common/observability/observability.module.ts` implements `OnApplicationShutdown` calling `await Sentry.close(2000)`, and `bootstrap().catch(...)` in `main.ts` captures fatal startup errors + flushes before `process.exit(1)`.
+- To verify the full chain (`API 500 ➔ Sentry workfolio-api ➔ HMAC Webhook ➔ Telegram #errors`) safely in production without shipping bugs, `TelemetryController` exposes **`POST /api/telemetry/admin-test-error`** locked behind `@Roles('ADMIN')` and `@Throttle({ default: { limit: 3, ttl: 60_000 } })`.
 
 ---
 
-## 4. Navigating the Redesigned Sentry UI (2025/2026)
-
-Sentry overhauled its sidebar navigation and split alerting into **Monitors + Alerts**. Here is where to look first when an incident happens:
+## 4. Navigating the Modern Sentry UI & 60-Second Incident Triage
 
 | Sidebar Section | Primary Purpose | What to Inspect First |
 | :--- | :--- | :--- |
-| **`Issues`** | Central stream of grouped errors | Save a custom **Issue View** (`is:unresolved environment:production`) right in the sidebar. Inside an issue, read top-to-bottom: **Tags** (`requestId`, `role`, `browser`) ➔ **User** (`Alex • Team Lead`) ➔ **Stack Trace** (TypeScript via Source Maps) ➔ **Breadcrumbs** (clicks & `fetch` calls 30s before crash). |
-| **`Insights`** | Out-of-the-box performance & anomaly dashboards | Check **Frontend** (LCP/INP/CLS regressions), **Backend / Queries** (slow Neon PostgreSQL queries via Prisma), and **Requests** (slow upstream hops). You can create an Alert directly from any chart in 2 clicks. |
-| **`Explore`** | Deep-dive slicing & raw telemetry | Drill into **Traces** (`Next.js ➔ NestJS ➔ Prisma` waterfalls), **Logs**, and **Replays** by release, OS, or route. |
-| **`Monitors` & `Alerts`** | Split monitoring rules vs notification routing | Define **what** triggers an issue in **Monitors** (new error, metric threshold, uptime) and **where** it routes in **Alerts** (Email / Webhook to Telegram). |
-| **`Settings ➔ Projects`** | Admin & keys | Manage `workfolio-web` & `workfolio-api`, copy **Client Keys (DSN)**, configure **Inbound Filters** (bots/legacy browsers), and rotate **Auth Tokens**. |
+| **`Issues`** | Central stream of grouped errors | Filter by `is:unresolved environment:production`. Read top-to-bottom: **Tags** ➔ **User** ➔ **Stack Trace** ➔ **Breadcrumbs** ➔ **Contexts (`posthog.replay_url`)**. |
+| **`Insights`** | Out-of-the-box performance dashboards | Check **Frontend** (LCP/INP/CLS), **Backend / Queries** (slow Neon PostgreSQL queries via Prisma), and **Requests** (slow upstream hops). |
+| **`Explore`** | Deep-dive slicing & raw telemetry | Drill into **Traces** (`Next.js ➔ NestJS ➔ Prisma` waterfalls) and **Logs** by release, route, or `requestId`. |
+| **`Alerts` & `Monitors`** | Alert rules & webhook routing | Connect `Issues` alerts to our `Workfolio Telegram Ops` Internal Integration. |
+| **`Settings ➔ Security & Privacy`** | GDPR & PII hardening | Enable **Require Data Scrubber**, **Require Using Default Scrubbers**, **Prevent Storing of IP Addresses**, and add `adminPasscode` / `kb_access_token` to **Global Sensitive Fields** (one per line!). |
+
+### How to Triage Any Production Error in 60 Seconds
+1. **Start from the Telegram `#errors` alert** ➔ click **`[Open in Sentry]`** (never poll Sentry manually).
+2. **Check Scope & Blast Radius (5s):** Look at `Events` vs `Users` (top right) and `environment: production` + `project` (`workfolio-web` vs `workfolio-api`). One event on 1 user might be a transient blip; 20 events across 8 users is an active outage.
+3. **Read Tags & User (10s):** Check `requestId` (copy it to grep Render logs), `role` (`GUEST`/`USER`/`ADMIN`), `http.status_code`, and `url`.
+4. **Read the Highlighted Stack Trace Frame (15s):** Look for the first **In-App** frame (bright highlight, our TypeScript code via uploaded Source Maps — ignore gray framework internals unless the bug is in a dependency).
+5. **Scroll to Breadcrumbs & PostHog Context (20s):** Breadcrumbs show the last 30 seconds of clicks, route transitions, and `fetch` calls right before the crash. For frontend errors, click **`Contexts ➔ posthog ➔ replay_url`** to watch the exact second of the user's Session Replay!
+6. **Resolve or Ignore (10s):** Fix & deploy ➔ click **Resolve in next release** (so Sentry automatically re-alerts if it regresses), or **Ignore / Archive** if it is external browser noise (and add the pattern to `ignoreErrors`).
 
 ---
 
-## 5. Security Rule for `/system-status` Integration
+## 5. Shipped `/system-status` Admin-Only UI Guard
 
-If you later query the Sentry REST API (`GET /api/0/projects/{org}/{project}/issues/?query=is:unresolved`) from `apps/api` to enrich `/system-status`:
-- **Public view (`GUEST` / `USER`):** expose **only** a sanitized aggregate counter (e.g., `unresolvedIssues24h: 0`, cached 5–10 min)—**never** expose raw stack traces, internal paths, or user identities publicly.
-- **Admin view (`@Roles('ADMIN')`):** gate detailed issue lists and deep-links behind both `JwtRolesGuard` on the backend and `enabled: profile?.role === 'ADMIN'` in `TanStack Query` on the frontend (with a blurred Admin-Only placeholder for non-admins).
+Our `/[locale]/system-status` page (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`) enforces strict dual-layer isolation:
+- **Public view (`GUEST` / `USER`):** `useAdminDiagnostics(isAdmin)` sets **`enabled: isAdmin`** in `TanStack Query` — guaranteeing **zero `403` network requests** for non-admin visitors — and renders a blurred lock overlay with an **`Unlock Admin Mode`** button that unlocks right in place on `/system-status` without redirecting away.
+- **Admin view (`@Roles('ADMIN')`):** Unlocks live `GET /api/telemetry/admin-diagnostics` metrics (`activeSseStreams`, memory bounds, DB mode, API uptime), direct deep-links to **Sentry Issues** and **PostHog EU**, and the **`Trigger 500 Smoke Test`** button — wrapped in `data-ph-no-capture="true"` so PostHog Session Replay never records admin diagnostics.

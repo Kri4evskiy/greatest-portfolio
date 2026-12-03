@@ -6,6 +6,7 @@ import { ExternalLink, Flame, KeyRound, Lock, RefreshCw, ShieldAlert } from 'luc
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useAdminDiagnostics, useTriggerAdminTestErrorMutation } from '../queries/use-system-observability'
 
@@ -115,7 +116,7 @@ export function AdminDiagnosticsCard() {
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => openGuestPassModal(null)}
+                onClick={() => openGuestPassModal(APP_ROUTES.systemStatus)}
                 className="gap-1.5 font-mono text-xs"
               >
                 <KeyRound className="h-3.5 w-3.5" />
