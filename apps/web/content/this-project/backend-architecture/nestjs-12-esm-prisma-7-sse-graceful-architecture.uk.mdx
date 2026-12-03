@@ -127,7 +127,7 @@ export function resolveCorrelationRequestId(incomingHeaderValue?: string): strin
 ```typescript title="apps/api/src/modules/telemetry/telemetry.service.ts"
 export const MAX_SSE_STREAMS_GLOBAL = 50
 export const MAX_SSE_STREAMS_PER_IP = 2
-export const MAX_SSE_STREAM_LIFETIME_MS = 15 * 60 * 1000 // 15 хвилин
+export const MAX_SSE_STREAM_LIFETIME_MS = 3 * 60 * 1000 // 3 хвилини (швидке очищення сокетів за проксі)
 
 getEventStream(clientIp = 'unknown'): Observable<MessageEvent> {
   this.acquireSseSlot(clientIp) // 503 при >= 50 глобально; 429 при >= 2 з одного IP

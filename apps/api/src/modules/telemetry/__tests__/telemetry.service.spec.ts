@@ -1,6 +1,6 @@
 import { HttpException, ServiceUnavailableException } from '@nestjs/common'
 import type { ClientProxy } from '@nestjs/microservices'
-import { throwError } from 'rxjs'
+import { Subject, throwError } from 'rxjs'
 import { describe, expect, it, vi } from 'vitest'
 import { PrismaService } from '../../../prisma/prisma.service.js'
 import { MAX_SSE_STREAMS_PER_IP, TelemetryService } from '../telemetry.service.js'
@@ -66,6 +66,44 @@ describe('TelemetryService (SSE capacity limits, async emit safety & monotonic c
     }
     expect(service.getAdminDiagnostics().activeSseStreams).toBe(0)
     expect(ServiceUnavailableException).toBeDefined()
+
+    await service.onModuleDestroy()
+  })
+
+  it('releases SSE slots immediately on response close signal (including pre-subscribe aborts)', async () => {
+    const mockClient = {
+      emit: vi.fn(() => throwError(() => new Error('offline'))),
+      send: vi.fn(() => throwError(() => new Error('offline'))),
+      close: vi.fn(async () => undefined),
+    } as unknown as ClientProxy
+
+    const prisma = new PrismaService()
+    const service = new TelemetryService(mockClient, prisma)
+
+    // 1. Active stream completes & releases slot immediately when response close fires
+    const activeDisconnect$ = new Subject<void>()
+    let completed = false
+    const sub = service.getEventStream('198.51.100.1', activeDisconnect$.asObservable()).subscribe({
+      complete: () => {
+        completed = true
+      },
+    })
+    expect(service.getAdminDiagnostics().activeSseStreams).toBe(1)
+
+    activeDisconnect$.next()
+    activeDisconnect$.complete()
+    expect(completed).toBe(true)
+    expect(service.getAdminDiagnostics().activeSseStreams).toBe(0)
+    sub.unsubscribe()
+
+    // 2. Client aborting BEFORE Observable subscription still releases slot without leaking
+    const abortedDisconnect$ = new Subject<void>()
+    service.getEventStream('198.51.100.2', abortedDisconnect$.asObservable())
+    expect(service.getAdminDiagnostics().activeSseStreams).toBe(1)
+
+    abortedDisconnect$.next()
+    abortedDisconnect$.complete()
+    expect(service.getAdminDiagnostics().activeSseStreams).toBe(0)
 
     await service.onModuleDestroy()
   })

@@ -127,7 +127,7 @@ In `TelemetryController`, `streamEvents()` pairs `@Throttle({ default: { limit: 
 ```typescript title="apps/api/src/modules/telemetry/telemetry.service.ts"
 export const MAX_SSE_STREAMS_GLOBAL = 50
 export const MAX_SSE_STREAMS_PER_IP = 2
-export const MAX_SSE_STREAM_LIFETIME_MS = 15 * 60 * 1000 // 15 minutes
+export const MAX_SSE_STREAM_LIFETIME_MS = 3 * 60 * 1000 // 3 minutes (auto-cleans stale proxy sockets)
 
 getEventStream(clientIp = 'unknown'): Observable<MessageEvent> {
   this.acquireSseSlot(clientIp) // 503 if >= 50 global; 429 if >= 2 per IP

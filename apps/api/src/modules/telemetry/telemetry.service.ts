@@ -38,10 +38,12 @@ import { PrismaService } from '../../prisma/prisma.service.js'
 
 export const TELEMETRY_MS_CLIENT = 'TELEMETRY_MS_CLIENT'
 
-// Strict Free-Tier SSE capacity bounds (prevents FD exhaustion and Render Free 512 MB memory spikes)
+// Strict Free-Tier SSE capacity bounds (prevents FD exhaustion and Render Free 512 MB memory spikes).
+// A 3-minute max stream lifetime ensures zombie sockets behind serverless edge rewrites (e.g. Vercel -> Render)
+// self-clean quickly while active browser clients transparently auto-reconnect.
 export const MAX_SSE_STREAMS_GLOBAL = 50
 export const MAX_SSE_STREAMS_PER_IP = 2
-export const MAX_SSE_STREAM_LIFETIME_MS = 15 * 60 * 1000 // 15 minutes
+export const MAX_SSE_STREAM_LIFETIME_MS = 3 * 60 * 1000 // 3 minutes
 
 @Injectable()
 export class TelemetryService implements OnModuleDestroy {
@@ -186,8 +188,22 @@ export class TelemetryService implements OnModuleDestroy {
     }
   }
 
-  getEventStream(clientIp = 'unknown'): Observable<MessageEvent> {
+  getEventStream(clientIp = 'unknown', disconnect$?: Observable<unknown>): Observable<MessageEvent> {
     this.acquireSseSlot(clientIp)
+
+    let released = false
+    const releaseOnce = (): void => {
+      if (released) {
+        return
+      }
+      released = true
+      this.releaseSseSlot(clientIp)
+    }
+
+    // Release the slot even if the client disconnects before NestJS subscribes to the returned Observable.
+    const preSubscribeDisconnectSub = disconnect$?.subscribe(() => {
+      releaseOnce()
+    })
 
     const welcomeEvent: TelemetryEvent = {
       id: randomUUID(),
@@ -207,11 +223,15 @@ export class TelemetryService implements OnModuleDestroy {
       ),
     )
 
+    const stop$ = disconnect$
+      ? merge(this.shutdown$, timer(MAX_SSE_STREAM_LIFETIME_MS), disconnect$)
+      : merge(this.shutdown$, timer(MAX_SSE_STREAM_LIFETIME_MS))
+
     return merge(of(welcomeEvent), this.events$.asObservable(), heartbeat$).pipe(
-      takeUntil(this.shutdown$),
-      takeUntil(timer(MAX_SSE_STREAM_LIFETIME_MS)),
+      takeUntil(stop$),
       finalize(() => {
-        this.releaseSseSlot(clientIp)
+        preSubscribeDisconnectSub?.unsubscribe()
+        releaseOnce()
       }),
       map((event) => ({
         id: event.id,

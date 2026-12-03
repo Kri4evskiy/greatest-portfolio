@@ -2,7 +2,7 @@ import { Controller, Get, Inject, MessageEvent, Query, Req, Sse, UseGuards } fro
 import { Throttle } from '@nestjs/throttler'
 import type { PaginatedSystemEventsResponse, TelemetryAdminDiagnostics } from '@repo/shared-schemas'
 import type { Request } from 'express'
-import { Observable } from 'rxjs'
+import { EMPTY, finalize, Observable, Subject } from 'rxjs'
 import { SkipTimeout } from '../../common/decorators/skip-timeout.decorator.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import { Roles } from '../auth/decorators/roles.decorator.js'
@@ -20,13 +20,38 @@ export class TelemetryController {
   ) {}
 
   // Free-Tier DoS guard: limit SSE reconnect storms to 5 handshakes/min/IP
-  // while keeping @SkipTimeout() so long-lived streams (up to 15m TTL) stay open.
+  // while keeping @SkipTimeout() so long-lived streams (up to 3m TTL) stay open.
+  // Explicitly hooks `res.once('close')` because reverse proxies (Render/Envoy) reuse pooled
+  // keep-alive TCP sockets where `req.socket` stays open after an individual SSE response ends.
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @SkipTimeout()
   @Sse('stream')
   streamEvents(@Req() req: Request): Observable<MessageEvent> {
+    const res = req.res
+    if (res?.destroyed || res?.writableEnded) {
+      return EMPTY
+    }
+
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown'
-    return this.telemetryService.getEventStream(clientIp)
+    const disconnect$ = new Subject<void>()
+    const onResponseClose = (): void => {
+      disconnect$.next()
+      disconnect$.complete()
+    }
+    res?.once('close', onResponseClose)
+
+    try {
+      return this.telemetryService.getEventStream(clientIp, disconnect$.asObservable()).pipe(
+        finalize(() => {
+          res?.off('close', onResponseClose)
+          disconnect$.complete()
+        }),
+      )
+    } catch (error) {
+      res?.off('close', onResponseClose)
+      disconnect$.complete()
+      throw error
+    }
   }
 
   @Get('stats')
