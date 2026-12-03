@@ -61,7 +61,7 @@ apps/api/
         │   ├── knowledge.service.ts
         │   └── knowledge.module.ts
         │
-        ├── telemetry/              # Модуль телеметрии, SSE (2/IP, 50 global, 15m TTL) и ADMIN diagnostics
+        ├── telemetry/              # Модуль телеметрии, SSE (2/IP, 50 global, 3m TTL, res.once('close')) и ADMIN diagnostics
         │   ├── __tests__/          # telemetry.service.spec.ts
         │   ├── dto/                # telemetry.dto.ts (SystemEventsQuerySchema из @repo/shared-schemas)
         │   ├── telemetry.controller.ts

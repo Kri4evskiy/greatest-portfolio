@@ -12,7 +12,7 @@ tldr:
   - "`apps/web/config/security-headers.config.ts` задаёт заголовки класса A+: суженный продакшен `connect-src` (без широкого `https:`), `Cross-Origin-Resource-Policy: same-origin`, `COOP: same-origin`, HSTS (`63072000s`), `nosniff` и `frame-ancestors 'none'` (точечный `'self'` только для `/cv/:path+`)."
   - "`apps/web/src/proxy.ts` реализует гибридный доступ к БЗ (публичные `/knowledge-base` и `/knowledge-base/this-project/**`, fail-closed Edge `HS256` JWT для остальных категорий) с явным списком расширений статики в `matcher`, чтобы слаги с точкой не обходили защиту."
   - "`apps/api` объединяет строгий Helmet JSON CSP (`defaultSrc: [\"'none'\"]`), JSON-only парсер `100kb` (без `urlencoded`), `TRUST_PROXY_HOPS`, `CsrfOriginMiddleware` (`415`/`403`), JWT с TTL `1d` и закреплением `HS256` (`403` на неверный `adminPasscode`), а также защиту `headersSent` и `sanitizeLogValue`."
-  - "`@nestjs/throttler` держит глобальный лимит `60 req/min`, общий бакет `5 req/min` для `/api/auth/guest-pass` + `/api/auth/login` и лимит `5 req/min` на SSE-хэндшейки (`@SkipTimeout()` + `2/IP`, `50` глобально, `15 мин` макс. TTL)."
+  - "`@nestjs/throttler` держит глобальный лимит `60 req/min`, общий бакет `5 req/min` для `/api/auth/guest-pass` + `/api/auth/login` и лимит `5 req/min` на SSE-хэндшейки (`@SkipTimeout()` + `2/IP`, `50` глобально, `3 мин` макс. TTL + `res.once('close')`)."
 ---
 
 ## 1. Зачем современному Full-Stack приложению эшелонированная защита
@@ -202,7 +202,7 @@ ThrottlerModule.forRoot({
 ```
 
 ### Ограниченный SSE вместо `@SkipThrottle()`
-Вместо полного снятия лимита метод `TelemetryController.streamEvents()` использует **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** (не более 5 переподключений в минуту с одного IP) в паре с **`@SkipTimeout()`**, чтобы `TimeoutInterceptor` не рвал открытый поток. Одновременно `TelemetryService` ограничивает активные стримы квотами **`2/IP`**, **`50` глобально** и максимальным временем жизни **`15 минут`** (`finalize()` освобождает слот при разрыве).
+Вместо полного снятия лимита метод `TelemetryController.streamEvents()` использует **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** (не более 5 переподключений в минуту с одного IP) в паре с **`@SkipTimeout()`**, чтобы `TimeoutInterceptor` не рвал открытый поток. Одновременно `TelemetryService` ограничивает активные стримы квотами **`2/IP`**, **`50` глобально** и максимальным временем жизни **`3 минуты`** (`res.once('close')` + `finalize()` освобождают слот при разрыве даже поверх пула keep-alive прокси).
 
 ### Эволюция: In-Memory ➔ распределённый Redis Throttler
 На одном инстансе работают бесплатные In-Memory счётчики. При горизонтальном масштабировании `apps/api` подключение `ThrottlerStorageRedisService` поверх `REDIS_URL` синхронизирует скользящие окна между репликами с автоматическим откатом на локальную память при отсутствии `REDIS_URL`.
@@ -218,7 +218,7 @@ ThrottlerModule.forRoot({
 | **Кража сессии через XSS** | `HttpOnly` куки + Zero-Eval HAST (отключены JS-движки `gray-matter`) + `classifySafeMarkdownLink` | 🛡️ Защищено |
 | **CSRF (Login/Logout/мутации)** | `SameSite=Lax` + `CsrfOriginMiddleware` (JSON-only `415`, `Origin` + `Sec-Fetch-Site` `403`) + удалён `urlencoded` | 🛡️ Защищено |
 | **Clickjacking и XS-Leaks** | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` (scoped `/cv/:path+`), `COOP: same-origin`, `CORP: same-origin` | 🛡️ Защищено |
-| **Брутфорс и SSE-флуд** | Глобально `60/мин`, общий `5/мин` на auth, `403` на плохой `adminPasscode`, SSE `5/мин` + `2/IP` / `50` глобально / `15m` TTL | 🛡️ Защищено |
+| **Брутфорс и SSE-флуд** | Глобально `60/мин`, общий `5/мин` на auth, `403` на плохой `adminPasscode`, SSE `5/мин` + `2/IP` / `50` глобально / `3m` TTL | 🛡️ Защищено |
 | **Log Forging и падение на стриме** | `resolveCorrelationRequestId` + `sanitizeLogValue` + проверка `response.headersSent` в `SentryExceptionFilter` | 🛡️ Защищено |
 | **Побег из контейнера / утечка TCP** | Loopback `127.0.0.1:4001` по умолчанию + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`) | 🛡️ Защищено |
 

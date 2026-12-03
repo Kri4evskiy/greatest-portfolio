@@ -65,7 +65,7 @@ apps/api/
         │   ├── knowledge.controller.ts
         │   ├── knowledge.service.ts
         │   └── knowledge.module.ts
-        ├── telemetry/              # Прокси к apps/telemetry-ms (TCP :4001) + Cursor-лог + SSE-стрим (2/IP, 50 global, 15m TTL) + ADMIN diagnostics & smoke test
+        ├── telemetry/              # Прокси к apps/telemetry-ms (TCP :4001) + Cursor-лог + SSE-стрим (2/IP, 50 global, 3m TTL, res.once('close')) + ADMIN diagnostics
         │   ├── __tests__/          # telemetry.service.spec.ts
         │   ├── dto/                # telemetry.dto.ts (SystemEventsQuerySchema)
         │   ├── telemetry.controller.ts

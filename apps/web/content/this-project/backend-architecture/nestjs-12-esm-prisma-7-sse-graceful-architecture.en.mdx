@@ -12,7 +12,7 @@ tldr:
   - "Source code in `apps/api/src` is organized into 4 isolated tiers (`common`, `config`, `migrations`, `modules`), replacing `class-validator` with shared `Zod v4` contracts from `@repo/shared-schemas`, enforcing a JSON-only `100kb` body limit, and configuring `TRUST_PROXY_HOPS` (`0..5`, default `1`)."
   - "Every HTTP request receives a CRLF-safe `X-Request-Id` header (`resolveCorrelationRequestId`), passes `CsrfOriginMiddleware`, global/shared `ThrottlerGuard` (`60/min` base, `5/min` auth & SSE handshakes), and `SentryExceptionFilter` (with `headersSent` guard and `sanitizeLogValue`)."
   - "`PrismaService` runs on Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) with a bounded `In-Memory` fallback (`MAX_MEMORY_SESSIONS = 200`, `MAX_MEMORY_METRICS = 200`, `200` events) and explicit `id: eventId` UUID persistence for SSE/REST deduplication."
-  - "`TelemetryService` enforces strict SSE bounds (`2/IP`, `50` global, `15m` max stream TTL + `finalize()` slot release), monotonic `localEventsCounter`, async RxJS `emit().pipe(takeUntil(this.shutdown$))`, `@Roles('ADMIN')` diagnostics, and loopback `127.0.0.1:4001` in `apps/telemetry-ms`."
+  - "`TelemetryService` enforces strict SSE bounds (`2/IP`, `50` global, `3m` max stream TTL + `res.once('close')` & `finalize()` slot release), monotonic `localEventsCounter`, async RxJS `emit().pipe(takeUntil(this.shutdown$))`, `@Roles('ADMIN')` diagnostics, and loopback `127.0.0.1:4001` in `apps/telemetry-ms`."
 ---
 
 ## 1. The 4-Tier Enterprise Structure (`common`, `config`, `migrations`, `modules`)

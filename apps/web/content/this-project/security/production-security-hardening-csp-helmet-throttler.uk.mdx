@@ -12,7 +12,7 @@ tldr:
   - "`apps/web/config/security-headers.config.ts` задає заголовки класу A+: звужений продакшен `connect-src` (без широкого `https:`), `Cross-Origin-Resource-Policy: same-origin`, `COOP: same-origin`, HSTS (`63072000s`), `nosniff` і `frame-ancestors 'none'` (точковий `'self'` лише для `/cv/:path+`)."
   - "`apps/web/src/proxy.ts` реалізує гібридний доступ до БЗ (публічні `/knowledge-base` і `/knowledge-base/this-project/**`, fail-closed Edge `HS256` JWT для решти категорій) із явним переліком розширень статики в `matcher`, щоб слаги з крапкою не обходили захист."
   - "`apps/api` об’єднує суворий Helmet JSON CSP (`defaultSrc: [\"'none'\"]`), JSON-only парсер `100kb` (без `urlencoded`), `TRUST_PROXY_HOPS`, `CsrfOriginMiddleware` (`415`/`403`), JWT із TTL `1d` та закріпленням `HS256` (`403` на хибний `adminPasscode`), а також захист `headersSent` і `sanitizeLogValue`."
-  - "`@nestjs/throttler` тримає глобальний ліміт `60 req/min`, спільний бакет `5 req/min` для `/api/auth/guest-pass` + `/api/auth/login` і ліміт `5 req/min` на SSE-хендшейки (`@SkipTimeout()` + `2/IP`, `50` глобально, `15 хв` макс. TTL)."
+  - "`@nestjs/throttler` тримає глобальний ліміт `60 req/min`, спільний бакет `5 req/min` для `/api/auth/guest-pass` + `/api/auth/login` і ліміт `5 req/min` на SSE-хендшейки (`@SkipTimeout()` + `2/IP`, `50` глобально, `3 хв` макс. TTL + `res.once('close')`)."
 ---
 
 ## 1. Чому сучасний Full-Stack застосунок потребує ешелонованого захисту
@@ -202,7 +202,7 @@ ThrottlerModule.forRoot({
 ```
 
 ### Обмежений SSE замість `@SkipThrottle()`
-Замість повного зняття ліміту метод `TelemetryController.streamEvents()` використовує **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** (не більше 5 перепідключень за хвилину з одного IP) у парі з **`@SkipTimeout()`**, щоб `TimeoutInterceptor` не обривав відкритий потік. Одночасно `TelemetryService` обмежує активні стріми квотами **`2/IP`**, **`50` глобально** і максимальним часом життя **`15 хвилин`** (`finalize()` звільняє слот при розриві).
+Замість повного зняття ліміту метод `TelemetryController.streamEvents()` використовує **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** (не більше 5 перепідключень за хвилину з одного IP) у парі з **`@SkipTimeout()`**, щоб `TimeoutInterceptor` не обривав відкритий потік. Одночасно `TelemetryService` обмежує активні стріми квотами **`2/IP`**, **`50` глобально** і максимальним часом життя **`3 хвилини`** (`res.once('close')` + `finalize()` звільняють слот при розриві навіть поверх пулу keep-alive проксі).
 
 ### Еволюція: In-Memory ➔ розподілений Redis Throttler
 На одному інстансі працюють безкоштовні In-Memory лічильники. При горизонтальному масштабуванні `apps/api` підключення `ThrottlerStorageRedisService` поверх `REDIS_URL` синхронізує ковзні вікна між репліками з автоматичним відкатом на локальну пам’ять за відсутності `REDIS_URL`.
@@ -218,7 +218,7 @@ ThrottlerModule.forRoot({
 | **Крадіжка сесії через XSS** | `HttpOnly` куки + Zero-Eval HAST (вимкнені JS-рушії `gray-matter`) + `classifySafeMarkdownLink` | 🛡️ Захищено |
 | **CSRF (Login/Logout/мутації)** | `SameSite=Lax` + `CsrfOriginMiddleware` (JSON-only `415`, `Origin` + `Sec-Fetch-Site` `403`) + видалено `urlencoded` | 🛡️ Захищено |
 | **Clickjacking та XS-Leaks** | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` (scoped `/cv/:path+`), `COOP: same-origin`, `CORP: same-origin` | 🛡️ Захищено |
-| **Брутфорс і SSE-флуд** | Глобально `60/хв`, спільний `5/хв` на auth, `403` на хибний `adminPasscode`, SSE `5/хв` + `2/IP` / `50` глобально / `15m` TTL | 🛡️ Захищено |
+| **Брутфорс і SSE-флуд** | Глобально `60/хв`, спільний `5/хв` на auth, `403` на хибний `adminPasscode`, SSE `5/хв` + `2/IP` / `50` глобально / `3m` TTL | 🛡️ Захищено |
 | **Log Forging і падіння на стрімі** | `resolveCorrelationRequestId` + `sanitizeLogValue` + перевірка `response.headersSent` у `SentryExceptionFilter` | 🛡️ Захищено |
 | **Втеча з контейнера / витік TCP** | Loopback `127.0.0.1:4001` за замовчуванням + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`) | 🛡️ Захищено |
 

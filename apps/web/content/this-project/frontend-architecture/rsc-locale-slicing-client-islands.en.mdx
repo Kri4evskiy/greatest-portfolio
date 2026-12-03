@@ -56,7 +56,7 @@ Every interactive control is isolated into a dedicated micro-island:
 Rather than opening separate `EventSource` sockets inside `FooterSseStatus` and `SystemStatusDashboard`, `apps/web/src/features/telemetry-stream/use-telemetry-stream.ts` encapsulates a single `SharedTelemetryStreamManager` exposed through `useSyncExternalStore`:
 
 - **Single Connection per Tab:** ref-counts mounted React listeners (`this.listeners.size === 1` connects; `0` tears down), respecting the backend's `MAX_SSE_STREAMS_PER_IP = 2` cap and HTTP/1.1 6-connection-per-origin browser limits.
-- **Bounded Exponential Backoff:** recovers cleanly from `EventSource.CLOSED` (e.g. `429`/`500` proxy errors or the backend's 15-minute stream TTL) from `2s` up to `30s` (max `6` attempts, reset on `online` / `pageshow`).
+- **Bounded Exponential Backoff:** recovers cleanly from `EventSource.CLOSED` (e.g. `429`/`500` proxy errors or the backend's 3-minute stream TTL) from `2s` up to `30s` (max `6` attempts, reset on `online` / `pageshow`).
 - **`bfcache` Hygiene:** closes the socket on `pagehide` and restores it when `event.persisted` is true on `pageshow`:
 
 ```typescript title="apps/web/src/features/telemetry-stream/use-telemetry-stream.ts"

@@ -29,7 +29,7 @@ const MAX_CLOSED_RECONNECT_ATTEMPTS = 6
  *    respects our backend's strict `MAX_SSE_STREAMS_PER_IP = 2` cap and avoids saturating
  *    the browser's 6-connection-per-origin HTTP/1.1 limit when multiple tabs are open.
  * 2. Resilient Reconnect on `EventSource.CLOSED`: native EventSource stops reconnecting
- *    permanently after 429/500 proxy errors or our backend's 15-minute max stream TTL.
+ *    permanently after 429/500 proxy errors or our backend's 3-minute max stream TTL.
  *    Bounded exponential backoff (2s -> 30s, max 6 retries, reset on `online` / `pageshow`)
  *    recovers cleanly without creating reconnect storms on free-tier hosts.
  * 3. bfcache Hygiene: closes the socket on `pagehide` and restores it cleanly on `pageshow`.
@@ -152,7 +152,7 @@ class SharedTelemetryStreamManager {
           })
         }
 
-        // If the browser permanently closed EventSource (e.g. 429/500 or 15m server TTL),
+        // If the browser permanently closed EventSource (e.g. 429/500 or 3m server TTL),
         // schedule a bounded exponential backoff reconnect instead of stalling in STANDBY.
         if (nextSource.readyState === EventSource.CLOSED) {
           this.closeSource()

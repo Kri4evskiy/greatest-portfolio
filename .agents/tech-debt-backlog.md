@@ -71,27 +71,30 @@
     - **`KB ➔ Lab` (автоматически):** на странице статьи `[...slug]/page.tsx` сервер вызывает `getLabsForArticle(article.routePath)` и автоматически рендерит карточку-переход **«Open Interactive Lab ➔ `/lab/<slug>?from=<routePath>`»** без ручных правок в 3 локалях `.mdx` (плюс опциональная директива `::lab{slug="..."}` для точечной вставки в текст).
     - **`Lab ➔ KB`:** внутри `/lab/[slug]` отображается кнопка возврата `← Back to Article` (из `?from=...`), боковая панель со всеми `relatedArticlePaths`, а в `XYFlow` клик по конкретному узлу открывает карточку со ссылкой на соответствующую статью.
     - **CI-страховка:** unit-тест в Vitest проверяет, что каждый `routePath` из `LAB_REGISTRY` существует среди реальных `.mdx`-файлов (0 битых ссылок при рефакторинге статей).
-  - **Связка с бэкендом (`NestJS` + `Redis` + `PostgreSQL` + `SSE`) и Capability Gating:**
-    - _Клиентские лаборатории (работают всегда, включая offline/demo):_
-      1. `@xyflow/react` Interactive Architecture Canvas — drag-and-drop узлы, кастомные edges, режимы Monorepo / Request Lifecycle / Edge Auth, мини-карта, экспорт графа + переходы в `/knowledge-base/this-project/*`.
-      2. React 19 Compiler & Render Tree Lab — расширение D3-демо в интерактивную песочницу мемоизации и TanStack Query кэша.
-    - _Full-Stack лаборатории (поверх Приоритета №2 — Redis):_
-      3. **Redis Rate Limiter & Cache-Aside Sandbox (`/lab/redis-playground`):** кнопка «Burst 10 requests» в песочный эндпоинт NestJS — в UI в реальном времени видны `Cache MISS (PostgreSQL)` ➔ `Cache HIT (Redis)` через `Server-Timing`, остаток окна лимитера, реальный `429 Too Many Requests` и живые события в SSE-логе (с graceful fallback в `In-Memory Simulation Mode` по `/api/capabilities`, если `REDIS_URL` не задан).
-      4. _(Опционально)_ сохранение пользовательских пресетов/графов в PostgreSQL (Prisma) для `USER`/`ADMIN`.
+  - **Связка с бэкендом (`NestJS` + `Redis` + `PostgreSQL` + `SSE`) и закрытие разрыва с коммерческим резюме (Commercial-Parity Labs):**
+    - _Клиентские и High-Load лаборатории (работают всегда, без риска DDoS для Render Free / Vercel Hobby):_
+      1. **`@xyflow/react` Interactive Node Builder (`/lab/xyflow-architecture`):** drag-and-drop узлы, кастомные edges, валидация циклов, undo/redo, режимы Monorepo / Request Lifecycle / Edge Auth, мини-карта, экспорт JSON + переходы в `/knowledge-base/this-project/*` (живое доказательство опыта с нодовыми конструкторами).
+      2. **High-Load 10 000+ SKU Storefront & 5 000 events/s Stream Lab (`/lab/high-load-storefront`):** прямой ответ на коммерческий опыт (`50k DAU / 10k SKU` витрины) без DDoS на `$0` облако — генерация 10 000–50 000 SKU в **Web Worker** (0 мс блокировки Main Thread), виртуализация `@tanstack/react-virtual` (60 FPS), фасетная фильтрация + симулятор потока **5 000 обновлений цен/остатков в секунду** через `requestAnimationFrame` + кольцевой буфер с живым сравнением **Naive React (фризы) vs Virtualized + Worker + Batching (60 FPS HUD)**.
+      3. **`D3.js` Live Financial / Read-Only Web3 RWA Analytics Lab (`/lab/rwa-onchain-explorer`):** живое доказательство опыта с `D3.js` и RWA-аналитикой **со 100% безопасностью (строго Read-Only)** — публичный read-only RPC/индексатор (Sepolia testnet / публичные DeFi/RWA фиды с кэшем в Redis 60s и Circuit Breaker, **никаких приватных ключей, подписи транзакций и хранения средств**), интерактивный потоковый `D3.js` график с zoom/brush + опциональное демо чистой крипто-верификации подписи **SIWE (EIP-4361)** на NestJS через `viem` (0 транзакций, 0 газа).
+      4. **React 19 Compiler & Render Tree Lab (`/lab/react-compiler`):** расширение D3-демо в интерактивную песочницу мемоизации и TanStack Query кэша.
+    - _Full-Stack & Payment лаборатории (поверх Приоритета №2 — Redis):_
+      5. **Redis Rate Limiter, Cache-Aside & Controlled Batch Throughput Lab (`/lab/redis-playground`):** кнопка «Burst 10 requests» (`Cache MISS Postgres ➔ Cache HIT Redis`, `Server-Timing`, реальный `429`) + **Controlled Batch Throughput Benchmark** (отправка 1 сжатого батча из `5 000` синтетических событий в защищённый `@Throttle` NestJS-пайплайн с Token Bucket / Backpressure — замер реальных `events/sec`, `p95` и дельты RAM на бэкенде без 5 000 отдельных HTTP-запросов, которые положили бы Render Free).
+      6. **Stripe Embedded Checkout Sandbox (`/lab/stripe-checkout-sandbox`):** живое доказательство транзакционного опыта со **Stripe Embedded** — **СТРОГО Test Mode** (Zod-регулярка `/^sk_test_/` и `/^pk_test_/` запрещает загрузку live-ключей даже случайно!), NestJS `POST /api/payments/create-checkout-session` с **Idempotency-Key** в Redis/Postgres, HMAC-вебхук `POST /api/webhooks/stripe` поверх уже включённого `req.rawBody` и живой инспектор стейт-машины (`draft ➔ 3DS requires_action ➔ succeeded / failed`) с официальными тестовыми картами Stripe (`4242...`).
+      7. _(Опционально)_ сохранение пользовательских пресетов/графов в PostgreSQL (Prisma) для `USER`/`ADMIN`.
 - [ ] **Обязательная пост-редизайн синхронизация (`/llms.txt`, `sitemap.ts`, `opengraph-image.tsx`):**
   - После изменения секций Workfolio, навигации и добавления `/[locale]/lab` (и любых новых роутов) обязательно перепроверить `apps/web/src/app/llms.txt/route.ts`, `apps/web/src/app/sitemap.ts` и `opengraph-image.tsx`, чтобы AI-спецификация отражала все новые публичные маршруты и не вела на старые секции.
 
 ---
 
-### Приоритет №4: QA & Test Pyramid Expansion (`100+` тестов поверх `UI v2`) + `S3/R2` & 4 инженерных «Вау-эффекта»
+### Приоритет №4: QA & Test Pyramid Expansion (`125+` тестов поверх `UI v2`) + `S3/R2` & 5 инженерных «Вау-эффектов»
 
 > **Почему расширение тестов стоит СТРОГО ПОСЛЕ `UI v2 Redesign` (Приоритет №3):** чтобы не переписывать UI/route-тесты дважды во время смены разметки, кнопок и добавления `/[locale]/lab`.
 > **Перед стартом проверить:** Приоритеты №1–№3 завершены — боевой HTTPS-домен, Sentry/PostHog, Redis и финальный `UI v2` активны.
 
-- [ ] **Расширение тестовой пирамиды (`99 ➔ 125+` высокоценных тестов, без «воды»):**
-  - **Frontend (`apps/web`):** `config/__tests__/security-headers.config.test.ts` (CSP без `unsafe-eval`, HSTS, `/cv/` `SAMEORIGIN` vs `/` `DENY`), `app/llms.txt/__tests__/route.test.ts` (полнота каталога публичных гайдов `this-project`, отсутствие `localhost` и закрытых разделов), `app/__tests__/sitemap.test.ts` (Hybrid KB индекс без утечки protected-веток), тесты на `LAB_REGISTRY` (0 битых `routePath`) и обновлённые Playwright E2E-сценарии под `UI v2` + `/[locale]/lab`.
-  - **Backend (`apps/api`):** `telemetry.service.spec.ts` (лимиты SSE `50 global / 2 per IP` и graceful shutdown) и тесты на `RedisThrottlerStorage` (`app.controller.spec.ts`, `sentry-exception.filter.spec.ts`, `posthog.service.spec.ts`, `telegram-notifier.service.spec.ts`, `webhooks.service.spec.ts` уже добавлены в `v0.11.0`).
-  - **Синхронизация метрик:** после выхода на `125+` тестов обновить цифры в `apps/web/src/app/llms.txt/route.ts` и `README.md`.
+- [ ] **Расширение тестовой пирамиды (`101 ➔ 125+` высокоценных тестов, без «воды»):**
+  - **Frontend (`apps/web`):** `config/__tests__/security-headers.config.test.ts` (CSP без `unsafe-eval`, HSTS, `/cv/` `SAMEORIGIN` vs `/` `DENY`), `app/llms.txt/__tests__/route.test.ts` (полнота каталога публичных гайдов `this-project`, отсутствие `localhost`, закрытых разделов и расхождений с константами SSE/тестов), `app/__tests__/sitemap.test.ts` (Hybrid KB индекс без утечки protected-веток), тесты на `LAB_REGISTRY` (0 битых `routePath`) и обновлённые Playwright E2E-сценарии под `UI v2` + `/[locale]/lab`.
+  - **Backend (`apps/api`):** тесты на `RedisThrottlerStorage` и новые Lab-модули (`Stripe` Test-Mode guard + idempotency, Batch Backpressure, `my-journey` zero-IDOR guard).
+  - **Синхронизация метрик:** после выхода на `125+` тестов обновить цифры в `apps/web/src/app/llms.txt/route.ts` и `.agents/tech-debt-backlog.md`.
 - [ ] **Фаза 1 — `S3-compatible Object Storage` (`@aws-sdk/client-s3` для `Cloudflare R2` + локальный `MinIO`):**
   - Оформить `StorageModule` через `ConfigurableModuleBuilder` (`forRoot` / `forRootAsync`, DI-токены в `storage.constants.ts`), выделить `StorageService` в `apps/api` (IAM least-privilege, Presigned URLs, проверка MIME/размера) и подключить `minio` в `docker-compose`.
   - Перевести на `StorageService` отдачу PDF-резюме (`/cv/*.pdf`) с graceful fallback на `public/cv/*.pdf`; переключить индикатор `s3ObjectStorage` на `/system-status`.

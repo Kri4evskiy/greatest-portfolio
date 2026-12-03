@@ -12,7 +12,7 @@ tldr:
   - "`apps/web/config/security-headers.config.ts` enforces A+ headers: narrowed production `connect-src` (zero blanket `https:` exfiltration), `Cross-Origin-Resource-Policy: same-origin`, `COOP: same-origin`, HSTS (`63072000s`), `nosniff`, and `frame-ancestors 'none'` (scoped `'self'` only on `/cv/:path+`)."
   - "`apps/web/src/proxy.ts` enforces Hybrid KB access (public `/knowledge-base` + `/knowledge-base/this-project/**`, fail-closed Edge `HS256` JWT on all other categories) with an explicit static-extension matcher so dotted slugs never bypass auth."
   - "`apps/api` pairs strict Helmet JSON CSP (`defaultSrc: [\"'none'\"]`), JSON-only `100kb` body parsing (no `urlencoded`), `TRUST_PROXY_HOPS`, `CsrfOriginMiddleware` (`415`/`403`), `1d` HS256-pinned JWTs (`403` on bad `adminPasscode`), and `headersSent` + `sanitizeLogValue` error handling."
-  - "`@nestjs/throttler` applies `60 req/min` globally, a shared `5 req/min` bucket across `/api/auth/guest-pass` + `/api/auth/login`, and `5 req/min` SSE handshake throttling (`@SkipTimeout()` + `2/IP`, `50` global, `15m` max stream TTL)."
+  - "`@nestjs/throttler` applies `60 req/min` globally, a shared `5 req/min` bucket across `/api/auth/guest-pass` + `/api/auth/login`, and `5 req/min` SSE handshake throttling (`@SkipTimeout()` + `2/IP`, `50` global, `3m` max stream TTL + `res.once('close')`)."
 ---
 
 ## 1. Why Modern Full-Stack Applications Need Defense-in-Depth
@@ -202,7 +202,7 @@ ThrottlerModule.forRoot({
 ```
 
 ### Bounded SSE Instead of `@SkipThrottle()`
-Rather than exempting SSE from rate limiting completely, `TelemetryController.streamEvents()` applies **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** to cap reconnect handshakes at `5/min/IP` while keeping **`@SkipTimeout()`** so `TimeoutInterceptor` never terminates healthy streams. Concurrently, `TelemetryService` caps active connections at **`2/IP`**, **`50` global**, and **`15 minutes` max stream TTL** (`finalize()` releases slots on disconnect).
+Rather than exempting SSE from rate limiting completely, `TelemetryController.streamEvents()` applies **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** to cap reconnect handshakes at `5/min/IP` while keeping **`@SkipTimeout()`** so `TimeoutInterceptor` never terminates healthy streams. Concurrently, `TelemetryService` caps active connections at **`2/IP`**, **`50` global**, and **`3 minutes` max stream TTL** (`res.once('close')` + `finalize()` release slots deterministically on disconnect, even over pooled keep-alive proxy sockets).
 
 ### Evolution Path: In-Memory ➔ Distributed Redis Throttler
 Single-instance deployments use zero-cost In-Memory counters. When scaling `apps/api` horizontally across replicas, plugging `ThrottlerStorageRedisService` over `REDIS_URL` synchronizes sliding-window counters atomically with graceful fallback to local memory when `REDIS_URL` is absent.
@@ -218,7 +218,7 @@ In `docker-compose.prod.yml`, every application container (`web`, `api`, `teleme
 | **XSS Token Exfiltration** | `HttpOnly` cookies + Zero-Eval HAST (`gray-matter` JS engines disabled) + `classifySafeMarkdownLink` | 🛡️ Shielded |
 | **CSRF (Login/Logout/Mutations)** | `SameSite=Lax` + `CsrfOriginMiddleware` (JSON-only `415`, `Origin` + `Sec-Fetch-Site` `403`) + no `urlencoded` parser | 🛡️ Shielded |
 | **Clickjacking & XS-Leaks** | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` (scoped `/cv/:path+`), `COOP: same-origin`, `CORP: same-origin` | 🛡️ Shielded |
-| **Brute-Force & SSE Floods** | Global `60/min`, shared `5/min` auth bucket, `403` on bad `adminPasscode`, SSE `5/min` + `2/IP` / `50` global / `15m` TTL | 🛡️ Shielded |
+| **Brute-Force & SSE Floods** | Global `60/min`, shared `5/min` auth bucket, `403` on bad `adminPasscode`, SSE `5/min` + `2/IP` / `50` global / `3m` TTL | 🛡️ Shielded |
 | **Log Forging & Stream Crashes** | `resolveCorrelationRequestId` + `sanitizeLogValue` + `SentryExceptionFilter` `response.headersSent` guard | 🛡️ Shielded |
 | **Cross-Service & Container Escape** | Loopback `127.0.0.1:4001` default + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, private `backend-network`) | 🛡️ Shielded |
 

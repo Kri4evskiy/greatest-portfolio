@@ -30,7 +30,7 @@
 
 1. Глобальный `ThrottlerGuard` подключен через `APP_GUARD` в `AppModule` с Free-Tier окном `ttl: 60000` (60 сек) и лимитом `limit: 60`.
 2. Эндпоинты `POST /api/auth/guest-pass` и `POST /api/auth/login` делят **один общий бакет** через `generateKey` в `ThrottlerModule.forRoot` с лимитом `5 req / 60s` на IP.
-3. SSE-стрим `GET /api/telemetry/stream` защищён `@Throttle({ default: { limit: 5, ttl: 60000 } })` на handshake, `@SkipTimeout()`, а также жёсткими квотами одновременных соединений (`2` на IP, `50` глобально, max TTL `15 мин`).
+3. SSE-стрим `GET /api/telemetry/stream` защищён `@Throttle({ default: { limit: 5, ttl: 60000 } })` на handshake, `@SkipTimeout()`, явным `res.once('close')` teardown (против утечек за keep-alive прокси), а также жёсткими квотами одновременных соединений (`2` на IP, `50` глобально, max TTL `3 мин`).
 4. **Нюанс ESM / CommonJS (`tsx` Dual Package Hazard):**
    `@nestjs/core@12.x` перешёл на нативный ESM (`"type": "module"`), тогда как `@nestjs/throttler@6.7.1` всё ещё публикуется как CommonJS. В dev-режиме (`tsx watch`) это создаёт разные ссылки на класс `Reflector` в памяти. В `apps/api/src/app.module.ts` реализован явный мост через `Reflect.getMetadata('design:paramtypes', ThrottlerGuard)?.[2]` + `useExisting: Reflector`. Когда `@nestjs/throttler` обновится и выйдет с нативным ESM (`"type": "module"`), этот мост можно удалить.
 5. **Продакшен за прокси (Next.js rewrites / Nginx / Render):**

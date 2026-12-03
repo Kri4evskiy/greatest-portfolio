@@ -12,7 +12,7 @@ tldr:
   - "Вихідний код `apps/api/src` розділено на 4 ізольовані шари (`common`, `config`, `migrations`, `modules`) із відмовою від `class-validator` на користь єдиних контрактів `Zod v4` із `@repo/shared-schemas`, JSON-only лімітом `100kb` і параметром `TRUST_PROXY_HOPS` (`0..5`, за замовчуванням `1`)."
   - "Кожен HTTP-запит отримує CRLF-безпечний `X-Request-Id` (`resolveCorrelationRequestId`), проходить `CsrfOriginMiddleware`, глобальний/спільний `ThrottlerGuard` (`60/хв` база, `5/хв` на auth та SSE-хендшейки) і `SentryExceptionFilter` (із захистом `headersSent` та `sanitizeLogValue`)."
   - "`PrismaService` побудовано на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) з обмеженим за пам’яттю `In-Memory` фолбеком (`MAX_MEMORY_SESSIONS = 200`, `MAX_MEMORY_METRICS = 200`, `200` подій) та явним записом `id: eventId` для дедуплікації SSE/REST."
-  - "`TelemetryService` обмежує SSE-ресурси (`2/IP`, `50` глобально, `15 хв` макс. TTL + звільнення слота у `finalize()`), веде монотонний `localEventsCounter`, безпечно підписується на `emit().pipe(takeUntil(this.shutdown$))`, надає `@Roles('ADMIN')` діагностику, а `apps/telemetry-ms` слухає loopback `127.0.0.1:4001`."
+  - "`TelemetryService` обмежує SSE-ресурси (`2/IP`, `50` глобально, `3 хв` макс. TTL + звільнення слота по `res.once('close')` і `finalize()`), веде монотонний `localEventsCounter`, безпечно підписується на `emit().pipe(takeUntil(this.shutdown$))`, надає `@Roles('ADMIN')` діагностику, а `apps/telemetry-ms` слухає loopback `127.0.0.1:4001`."
 ---
 
 ## 1. Чотиришарова Enterprise-структура (`common`, `config`, `migrations`, `modules`)

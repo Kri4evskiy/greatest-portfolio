@@ -56,7 +56,7 @@ tldr:
 Вместо открытия отдельных сокетов `EventSource` в `FooterSseStatus` и `SystemStatusDashboard` модуль `apps/web/src/features/telemetry-stream/use-telemetry-stream.ts` инкапсулирует единый `SharedTelemetryStreamManager`, подключённый к React через `useSyncExternalStore`:
 
 - **Одно соединение на вкладку:** ведётся подсчёт ссылок активных подписчиков (`this.listeners.size === 1` открывает соединение, `0` — закрывает), что соблюдает бэкенд-лимит `MAX_SSE_STREAMS_PER_IP = 2` и ограничение браузера в 6 HTTP/1.1 соединений на origin.
-- **Ограниченный экспоненциальный backoff:** после `EventSource.CLOSED` (например, из-за `429`/`500` или 15-минутного серверного TTL потока) выполняет переподключение от `2с` до `30с` (максимум `6` попыток, счётчик сбрасывается по событиям `online` / `pageshow`).
+- **Ограниченный экспоненциальный backoff:** после `EventSource.CLOSED` (например, из-за `429`/`500` или 3-минутного серверного TTL потока) выполняет переподключение от `2с` до `30с` (максимум `6` попыток, счётчик сбрасывается по событиям `online` / `pageshow`).
 - **Гигиена `bfcache`:** закрывает поток на `pagehide` и восстанавливает его при `event.persisted === true` на `pageshow`:
 
 ```typescript title="apps/web/src/features/telemetry-stream/use-telemetry-stream.ts"
