@@ -17,7 +17,7 @@ import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link, useRouter } from '@/shared/i18n/navigation'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
 interface HeroActionRowProps {
@@ -120,7 +120,7 @@ export function CaseStudyReadButton({ category, slug, readUnlockedLabel, readLoc
       router.push(targetUrl)
       return
     }
-    trackEvent('guest_pass_modal_opened', { source: `case_study_${slug}` })
+    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: `case_study_${slug}` })
     openGuestPassModal(targetUrl)
   }
 

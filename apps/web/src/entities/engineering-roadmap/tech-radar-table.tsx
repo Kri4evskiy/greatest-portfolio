@@ -16,7 +16,7 @@ import {
 import { BookOpenCheck, Compass, Layers, Search, Sparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useMemo } from 'react'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import {
   useSelectedAdrItem,
   useTechRadarCategoryFilter,
@@ -71,7 +71,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
   const handleInspectAdr = useCallback(
     (item: TechRadarItem) => {
       openAdrInspector(item)
-      trackEvent('adr_popover_inspected', {
+      trackEvent(CLIENT_ANALYTICS_EVENTS.adrPopoverInspected, {
         adrNumber: item.adrNumber,
         name: item.name,
       })

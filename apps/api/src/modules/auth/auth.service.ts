@@ -8,6 +8,7 @@ import {
   KB_ACCESS_COOKIE_NAME,
   KB_COOKIE_MAX_AGE_MS,
   type Role,
+  SERVER_ANALYTICS_EVENTS,
   type SessionProfile,
   VISITOR_ROLE_LABELS,
 } from '@repo/shared-schemas'
@@ -59,7 +60,7 @@ export class AuthService {
         this.logger.warn(
           `[Security] ADMIN_ESCALATION_FAILED: invalid admin passcode attempt (visitorType=${input.visitorType})`,
         )
-        this.posthog?.captureAnonymous('admin_escalation_failed', {
+        this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.adminEscalationFailed, {
           visitorType: input.visitorType,
         })
         void this.telegram?.sendNotification({
@@ -107,12 +108,12 @@ export class AuthService {
     })
 
     // Share the exact session.id with browser posthog.identify(profile.id) to stitch server & client timelines
-    this.posthog?.captureForUser(session.id, 'guest_pass_issued', {
+    this.posthog?.captureForUser(session.id, SERVER_ANALYTICS_EVENTS.guestPassIssued, {
       visitorType: session.visitorType,
       role: session.role,
     })
     if (session.role === 'ADMIN') {
-      this.posthog?.captureForUser(session.id, 'admin_escalation_succeeded', {
+      this.posthog?.captureForUser(session.id, SERVER_ANALYTICS_EVENTS.adminEscalationSucceeded, {
         visitorType: session.visitorType,
       })
       void this.telegram?.sendNotification({

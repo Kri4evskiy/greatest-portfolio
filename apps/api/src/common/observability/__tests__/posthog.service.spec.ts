@@ -1,3 +1,4 @@
+import { SERVER_ANALYTICS_EVENTS } from '@repo/shared-schemas'
 import type { PostHog } from 'posthog-node'
 import { describe, expect, it, vi } from 'vitest'
 import { PostHogService } from '../posthog.service.js'
@@ -7,8 +8,12 @@ describe('PostHogService (server-side batching, anonymous hygiene & SIGTERM flus
     const service = PostHogService.createWithClient(null)
 
     expect(service.isEnabled()).toBe(false)
-    expect(() => service.captureForUser('user-1', 'guest_pass_issued', { role: 'USER' })).not.toThrow()
-    expect(() => service.captureAnonymous('rate_limit_triggered', { path: '/api/auth/guest-pass' })).not.toThrow()
+    expect(() =>
+      service.captureForUser('user-1', SERVER_ANALYTICS_EVENTS.guestPassIssued, { role: 'USER' }),
+    ).not.toThrow()
+    expect(() =>
+      service.captureAnonymous(SERVER_ANALYTICS_EVENTS.rateLimitTriggered, { path: '/api/auth/guest-pass' }),
+    ).not.toThrow()
     await expect(service.onModuleDestroy()).resolves.toBeUndefined()
   })
 
@@ -20,20 +25,20 @@ describe('PostHogService (server-side batching, anonymous hygiene & SIGTERM flus
 
     expect(service.isEnabled()).toBe(true)
 
-    service.captureForUser('550e8400-e29b-41d4-a716-446655440000', 'guest_pass_issued', {
+    service.captureForUser('550e8400-e29b-41d4-a716-446655440000', SERVER_ANALYTICS_EVENTS.guestPassIssued, {
       visitorType: 'TEAM_LEAD',
       role: 'USER',
     })
     expect(capture).toHaveBeenCalledWith({
       distinctId: '550e8400-e29b-41d4-a716-446655440000',
-      event: 'guest_pass_issued',
+      event: SERVER_ANALYTICS_EVENTS.guestPassIssued,
       properties: { visitorType: 'TEAM_LEAD', role: 'USER' },
     })
 
-    service.captureAnonymous('admin_escalation_failed', { visitorType: 'OTHER' })
+    service.captureAnonymous(SERVER_ANALYTICS_EVENTS.adminEscalationFailed, { visitorType: 'OTHER' })
     expect(capture).toHaveBeenCalledWith({
       distinctId: 'system:anonymous',
-      event: 'admin_escalation_failed',
+      event: SERVER_ANALYTICS_EVENTS.adminEscalationFailed,
       properties: {
         visitorType: 'OTHER',
         $process_person_profile: false,
@@ -51,7 +56,9 @@ describe('PostHogService (server-side batching, anonymous hygiene & SIGTERM flus
     const shutdown = vi.fn(async () => undefined)
     const service = PostHogService.createWithClient({ capture, shutdown } as unknown as PostHog)
 
-    expect(() => service.captureForUser('user-1', 'article_helpful_recorded', { slug: 'test' })).not.toThrow()
-    expect(() => service.captureAnonymous('rate_limit_triggered')).not.toThrow()
+    expect(() =>
+      service.captureForUser('user-1', SERVER_ANALYTICS_EVENTS.articleHelpfulRecorded, { slug: 'test' }),
+    ).not.toThrow()
+    expect(() => service.captureAnonymous(SERVER_ANALYTICS_EVENTS.rateLimitTriggered)).not.toThrow()
   })
 })

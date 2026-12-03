@@ -4,6 +4,7 @@ import {
   type KnowledgeCategory,
   type PaginatedArticleMetricsQuery,
   type PaginatedArticleMetricsResponse,
+  SERVER_ANALYTICS_EVENTS,
   type SessionProfile,
   VISITOR_ROLE_LABELS,
 } from '@repo/shared-schemas'
@@ -100,13 +101,13 @@ export class KnowledgeService {
     })
 
     if (actor?.id) {
-      this.posthog?.captureForUser(actor.id, 'article_helpful_recorded', {
+      this.posthog?.captureForUser(actor.id, SERVER_ANALYTICS_EVENTS.articleHelpfulRecorded, {
         slug,
         category,
         visitorType: actor.visitorType ?? 'OTHER',
       })
     } else {
-      this.posthog?.captureAnonymous('article_helpful_recorded', { slug, category })
+      this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.articleHelpfulRecorded, { slug, category })
     }
 
     void this.telegram?.sendNotification({

@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common'
+import { SERVER_ANALYTICS_EVENTS } from '@repo/shared-schemas'
 import * as Sentry from '@sentry/nestjs'
 import type { Response } from 'express'
 import { appConfig } from '../../config/app.config.js'
@@ -6,7 +7,7 @@ import type { RequestWithSession } from '../utils/express-request.util.js'
 import { sanitizeLogValue } from '../utils/log-sanitizer.util.js'
 
 export interface RateLimitEventReporter {
-  captureAnonymous(event: 'rate_limit_triggered', properties?: Record<string, unknown>): void
+  captureAnonymous(event: typeof SERVER_ANALYTICS_EVENTS.rateLimitTriggered, properties?: Record<string, unknown>): void
 }
 
 @Catch()
@@ -28,7 +29,7 @@ export class SentryExceptionFilter implements ExceptionFilter {
       exception instanceof HttpException ? exception.getResponse() : { message: 'Internal server error' }
 
     if (status === HttpStatus.TOO_MANY_REQUESTS) {
-      this.rateLimitReporter?.captureAnonymous('rate_limit_triggered', {
+      this.rateLimitReporter?.captureAnonymous(SERVER_ANALYTICS_EVENTS.rateLimitTriggered, {
         method: request.method,
         path: safeUrl,
       })

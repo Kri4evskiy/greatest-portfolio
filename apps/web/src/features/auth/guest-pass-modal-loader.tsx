@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useIsGuestPassModalOpen, useUIActions } from '@/shared/store/use-ui-store'
 
 const LazyGuestPassModal = dynamic(() => import('./guest-pass-modal').then((m) => m.GuestPassModal), {
@@ -33,7 +33,7 @@ export function GuestPassModalLoader() {
       }
       handledUnlockQueryRef.current = querySignature
       openModal(normalizeKbRedirectPath(redirectParam))
-      trackEvent('guest_pass_modal_opened', { source: 'middleware_redirect' })
+      trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'middleware_redirect' })
     } else {
       handledUnlockQueryRef.current = null
     }

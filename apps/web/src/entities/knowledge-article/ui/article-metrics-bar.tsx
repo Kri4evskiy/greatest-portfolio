@@ -12,7 +12,7 @@ import {
 } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { usePathname } from '@/shared/i18n/navigation'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
 export function ArticleMetricsBar({ slug, category }: { slug: string; category: KnowledgeCategory }) {
@@ -32,7 +32,7 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
     }
     viewRecordedRef.current = slug
     recordArticleView({ slug, category })
-    trackEvent('article_read', { slug, category })
+    trackEvent(CLIENT_ANALYTICS_EVENTS.articleRead, { slug, category })
   }, [isUnlocked, slug, category, recordArticleView])
 
   const currentMetric = metricsList?.find((m) => m.slug === slug)
@@ -46,7 +46,7 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
       return
     }
     recordArticleHelpful({ slug, category })
-    trackEvent('article_helpful_clicked', { slug, category })
+    trackEvent(CLIENT_ANALYTICS_EVENTS.articleHelpfulClicked, { slug, category })
   }
 
   return (

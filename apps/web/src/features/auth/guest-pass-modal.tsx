@@ -29,7 +29,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
 import { APP_ROUTES, normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useIsGuestPassModalOpen, usePendingRedirectPath, useUIActions } from '@/shared/store/use-ui-store'
 import { useIssueGuestPassMutation } from './queries/use-visitor-profile'
 
@@ -132,7 +132,7 @@ export function GuestPassModal() {
 
     try {
       const profile = await issueGuestPass(values)
-      trackEvent('guest_pass_unlocked', {
+      trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassUnlocked, {
         visitorType: profile.visitorType,
         role: profile.role,
       })

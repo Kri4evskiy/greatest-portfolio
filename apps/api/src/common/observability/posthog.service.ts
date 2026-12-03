@@ -1,14 +1,9 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common'
+import type { ServerAnalyticsEventName } from '@repo/shared-schemas'
 import { PostHog } from 'posthog-node'
 import { appConfig } from '../../config/app.config.js'
 
-export type ServerPostHogEvent =
-  | 'guest_pass_issued'
-  | 'admin_escalation_succeeded'
-  | 'admin_escalation_failed'
-  | 'article_helpful_recorded'
-  | 'rate_limit_triggered'
-  | 'telegram_bot_linked'
+export type ServerPostHogEvent = ServerAnalyticsEventName
 
 const POSTHOG_FLUSH_AT = 20
 const POSTHOG_FLUSH_INTERVAL_MS = 10_000

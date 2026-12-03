@@ -68,7 +68,7 @@ export function GET() {
     '## Engineering Methodology & Automated Verification',
     '',
     '- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes `AGENTS.md` and domain-scoped specs (`.agents/`) as architectural guardrails — human-owned system design (16 ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.',
-    '- **Automated 3-Tier QA Pyramid:** `100` Vitest unit & integration tests across `28` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Edge Proxy, CSRF, Rate Limiting, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, and Hybrid KB indexing (planned further expansion after the upcoming `UI v2` redesign).',
+    '- **Automated 3-Tier QA Pyramid:** `101` Vitest unit & integration tests across `28` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Edge Proxy, CSRF, Rate Limiting, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, and Hybrid KB indexing (planned further expansion after the upcoming `UI v2` redesign).',
     '- **Hard CI Quality Gates:** Strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, cached `actionlint`, weekly `security-audit`, and `Dependabot`.',
     '',
     '## Commercial Experience Highlights (2020 – 2026)',

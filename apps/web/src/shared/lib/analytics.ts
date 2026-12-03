@@ -1,19 +1,11 @@
+import { CLIENT_ANALYTICS_EVENTS, type ClientAnalyticsEventName } from '@repo/shared-schemas'
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
 import { isWebPosthogEnabled } from '@/shared/config/posthog/posthog.config'
 import { isWebSentryEnabled } from '@/shared/config/sentry/sentry.config'
 
-export type AnalyticsEventName =
-  | 'guest_pass_modal_opened'
-  | 'guest_pass_unlocked'
-  | 'adr_popover_inspected'
-  | 'article_read'
-  | 'article_helpful_clicked'
-  | 'command_palette_article_selected'
-  | 'cv_pdf_downloaded'
-  | 'language_switched'
-  | 'theme_toggled'
-  | 'palette_changed'
+export { CLIENT_ANALYTICS_EVENTS }
+export type AnalyticsEventName = ClientAnalyticsEventName
 
 /**
  * Product analytics event hook backed by PostHog (`posthog-js` via same-origin `/ingest` proxy).

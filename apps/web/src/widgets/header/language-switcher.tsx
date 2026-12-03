@@ -22,7 +22,7 @@ import { Check, Globe } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 
 export function LanguageSwitcher() {
   const rawLocale = useLocale()
@@ -38,7 +38,7 @@ export function LanguageSwitcher() {
     setIsMobilePopoverOpen(false)
     if (nextLocale === locale) return
 
-    trackEvent('language_switched', {
+    trackEvent(CLIENT_ANALYTICS_EVENTS.languageSwitched, {
       from: locale,
       to: nextLocale,
       pathname,

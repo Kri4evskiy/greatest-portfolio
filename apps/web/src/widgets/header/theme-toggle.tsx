@@ -15,7 +15,7 @@ import { Check, Monitor, Moon, Sun } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useTheme } from 'next-themes'
 import { useState } from 'react'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import type { WorkfolioPalette } from '@/shared/lib/palette'
 import { useHasHydratedPalette, usePalette, useUIActions } from '@/shared/store/use-ui-store'
 
@@ -90,12 +90,12 @@ export function ThemeToggle() {
 
   const handleSelectMode = (nextMode: ThemeModeOption) => {
     setTheme(nextMode)
-    trackEvent('theme_toggled', { theme: nextMode })
+    trackEvent(CLIENT_ANALYTICS_EVENTS.themeToggled, { theme: nextMode })
   }
 
   const handleSelectPalette = (nextPalette: WorkfolioPalette) => {
     setPalette(nextPalette)
-    trackEvent('palette_changed', { palette: nextPalette })
+    trackEvent(CLIENT_ANALYTICS_EVENTS.paletteChanged, { palette: nextPalette })
   }
 
   return (

@@ -76,10 +76,11 @@
 - `OffsetPaginationQuerySchema` (`limit`, `offset`), `PaginatedArticleMetricsQuerySchema` (`limit`, `offset`, `category`, `sortBy: 'viewsCount' | 'helpfulCount'`) и фабрика `createOffsetPaginatedResponseSchema(ItemSchema)` (используется в `PaginatedArticleMetricsResponseSchema` для `GET /api/knowledge/metrics/paginated`).
 - `CursorPaginationQuerySchema` (`limit`, `cursor`), `SystemEventsQuerySchema` (`limit`, `cursor`, `eventType`), `TelemetryStatsResponseSchema` и фабрика `createCursorPaginatedResponseSchema(ItemSchema)` (используется в `PaginatedSystemEventsResponseSchema` для `GET /api/telemetry/events`).
 
-### 8. Возможности системы и общие роуты (`capabilities.schema.ts`, `api-routes.ts`)
+### 8. Возможности системы, общие роуты и реестр событий аналитики (`capabilities.schema.ts`, `api-routes.ts`, `analytics-events.ts`)
 
 - `SystemCapabilitiesSchema` (`status: 'ok'`, `mode: 'demo' | 'development' | 'production'`, `persistence: 'postgresql' | 'in-memory-fallback'`, `rateLimiter: 'redis' | 'in-memory'`, `telemetryMode: 'tcp-microservice' | 'in-process-fallback'`, `telemetryTcpConnected: boolean`, `integrations: { redisCache, s3ObjectStorage, telegramBotAuth, sentryObservability, posthogAnalytics }`, `timestamp: z.iso.datetime()`).
 - `API_ENDPOINTS`, типы `ApiEndpointPath` / `EndpointPathParams` и универсальный резолвер `resolveEndpoint(template, pathParams)` — единый реестр клиентских `/api/*` путей (включая параметризованные шаблоны вроде `/api/knowledge/:slug/view`), потребляемый Axios-клиентом `apiClient` (`apps/web/src/shared/lib/api-client.ts`).
+- `CLIENT_ANALYTICS_EVENTS`, `SERVER_ANALYTICS_EVENTS`, `ANALYTICS_EVENTS` и `POSTHOG_WEBHOOK_MATCHED_EVENTS` (`analytics-events.ts`) — единый типизированный реестр событий PostHog для фронтенда и бэкенда без magic strings (проверяется на непересечение клиентских/серверных событий и `snake_case` в `contracts.test.ts`).
 
 ### 9. Тестирование контрактов (`src/__tests__/`)
 

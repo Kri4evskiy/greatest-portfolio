@@ -9,7 +9,7 @@ import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
-import { trackEvent } from '@/shared/lib/analytics'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useCommandPaletteInitialQuery, useIsCommandPaletteOpen, useUIActions } from '@/shared/store/use-ui-store'
 import {
   createKnowledgeSearchEngine,
@@ -173,7 +173,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
       const baseArticlePath = buildKnowledgeBasePath(entry.item.routePath)
       const hashSuffix = entry.matchedHeading ? `#${entry.matchedHeading.id}` : ''
       const targetHref = `${baseArticlePath}${hashSuffix}`
-      trackEvent('command_palette_article_selected', {
+      trackEvent(CLIENT_ANALYTICS_EVENTS.commandPaletteArticleSelected, {
         routePath: entry.item.routePath,
         query: query.trim(),
       })

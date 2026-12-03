@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ANALYTICS_EVENTS,
   ArticleReactionInputSchema,
+  CLIENT_ANALYTICS_EVENTS,
   DEFAULT_DEV_JWT_SECRET,
   DEFAULT_LOCALE,
   GuestPassFormSchema,
@@ -13,7 +15,9 @@ import {
   PaginatedArticleMetricsQuerySchema,
   PaginatedArticleMetricsResponseSchema,
   PaginatedSystemEventsResponseSchema,
+  POSTHOG_WEBHOOK_MATCHED_EVENTS,
   resolveJwtSecret,
+  SERVER_ANALYTICS_EVENTS,
   SessionProfileSchema,
   SUPPORTED_LOCALES,
   SystemCapabilitiesSchema,
@@ -284,5 +288,19 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     }
 
     expect(KnowledgeSearchPayloadSchema.parse(validPayload)).toEqual(validPayload)
+  })
+
+  it('keeps client and server ANALYTICS_EVENTS disjoint, snake_case, and aligned with PostHog webhook matchers', () => {
+    const clientValues = Object.values(CLIENT_ANALYTICS_EVENTS)
+    const serverValues = Object.values(SERVER_ANALYTICS_EVENTS)
+    const allValues = Object.values(ANALYTICS_EVENTS)
+
+    expect(new Set(allValues).size).toBe(clientValues.length + serverValues.length)
+    for (const eventName of allValues) {
+      expect(eventName).toMatch(/^[a-z][a-z0-9_]*$/)
+    }
+    for (const webhookEvent of POSTHOG_WEBHOOK_MATCHED_EVENTS) {
+      expect(allValues).toContain(webhookEvent)
+    }
   })
 })
