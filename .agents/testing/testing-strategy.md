@@ -118,3 +118,15 @@ pnpm run test:watch                   # Watch-режим (внутри конк�
 pnpm --filter @repo/api test:e2e      # Backend HTTP E2E (AppModule + Supertest)
 pnpm run build && pnpm run test:e2e   # Full-Stack Playwright E2E против prod-сборок
 ```
+
+---
+
+## 5. Правило синхронизации счётчика тестов (Zero Drift Rule)
+
+Чтобы число `Vitest`-тестов и тестовых файлов никогда не расходилось между документами:
+
+1. **Единственные 2 места, где фиксируется точное число тестов и файлов:**
+   - [`apps/web/src/app/llms.txt/route.ts`](../../apps/web/src/app/llms.txt/route.ts) (секция `Automated 3-Tier QA Pyramid`).
+   - [`.agents/tech-debt-backlog.md`](../tech-debt-backlog.md) (строка `Monorepo & DX` в `Production Baseline` и прогресс в Приоритете №4).
+2. **Обязательное действие агента:** после любого добавления/удаления `it()` / `test()` или тестового файла запусти `pnpm run test`, сложи итоговые `Test Files` и `Tests` по всем воркспейсам (`@repo/shared-schemas` + `@repo/telemetry-ms` + `@repo/api` + `@repo/web`) и **в том же коммите** обнови оба файла выше.
+3. **Запрет на расползание чисел:** **НЕ** хардкодь точное число тестов в корневом `README.md`, `apps/*/README.md` или статьях `.mdx` — там описывай только архитектуру пирамиды и команды запуска.
