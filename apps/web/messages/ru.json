@@ -362,7 +362,7 @@
     "prevPageBtn": "Назад",
     "nextPageBtn": "Вперёд",
     "adminCardTitle": "Admin-Only диагностика и Ops-панель",
-    "adminCardSubtitle": "Закрытые операционные метрики, прямые ссылки в Sentry/PostHog и контролируемый smoke-тест 500 ошибки (для не-ADMIN запросы вообще не отправляются).",
+    "adminCardSubtitle": "Закрытые операционные метрики и прямые ссылки в Sentry/PostHog (для не-ADMIN запросы вообще не отправляются).",
     "adminLockedBadge": "Только для ADMIN",
     "adminLockedHint": "Войдите через Guest Pass с ключом владельца ADMIN_SECRET_PASSCODE, чтобы открыть слоты SSE и ссылки на дашборды. Пока панель закрыта, лишние 403-запросы не уходят.",
     "adminUnlockBtn": "Открыть режим ADMIN",
@@ -370,8 +370,6 @@
     "adminSseSlotsLabel": "Слоты SSE",
     "adminMemoryLabel": "RAM-буферы",
     "adminEventsLabel": "Всего событий",
-    "adminUptimeLabel": "Аптайм API",
-    "adminSmokeBtn": "Тест 500 ошибки",
-    "adminSmokeSent": "500 отправлена в Sentry"
+    "adminUptimeLabel": "Аптайм API"
   }
 }

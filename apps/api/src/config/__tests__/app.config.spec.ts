@@ -37,10 +37,10 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       redisCache: true,
       s3ObjectStorage: false,
       telegramBotAuth: true,
-      sentryObservability: true,
-      posthogAnalytics: true,
+      sentryObservability: false,
+      posthogAnalytics: false,
     })
-    // Guard free-tier quotas: in development, SDK transmission stays off unless opt-in flag is set
+    // Guard free-tier quotas: in development, SDK transmission & capabilities stay off unless opt-in flag is set
     expect(withPartialS3.sentryEnabled).toBe(false)
     expect(withPartialS3.posthogEnabled).toBe(false)
 
@@ -54,6 +54,8 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
     })
     expect(withDevOptIn.sentryEnabled).toBe(true)
     expect(withDevOptIn.posthogEnabled).toBe(true)
+    expect(withDevOptIn.integrations.sentryObservability).toBe(true)
+    expect(withDevOptIn.integrations.posthogAnalytics).toBe(true)
   })
 
   it('rejects default or short JWT_SECRET and default ADMIN_SECRET_PASSCODE in production', () => {

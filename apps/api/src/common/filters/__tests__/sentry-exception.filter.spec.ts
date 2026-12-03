@@ -91,8 +91,8 @@ describe('SentryExceptionFilter (5xx-only quota guard & SSE safety)', () => {
     const filter = new SentryExceptionFilter()
     const error = new InternalServerErrorException('Database timeout')
     const { host, statusFn, jsonFn } = createMockHost({
-      url: '/api/telemetry/admin-test-error',
-      method: 'POST',
+      url: '/api/knowledge/metrics',
+      method: 'GET',
       requestId: 'req-500-abc',
       sessionProfile: {
         id: '550e8400-e29b-41d4-a716-446655440000',
@@ -114,7 +114,7 @@ describe('SentryExceptionFilter (5xx-only quota guard & SSE safety)', () => {
       id: '550e8400-e29b-41d4-a716-446655440000',
       username: 'Stanislav • Owner',
     })
-    expect(setExtraMock).toHaveBeenCalledWith('path', '/api/telemetry/admin-test-error')
+    expect(setExtraMock).toHaveBeenCalledWith('path', '/api/knowledge/metrics')
     expect(statusFn).toHaveBeenCalledWith(500)
     expect(jsonFn).toHaveBeenCalledWith(
       expect.objectContaining({

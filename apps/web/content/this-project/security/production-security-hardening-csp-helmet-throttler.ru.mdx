@@ -39,7 +39,7 @@ tldr:
 
 ## 2. HTTP Security Headers в Next.js 16 (`apps/web/config/security-headers.config.ts`)
 
-Чтобы `apps/web/next.config.ts` оставался компактным и не смешивал инфраструктурный конфиг со слоями FSD, генерация всех заголовков вынесена в `apps/web/config/security-headers.config.ts`. В продакшене из `connect-src` намеренно убран широкий `https:` — разрешены только `'self'` и явно провалидированные через `parseSafeHttpOrigin` домены (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_SENTRY_DSN`):
+Чтобы `apps/web/next.config.ts` оставался компактным и не смешивал инфраструктурный конфиг со слоями FSD, генерация всех заголовков вынесена в `apps/web/config/security-headers.config.ts`. Поскольку браузерные Sentry (`/monitoring`) и PostHog EU (`/ingest`) проксируются через same-origin туннели Next.js, в продакшене `connect-src` остаётся строго `'self'` (плюс опциональный `NEXT_PUBLIC_API_URL` через `parseSafeHttpOrigin`) — без широкого `https:` и без утечки сторонних ingest-доменов в заголовках:
 
 ```typescript title="apps/web/config/security-headers.config.ts"
 export function buildContentSecurityPolicy(
@@ -52,11 +52,7 @@ export function buildContentSecurityPolicy(
   const safeApiOrigin = parseSafeHttpOrigin(publicApiUrl)
   if (safeApiOrigin) allowedConnectOrigins.add(safeApiOrigin)
 
-  const posthogOrigin = parseSafeHttpOrigin(process.env.NEXT_PUBLIC_POSTHOG_HOST)
-  if (posthogOrigin) allowedConnectOrigins.add(posthogOrigin)
-  const sentryOrigin = parseSafeHttpOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN)
-  if (sentryOrigin) allowedConnectOrigins.add(sentryOrigin)
-
+  // Sentry (`/monitoring`) и PostHog (`/ingest`) идут через `'self'`, сохраняя connect-src минимальным
   const extraConnectSrc = allowedConnectOrigins.size > 0 ? ` ${Array.from(allowedConnectOrigins).join(' ')}` : ''
 
   // В продакшене внутренние порты и широкий `https:` НИКОГДА не попадают в connect-src.

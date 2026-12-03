@@ -113,12 +113,12 @@ export class WebhooksService {
     )
 
     const lines = [
-      `🔥 <b>Sentry ${escapeTelegramHtml(level.toUpperCase())}</b> (<code>${escapeTelegramHtml(projectName)}</code>)`,
-      `<b>${escapeTelegramHtml(title)}</b>`,
-      `Resource: <code>${escapeTelegramHtml(resource)}</code> • Action: <code>${escapeTelegramHtml(action)}</code>`,
+      `🔥 <b>Sentry ${escapeTelegramHtml(level.slice(0, 24).toUpperCase())}</b> (<code>${escapeTelegramHtml(projectName.slice(0, 64))}</code>)`,
+      `<b>${escapeTelegramHtml(title.slice(0, 240))}</b>`,
+      `Resource: <code>${escapeTelegramHtml(resource.slice(0, 32))}</code> • Action: <code>${escapeTelegramHtml(action.slice(0, 32))}</code>`,
     ]
     if (culprit) {
-      lines.push(`Location: <code>${escapeTelegramHtml(culprit)}</code>`)
+      lines.push(`Location: <code>${escapeTelegramHtml(culprit.slice(0, 200))}</code>`)
     }
 
     await this.telegram.sendNotification({
@@ -152,9 +152,9 @@ export class WebhooksService {
 
     this.logger.log(`[Webhook:PostHog] event=${sanitizeLogValue(eventName, 64)}`)
 
-    const lines = ['📊 <b>PostHog Alert</b>', `Event: <code>${escapeTelegramHtml(eventName)}</code>`]
+    const lines = ['📊 <b>PostHog Alert</b>', `Event: <code>${escapeTelegramHtml(eventName.slice(0, 80))}</code>`]
     if (actorName) {
-      lines.push(`Person: <b>${escapeTelegramHtml(actorName)}</b>`)
+      lines.push(`Person: <b>${escapeTelegramHtml(actorName.slice(0, 120))}</b>`)
     }
     if (summaryText) {
       lines.push(escapeTelegramHtml(summaryText.slice(0, 300)))

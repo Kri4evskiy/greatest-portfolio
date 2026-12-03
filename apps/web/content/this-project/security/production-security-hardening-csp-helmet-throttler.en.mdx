@@ -39,7 +39,7 @@ Each tier operates independently: if an attacker bypasses client validation, `Cs
 
 ## 2. HTTP Security Headers in Next.js 16 (`apps/web/config/security-headers.config.ts`)
 
-To keep `apps/web/next.config.ts` concise and respect FSD boundaries, all security headers live in `apps/web/config/security-headers.config.ts`. Production `connect-src` intentionally omits blanket `https:` exfiltration—only `'self'` plus explicitly validated origins (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_SENTRY_DSN` via `parseSafeHttpOrigin`) are allowed:
+To keep `apps/web/next.config.ts` concise and respect FSD boundaries, all security headers live in `apps/web/config/security-headers.config.ts`. Because browser Sentry (`/monitoring`) and PostHog EU (`/ingest`) both route through same-origin Next.js tunnels/rewrites, production `connect-src` stays strictly `'self'` (plus optional cross-domain `NEXT_PUBLIC_API_URL` via `parseSafeHttpOrigin`) — zero blanket `https:` exfiltration and zero leaked third-party ingest domains:
 
 ```typescript title="apps/web/config/security-headers.config.ts"
 export function buildContentSecurityPolicy(
@@ -52,11 +52,7 @@ export function buildContentSecurityPolicy(
   const safeApiOrigin = parseSafeHttpOrigin(publicApiUrl)
   if (safeApiOrigin) allowedConnectOrigins.add(safeApiOrigin)
 
-  const posthogOrigin = parseSafeHttpOrigin(process.env.NEXT_PUBLIC_POSTHOG_HOST)
-  if (posthogOrigin) allowedConnectOrigins.add(posthogOrigin)
-  const sentryOrigin = parseSafeHttpOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN)
-  if (sentryOrigin) allowedConnectOrigins.add(sentryOrigin)
-
+  // Sentry (`/monitoring`) & PostHog (`/ingest`) proxy via `'self'`, keeping connect-src minimal
   const extraConnectSrc = allowedConnectOrigins.size > 0 ? ` ${Array.from(allowedConnectOrigins).join(' ')}` : ''
 
   // In production, internal ports and blanket `https:` are NEVER allowed in connect-src.

@@ -119,7 +119,7 @@ export function GET() {
       )
     }
     lines.push(
-      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification, `NestJS 12 ESM` 4-tier enterprise backend, `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, and `A+ CSP / Helmet / Throttler` security hardening.',
+      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification, `NestJS 12 ESM` 4-tier enterprise backend, `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, `A+ CSP / Helmet / Throttler` security hardening, and full-stack `Sentry v11 + PostHog EU + Telegram Admin Ops` observability.',
     )
     lines.push('')
     lines.push('#### Public Architectural Guides (Direct Links — No Auth Required)')
@@ -132,7 +132,7 @@ export function GET() {
     }
   } else {
     lines.push(
-      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification, `NestJS 12 ESM` 4-tier enterprise backend, `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, and `A+ CSP / Helmet / Throttler` security hardening.',
+      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification, `NestJS 12 ESM` 4-tier enterprise backend, `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, `A+ CSP / Helmet / Throttler` security hardening, and full-stack `Sentry v11 + PostHog EU + Telegram Admin Ops` observability.',
     )
   }
   lines.push('')

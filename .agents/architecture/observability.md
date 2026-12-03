@@ -1,0 +1,101 @@
+# 📡 Наблюдаемость и алерты (`Sentry v11`, `PostHog EU`, `Telegram Admin Ops`)
+
+Этот документ фиксирует архитектурные инварианты, границы безопасности и переменные окружения стека Production Observability в монорепозитории (`$0/мес`, EU Cloud).
+
+> **Политика локальной разработки (Quota-Safe Default):** все три внешние интеграции по умолчанию **выключены** в `development` (`NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV=false`, `SENTRY_ENABLE_IN_DEV=false`, `NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV=false`, `POSTHOG_ENABLE_IN_DEV=false`) и безопасно работают в режиме graceful no-op без ключей, чтобы `pnpm run dev` и `docker compose up` никогда не расходовали бесплатные квоты. В `GET /api/capabilities` флаги `sentryObservability` и `posthogAnalytics` отражают **реальный активный статус** (`sentryEnabled` / `posthogEnabled`).
+
+---
+
+## 1. Sentry v11 Full-Stack (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`)
+
+Одна бесплатная EU-организация **Sentry Developer** (`kri4evskiy`) обслуживает два проекта: `workfolio-web` и `workfolio-api` (hard-cap `5 000` ошибок/мес, `5M` spans/мес, без привязанной карты).
+
+### Frontend (`apps/web`)
+
+- **Точки входа и конфиги:**
+  - `apps/web/src/instrumentation.ts` (`register()` + `onRequestError = Sentry.captureRequestError`)
+  - `apps/web/src/instrumentation-client.ts` (`tunnel: '/monitoring'`, `beforeSend` с прикреплением `posthog.get_session_replay_url({ withTimestamp: true })`)
+  - `apps/web/src/shared/config/sentry/{sentry.config.ts,sentry.server.config.ts,sentry.edge.config.ts}` (в `sentry.server.config.ts` подключён `Sentry.serveTunnelIntegration()`)
+- **Same-Origin Туннель и ловушки Next.js 16 + Vercel:**
+  - `apps/web/src/app/monitoring/route.ts` (`export { POST } from '@sentry/nextjs/tunnel'`) — основной скрытный путь для браузера (обходит AdBlockers и сохраняет строгий `connect-src 'self'` в `config/security-headers.config.ts`).
+  - `apps/web/src/app/sentry-tunnel/route.ts` (`export { POST } from '@sentry/nextjs/tunnel'`) — **обязательный типизированный файл**, предотвращающий автогенерацию нетипизированного `route.js` на Vercel (`VERCEL=1`), который ломает строгий `TypeScript 7` (`TS7016`).
+  - **Инвариант `src/proxy.ts`:** оба пути (`monitoring` и `sentry-tunnel`) обязаны быть исключены в `config.matcher`.
+- **Сборка и бандл (`apps/web/next.config.ts`):**
+  - `withSentryConfig` импортируется из **`@sentry/nextjs/config`** (v11 subpath).
+  - `sourcemaps: { upload: Boolean(SENTRY_AUTH_TOKEN), delete: true }` — карты загружаются на билде Vercel (`SENTRY_AUTH_TOKEN` хранится **только** в Vercel Production Env) и сразу удаляются из `.next/static`.
+  - `Sentry.replayIntegration()` намеренно **не используется** (`bundleSizeOptimizations` вырезает replay-воркеры, экономя ~30 KB gzip; видеозаписи идут из PostHog `5 000`/мес).
+- **Важно про Sentry v11:** опция `sendDefaultPii` удалена из `BrowserOptions`/`NodeOptions`; приватность обеспечивается через `beforeSend` и настройки организации Sentry (**Data Scrubber**, **Prevent Storing of IP Addresses**, **Global Sensitive Fields**).
+
+### Backend (`apps/api`, NestJS 12 ESM)
+
+- **Ранний ESM-предзагрузчик (`apps/api/src/instrument.ts`):**
+  - Импортируется первой строкой `apps/api/src/main.ts`, а в `apps/api/package.json` и `docker/api.Dockerfile` процесс стартует через **`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**, чтобы OpenTelemetry-хуки патчили Express и Prisma до их загрузки.
+  - `SentryModule.forRoot()` в `apps/api/src/app.module.ts` импортируется из **`@sentry/nestjs/setup`**.
+  - `sanitizeSentryEvent` в `beforeSend` вырезает `cookies`, чувствительные заголовки (`cookie`, `authorization`, `x-telegram-bot-api-secret-token`, `sentry-hook-signature`, `x-posthog-webhook-secret`) и секретные ключи тела (`adminPasscode`, `passcode`, `password`, `token`, `secret`).
+- **Строго `5xx` в `SentryExceptionFilter` (`apps/api/src/common/filters/sentry-exception.filter.ts`):**
+  - **ЗАПРЕЩЕНО** вешать голый `@SentryExceptionCaptured()` на глобальный `@Catch()` — клиентские `4xx` (`400`/`401`/`403`/`404`/`429`) не отправляются в Sentry (экономия квоты).
+  - Для `status >= 500` крепятся `requestId`, `http.status_code`, `path`, `method` и `request.sessionProfile` (поле `RequestWithSession`, не `request.user`); сохраняется guard `if (response.headersSent) return` для активных SSE-потоков.
+  - HTTP `429` репортится в `PostHogService.captureAnonymous('rate_limit_triggered')` через развязанный интерфейс `RateLimitEventReporter`.
+- **Graceful Shutdown:** `ObservabilityModule` (`apps/api/src/common/observability/observability.module.ts`) вызывает `await Sentry.close(2000)` в `onApplicationShutdown()`; фатальные ошибки старта также сбрасываются через `Sentry.close(2000)` в `main.ts`.
+
+---
+
+## 2. PostHog EU Full-Stack (`posthog-js` + `posthog-node`)
+
+EU Cloud (`https://eu.posthog.com` / `https://eu.i.posthog.com`, hard-cap `1 000 000` событий/мес и `5 000` записей Session Replay/мес).
+
+### Frontend (`apps/web`)
+
+- **Same-Origin Reverse Proxy `/ingest` (`apps/web/next.config.ts`):**
+  - Rewrites: `/ingest/static/:path*` ➔ `https://eu-assets.i.posthog.com/static/:path*` и `/ingest/:path*` ➔ `https://eu.i.posthog.com/:path*`.
+  - **КРИТИЧЕСКИЙ ИНВАРИАНТ:** в `next.config.ts` обязан быть включён **`skipTrailingSlashRedirect: true`**, иначе Next.js вернёт `308` на POST-батчи `/ingest/e/` и `/ingest/s/`.
+  - Путь `ingest` обязан быть исключён в `apps/web/src/proxy.ts` (`config.matcher`).
+- **Конфиг и провайдер (`shared/config/posthog/posthog.config.ts`, `shared/providers/posthog-provider.tsx`):**
+  - `api_host: '/ingest'`, `ui_host: 'https://eu.posthog.com'`, `person_profiles: 'identified_only'`, `capture_pageview: false` (ручной `<PostHogPageView />` под `<Suspense>`), `capture_pageleave: true`, `session_recording: { maskAllInputs: true }`.
+  - `apps/web/src/shared/lib/analytics.ts` (`trackEvent`) проксирует события в `posthog.capture(...)` с graceful no-op.
+- **Идентификация и очистка сессий (`apps/web/src/features/auth/observability-identity-bridge.tsx`):**
+  - При `profile.id && profile.role !== 'GUEST'` вызывает `posthog.identify(profile.id, ...)` + `Sentry.setUser(...)` + теги `role`/`visitorType`, дедуплицируя повторные рефетчи TanStack Query.
+  - При `logout` **или** протухании 1-дневной куки `kb_access_token` на свежей вкладке (`posthog.get_distinct_id() !== posthog.get_property('$device_id')`) вызывает `posthog.reset()`, `Sentry.setUser(null)` и очищает теги Sentry, **не** сбрасывая действительно анонимного нового посетителя.
+
+### Backend (`apps/api`, `apps/api/src/common/observability/posthog.service.ts`)
+
+- `PostHogService implements OnModuleDestroy`: конструктор **без аргументов** (NestJS DI safety; для unit-тестов — `PostHogService.createWithClient()`), батчинг `flushAt: 20` / `flushInterval: 10_000`, гарантированный `await this.client.shutdown()` при `SIGTERM`.
+- **Чёткое разделение событий (без дублей):**
+  - Фронт (`posthog-js`): `$pageview`, `$pageleave`, `guest_pass_unlocked`, `command_palette_*`, `cv_pdf_downloaded`, Session Replays.
+  - Бэк (`posthog-node`): `guest_pass_issued`, `admin_escalation_succeeded`, `admin_escalation_failed`, `article_helpful_recorded`, `rate_limit_triggered`.
+- Серверные события авторизованного пользователя используют тот же `distinctId = profile.id` (автоматическая склейка в `People ➔ Persons`); анонимные security-события всегда идут с `$process_person_profile: false`.
+
+---
+
+## 3. Telegram Admin Ops & Signed Webhooks (`apps/api`)
+
+- **`TelegramNotifierService` (`apps/api/src/common/observability/telegram-notifier.service.ts`):**
+  - Zero-dependency `fetch` на Telegram Bot API `sendMessage` с `AbortSignal.timeout(5_000)` и безопасным экранированием HTML (`escapeTelegramHtml`).
+  - Роутинг по топикам супергруппы через `message_thread_id`: `errors` (`#errors`), `visitors` (`#visitors`), `alerts` (`#alerts`).
+  - Bounded in-memory cooldown map (макс. `500` ключей, защита от спама одинаковыми событиями) и проверка `https:` для inline-кнопок.
+  - Конструктор без аргументов (для тестов — `TelegramNotifierService.createForTesting()`).
+- **`WebhooksModule` (`apps/api/src/modules/webhooks/*`):**
+  - В `apps/api/src/main.ts` включён **`rawBody: true`** в `NestFactory.create(...)` (прокинут как `rawBody?: Buffer` на `RequestWithSession`).
+  - **`POST /api/webhooks/sentry`** (`30/min`): fail-closed проверка `Sentry-Hook-Signature` (`HMAC-SHA256` по `req.rawBody` + `crypto.timingSafeEqual`), allowlist ссылок `*.sentry.io`, форвард в `#errors` (cooldown `60s`), усечение динамических полей до `escapeTelegramHtml` против разрыва HTML-тегов.
+  - **`POST /api/webhooks/posthog`** (`30/min`): fail-closed проверка `X-PostHog-Webhook-Secret` (`SHA-256` + `crypto.timingSafeEqual`), allowlist ссылок `*.posthog.com`, форвард в `#alerts` (cooldown `30s`).
+
+---
+
+## 4. Admin-Only UI Guard (`/system-status`)
+
+- **`AdminDiagnosticsCard` (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`):**
+  - Декорирована `data-ph-no-capture="true"` (админские метрики никогда не попадают в Session Replay).
+  - `useAdminDiagnostics(isAdmin)` передаёт **`enabled: isAdmin`** в `TanStack Query` — для `GUEST`/`USER` вообще не уходит ни одного `403`-запроса.
+  - Кнопка `Unlock Admin Mode` передаёт `APP_ROUTES.systemStatus` в `openGuestPassModal(...)`, и `GuestPassModal` оставляет пользователя на `/system-status` после входа (без редиректа в `/knowledge-base`).
+  - **Гигиена поверхности атаки:** искусственные эндпоинты/кнопки генерации 500 ошибок в продакшене не оставляются.
+
+---
+
+## 5. Переменные окружения Production (Vercel vs Render)
+
+| Платформа               | Переменные окружения                                                                                                                                                                                                                                                 | Назначение                                                                       |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
+| **Vercel (`apps/web`)** | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (🔒 Secret), `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com`                                                                                            | Browser/SSR Sentry v11 + загрузка/удаление source maps + PostHog EU `/ingest`    |
+| **Render (`apps/api`)** | `SENTRY_DSN`, `SENTRY_WEBHOOK_SECRET`, `POSTHOG_API_KEY`, `POSTHOG_HOST=https://eu.i.posthog.com`, `POSTHOG_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID`, `TELEGRAM_ERRORS_THREAD_ID`, `TELEGRAM_VISITORS_THREAD_ID`, `TELEGRAM_ALERTS_THREAD_ID` | Backend Sentry v11 + `posthog-node` + Telegram Ops топики + верификация вебхуков |
+
+> Связанные публичные плейбуки Базы Знаний (`EN / RU / UK`): `apps/web/content/this-project/observability/sentry-modern-ui-and-fullstack-tracing.*.mdx` и `posthog-modern-ui-identification-and-replays.*.mdx`.

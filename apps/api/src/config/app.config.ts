@@ -142,8 +142,10 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       : Array.from(new Set([...configuredOrigins, 'http://localhost:3000', 'http://127.0.0.1:3000']))
 
   const sentryDsn = data.SENTRY_DSN || undefined
+  const sentryEnabled = Boolean(sentryDsn) && (isProduction || data.SENTRY_ENABLE_IN_DEV === 'true')
   const posthogApiKey = data.POSTHOG_API_KEY || undefined
   const posthogHost = data.POSTHOG_HOST || DEFAULT_POSTHOG_HOST
+  const posthogEnabled = Boolean(posthogApiKey) && (isProduction || data.POSTHOG_ENABLE_IN_DEV === 'true')
   const telegramBotToken = data.TELEGRAM_BOT_TOKEN || undefined
   const telegramAdminChatId = data.TELEGRAM_ADMIN_CHAT_ID || undefined
 
@@ -160,11 +162,11 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     telemetryMsHost: data.TELEMETRY_MS_HOST,
     telemetryMsPort: data.TELEMETRY_MS_PORT,
     sentryDsn,
-    sentryEnabled: Boolean(sentryDsn) && (isProduction || data.SENTRY_ENABLE_IN_DEV === 'true'),
+    sentryEnabled,
     sentryWebhookSecret: data.SENTRY_WEBHOOK_SECRET || undefined,
     posthogApiKey,
     posthogHost,
-    posthogEnabled: Boolean(posthogApiKey) && (isProduction || data.POSTHOG_ENABLE_IN_DEV === 'true'),
+    posthogEnabled,
     posthogWebhookSecret: data.POSTHOG_WEBHOOK_SECRET || undefined,
     telegramBotToken,
     telegramAdminChatId,
@@ -179,8 +181,8 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         data.S3_ENDPOINT && data.S3_BUCKET && data.S3_ACCESS_KEY_ID && data.S3_SECRET_ACCESS_KEY,
       ),
       telegramBotAuth: Boolean(telegramBotToken),
-      sentryObservability: Boolean(sentryDsn),
-      posthogAnalytics: Boolean(posthogApiKey),
+      sentryObservability: sentryEnabled,
+      posthogAnalytics: posthogEnabled,
     },
   }
 }

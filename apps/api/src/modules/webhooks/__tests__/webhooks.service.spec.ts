@@ -42,8 +42,8 @@ describe('WebhooksService (HMAC-SHA256 Sentry & constant-time PostHog webhook ve
         data: {
           issue: {
             shortId: 'WORKFOLIO-API-1',
-            title: 'InternalServerErrorException: Admin smoke test',
-            culprit: 'POST /api/telemetry/admin-test-error',
+            title: 'InternalServerErrorException: Database pool exhausted',
+            culprit: 'GET /api/knowledge/metrics',
             level: 'error',
             permalink: 'https://kri4evskiy.sentry.io/issues/123/',
             project: { slug: 'workfolio-api' },

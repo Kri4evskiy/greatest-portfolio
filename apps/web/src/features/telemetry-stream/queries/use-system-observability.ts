@@ -12,8 +12,7 @@ import {
   type TelemetryStatsResponse,
   TelemetryStatsResponseSchema,
 } from '@repo/shared-schemas'
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
-import { z } from 'zod'
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/shared/lib/api-client'
 
 export const SYSTEM_CAPABILITIES_QUERY_KEY = ['system', 'capabilities'] as const
@@ -101,12 +100,6 @@ export function useAdminDiagnostics(enabled: boolean) {
     enabled,
     staleTime: 1000 * 15,
     retry: false,
-  })
-}
-
-export function useTriggerAdminTestErrorMutation() {
-  return useMutation({
-    mutationFn: () => apiClient.post(API_ENDPOINTS.telemetryAdminTestError, z.unknown(), {}),
   })
 }
 

@@ -167,7 +167,6 @@ apps/api/
 | `GET /api/telemetry/events`            | Public (`60/min`)                                | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                      |
 | `GET /api/telemetry/stats`             | Public (`60/min`)                                | Статистика из TCP-микросервиса `apps/telemetry-ms`                                       |
 | `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                  |
-| `POST /api/telemetry/admin-test-error` | `@Roles('ADMIN')`, `3/min`                       | Контролируемый `500` smoke-тест для проверки Sentry + Telegram алертов                   |
 | `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`    | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram   |
 | `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`             | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                     |
 

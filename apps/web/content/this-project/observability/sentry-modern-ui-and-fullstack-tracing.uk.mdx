@@ -16,7 +16,7 @@ tldr:
 ---
 
 > [!TIP]
-> **Статус реалізації (Shipped у `v0.11.0` — Пріоритет №1 працює у продакшені):** Full-stack Sentry v11 (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`) розгорнуто на Vercel (`workfolio-web`) та Render (`workfolio-api`), підтверджено через `GET /api/capabilities` (`sentryObservability: true`) і бойовий smoke-тест `POST /api/telemetry/admin-test-error`. Локально в `dev` SDK вимкнений за замовчуванням (graceful no-op), якщо явно не задати `NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV=true` / `SENTRY_ENABLE_IN_DEV=true`.
+> **Статус реалізації (Shipped у `v0.11.0` — Пріоритет №1 працює у продакшені):** Full-stack Sentry v11 (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`) розгорнуто на Vercel (`workfolio-web`) та Render (`workfolio-api`), перевірено наскрізним тестом (`API 500 ➔ Sentry ➔ HMAC Webhook ➔ Telegram #errors`) і підтверджено через `GET /api/capabilities` (`sentryObservability: true`). Локально в `dev` SDK вимкнений за замовчуванням (graceful no-op), якщо явно не задати `NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV=true` / `SENTRY_ENABLE_IN_DEV=true`.
 
 ---
 
@@ -194,9 +194,9 @@ if (status >= 500) {
 - `tracePropagationTargets` у `shared/config/sentry/sentry.config.ts` прокидає заголовки `sentry-trace` і `baggage` на same-origin `/api/*` запити, щоб `Explore ➔ Traces` склеював браузерний клік, Express-роут і SQL-запит Neon PostgreSQL (`Sentry.prismaIntegration()`) в один водоспад.
 - Якщо в майбутньому в `apps/api/src/main.ts` з'явиться жорсткий список `allowedHeaders`, до нього обов'язково потрібно додати `'sentry-trace'` та `'baggage'`.
 
-### Нюанс 4: Graceful Shutdown (`Sentry.close(2000)`) та Smoke-Тест
+### Нюанс 4: Graceful Shutdown (`Sentry.close(2000)`) і чиста поверхня API
 - `apps/api/src/common/observability/observability.module.ts` реалізує `OnApplicationShutdown` із викликом `await Sentry.close(2000)`, а `bootstrap().catch(...)` у `main.ts` надсилає фатальний збій і чекає flush до `process.exit(1)`.
-- Для безпечної перевірки всього ланцюжка (`API 500 ➔ Sentry workfolio-api ➔ HMAC Webhook ➔ Telegram #errors`) у бою існує ендпоінт **`POST /api/telemetry/admin-test-error`**, закритий `@Roles('ADMIN')` і `@Throttle({ default: { limit: 3, ttl: 60_000 } })`.
+- **Гігієна поверхні атаки:** після одноразової наскрізної перевірки бойового ланцюжка (`API 500 ➔ Sentry workfolio-api ➔ HMAC Webhook ➔ Telegram #errors`) тимчасовий smoke-ендпоінт і тестову кнопку видалено з коду, щоб у продакшені не залишалися штучні тригери 500 помилок.
 
 ---
 
@@ -224,4 +224,4 @@ if (status >= 500) {
 
 Сторінка `/[locale]/system-status` (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`) захищена на двох рівнях:
 - **Публічний режим (`GUEST` / `USER`):** `useAdminDiagnostics(isAdmin)` передає **`enabled: isAdmin`** у `TanStack Query` — у Network **узагалі не йде жодного `403`-запиту**, а замість метрик відображається заблюрена плашка з кнопкою **`Unlock Admin Mode`**, яка відкриває `GuestPassModal` і після входу залишає користувача прямо на `/system-status` (без редиректу в `/knowledge-base`).
-- **Режим власника (`@Roles('ADMIN')`):** відкриває живі метрики `GET /api/telemetry/admin-diagnostics` (`activeSseStreams`, пам'ять, режим БД, uptime), прямі посилання на **Sentry Issues** та **PostHog EU** і кнопку **`Trigger 500 Smoke Test`** — уся картка помічена `data-ph-no-capture="true"`, щоб адмінська діагностика ніколи не потрапляла в Session Replay.
+- **Режим власника (`@Roles('ADMIN')`):** відкриває живі метрики `GET /api/telemetry/admin-diagnostics` (`activeSseStreams`, пам'ять, режим БД, uptime) та прямі посилання на **Sentry Issues** і **PostHog EU** — уся картка помічена `data-ph-no-capture="true"`, щоб адмінська діагностика ніколи не потрапляла в Session Replay.

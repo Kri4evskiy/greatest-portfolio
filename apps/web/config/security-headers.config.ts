@@ -55,16 +55,9 @@ export function buildContentSecurityPolicy(
     allowedConnectOrigins.add(safeApiOrigin)
   }
 
-  // Allow explicitly configured PostHog / Sentry ingestion origins without opening blanket `https:` exfiltration
-  const posthogOrigin = parseSafeHttpOrigin(process.env.NEXT_PUBLIC_POSTHOG_HOST)
-  if (posthogOrigin) {
-    allowedConnectOrigins.add(posthogOrigin)
-  }
-  const sentryOrigin = parseSafeHttpOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN)
-  if (sentryOrigin) {
-    allowedConnectOrigins.add(sentryOrigin)
-  }
-
+  // Note: Sentry (`/monitoring`) and PostHog EU (`/ingest`) both route through same-origin
+  // Next.js tunnels/rewrites, so production `connect-src` stays strictly `'self'` without
+  // widening CSP or leaking Sentry ingest org hostnames in HTTP response headers.
   const extraConnectSrc = allowedConnectOrigins.size > 0 ? ` ${Array.from(allowedConnectOrigins).join(' ')}` : ''
 
   // In production, internal ports and blanket `https:` must NEVER be allowed in connect-src.

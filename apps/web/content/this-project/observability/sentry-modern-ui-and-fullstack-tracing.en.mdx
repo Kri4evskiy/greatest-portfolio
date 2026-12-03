@@ -16,7 +16,7 @@ tldr:
 ---
 
 > [!TIP]
-> **Implementation Status (Shipped in `v0.11.0` — Priority #1 Live in Production):** Full-stack Sentry v11 (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`) is live on Vercel (`workfolio-web`) and Render (`workfolio-api`), verified via `GET /api/capabilities` (`sentryObservability: true`) and our Admin-Only `POST /api/telemetry/admin-test-error` 500 smoke test. Local development defaults to graceful no-op unless `NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV=true` / `SENTRY_ENABLE_IN_DEV=true` is explicitly set.
+> **Implementation Status (Shipped in `v0.11.0` — Priority #1 Live in Production):** Full-stack Sentry v11 (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`) is live on Vercel (`workfolio-web`) and Render (`workfolio-api`), verified end-to-end (`API 500 ➔ Sentry ➔ HMAC Webhook ➔ Telegram #errors`) and live-reported via `GET /api/capabilities` (`sentryObservability: true`). Local development defaults to graceful no-op unless `NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV=true` / `SENTRY_ENABLE_IN_DEV=true` is explicitly set.
 
 ---
 
@@ -194,9 +194,9 @@ if (status >= 500) {
 - `tracePropagationTargets` in `shared/config/sentry/sentry.config.ts` propagates `sentry-trace` and `baggage` headers onto same-origin `/api/*` calls so `Explore ➔ Traces` stitches browser clicks, Express handlers, and Neon PostgreSQL queries (`Sentry.prismaIntegration()`) into one waterfall.
 - If `apps/api/src/main.ts` ever switches from reflected CORS headers to an explicit `allowedHeaders` list, always include `'sentry-trace'` and `'baggage'`.
 
-### Pitfall 4: Graceful Shutdown (`Sentry.close(2000)`) & Smoke Testing
+### Pitfall 4: Graceful Shutdown (`Sentry.close(2000)`) & Clean Production Surface
 - `apps/api/src/common/observability/observability.module.ts` implements `OnApplicationShutdown` calling `await Sentry.close(2000)`, and `bootstrap().catch(...)` in `main.ts` captures fatal startup errors + flushes before `process.exit(1)`.
-- To verify the full chain (`API 500 ➔ Sentry workfolio-api ➔ HMAC Webhook ➔ Telegram #errors`) safely in production without shipping bugs, `TelemetryController` exposes **`POST /api/telemetry/admin-test-error`** locked behind `@Roles('ADMIN')` and `@Throttle({ default: { limit: 3, ttl: 60_000 } })`.
+- **Attack-Surface Hygiene:** After verifying the end-to-end production alert chain (`API 500 ➔ Sentry workfolio-api ➔ HMAC Webhook ➔ Telegram #errors`), remove any temporary intentional-error test route or button so production APIs never retain synthetic crash endpoints.
 
 ---
 
@@ -224,4 +224,4 @@ if (status >= 500) {
 
 Our `/[locale]/system-status` page (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`) enforces strict dual-layer isolation:
 - **Public view (`GUEST` / `USER`):** `useAdminDiagnostics(isAdmin)` sets **`enabled: isAdmin`** in `TanStack Query` — guaranteeing **zero `403` network requests** for non-admin visitors — and renders a blurred lock overlay with an **`Unlock Admin Mode`** button that unlocks right in place on `/system-status` without redirecting away.
-- **Admin view (`@Roles('ADMIN')`):** Unlocks live `GET /api/telemetry/admin-diagnostics` metrics (`activeSseStreams`, memory bounds, DB mode, API uptime), direct deep-links to **Sentry Issues** and **PostHog EU**, and the **`Trigger 500 Smoke Test`** button — wrapped in `data-ph-no-capture="true"` so PostHog Session Replay never records admin diagnostics.
+- **Admin view (`@Roles('ADMIN')`):** Unlocks live `GET /api/telemetry/admin-diagnostics` metrics (`activeSseStreams`, memory bounds, DB mode, API uptime) and direct deep-links to **Sentry Issues** and **PostHog EU** — wrapped in `data-ph-no-capture="true"` so PostHog Session Replay never records admin diagnostics.

@@ -2,13 +2,12 @@
 
 import { API_ENDPOINTS } from '@repo/shared-schemas'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@repo/ui'
-import { ExternalLink, Flame, KeyRound, Lock, RefreshCw, ShieldAlert } from 'lucide-react'
+import { ExternalLink, KeyRound, Lock, RefreshCw, ShieldAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
-import { useAdminDiagnostics, useTriggerAdminTestErrorMutation } from '../queries/use-system-observability'
+import { useAdminDiagnostics } from '../queries/use-system-observability'
 
 const SENTRY_DASHBOARD_URL = 'https://kri4evskiy.sentry.io/issues/'
 const POSTHOG_DASHBOARD_URL = 'https://eu.posthog.com'
@@ -36,20 +35,9 @@ export function AdminDiagnosticsCard() {
   const t = useTranslations('SystemStatusPage')
   const { profile } = useCachedAuth()
   const { openGuestPassModal } = useUIActions()
-  const [smokeStatus, setSmokeStatus] = useState<'idle' | 'triggered'>('idle')
 
   const isAdmin = profile?.role === 'ADMIN'
   const { data: diagnostics, isLoading, isFetching, isError, refetch } = useAdminDiagnostics(isAdmin)
-  const smokeErrorMutation = useTriggerAdminTestErrorMutation()
-
-  const handleSmokeTest = () => {
-    setSmokeStatus('idle')
-    smokeErrorMutation.mutate(undefined, {
-      onSettled: () => {
-        setSmokeStatus('triggered')
-      },
-    })
-  }
 
   return (
     <Card data-ph-no-capture="true" data-testid="admin-diagnostics-card">
@@ -172,40 +160,19 @@ export function AdminDiagnosticsCard() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-surface-subtle px-3.5 py-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
-                  <a href={SENTRY_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
-                    <span>Sentry Issues</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </Button>
-                <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
-                  <a href={POSTHOG_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
-                    <span>PostHog EU</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {smokeStatus === 'triggered' ? (
-                  <Badge variant="warning" className="font-mono text-[10px]">
-                    {t('adminSmokeSent')}
-                  </Badge>
-                ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={smokeErrorMutation.isPending}
-                  onClick={handleSmokeTest}
-                  className="gap-1.5 font-mono text-xs"
-                >
-                  <Flame className="h-3.5 w-3.5 text-warning" />
-                  <span>{t('adminSmokeBtn')}</span>
-                </Button>
-              </div>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-surface-subtle px-3.5 py-2.5">
+              <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
+                <a href={SENTRY_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
+                  <span>Sentry Issues</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
+                <a href={POSTHOG_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
+                  <span>PostHog EU</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </Button>
             </div>
           </div>
         )}

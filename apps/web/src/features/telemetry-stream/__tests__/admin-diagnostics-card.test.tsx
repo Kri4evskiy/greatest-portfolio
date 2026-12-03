@@ -98,6 +98,5 @@ describe('AdminDiagnosticsCard (Admin-Only UI Guard & data-ph-no-capture)', () =
       'https://kri4evskiy.sentry.io/issues/',
     )
     expect(screen.getByRole('link', { name: /posthog eu/i })).toHaveAttribute('href', 'https://eu.posthog.com')
-    expect(screen.getByRole('button', { name: /trigger 500 smoke test/i })).toBeInTheDocument()
   })
 })
