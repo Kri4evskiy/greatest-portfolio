@@ -1,5 +1,6 @@
 import type { ErrorEvent } from '@sentry/nestjs'
 import * as Sentry from '@sentry/nestjs'
+import { redactEmbeddedUrlCredentials } from './common/utils/log-sanitizer.util.js'
 import { appConfig } from './config/app.config.js'
 
 const SENSITIVE_HEADERS = new Set([
@@ -10,13 +11,44 @@ const SENSITIVE_HEADERS = new Set([
   'x-posthog-webhook-secret',
 ])
 
-const SENSITIVE_BODY_KEYS = ['adminPasscode', 'passcode', 'password', 'token', 'secret']
+const SENSITIVE_BODY_KEYS = new Set([
+  'adminpasscode',
+  'passcode',
+  'password',
+  'token',
+  'refreshtoken',
+  'refreshtokenhash',
+  'secret',
+  'redisurl',
+  'databaseurl',
+])
 
 /**
- * Scrubs sensitive authentication headers, cookies, and request payload keys
- * before any event leaves the NestJS process for Sentry.
+ * Scrubs sensitive authentication headers, cookies, request payload keys, and embedded
+ * connection-string credentials (REDIS_URL / DATABASE_URL) before any event leaves
+ * the NestJS process for Sentry.
  */
 export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
+  if (typeof event.message === 'string') {
+    event.message = redactEmbeddedUrlCredentials(event.message)
+  }
+
+  if (event.exception?.values) {
+    for (const exceptionValue of event.exception.values) {
+      if (typeof exceptionValue.value === 'string') {
+        exceptionValue.value = redactEmbeddedUrlCredentials(exceptionValue.value)
+      }
+    }
+  }
+
+  if (event.breadcrumbs) {
+    for (const breadcrumb of event.breadcrumbs) {
+      if (typeof breadcrumb.message === 'string') {
+        breadcrumb.message = redactEmbeddedUrlCredentials(breadcrumb.message)
+      }
+    }
+  }
+
   if (event.request) {
     delete event.request.cookies
 
@@ -29,13 +61,19 @@ export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
     }
 
     if (event.request.data && typeof event.request.data === 'object' && !Array.isArray(event.request.data)) {
-      const sanitizedData: Record<string, unknown> = { ...(event.request.data as Record<string, unknown>) }
-      for (const secretKey of SENSITIVE_BODY_KEYS) {
-        if (secretKey in sanitizedData) {
-          sanitizedData[secretKey] = '[Filtered]'
+      const sanitizedData: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(event.request.data as Record<string, unknown>)) {
+        if (SENSITIVE_BODY_KEYS.has(key.toLowerCase())) {
+          sanitizedData[key] = '[Filtered]'
+        } else if (typeof value === 'string') {
+          sanitizedData[key] = redactEmbeddedUrlCredentials(value)
+        } else {
+          sanitizedData[key] = value
         }
       }
       event.request.data = sanitizedData
+    } else if (typeof event.request.data === 'string') {
+      event.request.data = redactEmbeddedUrlCredentials(event.request.data)
     }
   }
 

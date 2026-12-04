@@ -28,6 +28,15 @@ describe('AppController (/api/health & /api/capabilities)', () => {
     expect(redis.isReady).not.toHaveBeenCalled()
   })
 
+  it('marks GET /api/health with @SkipThrottle() so cloud health probes consume 0 Redis commands', () => {
+    const metadataKeys = Reflect.getMetadataKeys(AppController.prototype.check) as unknown[]
+    const skipThrottleKey = metadataKeys.find(
+      (key): key is string => typeof key === 'string' && key.includes('THROTTLER:SKIP'),
+    )
+    expect(skipThrottleKey).toBeDefined()
+    expect(Reflect.getMetadata(skipThrottleKey as string, AppController.prototype.check)).toBe(true)
+  })
+
   it('reports telemetryMode=in-process-fallback when TCP microservice is disconnected', async () => {
     const prisma = {
       isDatabaseConnected: vi.fn().mockReturnValue(false),

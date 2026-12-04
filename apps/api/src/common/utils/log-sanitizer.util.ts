@@ -15,6 +15,8 @@ export function sanitizeLogValue(value: string, maxLength = 300): string {
   return trimmed.length > maxLength ? `${trimmed.slice(0, maxLength)}…` : trimmed
 }
 
+const EMBEDDED_URL_CREDENTIALS_REGEX = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/\s:@]+:[^/\s@]*@)/g
+
 /**
  * Strips username/password credentials from connection URLs (e.g. REDIS_URL / DATABASE_URL)
  * before logging or telemetry reporting so secrets never leak to stdout or Sentry.
@@ -27,4 +29,12 @@ export function redactUrlCredentials(rawUrl: string): string {
   } catch {
     return '[invalid-url]'
   }
+}
+
+/**
+ * Redacts embedded `scheme://user:password@host` credentials inside arbitrary error messages
+ * or breadcrumbs (e.g. uncaught `ioredis` / `pg` connection strings) before sending to Sentry.
+ */
+export function redactEmbeddedUrlCredentials(text: string): string {
+  return text.replace(EMBEDDED_URL_CREDENTIALS_REGEX, '$1[Filtered]@')
 }

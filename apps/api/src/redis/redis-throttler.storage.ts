@@ -27,19 +27,26 @@ local ttlMs = tonumber(ARGV[1])
 local limit = tonumber(ARGV[2])
 local blockDurationMs = tonumber(ARGV[3])
 
-local blockTtlMs = redis.call('PTTL', blockKey)
-if blockTtlMs > 0 then
-  local currentHits = tonumber(redis.call('GET', hitKey) or '0')
-  local hitTtlMs = redis.call('PTTL', hitKey)
-  if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
-  return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
+if blockDurationMs > 0 then
+  local blockTtlMs = redis.call('PTTL', blockKey)
+  if blockTtlMs > 0 then
+    local currentHits = tonumber(redis.call('GET', hitKey) or '0')
+    local hitTtlMs = redis.call('PTTL', hitKey)
+    if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
+    return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
+  end
 end
 
 local totalHits = redis.call('INCR', hitKey)
-local hitTtlMs = redis.call('PTTL', hitKey)
-if totalHits == 1 or hitTtlMs < 0 then
+local hitTtlMs = ttlMs
+if totalHits == 1 then
   redis.call('PEXPIRE', hitKey, ttlMs)
-  hitTtlMs = ttlMs
+else
+  hitTtlMs = redis.call('PTTL', hitKey)
+  if hitTtlMs < 0 then
+    redis.call('PEXPIRE', hitKey, ttlMs)
+    hitTtlMs = ttlMs
+  end
 end
 
 local isBlocked = 0

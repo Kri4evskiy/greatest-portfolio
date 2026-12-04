@@ -1,4 +1,5 @@
 import { Controller, Get, Inject, Optional } from '@nestjs/common'
+import { SkipThrottle } from '@nestjs/throttler'
 import { type SystemCapabilities, SystemCapabilitiesSchema } from '@repo/shared-schemas'
 import { appConfig } from './config/app.config.js'
 import { TelemetryService } from './modules/telemetry/telemetry.service.js'
@@ -13,6 +14,9 @@ export class AppController {
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
 
+  // Infrastructure liveness probe (Render 5s healthcheck + cron-job.org 10m keep-alive):
+  // MUST stay @SkipThrottle() so cloud orchestrator probes perform 0 SQL and 0 Redis commands.
+  @SkipThrottle()
   @Get('health')
   check() {
     return {

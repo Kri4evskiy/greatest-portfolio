@@ -31,7 +31,7 @@
 - **Ранний ESM-предзагрузчик (`apps/api/src/instrument.ts`):**
   - Импортируется первой строкой `apps/api/src/main.ts`, а в `apps/api/package.json` и `docker/api.Dockerfile` процесс стартует через **`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**, чтобы OpenTelemetry-хуки патчили Express и Prisma до их загрузки.
   - `SentryModule.forRoot()` в `apps/api/src/app.module.ts` импортируется из **`@sentry/nestjs/setup`**.
-  - `sanitizeSentryEvent` в `beforeSend` вырезает `cookies`, чувствительные заголовки (`cookie`, `authorization`, `x-telegram-bot-api-secret-token`, `sentry-hook-signature`, `x-posthog-webhook-secret`) и секретные ключи тела (`adminPasscode`, `passcode`, `password`, `token`, `secret`).
+  - `sanitizeSentryEvent` в `beforeSend` вырезает `cookies`, чувствительные заголовки (`cookie`, `authorization`, `x-telegram-bot-api-secret-token`, `sentry-hook-signature`, `x-posthog-webhook-secret`), секретные ключи тела без учёта регистра (`adminPasscode`, `passcode`, `password`, `token`, `refreshToken`, `refreshTokenHash`, `secret`, `redisUrl`, `databaseUrl`), а также прогоняет `redactEmbeddedUrlCredentials()` по `event.message`, `event.exception.values[*].value`, `event.breadcrumbs[*].message` и строковым полям `request.data`, чтобы креды из `REDIS_URL` / `DATABASE_URL` никогда не утекли в Sentry.
 - **Строго `5xx` в `SentryExceptionFilter` (`apps/api/src/common/filters/sentry-exception.filter.ts`):**
   - **ЗАПРЕЩЕНО** вешать голый `@SentryExceptionCaptured()` на глобальный `@Catch()` — клиентские `4xx` (`400`/`401`/`403`/`404`/`429`) не отправляются в Sentry (экономия квоты).
   - Для `status >= 500` крепятся `requestId`, `http.status_code`, `path`, `method` и `request.sessionProfile` (поле `RequestWithSession`, не `request.user`); сохраняется guard `if (response.headersSent) return` для активных SSE-потоков.
@@ -62,7 +62,7 @@ EU Cloud (`https://eu.posthog.com` / `https://eu.i.posthog.com`, hard-cap `1 000
 - `PostHogService implements OnModuleDestroy`: конструктор **без аргументов** (NestJS DI safety; для unit-тестов — `PostHogService.createWithClient()`), батчинг `flushAt: 20` / `flushInterval: 10_000`, гарантированный `await this.client.shutdown()` при `SIGTERM`.
 - **Чёткое разделение событий (единый реестр `packages/shared-schemas/src/analytics-events.ts`, без magic strings!):**
   - Фронт (`CLIENT_ANALYTICS_EVENTS` ➔ `posthog-js`): `guest_pass_modal_opened`, `guest_pass_unlocked`, `adr_popover_inspected`, `article_read`, `article_helpful_clicked`, `command_palette_article_selected`, `cv_pdf_downloaded`, `language_switched`, `theme_toggled`, `palette_changed` (+ SPA `$pageview`, `$pageleave`, Session Replays).
-  - Бэк (`SERVER_ANALYTICS_EVENTS` ➔ `posthog-node`): `guest_pass_issued`, `admin_escalation_succeeded`, `admin_escalation_failed`, `article_helpful_recorded`, `rate_limit_triggered`, `telegram_bot_linked`.
+  - Бэк (`SERVER_ANALYTICS_EVENTS` ➔ `posthog-node`): `guest_pass_issued`, `admin_escalation_succeeded`, `admin_escalation_failed`, `refresh_token_reuse_detected`, `article_helpful_recorded`, `rate_limit_triggered`, `telegram_bot_linked`.
   - **Правило:** никогда не писать названия событий строками напрямую в `trackEvent()` или `PostHogService` — всегда импортировать из `@repo/shared-schemas` (`CLIENT_ANALYTICS_EVENTS` / `SERVER_ANALYTICS_EVENTS`).
 - Серверные события авторизованного пользователя используют тот же `distinctId = profile.id` (автоматическая склейка в `People ➔ Persons`); анонимные security-события всегда идут с `$process_person_profile: false`.
 
@@ -105,14 +105,17 @@ EU Cloud (`https://eu.posthog.com` / `https://eu.i.posthog.com`, hard-cap `1 000
 
 При добавлении нового вебхука, секретного заголовка/поля или важного аналитического события **обязательно** проверить синхронизацию:
 
-1. **Sentry Scrubbing (двойная защита — Defense-in-Depth):**
-   - В коде: добавить заголовок/поле в `SENSITIVE_HEADERS` или `SENSITIVE_BODY_KEYS` внутри `apps/api/src/instrument.ts`.
-   - В Sentry UI (**Settings ➔ Security & Privacy ➔ Scrubbing Configuration ➔ Global Sensitive Fields**, **строго по 1 полю на строку**, без запятых!): поддерживать актуальный список:
-     `adminPasscode`, `kb_access_token`, `x-posthog-webhook-secret`, `sentry-hook-signature`, `x-telegram-bot-api-secret-token`.
+1. **Sentry Scrubbing (двойная защита — Defense-in-Depth) — ОБЯЗАТЕЛЬНОЕ ПРАВИЛО ДЛЯ AI-АГЕНТОВ:**
+   - **Инвариант на каждую новую фичу:** при добавлении новой `HttpOnly` куки, auth/refresh-токена, секретного заголовка вебхука или env-переменной со строкой подключения (`*_URL`, `*_SECRET`, `*_TOKEN`) агент **ОБЯЗАН**:
+     1. Добавить поле/заголовок в `SENSITIVE_HEADERS` / `SENSITIVE_BODY_KEYS` в `apps/api/src/instrument.ts` (и убедиться, что `redactEmbeddedUrlCredentials` покрывает новый формат URL),
+     2. Добавить/обновить unit-тест в `apps/api/src/__tests__/instrument.spec.ts`,
+     3. Явно сообщить пользователю, какую строку дописать в **Sentry UI ➔ Settings ➔ Security & Privacy ➔ Scrubbing Configuration ➔ Global Sensitive Fields**.
+   - Актуальный список **Global Sensitive Fields** в Sentry UI (**строго по 1 полю на строку**, без запятых!):
+     `adminPasscode`, `kb_access_token`, `kb_refresh_token`, `refreshToken`, `REDIS_URL`, `DATABASE_URL`, `x-posthog-webhook-secret`, `sentry-hook-signature`, `x-telegram-bot-api-secret-token`.
    - В Sentry UI: `workfolio-web ➔ General ➔ Allowed Domains = https://greatest-workfolio.vercel.app`, `Spike Protection = ON`, `Inbound Filters = ON`, карта не привязана (`$0` hard-cap).
 2. **PostHog Events & Webhook Matchers:**
    - В коде: добавлять любое новое событие строго в `packages/shared-schemas/src/analytics-events.ts` (`CLIENT_ANALYTICS_EVENTS` или `SERVER_ANALYTICS_EVENTS`).
-   - В PostHog UI (**Data Pipelines ➔ Destinations ➔ HTTP Webhook**): матчить **только** события из `POSTHOG_WEBHOOK_MATCHED_EVENTS` (`rate_limit_triggered`, `cv_pdf_downloaded`) — не добавлять события, которые `apps/api` уже шлёт в Telegram напрямую (`guest_pass_issued`, `admin_escalation_failed`, `article_helpful_recorded`), чтобы избежать дублей.
+   - В PostHog UI (**Data Pipelines ➔ Destinations ➔ HTTP Webhook**): матчить **только** события из `POSTHOG_WEBHOOK_MATCHED_EVENTS` (`rate_limit_triggered`, `cv_pdf_downloaded`) — не добавлять события, которые `apps/api` уже шлёт в Telegram напрямую (`guest_pass_issued`, `admin_escalation_failed`, `refresh_token_reuse_detected`, `article_helpful_recorded`), чтобы избежать дублей.
    - В PostHog UI: `Filter out internal and test users` (`Person properties ➔ role ≠ ADMIN` + `Event properties ➔ $host does not contain localhost`), Replay (`Minimum session duration: 5–10s`, `Capture network headers/body: OFF`, `Canvas: OFF`), карта не привязана (`$0` hard-cap).
 
 > Связанные публичные плейбуки Базы Знаний (`EN / RU / UK`): `apps/web/content/this-project/observability/sentry-modern-ui-and-fullstack-tracing.*.mdx` и `posthog-modern-ui-identification-and-replays.*.mdx`.

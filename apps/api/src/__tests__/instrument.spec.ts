@@ -2,27 +2,28 @@ import type { ErrorEvent } from '@sentry/nestjs'
 import { describe, expect, it } from 'vitest'
 import { sanitizeSentryEvent } from '../instrument.js'
 
-describe('sanitizeSentryEvent (PII & secret header/body scrubbing)', () => {
-  it('strips cookies, auth/webhook headers, and secret request body fields while preserving safe fields', () => {
+describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
+  it('strips cookies, sensitive headers, and secret body fields case-insensitively', () => {
     const event: ErrorEvent = {
       type: undefined,
       request: {
-        url: 'https://workfolio-api.onrender.com/api/auth/guest-pass',
-        cookies: { kb_access_token: 'jwt-secret-value' },
+        cookies: {
+          kb_access_token: 'jwt-secret-value',
+          kb_refresh_token: 'opaque-refresh-token',
+        },
         headers: {
-          Cookie: 'kb_access_token=jwt-secret-value',
+          Cookie: 'kb_access_token=abc; kb_refresh_token=def',
           Authorization: 'Bearer super-secret',
-          'X-Telegram-Bot-Api-Secret-Token': 'tg-secret',
-          'Sentry-Hook-Signature': 'hmac-hex',
           'X-PostHog-Webhook-Secret': 'ph-secret',
-          'User-Agent': 'Workfolio-Test/1.0',
+          'Sentry-Hook-Signature': 'hmac-sig',
+          'X-Telegram-Bot-Api-Secret-Token': 'tg-secret',
+          'User-Agent': 'WorkfolioTest/1.0',
         },
         data: {
-          displayName: 'Alex • Team Lead',
-          visitorType: 'TEAM_LEAD',
-          adminPasscode: 'super-secret-passcode',
-          password: 'hidden',
-          token: 'hidden-token',
+          adminPasscode: 'super-admin-passcode',
+          refreshToken: 'raw-refresh-token',
+          refreshTokenHash: 'sha256-hash',
+          name: 'Alex',
         },
       },
     }
@@ -33,17 +34,55 @@ describe('sanitizeSentryEvent (PII & secret header/body scrubbing)', () => {
     expect(sanitized.request?.headers).toEqual({
       Cookie: '[Filtered]',
       Authorization: '[Filtered]',
-      'X-Telegram-Bot-Api-Secret-Token': '[Filtered]',
-      'Sentry-Hook-Signature': '[Filtered]',
       'X-PostHog-Webhook-Secret': '[Filtered]',
-      'User-Agent': 'Workfolio-Test/1.0',
+      'Sentry-Hook-Signature': '[Filtered]',
+      'X-Telegram-Bot-Api-Secret-Token': '[Filtered]',
+      'User-Agent': 'WorkfolioTest/1.0',
     })
     expect(sanitized.request?.data).toEqual({
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
       adminPasscode: '[Filtered]',
-      password: '[Filtered]',
-      token: '[Filtered]',
+      refreshToken: '[Filtered]',
+      refreshTokenHash: '[Filtered]',
+      name: 'Alex',
+    })
+  })
+
+  it('redacts embedded REDIS_URL and DATABASE_URL credentials in messages, exceptions, and breadcrumbs', () => {
+    const event: ErrorEvent = {
+      type: undefined,
+      message: 'Failed connecting to rediss://default:upstash-secret-token@eu1-demo.upstash.io:6379',
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value:
+              'Connection terminated: postgresql://neondb_owner:pg-secret-pass@ep-cool-host.eu-central-1.aws.neon.tech/neondb',
+          },
+        ],
+      },
+      breadcrumbs: [
+        {
+          message: 'ioredis reconnecting rediss://default:another-secret@eu1-demo.upstash.io:6379/0',
+        },
+      ],
+      request: {
+        data: {
+          note: 'debug rediss://default:inline-secret@eu1-demo.upstash.io:6379',
+        },
+      },
+    }
+
+    const sanitized = sanitizeSentryEvent(event)
+
+    expect(sanitized.message).toBe('Failed connecting to rediss://[Filtered]@eu1-demo.upstash.io:6379')
+    expect(sanitized.exception?.values?.[0]?.value).toBe(
+      'Connection terminated: postgresql://[Filtered]@ep-cool-host.eu-central-1.aws.neon.tech/neondb',
+    )
+    expect(sanitized.breadcrumbs?.[0]?.message).toBe(
+      'ioredis reconnecting rediss://[Filtered]@eu1-demo.upstash.io:6379/0',
+    )
+    expect(sanitized.request?.data).toEqual({
+      note: 'debug rediss://[Filtered]@eu1-demo.upstash.io:6379',
     })
   })
 })
