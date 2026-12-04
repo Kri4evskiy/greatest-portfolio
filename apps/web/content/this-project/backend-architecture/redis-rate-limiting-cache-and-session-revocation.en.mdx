@@ -38,9 +38,9 @@ Before writing Redis code in a **NestJS 12 Native ESM (`"type": "module"`)** mon
 
 `apps/api/src/redis/` follows NestJS's native **`ConfigurableModuleBuilder`** pattern (`setClassMethodName('forRoot')` + `setExtras({ isGlobal: true })`) with zero circular imports:
 
-- **Fail-Fast TLS & Credential Scrubbing (`app.config.ts` & `log-sanitizer.util.ts`):** `AppEnvSchema` enforces `redis://` or `rediss://`. In strict production (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`), any external cloud host (e.g. `*.upstash.io`) **must** use **`rediss://` (TLS)** — plaintext `redis://` is allowed strictly for loopback and internal Docker (`redis`, `workfolio-redis-prod`). `redactUrlCredentials()` strips `user:password@` before logging or Sentry breadcrumbs.
+- **Fail-Fast TLS & Credential Scrubbing (`app.config.ts`, `log-sanitizer.util.ts`, `instrument.ts`):** `AppEnvSchema` enforces `redis://` or `rediss://`. In strict production (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`), any external cloud host (e.g. `*.upstash.io`) **must** use **`rediss://` (TLS)** — plaintext `redis://` is allowed strictly for loopback and internal Docker (`redis`, `workfolio-redis-prod`). `redactUrlCredentials()` and `redactEmbeddedUrlCredentials()` strip `user:password@` from both logs and Sentry exception messages/breadcrumbs (backed by Sentry UI `Global Sensitive Fields`).
 - **Fail-Fast Resilience (`redis.service.ts`):** `lazyConnect: true`, **`enableOfflineQueue: false`** (commands never pile up for 15s waiting on a dead socket — they fail immediately so callers fall back to In-Memory/PostgreSQL in `< 5 ms`), `maxRetriesPerRequest: 1`, `keepAlive: 30_000` (prevents Upstash ~5 min idle TCP drops), and `OnModuleDestroy` ➔ `quit()` bounded by a `1.5s` unref'd timeout for fast `SIGTERM` shutdown.
-- **Zero-Command Health & Capabilities (`app.controller.ts`):** `GET /api/health` (pinged every 10 minutes by `cron-job.org`) executes **`0` SQL and `0` Redis commands**. `GET /api/capabilities` checks the local socket state `redis.isReady()` (`0` Redis commands!) to switch `rateLimiter` between `'redis'` and `'in-memory'` truthfully.
+- **Zero-Command Health & Capabilities (`app.controller.ts`):** `GET /api/health` is explicitly decorated with **`@SkipThrottle()`** and executes **`0` SQL and `0` Redis commands** — a critical Free-Tier FinOps guardrail because Render's built-in 5-second health probes + `cron-job.org` would otherwise burn ~1.6M Redis Lua commands/month. `GET /api/capabilities` checks the local socket state `redis.isReady()` (`0` Redis commands!) to switch `rateLimiter` between `'redis'` and `'in-memory'` truthfully.
 - **Centralized Namespace (`redis-keys.ts`):** Every key lives under the `workfolio:` prefix via `REDIS_KEYS` (`throttle`, `kb:metrics:*`, `kb:helpful:dedup:*`, `kb:leaderboard:trending`, `telemetry:stats:v1`, `auth:rt:*`, `auth:revoked:*`), eliminating scattered magic strings and namespace collisions.
 
 ---
@@ -58,23 +58,30 @@ local ttlMs = tonumber(ARGV[1])
 local limit = tonumber(ARGV[2])
 local blockDurationMs = tonumber(ARGV[3])
 
-local blockTtlMs = redis.call('PTTL', blockKey)
-if blockTtlMs > 0 then
-  local currentHits = tonumber(redis.call('GET', hitKey) or '0')
-  local hitTtlMs = redis.call('PTTL', hitKey)
-  if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
-  return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
+if blockDurationMs > 0 then
+  local blockTtlMs = redis.call('PTTL', blockKey)
+  if blockTtlMs > 0 then
+    local currentHits = tonumber(redis.call('GET', hitKey) or '0')
+    local hitTtlMs = redis.call('PTTL', hitKey)
+    if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
+    return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
+  end
 end
 
 local totalHits = redis.call('INCR', hitKey)
-local hitTtlMs = redis.call('PTTL', hitKey)
-if totalHits == 1 or hitTtlMs < 0 then
+local hitTtlMs = ttlMs
+if totalHits == 1 then
   redis.call('PEXPIRE', hitKey, ttlMs)
-  hitTtlMs = ttlMs
+else
+  hitTtlMs = redis.call('PTTL', hitKey)
+  if hitTtlMs < 0 then
+    redis.call('PEXPIRE', hitKey, ttlMs)
+    hitTtlMs = ttlMs
+  end
 end
 ```
 
-If Redis is disconnected or `evalLua` fails at runtime, `RedisThrottlerStorage` logs a rate-limited warning (max once per 30s) and instantly falls back to its bounded In-Memory bucket (`max 5 000` keys, zero timers) so brute-force protection **never** turns off.
+Because Upstash bills each internal `redis.call(...)` inside a Lua script, skipping `PTTL blockKey` when `blockDurationMs == 0` and skipping `PTTL hitKey` on the first hit cuts per-request command consumption to **2 Redis commands** (`INCR` + `PEXPIRE` or `PTTL`). If Redis is disconnected or `evalLua` fails at runtime, `RedisThrottlerStorage` logs a rate-limited warning (max once per 30s) and instantly falls back to its bounded In-Memory bucket (`max 5 000` keys, zero timers) so brute-force protection **never** turns off.
 
 ---
 

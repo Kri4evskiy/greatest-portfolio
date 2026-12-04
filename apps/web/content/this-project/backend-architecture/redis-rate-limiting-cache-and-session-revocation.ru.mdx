@@ -38,9 +38,9 @@ tldr:
 
 Модуль `apps/api/src/redis/` построен на нативном **`ConfigurableModuleBuilder`** (`setClassMethodName('forRoot')` + `setExtras({ isGlobal: true })`):
 
-- **Fail-Fast TLS и маскирование паролей (`app.config.ts`, `log-sanitizer.util.ts`):** `AppEnvSchema` допускает только `redis://` и `rediss://`. В продакшене (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`) для любых внешних облачных хостов (`*.upstash.io` и др.) строго требуется **`rediss://` (TLS)**; plaintext `redis://` разрешён только для loopback и внутренней Docker-сети (`redis`, `workfolio-redis-prod`). Функция `redactUrlCredentials()` вырезает `user:password@` перед записью в логи и Sentry.
+- **Fail-Fast TLS и маскирование паролей (`app.config.ts`, `log-sanitizer.util.ts`, `instrument.ts`):** `AppEnvSchema` допускает только `redis://` и `rediss://`. В продакшене (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`) для любых внешних облачных хостов (`*.upstash.io` и др.) строго требуется **`rediss://` (TLS)**; plaintext `redis://` разрешён только для loopback и внутренней Docker-сети (`redis`, `workfolio-redis-prod`). `redactUrlCredentials()` и `redactEmbeddedUrlCredentials()` вырезают `user:password@` как из логов, так и из исключений/breadcrumbs Sentry (в паре с `Global Sensitive Fields` в Sentry UI).
 - **Устойчивость и Fail-Fast (`redis.service.ts`):** `lazyConnect: true`, **`enableOfflineQueue: false`** (при обрыве связи запросы не зависают в очереди на 15 секунд до `TimeoutInterceptor`, а за `< 5 мс` откатываются на In-Memory / PostgreSQL), `maxRetriesPerRequest: 1`, `keepAlive: 30_000` (защита от 5-минутного idle-разрыва TCP на Upstash) и `OnModuleDestroy` ➔ `quit()` с таймаутом `1.5s` для быстрого `SIGTERM`.
-- **Ноль лишних команд на `/api/health` и `/api/capabilities`:** `GET /api/health` (пинг `cron-job.org` каждые 10 минут) делает **`0` SQL и `0` Redis команд**. `GET /api/capabilities` читает локальный статус сокета `redis.isReady()` (`0` команд в Upstash!) и честно переключает `rateLimiter` между `'redis'` и `'in-memory'`.
+- **Ноль лишних команд на `/api/health` и `/api/capabilities` (`app.controller.ts`):** на `GET /api/health` явно навешен **`@SkipThrottle()`**, и маршрут выполняет **`0` SQL и `0` Redis команд** — критический FinOps-инвариант под Free Tier, так как встроенный 5-секундный health-чек Render + `cron-job.org` без `@SkipThrottle()` сжигали бы ~1.6 млн Lua-команд/мес. `GET /api/capabilities` читает локальный статус сокета `redis.isReady()` (`0` команд в Upstash!) и честно переключает `rateLimiter` между `'redis'` и `'in-memory'`.
 - **Реестр ключей (`redis-keys.ts`):** все ключи живут под префиксом `workfolio:` через единый объект `REDIS_KEYS` (`throttle`, `kb:metrics:*`, `kb:helpful:dedup:*`, `kb:leaderboard:trending`, `telemetry:stats:v1`, `auth:rt:*`, `auth:revoked:*`) — ни одной «магической строки» в сервисах.
 
 ---
@@ -58,23 +58,30 @@ local ttlMs = tonumber(ARGV[1])
 local limit = tonumber(ARGV[2])
 local blockDurationMs = tonumber(ARGV[3])
 
-local blockTtlMs = redis.call('PTTL', blockKey)
-if blockTtlMs > 0 then
-  local currentHits = tonumber(redis.call('GET', hitKey) or '0')
-  local hitTtlMs = redis.call('PTTL', hitKey)
-  if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
-  return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
+if blockDurationMs > 0 then
+  local blockTtlMs = redis.call('PTTL', blockKey)
+  if blockTtlMs > 0 then
+    local currentHits = tonumber(redis.call('GET', hitKey) or '0')
+    local hitTtlMs = redis.call('PTTL', hitKey)
+    if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
+    return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
+  end
 end
 
 local totalHits = redis.call('INCR', hitKey)
-local hitTtlMs = redis.call('PTTL', hitKey)
-if totalHits == 1 or hitTtlMs < 0 then
+local hitTtlMs = ttlMs
+if totalHits == 1 then
   redis.call('PEXPIRE', hitKey, ttlMs)
-  hitTtlMs = ttlMs
+else
+  hitTtlMs = redis.call('PTTL', hitKey)
+  if hitTtlMs < 0 then
+    redis.call('PEXPIRE', hitKey, ttlMs)
+    hitTtlMs = ttlMs
+  end
 end
 ```
 
-Если Upstash временно недоступен, `RedisThrottlerStorage` логирует предупреждение не чаще раза в 30 секунд и мгновенно переключается на локальный bounded In-Memory бакет (`max 5 000` ключей, 0 таймеров) — защита от брутфорса работает всегда.
+Так как Upstash тарифицирует каждый внутренний `redis.call(...)` внутри Lua-скрипта, пропуск `PTTL blockKey` при `blockDurationMs == 0` и пропуск `PTTL hitKey` на первом хите окна сокращают расход до **2 Redis-команд** на запрос (`INCR` + `PEXPIRE` или `PTTL`). Если Upstash временно недоступен, `RedisThrottlerStorage` логирует предупреждение не чаще раза в 30 секунд и мгновенно переключается на локальный bounded In-Memory бакет (`max 5 000` ключей, 0 таймеров) — защита от брутфорса работает всегда.
 
 ---
 
