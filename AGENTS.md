@@ -8,7 +8,8 @@
 
 1. Определи область текущей задачи пользователя.
 2. Прочитай **ТОЛЬКО** соответствующий узкий файл контекста из таблицы ниже.
-3. Приступай к написанию кода строго по правилам из прочитанного файла и пошагового плана.
+3. **Правило аудита мультиязычных статей (Single-Locale First Audit):** при проверке, поиске несоответствий или ревизии `.mdx`-статей Базы Знаний (`apps/web/content/*`) **ВСЕГДА сначала читай только ОДНУ локаль** (например, `ru` или `en`), чтобы не тратить токены на чтение дублей. Определи точный список статей, которым нужны правки, и только после этого обновляй найденные статьи во всех трёх локалях (`en`, `ru`, `uk`).
+4. Приступай к написанию кода строго по правилам из прочитанного файла и пошагового плана.
 
 ## 🗺️ Каскадная таблица маршрутизации контекста (`.agents/`)
 
@@ -58,4 +59,4 @@
 3. **`SECURITY.md`:** обновлять, если меняется модель аутентификации (JWT, Cookies, `WORKFOLIO_DEMO_MODE`), Edge Web Crypto, изоляция портов микросервисов, `allowBuilds` в `pnpm-workspace.yaml` или мажорные версии стека.
 4. **`CONTRIBUTING.md`, корневой `README.md` и `apps/web/src/app/llms.txt/route.ts`:** обновлять, если меняются воркспейсы (`packages/*`, `apps/*`), Docker Compose файлы, базовые команды монорепозитория, pre-commit хуки Lefthook, живые интеграции (`/api/capabilities`), публичные маршруты или число Vitest-тестов (счётчик тестов синхронизируется **строго** в двух местах: `apps/web/src/app/llms.txt/route.ts` и `.agents/tech-debt-backlog.md`, см. `.agents/testing/testing-strategy.md` §5).
 5. **`CODE_OF_CONDUCT.md`:** статичный стандарт (Contributor Covenant v2.1), обновляется только при смене контактов мейнтейнера.
-6. **Статьи базы знаний (`apps/web/content/this-project/*/*.{en,ru,uk}.mdx`) и `packages/shared-schemas/src/knowledge.schema.ts`:** при изменении архитектуры фронтенда (`frontend-architecture/`), бэкенда (`backend-architecture/`), наблюдаемости (`observability/` + `.agents/architecture/observability.md`), Docker/CI (`monorepo-docker/`), дизайн-системы (`design-system/`), MDX-движка (`knowledge-engine/`) или безопасности (`security/`) обязательно синхронизировать соответствующие статьи во всех трёх локалях (`en`, `ru`, `uk`).
+6. **Статьи базы знаний (`apps/web/content/this-project/*/*.{en,ru,uk}.mdx`) и `packages/shared-schemas/src/knowledge.schema.ts`:** при изменении архитектуры фронтенда (`frontend-architecture/`), бэкенда (`backend-architecture/`), наблюдаемости (`observability/` + `.agents/architecture/observability.md`), Docker/CI (`monorepo-docker/`), дизайн-системы (`design-system/`), MDX-движка (`knowledge-engine/`) или безопасности (`security/`) обязательно синхронизировать соответствующие статьи во всех трёх локалях (`en`, `ru`, `uk`). **Для аудита существующих статей сначала читай только одну локаль** (Single-Locale First Audit), и правь все 3 локали только для файлов, где реально обнаружены расхождения.

@@ -1,7 +1,8 @@
 # 🎨 Workfolio UI v2 — Мастер-спецификация редизайна (Editorial Craft × Linear Precision)
 
-> **Статус:** Спецификация для **Приоритета №4** (после Live Deploy №1, Sentry/PostHog/Telegram №2 и Redis №3).
+> **Статус:** Спецификация для **Приоритета №3** (после Live Deploy, Sentry/PostHog/Telegram №1 и Redis + Auth Rotation №2).
 > **Цель:** Пересобрать визуальный язык, композицию и продуктовую навигацию (`discoverability`) так, чтобы сайт перестал ощущаться как «аккуратная шаблонная `shadcn/ui`-админка», перестал утомлять глаза десятками одинаковых рамок и бейджей, и стал запоминающимся авторским инженерным портфолио, по которому **хочется** кликать дальше.
+> **Модель доступа (`Hybrid Access`):** Главная витрина (`/`), резюме (`/cv`) и инженерные статьи про сам проект (`/knowledge-base/this-project/**`) остаются **полностью открытыми без регистрации**; профильные обучающие разделы Базы Знаний, `/[locale]/lab/*` и расширенные интерактивные фичи закрыты за Auth (Guest Pass / будущий Full Auth v2) с бесшовным Silent Refresh (Приоритет №2).
 > **Незыблемое ограничение:** 0 поломок бизнес-логики, роутинга `FSD-Modular`, SSG/SEO, `next-intl` (`EN/UK/RU`), `React 19 Compiler` и строгой политики безопасности (`CSP`, `Zero-Eval HAST`). Все 3 семантические палитры (`Warm Paper`, `Graphite`, `Sepia`) × `Light/Dark` сохраняются и дорабатываются.
 
 ---
@@ -20,7 +21,7 @@
 3. **Хедер-тулбар вместо навигации:**
    - В `WorkfolioHeader` справа в одну линию втиснуто 7–8 рамочных кнопок (`Search`, `Theme`, `Lang`, `🔒 Base of Knowledge [Protected]`, `Logout`, `CV`, `ADR`). Навигация смешана с утилитами.
 4. **Психологический барьер замка `🔒 Protected` в хедере:**
-   - Первое, что видит занятый рекрутер или техлид в шапке — оранжевый бейдж «закрыто», хотя самые ценные 14 статей (`This Project`) полностью публичны. Интерфейс подсвечивает _ограничение_, а не _ценность_.
+   - Первое, что видит занятый рекрутер или техлид в шапке — оранжевый бейдж «закрыто», хотя самые ценные 16+ статей (`This Project`) полностью публичны. Интерфейс подсвечивает _ограничение_, а не _ценность_.
 5. **Плоский монотонный скролл главной страницы:**
    - 5 тяжёлых одноколоночных секций подряд (`Hero + Skills + Pillars` ➔ `5 Case Studies` ➔ `Experience` ➔ `16-строчный Tech Radar` ➔ `9 карточек Roadmap`) с одинаковой плотностью и шагом `space-y-4`.
 6. **Боязливая типографическая шкала и отсутствие акцента:**
@@ -80,7 +81,7 @@
   - `Knowledge Base` (`/knowledge-base`) — **без оранжевого замка и без бейджа `[Protected]`!** Гость спокойно заходит, читает публичный `This Project`, а мягкий Soft-Lock встречает его уже внутри защищённых веток.
   - `CV` (`/cv`)
   - `Live Status` (`/system-status`) — с микроскопической пульсирующей зелёной точкой `6px` прямо рядом с текстом (мгновенно вызывает любопытство: _«О, там что-то живое работает?»_).
-  - `Lab` (`/lab`, добавится вместе с лабораторией в том же Приоритете №4).
+  - `Lab` (`/lab`, добавится вместе с лабораторией в том же Приоритете №3).
 - **Правая зона (компактная группа утилит):**
   - Иконка-капсула `⌘K` (поиск), `ThemeToggle`, `LanguageSwitcher`, и при активной сессии — аккуратный компактный pill пользователя (`USER` / `ADMIN` + Logout в Popover).
 - **Мобильная версия (`360px`):** чистый нижний или выдвижной nav-sheet вместо сжатой каши кнопок.
@@ -96,12 +97,13 @@
   4. Под кнопками — тихая текстовая строка прямых контактов (`Telegram ↗ · LinkedIn ↗ · GitHub ↗ · Email ↗`) без 4 коробок.
 - **Правая колонка — «Live System Bento Card» (главная визуальная изюминка первого экрана!):**
   - Одна безупречно собранная тональная панель (`rounded-2xl border border-border/80 bg-surface-subtle/60 p-5`) с hairline-разделителями внутри:
-    - **Верхняя строка:** живой статус системы (`● API & SSE Live` / latency / режим `Production`), клик ведёт на `/system-status`.
+    - **Верхняя строка:** живой статус системы (`● API · Redis · SSE Live` / режим `Production` из `GET /api/capabilities`), клик ведёт на `/system-status`.
     - **Встроенный быстрый запуск `⌘K`:** кликабельная строка поиска _«Search 32+ notes, 16 ADRs, #tags…»_ — сразу открывает MiniSearch.
+    - **Живой микро-виджет «Trending Articles» (на базе Redis `Sorted Sets` из Приоритета №2):** 2–3 самые популярные статьи прямо сейчас с переходом в один клик.
     - **«Explore Under the Hood» (3–4 нативные «двери» с мягким hover-сдвигом стрелки `↗`):**
-      - `This Project · 14 Deep-Dives` (открыто без логина)
-      - `CV / Resume · PDF + ATS`
-      - `Interactive Lab · XYFlow & Sandboxes` (когда выйдет `/lab`)
+      - `This Project · 16+ Deep-Dives` (открыто без логина)
+      - `CV / Resume · PDF + ATS` (открыто без логина)
+      - `Interactive Lab · XYFlow & Redis Sandbox` (за Auth в `/lab`)
       - `Telegram Bot · Get CV & Welcome` (когда выйдет Telegram Фаза 2)
   - **Почему это работает:** человек с первой секунды видит, что перед ним живой инженерный продукт, и сам хочет кликнуть в `/system-status`, `⌘K` или `This Project`.
 
@@ -126,7 +128,7 @@
 
 Чтобы рекрутер, пришедший сразу на `/cv`, не ушёл, увидев только PDF:
 
-- Над или сразу под PDF-вьюером — деликатная редакционная карточка **«Built as a Live Full-Stack Monorepo»** (1 строка контекста + 3 компактных чипа-перехода: `Read 14 Architecture Notes ↗`, `Inspect Live API & SSE ↗`, `Open in Telegram ↗`).
+- Над или сразу под PDF-вьюером — деликатная редакционная карточка **«Built as a Live Full-Stack Monorepo»** (1 строка контекста + 3 компактных чипа-перехода: `Read 16+ Architecture Notes ↗`, `Inspect Live API, Redis & SSE ↗`, `Open in Telegram ↗`).
 - Опциональный лёгкий **Audience Lens** (или ненавязчивая подсказка-тур на 60 сек) для быстрого переключения акцента «For Recruiters» / «For Tech Leads».
 
 ### E. Изюминка Футера: Дизайнерский «Colophon»
@@ -159,18 +161,18 @@
 
 Чтобы не развалить рабочее приложение и тесты:
 
-1. **Фаза 4.1 — Токены и редакционные примитивы (`packages/ui` + `Storybook 10`):**
+1. **Фаза 3.1 — Токены и редакционные примитивы (`packages/ui` + `Storybook 10`):**
    - Добавить `--brand-accent` во все 6 тем (`theme.css`), опциональный Editorial Serif шрифт (`next/font`), и лёгкие компоненты (`EditorialSectionHeader`, `HairlineList`, обновлённый стиль `Badge` / `Button` / `Tabs` с вариантом `underline`).
    - Проверить контраст WCAG AA во всех 6 пресетах (`Warm Paper / Graphite / Sepia × Light / Dark`) в Storybook.
-2. **Фаза 4.2 — Оболочка сайта (`WorkfolioHeader` + `WorkfolioFooter Colophon` + `/cv` Discoverability):**
+2. **Фаза 3.2 — Оболочка сайта (`WorkfolioHeader` + `WorkfolioFooter Colophon` + `/cv` Discoverability):**
    - Перевести хедер на чистую 3-зонную навигацию (убрать замок из хедера и тулбар-шум).
    - Обновить футер с Colophon и добавить ненавязчивую полосу «Under the Hood» на `/cv`.
-3. **Фаза 4.3 — Пересборка Главной (`WorkfolioHomePage`):**
-   - 2-колоночный Statement Hero + `Live System Bento Card`.
+3. **Фаза 3.3 — Пересборка Главной (`WorkfolioHomePage`):**
+   - 2-колоночный Statement Hero + `Live System Bento Card` (со статусом Redis/SSE и живым `Trending Articles` из Redis `Sorted Sets`).
    - Hairline Skills Table (вместо 30 бейджей), Editorial Work Archive, 2-колоночный Experience Timeline (без `<ShieldCheck />`), облегчённые `TechRadarTable` и `EngineeringRoadmapBoard`.
-4. **Фаза 4.4 — Полировка Базы Знаний, `/system-status` и запуск `/[locale]/lab`:**
-   - Выровнять визуальный ритм каталога/статей под новый `UI v2` (уменьшить количество обводок в `KnowledgeDirectoryExplorer`, сохранив Soft-Lock UX).
+4. **Фаза 3.4 — Полировка Базы Знаний, `/system-status` и запуск `/[locale]/lab`:**
+   - Выровнять визуальный ритм каталога/статей под новый `UI v2` (уменьшить количество обводок в `KnowledgeDirectoryExplorer`, сохранив Soft-Lock UX и Silent Refresh).
    - Запустить `/[locale]/lab` (`XYFlow` + `Redis Playground`) сразу в новом визуальном языке `UI v2`.
-5. **Фаза 4.5 — Визуальный QA и E2E-проверка:**
+5. **Фаза 3.5 — Визуальный QA и E2E-проверка:**
    - Проверить все брейкпоинты (`360px`, `768px`, `1280px`, `1440px`) во всех темах через `browser`-субагента.
    - Обновить Playwright E2E (если изменились селекторы/тексты) и прогнать Lighthouse (цель: Performance / Accessibility / Best Practices / SEO >= 95).
