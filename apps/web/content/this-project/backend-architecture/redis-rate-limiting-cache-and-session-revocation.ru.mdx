@@ -99,6 +99,13 @@ end
 4. **Живой рейтинг статей (`GET /api/knowledge/trending`, Redis `Sorted Sets`):**
    - Нативный `ZSET` (`kb:leaderboard:trending`) со взвешенным скорингом (`views × 1 + helpful × 5`). Холодный Redis авто-гидратируется за один батч `ZADD` (`zAddBatch`) из кэшированных метрик, мутации обновляют счёт за `O(log N)` (`ZINCRBY`), а чтение отдаёт `{ source: 'redis-zset' | 'database-fallback', items, generatedAt }` без единого SQL-запроса.
 
+> [!NOTE]
+> **FinOps-эффект для Neon Serverless PostgreSQL (`100 CU-hours/мес` Free Tier):**
+> Поскольку каждое пробуждение БД держит compute активным минимум 5 минут (`Scale to Zero`), Upstash Redis напрямую экономит квоту PostgreSQL тремя способами:
+> 1. **Чтения без пробуждения БД:** `GET /api/knowledge/trending` (`ZSET`) и кэшированные `GET /api/knowledge/metrics*` (`60s`) отдаются за ~3 мс с `0` SQL-запросов, позволяя Neon спать.
+> 2. **Отсечение до SQL:** проверка отзыва JWT (`auth:revoked:*`) и дедупликация `helpful` (`SET NX`) отрабатывают в Redis до обращения к Postgres.
+> 3. **Гашение всплесков и ботов:** наплыв трафика и повторные рефреши схлопываются максимум в 1 SQL-запрос за TTL-окно, а Lua `Throttler` режет спам ещё на входе.
+
 ---
 
 ## 5. Auth Security Upgrade: что такое `jti`, `15m` Access + `1d` Rotating Refresh и Reuse Detection

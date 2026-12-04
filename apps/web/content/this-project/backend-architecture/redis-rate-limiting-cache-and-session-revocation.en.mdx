@@ -99,6 +99,13 @@ To protect Neon.tech Free Tier (`0.25–0.5 CU`, Scale-to-Zero) from repetitive 
 4. **Real-Time Trending Articles Leaderboard (`GET /api/knowledge/trending`, Redis `Sorted Sets`):**
    - Uses native `ZSET` (`kb:leaderboard:trending`) with weighted engagement scoring (`views × 1 + helpful × 5`). Cold Redis self-hydrates once via a single batched `ZADD` (`zAddBatch`) from cached metrics, mutations bump scores in `O(log N)` (`ZINCRBY`), and reads return `{ source: 'redis-zset' | 'database-fallback', items, generatedAt }` with zero Neon SQL queries on warm hits.
 
+> [!NOTE]
+> **FinOps impact on Neon Serverless PostgreSQL (`100 CU-hours/mo` Free Tier):**
+> Because every database wakeup keeps Neon compute active for at least 5 minutes (`Scale to Zero`), Upstash Redis directly preserves PostgreSQL compute quota in three ways:
+> 1. **Zero-SQL read paths:** `GET /api/knowledge/trending` (`ZSET`) and cached `GET /api/knowledge/metrics*` (`60s`) serve visitors and crawlers in ~3 ms without waking Neon at all.
+> 2. **Redis-first guards before SQL:** JWT revocation checks (`auth:revoked:*`) and `helpful` reaction deduplication (`SET NX`) resolve in Redis before touching Postgres.
+> 3. **Burst & bot absorption:** traffic spikes and repeated refreshes collapse into at most 1 SQL query per TTL window while Lua `Throttler` blocks abuse upstream of the database.
+
 ---
 
 ## 5. Auth Security Upgrade: `jti`, `15m` Access + `1d` Rotating Refresh & Reuse Detection
