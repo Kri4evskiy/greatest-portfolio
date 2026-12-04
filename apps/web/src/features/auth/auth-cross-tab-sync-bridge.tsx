@@ -1,5 +1,6 @@
 'use client'
 
+import { ROLES } from '@repo/shared-schemas'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
@@ -20,7 +21,7 @@ export function AuthCrossTabSyncBridge() {
   const queryClient = useQueryClient()
   const { data: profile } = useVisitorProfile()
   const lastActivityRefreshAtRef = useRef<number>(Date.now())
-  const isAuthenticated = Boolean(profile && profile.role !== 'GUEST')
+  const isAuthenticated = Boolean(profile && profile.role !== ROLES.GUEST)
 
   useEffect(() => {
     return subscribeAuthSessionChange(() => {

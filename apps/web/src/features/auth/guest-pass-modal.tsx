@@ -27,7 +27,12 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
-import { APP_ROUTES, normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
+import {
+  APP_ROUTES,
+  AUTH_REDIRECT_QUERY_PARAMS,
+  AUTH_REDIRECT_TARGETS,
+  normalizeKbRedirectPath,
+} from '@/shared/i18n/app-routes'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useIsGuestPassModalOpen, usePendingRedirectPath, useUIActions } from '@/shared/store/use-ui-store'
@@ -104,12 +109,15 @@ export function GuestPassModal() {
   })
 
   const clearUnlockSearchParams = useCallback(() => {
-    if (searchParams.get('unlock') !== 'knowledge-base') {
+    const hasUnlockParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock) === AUTH_REDIRECT_TARGETS.knowledgeBase
+    const hasRefreshParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh) === AUTH_REDIRECT_TARGETS.knowledgeBase
+    if (!hasUnlockParam && !hasRefreshParam) {
       return
     }
     const nextParams = new URLSearchParams(searchParams.toString())
-    nextParams.delete('unlock')
-    nextParams.delete('redirect')
+    nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.unlock)
+    nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.refresh)
+    nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.redirect)
     const queryString = nextParams.toString()
     router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
   }, [pathname, router, searchParams])

@@ -8,6 +8,7 @@ import {
   type PaginatedArticleMetricsQuery,
   type PaginatedArticleMetricsResponse,
   type PaginatedSystemEventsResponse,
+  ROLES,
   type Role,
   RoleEnum,
   type SystemEventLogItem,
@@ -17,6 +18,7 @@ import {
   VisitorRoleTypeEnum,
 } from '@repo/shared-schemas'
 import { Pool } from 'pg'
+import { isValidUuid } from '../common/utils/uuid.util.js'
 import { databaseConfig, extractPostgresSchema } from '../config/database.config.js'
 import { type Prisma, PrismaClient } from '../generated/prisma/client.js'
 import { INITIAL_ARTICLE_SEEDS } from '../migrations/scripts/seed-data.js'
@@ -33,7 +35,6 @@ export interface StoredVisitorSession {
   expiresAt: Date
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_MEMORY_SYSTEM_EVENTS = 200
 export const MAX_MEMORY_SESSIONS = 200
 export const MAX_MEMORY_METRICS = 200
@@ -54,7 +55,7 @@ function parseKnowledgeCategory(raw: unknown, fallback: KnowledgeCategory = 'oth
   return parsed.success ? parsed.data : fallback
 }
 
-function parseRole(raw: unknown, fallback: Role = 'USER'): Role {
+function parseRole(raw: unknown, fallback: Role = ROLES.USER): Role {
   const parsed = RoleEnum.safeParse(raw)
   return parsed.success ? parsed.data : fallback
 }
@@ -220,6 +221,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async createVisitorSession(data: {
+    id?: string | undefined
     displayName: string
     visitorType: VisitorRoleType
     role: Role
@@ -227,10 +229,13 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     refreshTokenHash?: string | null | undefined
     expiresAt: Date
   }): Promise<StoredVisitorSession> {
+    const resolvedId = data.id && isValidUuid(data.id) ? data.id : randomUUID()
+
     if (this.dbConnected && this.client) {
       try {
         const created = await this.client.visitorSession.create({
           data: {
+            id: resolvedId,
             displayName: data.displayName,
             visitorType: data.visitorType,
             role: data.role,
@@ -256,7 +261,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     }
 
     const session: StoredVisitorSession = {
-      id: randomUUID(),
+      id: resolvedId,
       displayName: data.displayName,
       visitorType: data.visitorType,
       role: data.role,
@@ -271,7 +276,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async findVisitorSessionById(sessionId: string): Promise<StoredVisitorSession | null> {
-    if (!UUID_REGEX.test(sessionId)) {
+    if (!isValidUuid(sessionId)) {
       return null
     }
 
@@ -364,7 +369,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async revokeVisitorSession(sessionId: string): Promise<void> {
-    if (!UUID_REGEX.test(sessionId)) {
+    if (!isValidUuid(sessionId)) {
       return
     }
 
@@ -607,7 +612,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
   async logSystemEvent(eventType: string, payload: Record<string, unknown>): Promise<void> {
     const now = new Date()
-    const eventId = typeof payload.id === 'string' && UUID_REGEX.test(payload.id) ? payload.id : randomUUID()
+    const eventId = typeof payload.id === 'string' && isValidUuid(payload.id) ? payload.id : randomUUID()
     const inMemoryItem = this.toPublicSystemEventItem(eventId, eventType, payload, now)
     if (inMemoryItem) {
       this.memoryEvents.unshift(inMemoryItem)

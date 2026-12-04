@@ -13,12 +13,14 @@ function createTestingModule(overrides?: {
 }) {
   const createVisitorSession =
     overrides?.createVisitorSession ??
-    vi.fn(async (data: { displayName: string; visitorType: string; role: string; expiresAt: Date }) => ({
-      id: '550e8400-e29b-41d4-a716-446655440000',
+    vi.fn(async (data: { id?: string; displayName: string; visitorType: string; role: string; expiresAt: Date }) => ({
+      id: data.id ?? '550e8400-e29b-41d4-a716-446655440000',
       displayName: data.displayName,
       visitorType: data.visitorType,
       role: data.role,
       userAgent: null,
+      refreshTokenHash: null,
+      revokedAt: null,
       createdAt: new Date(),
       expiresAt: data.expiresAt,
     }))
@@ -69,12 +71,14 @@ describe('AuthService (NestJS DI + timing-safe passcode + JWT session)', () => {
 
   it('issues USER pass on empty passcode and rejects wrong non-empty adminPasscode with 403 Forbidden', async () => {
     const createVisitorSession = vi.fn(
-      async (data: { displayName: string; visitorType: string; role: string; expiresAt: Date }) => ({
-        id: '550e8400-e29b-41d4-a716-446655440000',
+      async (data: { id?: string; displayName: string; visitorType: string; role: string; expiresAt: Date }) => ({
+        id: data.id ?? '550e8400-e29b-41d4-a716-446655440000',
         displayName: data.displayName,
         visitorType: data.visitorType,
         role: data.role,
         userAgent: null,
+        refreshTokenHash: null,
+        revokedAt: null,
         createdAt: new Date(),
         expiresAt: data.expiresAt,
       }),

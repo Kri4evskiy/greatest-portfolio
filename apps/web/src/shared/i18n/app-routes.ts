@@ -5,6 +5,16 @@ export const APP_ROUTES = {
   knowledgeBase: '/knowledge-base',
 } as const
 
+export const AUTH_REDIRECT_QUERY_PARAMS = {
+  unlock: 'unlock',
+  refresh: 'refresh',
+  redirect: 'redirect',
+} as const
+
+export const AUTH_REDIRECT_TARGETS = {
+  knowledgeBase: 'knowledge-base',
+} as const
+
 export type AppStaticRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES]
 
 export interface HeaderRouteBadgeConfig {

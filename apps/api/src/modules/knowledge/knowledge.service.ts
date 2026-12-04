@@ -15,14 +15,13 @@ import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observ
 import { KNOWN_KNOWLEDGE_SLUGS } from '../../migrations/scripts/seed-data.js'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { RedisService } from '../../redis/redis.service.js'
+import { REDIS_KEYS } from '../../redis/redis-keys.js'
 import { TelemetryService } from '../telemetry/telemetry.service.js'
 
 const MAX_HELPFUL_DEDUP_KEYS = 2_000
 const HELPFUL_DEDUP_TTL_SECONDS = 24 * 60 * 60 // 24 hours (matches 1d session lifetime)
-const METRICS_CACHE_VERSION_KEY = 'kb:metrics:ver'
 const METRICS_CACHE_BASE_TTL_SECONDS = 60
 const MAX_CACHEABLE_OFFSET = 200
-const TRENDING_ZSET_KEY = 'kb:leaderboard:trending'
 const TRENDING_VIEW_WEIGHT = 1
 const TRENDING_HELPFUL_WEIGHT = 5
 
@@ -35,7 +34,7 @@ export function computeTrendingScore(viewsCount: number, helpfulCount: number): 
 }
 
 export function buildPaginatedMetricsCacheKey(version: string, query: PaginatedArticleMetricsQuery): string {
-  return `kb:metrics:v${version}:p:o${query.offset}:l${query.limit}:c${query.category ?? 'all'}:s${query.sortBy}`
+  return REDIS_KEYS.knowledgeMetricsPage(version, query)
 }
 
 @Injectable()
@@ -69,7 +68,7 @@ export class KnowledgeService {
 
   private async claimHelpfulReaction(sessionId: string, slug: string): Promise<boolean> {
     const localKey = `${sessionId}:${slug}`
-    const redisKey = `kb:helpful:dedup:${localKey}`
+    const redisKey = REDIS_KEYS.knowledgeHelpfulDedup(sessionId, slug)
     const redisClaimed = await this.redis?.setIfNotExists(redisKey, '1', HELPFUL_DEDUP_TTL_SECONDS)
 
     if (redisClaimed === false) {
@@ -90,8 +89,8 @@ export class KnowledgeService {
 
   async getAllMetrics(): Promise<ArticleMeta[]> {
     if (this.redis?.isReady()) {
-      const version = await this.redis.getNamespaceVersion(METRICS_CACHE_VERSION_KEY)
-      const cacheKey = `kb:metrics:v${version}:all`
+      const version = await this.redis.getNamespaceVersion(REDIS_KEYS.knowledgeMetricsVersion)
+      const cacheKey = REDIS_KEYS.knowledgeMetricsAll(version)
       const cached = await this.redis.getJson<ArticleMeta[]>(cacheKey)
       if (cached !== null) {
         return cached
@@ -108,8 +107,8 @@ export class KnowledgeService {
   async getPaginatedMetrics(query: PaginatedArticleMetricsQuery): Promise<PaginatedArticleMetricsResponse> {
     // Anti-Cache-Flooding cardinality guard: skip Redis caching for deep offsets
     if (this.redis?.isReady() && query.offset <= MAX_CACHEABLE_OFFSET) {
-      const version = await this.redis.getNamespaceVersion(METRICS_CACHE_VERSION_KEY)
-      const cacheKey = buildPaginatedMetricsCacheKey(version, query)
+      const version = await this.redis.getNamespaceVersion(REDIS_KEYS.knowledgeMetricsVersion)
+      const cacheKey = REDIS_KEYS.knowledgeMetricsPage(version, query)
       const cached = await this.redis.getJson<PaginatedArticleMetricsResponse>(cacheKey)
       if (cached !== null) {
         return cached
@@ -127,7 +126,7 @@ export class KnowledgeService {
     const generatedAt = new Date().toISOString()
 
     if (this.redis?.isReady()) {
-      let zsetEntries = await this.redis.zRevRangeWithScores(TRENDING_ZSET_KEY, 0, limit - 1)
+      let zsetEntries = await this.redis.zRevRangeWithScores(REDIS_KEYS.knowledgeTrendingLeaderboard, 0, limit - 1)
 
       if (zsetEntries !== null) {
         const allMetrics = await this.getAllMetrics()
@@ -139,8 +138,10 @@ export class KnowledgeService {
             member: metric.slug,
             score: computeTrendingScore(metric.viewsCount, metric.helpfulCount),
           }))
-          await this.redis.zAddBatch(TRENDING_ZSET_KEY, seedEntries)
-          zsetEntries = seedEntries.sort((a, b) => b.score - a.score).slice(0, limit)
+          await this.redis.zAddBatch(REDIS_KEYS.knowledgeTrendingLeaderboard, seedEntries)
+          zsetEntries = seedEntries
+            .sort((a, b) => b.score - a.score || a.member.localeCompare(b.member))
+            .slice(0, limit)
         }
 
         const items: TrendingArticleEntry[] = []
@@ -193,8 +194,12 @@ export class KnowledgeService {
     this.assertKnownArticleSlug(slug)
     const updated = await this.prisma.incrementArticleView(slug, category)
 
-    await this.redis?.bumpNamespaceVersion(METRICS_CACHE_VERSION_KEY)
-    await this.redis?.zIncrBy(TRENDING_ZSET_KEY, TRENDING_VIEW_WEIGHT, slug)
+    if (this.redis?.isReady()) {
+      await Promise.all([
+        this.redis.bumpNamespaceVersion(REDIS_KEYS.knowledgeMetricsVersion),
+        this.redis.zIncrBy(REDIS_KEYS.knowledgeTrendingLeaderboard, TRENDING_VIEW_WEIGHT, slug),
+      ])
+    }
 
     await this.telemetry.publishEvent({
       type: 'ARTICLE_VIEWED',
@@ -223,8 +228,12 @@ export class KnowledgeService {
 
     const updated = await this.prisma.incrementArticleHelpful(slug, category)
 
-    await this.redis?.bumpNamespaceVersion(METRICS_CACHE_VERSION_KEY)
-    await this.redis?.zIncrBy(TRENDING_ZSET_KEY, TRENDING_HELPFUL_WEIGHT, slug)
+    if (this.redis?.isReady()) {
+      await Promise.all([
+        this.redis.bumpNamespaceVersion(REDIS_KEYS.knowledgeMetricsVersion),
+        this.redis.zIncrBy(REDIS_KEYS.knowledgeTrendingLeaderboard, TRENDING_HELPFUL_WEIGHT, slug),
+      ])
+    }
 
     await this.telemetry.publishEvent({
       type: 'ARTICLE_HELPFUL',

@@ -1,7 +1,11 @@
-import { KB_ACCESS_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_NAME } from '@repo/shared-schemas'
+import { KB_ACCESS_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_VALUE } from '@repo/shared-schemas'
 import { type NextRequest, NextResponse } from 'next/server'
 import createMiddleware from 'next-intl/middleware'
-import { isProtectedKnowledgeBasePath } from './shared/i18n/app-routes'
+import {
+  AUTH_REDIRECT_QUERY_PARAMS,
+  AUTH_REDIRECT_TARGETS,
+  isProtectedKnowledgeBasePath,
+} from './shared/i18n/app-routes'
 import { routing } from './shared/i18n/routing'
 import { verifyEdgeJwtHs256 } from './shared/lib/edge-jwt'
 
@@ -22,13 +26,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       const matchedLocale = pathname.match(LOCALE_PREFIX_MATCH_REGEX)?.[1]
       const homePath = matchedLocale && matchedLocale !== routing.defaultLocale ? `/${matchedLocale}` : '/'
       const redirectUrl = new URL(homePath, request.url)
-      const hasRefreshMarker = request.cookies.get(KB_HAS_REFRESH_COOKIE_NAME)?.value === '1'
+      const hasRefreshMarker = request.cookies.get(KB_HAS_REFRESH_COOKIE_NAME)?.value === KB_HAS_REFRESH_COOKIE_VALUE
 
       // Gold-Standard Silent Refresh Bounce:
       // If the short-lived 15m access cookie expired while the 24h refresh session is still alive,
       // route through a silent client refresh handshake instead of interrupting with GuestPassModal.
-      redirectUrl.searchParams.set(hasRefreshMarker ? 'refresh' : 'unlock', 'knowledge-base')
-      redirectUrl.searchParams.set('redirect', pathname)
+      redirectUrl.searchParams.set(
+        hasRefreshMarker ? AUTH_REDIRECT_QUERY_PARAMS.refresh : AUTH_REDIRECT_QUERY_PARAMS.unlock,
+        AUTH_REDIRECT_TARGETS.knowledgeBase,
+      )
+      redirectUrl.searchParams.set(AUTH_REDIRECT_QUERY_PARAMS.redirect, pathname)
 
       const response = NextResponse.redirect(redirectUrl)
       if (token) {

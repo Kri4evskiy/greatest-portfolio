@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Query, Req, UseGuards } from '@nestjs/common'
-import type { SessionProfile } from '@repo/shared-schemas'
+import { ROLES, type SessionProfile } from '@repo/shared-schemas'
 import type { Request } from 'express'
 import { Public } from '../../common/decorators/public.decorator.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
@@ -56,7 +56,7 @@ export class KnowledgeController {
   }
 
   @Post(':slug/view')
-  @Roles('USER', 'ADMIN')
+  @Roles(ROLES.USER, ROLES.ADMIN)
   @HttpCode(HttpStatus.OK)
   async incrementView(
     @Param('slug', ArticleSlugPipe) slug: string,
@@ -68,7 +68,7 @@ export class KnowledgeController {
   }
 
   @Post(':slug/helpful')
-  @Roles('USER', 'ADMIN')
+  @Roles(ROLES.USER, ROLES.ADMIN)
   @HttpCode(HttpStatus.OK)
   async incrementHelpful(
     @Param('slug', ArticleSlugPipe) slug: string,

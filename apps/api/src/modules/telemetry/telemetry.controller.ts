@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, MessageEvent, Query, Req, Sse, UseGuards } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
-import type { PaginatedSystemEventsResponse, TelemetryAdminDiagnostics } from '@repo/shared-schemas'
+import { type PaginatedSystemEventsResponse, ROLES, type TelemetryAdminDiagnostics } from '@repo/shared-schemas'
 import type { Request } from 'express'
 import { EMPTY, finalize, Observable, Subject } from 'rxjs'
 import { SkipTimeout } from '../../common/decorators/skip-timeout.decorator.js'
@@ -68,7 +68,7 @@ export class TelemetryController {
   // (future home for Redis cache flush / moderation controls).
   @Get('admin-diagnostics')
   @UseGuards(JwtRolesGuard)
-  @Roles('ADMIN')
+  @Roles(ROLES.ADMIN)
   getAdminDiagnostics(): TelemetryAdminDiagnostics {
     return this.telemetryService.getAdminDiagnostics()
   }

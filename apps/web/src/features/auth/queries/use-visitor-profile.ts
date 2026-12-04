@@ -1,6 +1,12 @@
 'use client'
 
-import { API_ENDPOINTS, type GuestPassFormInput, type SessionProfile, SessionProfileSchema } from '@repo/shared-schemas'
+import {
+  API_ENDPOINTS,
+  type GuestPassFormInput,
+  ROLES,
+  type SessionProfile,
+  SessionProfileSchema,
+} from '@repo/shared-schemas'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiClientError, apiClient } from '@/shared/lib/api-client'
 import { broadcastAuthSessionChange } from '../lib/auth-cross-tab-sync'
@@ -11,7 +17,7 @@ const FALLBACK_GUEST_PROFILE: SessionProfile = {
   id: null,
   displayName: null,
   visitorType: null,
-  role: 'GUEST',
+  role: ROLES.GUEST,
   expiresAt: null,
 }
 

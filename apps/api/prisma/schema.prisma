@@ -22,7 +22,6 @@ model VisitorSession {
 
   @@index([role])
   @@index([createdAt])
-  @@index([refreshTokenHash])
 }
 
 model ArticleMetrics {

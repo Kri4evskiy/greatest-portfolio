@@ -12,6 +12,7 @@ export const KB_REFRESH_COOKIE_MAX_AGE_MS = KB_REFRESH_SESSION_TTL_SECONDS * 100
 
 /** Non-secret marker cookie (Path=/) enabling Edge Proxy silent refresh without widening refresh token scope. */
 export const KB_HAS_REFRESH_COOKIE_NAME = 'kb_has_refresh'
+export const KB_HAS_REFRESH_COOKIE_VALUE = '1'
 
 /** Total visitor session lifetime (24h), preserved as alias for backward compatibility. */
 export const KB_COOKIE_MAX_AGE_MS = KB_REFRESH_COOKIE_MAX_AGE_MS

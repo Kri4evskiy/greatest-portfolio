@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
+import { AUTH_REDIRECT_QUERY_PARAMS, AUTH_REDIRECT_TARGETS, normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
@@ -33,12 +33,12 @@ export function GuestPassModalLoader() {
   const completedRefreshQueryRef = useRef<string | null>(null)
 
   useEffect(() => {
-    const refreshParam = searchParams.get('refresh')
-    const unlockParam = searchParams.get('unlock')
-    const redirectParam = searchParams.get('redirect')
+    const refreshParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh)
+    const unlockParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock)
+    const redirectParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.redirect)
     const querySignature = `${refreshParam ?? ''}:${unlockParam ?? ''}:${redirectParam ?? ''}`
 
-    if (refreshParam === 'knowledge-base') {
+    if (refreshParam === AUTH_REDIRECT_TARGETS.knowledgeBase) {
       if (completedRefreshQueryRef.current === querySignature) {
         return undefined
       }
@@ -73,7 +73,7 @@ export function GuestPassModalLoader() {
 
     completedRefreshQueryRef.current = null
 
-    if (unlockParam === 'knowledge-base') {
+    if (unlockParam === AUTH_REDIRECT_TARGETS.knowledgeBase) {
       if (handledUnlockQueryRef.current === querySignature) {
         return undefined
       }

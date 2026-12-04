@@ -1,6 +1,6 @@
 'use client'
 
-import type { SessionProfile } from '@repo/shared-schemas'
+import { ROLES, type SessionProfile } from '@repo/shared-schemas'
 import { skipToken, useQuery } from '@tanstack/react-query'
 
 /**
@@ -15,7 +15,7 @@ export function useCachedAuth() {
     queryFn: skipToken,
   })
 
-  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
+  const isUnlocked = profile?.role === ROLES.USER || profile?.role === ROLES.ADMIN
 
   return {
     profile,

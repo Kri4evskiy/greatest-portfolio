@@ -10,9 +10,11 @@ import {
   KB_ACCESS_TOKEN_TTL_SECONDS,
   KB_COOKIE_MAX_AGE_MS,
   KB_HAS_REFRESH_COOKIE_NAME,
+  KB_HAS_REFRESH_COOKIE_VALUE,
   KB_REFRESH_COOKIE_MAX_AGE_MS,
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
+  ROLES,
   type Role,
   SERVER_ANALYTICS_EVENTS,
   type SessionProfile,
@@ -20,9 +22,11 @@ import {
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
+import { isValidUuid } from '../../common/utils/uuid.util.js'
 import { appConfig } from '../../config/app.config.js'
 import { PrismaService, type StoredVisitorSession } from '../../prisma/prisma.service.js'
 import { RedisService } from '../../redis/redis.service.js'
+import { REDIS_KEYS } from '../../redis/redis-keys.js'
 import { TelemetryService } from '../telemetry/telemetry.service.js'
 
 export {
@@ -32,12 +36,12 @@ export {
   KB_ACCESS_TOKEN_TTL_SECONDS,
   KB_COOKIE_MAX_AGE_MS,
   KB_HAS_REFRESH_COOKIE_NAME,
+  KB_HAS_REFRESH_COOKIE_VALUE,
   KB_REFRESH_COOKIE_MAX_AGE_MS,
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_LOCAL_REVOKED_SESSIONS = 2_000
 const MAX_LOCAL_USED_REFRESH_HASHES = 2_000
 
@@ -98,18 +102,6 @@ function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex')
 }
 
-function buildActiveRefreshKey(sessionId: string): string {
-  return `auth:rt:${sessionId}`
-}
-
-function buildUsedRefreshKey(sessionId: string, tokenHash: string): string {
-  return `auth:rt:used:${sessionId}:${tokenHash}`
-}
-
-function buildRevokedSessionKey(sessionId: string): string {
-  return `auth:revoked:${sessionId}`
-}
-
 function parseOpaqueRefreshToken(token: string | undefined): { sessionId: string; tokenHash: string } | null {
   if (!token) {
     return null
@@ -120,7 +112,7 @@ function parseOpaqueRefreshToken(token: string | undefined): { sessionId: string
   }
   const sessionId = token.slice(0, dotIndex)
   const secretPart = token.slice(dotIndex + 1)
-  if (!UUID_REGEX.test(sessionId) || secretPart.length < 24 || secretPart.length > 128) {
+  if (!isValidUuid(sessionId) || secretPart.length < 24 || secretPart.length > 128) {
     return null
   }
   return {
@@ -233,7 +225,7 @@ export class AuthService {
     }
 
     if (this.redis?.isReady()) {
-      const revokedFlag = await this.redis.get(buildRevokedSessionKey(sessionId))
+      const revokedFlag = await this.redis.get(REDIS_KEYS.authSessionRevoked(sessionId))
       return revokedFlag !== null
     }
 
@@ -245,12 +237,12 @@ export class AuthService {
         if (session) {
           return session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()
         }
-        if (role === 'ADMIN' && this.prisma.isDatabaseConnected?.()) {
+        if (role === ROLES.ADMIN && this.prisma.isDatabaseConnected?.()) {
           return true
         }
       } catch (error: unknown) {
         this.logger.warn(`Fallback session revocation lookup failed: ${String(error)}`)
-        return role === 'ADMIN'
+        return role === ROLES.ADMIN
       }
     }
 
@@ -282,14 +274,14 @@ export class AuthService {
       id: null,
       displayName: null,
       visitorType: null,
-      role: 'GUEST',
+      role: ROLES.GUEST,
       expiresAt: null,
     }
   }
 
   async issueGuestPass(input: GuestPassFormInput, userAgent?: string | undefined): Promise<IssuedAuthSession> {
     const providedPasscode = input.adminPasscode?.trim() ?? ''
-    let assignedRole: Role = 'USER'
+    let assignedRole: Role = ROLES.USER
 
     if (providedPasscode.length > 0) {
       if (!this.isPasscodeMatch(providedPasscode, appConfig.adminSecretPasscode)) {
@@ -312,25 +304,24 @@ export class AuthService {
         })
         throw new ForbiddenException('Invalid admin passcode')
       }
-      assignedRole = 'ADMIN'
+      assignedRole = ROLES.ADMIN
     }
 
+    const sessionId = randomUUID()
+    const { refreshToken, refreshTokenHash } = this.generateRefreshTokenPair(sessionId)
     const expiresAt = new Date(Date.now() + KB_REFRESH_COOKIE_MAX_AGE_MS)
     const session = await this.prisma.createVisitorSession({
+      id: sessionId,
       displayName: input.displayName,
       visitorType: input.visitorType,
       role: assignedRole,
       userAgent,
+      refreshTokenHash,
       expiresAt,
     })
 
-    const { refreshToken, refreshTokenHash } = this.generateRefreshTokenPair(session.id)
-    if (typeof this.prisma.setVisitorSessionRefreshHash === 'function') {
-      await this.prisma.setVisitorSessionRefreshHash(session.id, refreshTokenHash)
-    }
-
     const remainingTtlSec = Math.max(1, Math.ceil((session.expiresAt.getTime() - Date.now()) / 1_000))
-    await this.redis?.set(buildActiveRefreshKey(session.id), refreshTokenHash, remainingTtlSec)
+    await this.redis?.set(REDIS_KEYS.authRefreshActive(session.id), refreshTokenHash, remainingTtlSec)
 
     const accessToken = await this.signAccessToken(session)
 
@@ -345,7 +336,7 @@ export class AuthService {
       visitorType: session.visitorType,
       role: session.role,
     })
-    if (session.role === 'ADMIN') {
+    if (session.role === ROLES.ADMIN) {
       this.posthog?.captureForUser(session.id, SERVER_ANALYTICS_EVENTS.adminEscalationSucceeded, {
         visitorType: session.visitorType,
       })
@@ -403,9 +394,9 @@ export class AuthService {
         const luaOutcome = await this.redis.evalLua(
           ROTATE_REFRESH_TOKEN_LUA_SCRIPT,
           [
-            buildActiveRefreshKey(sessionId),
-            buildUsedRefreshKey(sessionId, presentedHash),
-            buildRevokedSessionKey(sessionId),
+            REDIS_KEYS.authRefreshActive(sessionId),
+            REDIS_KEYS.authRefreshUsed(sessionId, presentedHash),
+            REDIS_KEYS.authSessionRevoked(sessionId),
           ],
           [presentedHash, nextHash, remainingTtlSec, KB_ACCESS_TOKEN_TTL_SECONDS],
         )
@@ -446,8 +437,12 @@ export class AuthService {
       }
 
       this.rememberLocalUsedRefreshHash(sessionId, presentedHash)
-      await this.redis?.set(buildActiveRefreshKey(sessionId), nextHash, remainingTtlSec)
-      await this.redis?.set(buildUsedRefreshKey(sessionId, presentedHash), '1', remainingTtlSec)
+      if (this.redis?.isReady()) {
+        await Promise.all([
+          this.redis.set(REDIS_KEYS.authRefreshActive(sessionId), nextHash, remainingTtlSec),
+          this.redis.set(REDIS_KEYS.authRefreshUsed(sessionId, presentedHash), '1', remainingTtlSec),
+        ])
+      }
     }
 
     const accessToken = await this.signAccessToken(session)
@@ -460,17 +455,17 @@ export class AuthService {
   }
 
   async revokeSession(sessionId: string | undefined): Promise<void> {
-    if (!sessionId || !UUID_REGEX.test(sessionId)) {
+    if (!sessionId || !isValidUuid(sessionId)) {
       return
     }
 
     this.rememberLocalRevocation(sessionId)
-    await this.redis?.del(buildActiveRefreshKey(sessionId))
-    await this.redis?.set(buildRevokedSessionKey(sessionId), '1', KB_ACCESS_TOKEN_TTL_SECONDS)
 
-    if (typeof this.prisma.revokeVisitorSession === 'function') {
-      await this.prisma.revokeVisitorSession(sessionId)
-    }
+    await Promise.all([
+      this.redis?.del(REDIS_KEYS.authRefreshActive(sessionId)),
+      this.redis?.set(REDIS_KEYS.authSessionRevoked(sessionId), '1', KB_ACCESS_TOKEN_TTL_SECONDS),
+      typeof this.prisma.revokeVisitorSession === 'function' ? this.prisma.revokeVisitorSession(sessionId) : undefined,
+    ])
   }
 
   extractSessionIdFromTokens(accessToken?: string | undefined, refreshToken?: string | undefined): string | undefined {

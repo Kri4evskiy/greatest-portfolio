@@ -81,7 +81,7 @@ apps/web/
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/                        # DOM/ScrollSpy-хуки (use-section-navigation.ts) и read-only auth cache subscriber (use-cached-auth.ts на skipToken)
         ├── i18n/                         # app-routes.ts (Hybrid KB access + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
-        ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, palette.ts, analytics.ts
+        ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
         ├── store/                        # useUIStore (Zustand — модалки, фильтры, папки сайдбара, palette + __tests__/use-ui-store.test.ts)
         └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon для lucide-react v1)
@@ -103,7 +103,8 @@ apps/web/
   │
   ▼ 1. Edge Proxy (src/proxy.ts)
        Проверка маршрута /knowledge-base ➔ verifyEdgeJwtHs256() через Web Crypto API (crypto.subtle)
-       Нет/невалидна cookie kb_access_token ➔ Redirect на /?unlock=knowledge-base&redirect=...
+       Протухший 15m kb_access_token при наличии kb_has_refresh=1 ➔ Silent Refresh Bounce (/?refresh=knowledge-base&redirect=...)
+       Нет активной сессии ➔ Redirect на /?unlock=knowledge-base&redirect=...
        Валидна (или публичный роут) ➔ next-intl роутинг (en без префикса, /ua, /ru)
   │
   ▼ 2. Server Components / SSG (app/[locale]/*)

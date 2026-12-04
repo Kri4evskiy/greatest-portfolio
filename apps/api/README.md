@@ -32,7 +32,7 @@ apps/api/
     │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type + Origin/Sec-Fetch-Site на мутациях)
     │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService + TelegramNotifierService zero-dep fetch/cooldown + __tests__)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
-    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
+    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts (+ __tests__/request-id.util.spec.ts)
     │
     ├── config/                     # Типизированная Fail-Fast конфигурация (Zod)
     │   ├── __tests__/              # app.config.spec.ts
@@ -52,7 +52,8 @@ apps/api/
     │   └── prisma.service.ts       # Композиция PrismaClient + @prisma/adapter-pg + bounded In-Memory fallback (cap 200) без DATABASE_URL
     │
     ├── redis/                      # Распределённый кэш, Rate Limiting и сессии (@Global() ConfigurableModuleBuilder)
-    │   ├── redis.constants.ts      # Таймауты, keyPrefix (`workfolio:`) и интерфейс RedisModuleOptions
+    │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth)
+    │   ├── redis.constants.ts      # Таймауты, реэкспорт namespace и интерфейс RedisModuleOptions
     │   ├── redis.module-definition.ts # ConfigurableModuleBuilder (forRoot + isGlobal: true)
     │   ├── redis.module.ts         # Глобальный RedisModule
     │   ├── redis.service.ts        # Клиент ioredis (fail-fast enableOfflineQueue: false, keepAlive, quit() shutdown, fallback)

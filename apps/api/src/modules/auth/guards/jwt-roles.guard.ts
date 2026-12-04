@@ -7,11 +7,16 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import type { Role } from '@repo/shared-schemas'
+import { ROLES, type Role } from '@repo/shared-schemas'
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator.js'
 import { extractCookieString, type RequestWithSession } from '../../../common/utils/express-request.util.js'
 import { appConfig } from '../../../config/app.config.js'
-import { AuthService, KB_ACCESS_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_NAME } from '../auth.service.js'
+import {
+  AuthService,
+  KB_ACCESS_COOKIE_NAME,
+  KB_HAS_REFRESH_COOKIE_NAME,
+  KB_HAS_REFRESH_COOKIE_VALUE,
+} from '../auth.service.js'
 import { ROLES_KEY } from '../decorators/roles.decorator.js'
 
 @Injectable()
@@ -44,7 +49,10 @@ export class JwtRolesGuard implements CanActivate {
     const profile = await this.authService.resolveSessionFromToken(token)
 
     if (!requiredRoles.includes(profile.role)) {
-      if (profile.role === 'GUEST' && extractCookieString(request, KB_HAS_REFRESH_COOKIE_NAME) === '1') {
+      if (
+        profile.role === ROLES.GUEST &&
+        extractCookieString(request, KB_HAS_REFRESH_COOKIE_NAME) === KB_HAS_REFRESH_COOKIE_VALUE
+      ) {
         throw new UnauthorizedException({
           message: 'Access token expired — refresh required.',
           code: 'ACCESS_TOKEN_EXPIRED',

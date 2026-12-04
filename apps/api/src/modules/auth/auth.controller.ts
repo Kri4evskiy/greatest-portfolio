@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
+import { ROLES } from '@repo/shared-schemas'
 import type { Request, Response } from 'express'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import { extractCookieString } from '../../common/utils/express-request.util.js'
@@ -20,6 +21,7 @@ import {
   KB_ACCESS_COOKIE_MAX_AGE_MS,
   KB_ACCESS_COOKIE_NAME,
   KB_HAS_REFRESH_COOKIE_NAME,
+  KB_HAS_REFRESH_COOKIE_VALUE,
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
 } from './auth.service.js'
@@ -29,12 +31,12 @@ import { type GuestPassFormInput, GuestPassFormSchema, type SessionProfile } fro
 export class AuthController {
   constructor(@Inject(AuthService) private readonly authService: AuthService) {}
 
-  private get secureCookies(): boolean {
+  private isSecureCookieEnabled(): boolean {
     return appConfig.isProduction && !appConfig.isDemoMode
   }
 
   private setAuthCookies(res: Response, accessToken: string, refreshToken: string, sessionMaxAgeMs: number): void {
-    const secure = this.secureCookies
+    const secure = this.isSecureCookieEnabled()
 
     res.cookie(KB_ACCESS_COOKIE_NAME, accessToken, {
       httpOnly: true,
@@ -52,7 +54,7 @@ export class AuthController {
       maxAge: sessionMaxAgeMs,
     })
 
-    res.cookie(KB_HAS_REFRESH_COOKIE_NAME, '1', {
+    res.cookie(KB_HAS_REFRESH_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_VALUE, {
       httpOnly: true,
       secure,
       sameSite: 'lax',
@@ -62,7 +64,7 @@ export class AuthController {
   }
 
   private clearAuthCookies(res: Response): void {
-    const secure = this.secureCookies
+    const secure = this.isSecureCookieEnabled()
 
     res.clearCookie(KB_ACCESS_COOKIE_NAME, {
       httpOnly: true,
@@ -144,7 +146,10 @@ export class AuthController {
 
     // When the short-lived 15m access token expired but the 24h refresh session marker is still present,
     // signal 401 so the client apiClient single-flight interceptor silently calls POST /api/auth/refresh.
-    if (profile.role === 'GUEST' && extractCookieString(req, KB_HAS_REFRESH_COOKIE_NAME) === '1') {
+    if (
+      profile.role === ROLES.GUEST &&
+      extractCookieString(req, KB_HAS_REFRESH_COOKIE_NAME) === KB_HAS_REFRESH_COOKIE_VALUE
+    ) {
       throw new UnauthorizedException('Access token expired — refresh required')
     }
 

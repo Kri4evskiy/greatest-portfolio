@@ -1,4 +1,5 @@
-export const REDIS_KEY_PREFIX = 'workfolio:'
+export { REDIS_KEY_NAMESPACE, REDIS_KEY_PREFIX } from './redis-keys.js'
+
 export const DEFAULT_REDIS_CONNECT_TIMEOUT_MS = 3_000
 export const DEFAULT_REDIS_KEEP_ALIVE_MS = 30_000
 export const DEFAULT_REDIS_MAX_RETRIES_PER_REQUEST = 1

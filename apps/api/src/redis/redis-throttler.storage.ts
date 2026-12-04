@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import type { ThrottlerStorage } from '@nestjs/throttler'
 import { RedisService } from './redis.service.js'
+import { REDIS_KEYS } from './redis-keys.js'
 
 type ThrottlerStorageRecord = Awaited<ReturnType<ThrottlerStorage['increment']>>
 
@@ -108,8 +109,8 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     const safeBlockDurationMs = Math.max(0, Math.floor(blockDuration))
 
     if (this.redis.isReady()) {
-      const hitKey = `throttle:${throttlerName}:${key}`
-      const blockKey = `${hitKey}:blocked`
+      const hitKey = REDIS_KEYS.throttle(throttlerName, key)
+      const blockKey = REDIS_KEYS.throttleBlocked(throttlerName, key)
 
       try {
         const raw = await this.redis.evalLua(

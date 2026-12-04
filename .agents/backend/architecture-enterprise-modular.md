@@ -29,7 +29,7 @@ apps/api/
     │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts
     │   ├── observability/          # observability.module.ts, posthog.service.ts, telegram-notifier.service.ts (+ __tests__)
     │   ├── pipes/                  # zod-validation.pipe.ts
-    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts (+ __tests__/request-id.util.spec.ts)
+    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts (+ __tests__/request-id.util.spec.ts)
     │
     ├── config/                     # Типизированная конфигурация окружения (Zod)
     │   ├── __tests__/              # app.config.spec.ts
@@ -44,7 +44,8 @@ apps/api/
     │   ├── prisma.module.ts
     │   └── prisma.service.ts
     │
-    ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, Lua ThrottlerStorage)
+    ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, единый redis-keys.ts, Lua ThrottlerStorage)
+    │   ├── redis-keys.ts
     │   ├── redis.constants.ts
     │   ├── redis.module-definition.ts
     │   ├── redis.module.ts

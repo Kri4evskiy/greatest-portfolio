@@ -1,9 +1,10 @@
+import { ROLES } from '@repo/shared-schemas'
 import { resolveEdgeJwtSecretStrict } from '@/shared/config/env'
 
 let cachedSecretValue: string | null = null
 let cachedHmacKeyPromise: Promise<CryptoKey> | null = null
 
-const ALLOWED_JWT_ROLES = new Set(['USER', 'ADMIN'])
+const ALLOWED_JWT_ROLES = new Set<string>([ROLES.USER, ROLES.ADMIN])
 
 function getHmacKey(secret: string): Promise<CryptoKey> {
   if (cachedSecretValue === secret && cachedHmacKeyPromise) {

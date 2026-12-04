@@ -37,9 +37,9 @@ import {
 } from 'rxjs'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { RedisService } from '../../redis/redis.service.js'
+import { REDIS_KEYS } from '../../redis/redis-keys.js'
 
 export const TELEMETRY_MS_CLIENT = 'TELEMETRY_MS_CLIENT'
-const TELEMETRY_STATS_CACHE_KEY = 'telemetry:stats:v1'
 const TELEMETRY_STATS_CACHE_TTL_SECONDS = 15
 
 // Strict Free-Tier SSE capacity bounds (prevents FD exhaustion and Render Free 512 MB memory spikes).
@@ -103,7 +103,7 @@ export class TelemetryService implements OnModuleDestroy {
     this.events$.next(rawEvent)
     await this.prisma.logSystemEvent(rawEvent.type, rawEvent)
     if (this.redis?.isReady()) {
-      void this.redis.del(TELEMETRY_STATS_CACHE_KEY)
+      void this.redis.del(REDIS_KEYS.telemetryStats)
     }
 
     // ClientProxy.emit() returns a hot Observable whose TCP ECONNREFUSED failures happen
@@ -133,7 +133,7 @@ export class TelemetryService implements OnModuleDestroy {
   async getMicroserviceStats(options?: { bypassCache?: boolean }): Promise<TelemetryStatsResponse> {
     const useCache = !options?.bypassCache && Boolean(this.redis?.isReady())
     if (useCache && this.redis) {
-      const cached = await this.redis.getJson<TelemetryStatsResponse>(TELEMETRY_STATS_CACHE_KEY)
+      const cached = await this.redis.getJson<TelemetryStatsResponse>(REDIS_KEYS.telemetryStats)
       if (cached !== null) {
         return cached
       }
@@ -162,7 +162,7 @@ export class TelemetryService implements OnModuleDestroy {
     }
 
     if (useCache && this.redis) {
-      await this.redis.setJsonWithJitter(TELEMETRY_STATS_CACHE_KEY, result, TELEMETRY_STATS_CACHE_TTL_SECONDS)
+      await this.redis.setJsonWithJitter(REDIS_KEYS.telemetryStats, result, TELEMETRY_STATS_CACHE_TTL_SECONDS)
     }
 
     return result
