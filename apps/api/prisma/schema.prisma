@@ -10,16 +10,19 @@ datasource db {
 }
 
 model VisitorSession {
-  id          String   @id @default(uuid())
-  displayName String
-  visitorType String
-  role        String   @default("USER")
-  userAgent   String?
-  createdAt   DateTime @default(now())
-  expiresAt   DateTime
+  id               String    @id @default(uuid())
+  displayName      String
+  visitorType      String
+  role             String    @default("USER")
+  userAgent        String?
+  refreshTokenHash String?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime
 
   @@index([role])
   @@index([createdAt])
+  @@index([refreshTokenHash])
 }
 
 model ArticleMetrics {

@@ -50,6 +50,9 @@ describe('QueryProvider / makeQueryClient error & retry policy', () => {
           { status: 401, headers: { 'X-Request-Id': 'req-401' } },
         )
       }),
+      http.post('http://localhost:3000/api/auth/refresh', () => {
+        return HttpResponse.json({ message: 'No refresh session' }, { status: 401 })
+      }),
     )
 
     const client = makeQueryClient()

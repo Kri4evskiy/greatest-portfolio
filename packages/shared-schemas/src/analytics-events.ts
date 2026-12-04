@@ -21,6 +21,7 @@ export const SERVER_ANALYTICS_EVENTS = {
   guestPassIssued: 'guest_pass_issued',
   adminEscalationSucceeded: 'admin_escalation_succeeded',
   adminEscalationFailed: 'admin_escalation_failed',
+  refreshTokenReuseDetected: 'refresh_token_reuse_detected',
   articleHelpfulRecorded: 'article_helpful_recorded',
   rateLimitTriggered: 'rate_limit_triggered',
   telegramBotLinked: 'telegram_bot_linked',

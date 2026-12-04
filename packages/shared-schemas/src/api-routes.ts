@@ -3,6 +3,7 @@ export const API_ENDPOINTS = {
   capabilities: '/api/capabilities',
   authGuestPass: '/api/auth/guest-pass',
   authLogin: '/api/auth/login',
+  authRefresh: '/api/auth/refresh',
   authMe: '/api/auth/me',
   authLogout: '/api/auth/logout',
   knowledgeMetrics: '/api/knowledge/metrics',

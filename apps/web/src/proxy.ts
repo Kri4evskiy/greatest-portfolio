@@ -1,4 +1,4 @@
-import { KB_ACCESS_COOKIE_NAME } from '@repo/shared-schemas'
+import { KB_ACCESS_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_NAME } from '@repo/shared-schemas'
 import { type NextRequest, NextResponse } from 'next/server'
 import createMiddleware from 'next-intl/middleware'
 import { isProtectedKnowledgeBasePath } from './shared/i18n/app-routes'
@@ -22,7 +22,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       const matchedLocale = pathname.match(LOCALE_PREFIX_MATCH_REGEX)?.[1]
       const homePath = matchedLocale && matchedLocale !== routing.defaultLocale ? `/${matchedLocale}` : '/'
       const redirectUrl = new URL(homePath, request.url)
-      redirectUrl.searchParams.set('unlock', 'knowledge-base')
+      const hasRefreshMarker = request.cookies.get(KB_HAS_REFRESH_COOKIE_NAME)?.value === '1'
+
+      // Gold-Standard Silent Refresh Bounce:
+      // If the short-lived 15m access cookie expired while the 24h refresh session is still alive,
+      // route through a silent client refresh handshake instead of interrupting with GuestPassModal.
+      redirectUrl.searchParams.set(hasRefreshMarker ? 'refresh' : 'unlock', 'knowledge-base')
       redirectUrl.searchParams.set('redirect', pathname)
 
       const response = NextResponse.redirect(redirectUrl)

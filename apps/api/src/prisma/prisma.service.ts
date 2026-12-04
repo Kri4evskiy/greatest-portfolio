@@ -27,6 +27,8 @@ export interface StoredVisitorSession {
   visitorType: VisitorRoleType
   role: Role
   userAgent: string | null
+  refreshTokenHash: string | null
+  revokedAt: Date | null
   createdAt: Date
   expiresAt: Date
 }
@@ -222,6 +224,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     visitorType: VisitorRoleType
     role: Role
     userAgent?: string | undefined
+    refreshTokenHash?: string | null | undefined
     expiresAt: Date
   }): Promise<StoredVisitorSession> {
     if (this.dbConnected && this.client) {
@@ -232,6 +235,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
             visitorType: data.visitorType,
             role: data.role,
             userAgent: data.userAgent ?? null,
+            refreshTokenHash: data.refreshTokenHash ?? null,
             expiresAt: data.expiresAt,
           },
         })
@@ -241,6 +245,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
           visitorType: parseVisitorRole(created.visitorType, data.visitorType),
           role: parseRole(created.role, data.role),
           userAgent: created.userAgent,
+          refreshTokenHash: created.refreshTokenHash,
+          revokedAt: created.revokedAt,
           createdAt: created.createdAt,
           expiresAt: created.expiresAt,
         }
@@ -255,11 +261,134 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       visitorType: data.visitorType,
       role: data.role,
       userAgent: data.userAgent ?? null,
+      refreshTokenHash: data.refreshTokenHash ?? null,
+      revokedAt: null,
       createdAt: new Date(),
       expiresAt: data.expiresAt,
     }
     this.storeMemorySession(session)
     return session
+  }
+
+  async findVisitorSessionById(sessionId: string): Promise<StoredVisitorSession | null> {
+    if (!UUID_REGEX.test(sessionId)) {
+      return null
+    }
+
+    if (this.dbConnected && this.client) {
+      try {
+        const found = await this.client.visitorSession.findUnique({
+          where: { id: sessionId },
+        })
+        if (!found) {
+          return null
+        }
+        return {
+          id: found.id,
+          displayName: found.displayName,
+          visitorType: parseVisitorRole(found.visitorType),
+          role: parseRole(found.role),
+          userAgent: found.userAgent,
+          refreshTokenHash: found.refreshTokenHash,
+          revokedAt: found.revokedAt,
+          createdAt: found.createdAt,
+          expiresAt: found.expiresAt,
+        }
+      } catch (err) {
+        this.logger.warn(`Prisma findVisitorSessionById fallback: ${String(err)}`)
+      }
+    }
+
+    this.pruneExpiredMemorySessions()
+    return this.memorySessions.get(sessionId) ?? null
+  }
+
+  async setVisitorSessionRefreshHash(sessionId: string, refreshTokenHash: string): Promise<void> {
+    if (this.dbConnected && this.client) {
+      try {
+        await this.client.visitorSession.update({
+          where: { id: sessionId },
+          data: { refreshTokenHash },
+        })
+        return
+      } catch (err) {
+        this.logger.warn(`Prisma setVisitorSessionRefreshHash fallback: ${String(err)}`)
+      }
+    }
+
+    const existing = this.memorySessions.get(sessionId)
+    if (existing) {
+      existing.refreshTokenHash = refreshTokenHash
+    }
+  }
+
+  async rotateVisitorSessionRefreshHash(
+    sessionId: string,
+    expectedCurrentHash: string,
+    nextHash: string,
+  ): Promise<boolean> {
+    const now = new Date()
+
+    if (this.dbConnected && this.client) {
+      try {
+        const result = await this.client.visitorSession.updateMany({
+          where: {
+            id: sessionId,
+            refreshTokenHash: expectedCurrentHash,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: {
+            refreshTokenHash: nextHash,
+          },
+        })
+        return result.count === 1
+      } catch (err) {
+        this.logger.warn(`Prisma rotateVisitorSessionRefreshHash fallback: ${String(err)}`)
+      }
+    }
+
+    this.pruneExpiredMemorySessions()
+    const existing = this.memorySessions.get(sessionId)
+    if (
+      !existing ||
+      existing.revokedAt !== null ||
+      existing.expiresAt.getTime() <= now.getTime() ||
+      existing.refreshTokenHash !== expectedCurrentHash
+    ) {
+      return false
+    }
+
+    existing.refreshTokenHash = nextHash
+    return true
+  }
+
+  async revokeVisitorSession(sessionId: string): Promise<void> {
+    if (!UUID_REGEX.test(sessionId)) {
+      return
+    }
+
+    const revokedAt = new Date()
+
+    if (this.dbConnected && this.client) {
+      try {
+        await this.client.visitorSession.updateMany({
+          where: { id: sessionId },
+          data: {
+            revokedAt,
+            refreshTokenHash: null,
+          },
+        })
+      } catch (err) {
+        this.logger.warn(`Prisma revokeVisitorSession fallback: ${String(err)}`)
+      }
+    }
+
+    const existing = this.memorySessions.get(sessionId)
+    if (existing) {
+      existing.revokedAt = revokedAt
+      existing.refreshTokenHash = null
+    }
   }
 
   async getAllArticleMetrics(): Promise<ArticleMeta[]> {

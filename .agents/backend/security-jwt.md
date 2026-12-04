@@ -5,12 +5,10 @@
 ## 1. Почему только `HttpOnly Cookies`
 
 - Токен доступа `kb_access_token` **никогда** не передается в теле JSON для сохранения в `LocalStorage`.
-- При вызове `POST /api/auth/guest-pass` сервер подписывает JWT (`@nestjs/jwt`) с полезной нагрузкой `{ sub: session.id, displayName, visitorType, role }` и устанавливает куку:
-  - `httpOnly: true` (защита от XSS — `document.cookie` не видит токен);
-  - `secure: appConfig.isProduction && !appConfig.isDemoMode`;
-  - `sameSite: 'lax'`;
-  - `path: '/'`;
-  - `maxAge: 1000 * 60 * 60 * 24` (`1` день, алгоритм строго закреплён как `HS256` с Zod-валидацией `JwtSessionPayloadSchema`).
+- При вызове `POST /api/auth/guest-pass` сервер подписывает короткоживущий JWT (`@nestjs/jwt`) с полезной нагрузкой `{ jti, sub: session.id, displayName, visitorType, role, expiresAt }` и устанавливает три `HttpOnly`-куки:
+  - `kb_access_token`: `httpOnly: true`, `secure: isProduction && !isDemoMode`, `sameSite: 'lax'`, `path: '/'`, `maxAge: 15 * 60 * 1000` (`15m`, алгоритм строго `HS256` с Zod-валидацией `JwtSessionPayloadSchema`);
+  - `kb_refresh_token`: криптостойкий opaque-токен (`<sid>.<32B base64url>`), `httpOnly: true`, `secure`, `sameSite: 'lax'`, **`path: '/api/auth'`**, `maxAge: 24h` (в Redis и `VisitorSession.refreshTokenHash` хранится только `SHA-256` хэш);
+  - `kb_has_refresh`: не-секретный маркер `'1'` (`httpOnly: true`, `path: '/'`, `maxAge: 24h`) для бесшовного Edge Proxy Silent Refresh.
 
 ## 2. Ролевая модель RBAC (`GUEST` / `USER` / `ADMIN`)
 
@@ -21,10 +19,11 @@
 ## 3. Эндпоинты `AuthController` и CSRF-защита
 
 - `CsrfOriginMiddleware` на всех мутациях (`POST`/`PUT`/`PATCH`/`DELETE`) отклоняет `application/x-www-form-urlencoded` (`415`, `urlencoded` парсер отключён) и проверяет `Origin` / `Sec-Fetch-Site` (`403`), закрывая Login/Logout CSRF.
-- `POST /api/auth/guest-pass`: Валидирует `GuestPassFormSchema`, создает запись `VisitorSession` в БД через Prisma, отправляет событие `GUEST_PASS_ISSUED` в микросервис телеметрии, ставит `HttpOnly` куку (`1d`) и возвращает профиль сессии.
+- `POST /api/auth/guest-pass`: Валидирует `GuestPassFormSchema`, создает запись `VisitorSession` в БД через Prisma, сохраняет `SHA-256` хэш refresh-токена в Redis и БД, отправляет событие `GUEST_PASS_ISSUED` в микросервис телеметрии, ставит тройку `HttpOnly`-кук (`15m` access + `1d` refresh + `kb_has_refresh`) и возвращает профиль сессии.
 - `POST /api/auth/login`: Алиас для `guest-pass` с **единым общим бакетом** rate limit (`5 req / 60s`).
-- `GET /api/auth/me`: Читает куку `kb_access_token`. Если она отсутствует или невалидна — возвращает `{ role: 'GUEST', displayName: null, visitorType: null }` со статусом `200 OK`.
-- `POST /api/auth/logout`: Очищает куку `kb_access_token` и возвращает статус `GUEST`.
+- `POST /api/auth/refresh`: Принимает `kb_refresh_token` (`15 req / 60s`), атомарно ротирует хэш через Lua-скрипт в Redis (или Prisma CAS в fallback), при повторном предъявлении уже использованного токена мгновенно отзывает всю семью сессии (`REFRESH_TOKEN_REUSE_DETECTED` ➔ Telegram `#alerts` + PostHog) и чистит куки (`401`).
+- `GET /api/auth/me`: Читает куку `kb_access_token` с проверкой отзыва в Redis/БД. Без активной сессии возвращает `GUEST` (`200 OK`); если `15m` access протух при наличии `kb_has_refresh=1`, возвращает `401`, чтобы `apiClient` тихо выполнил single-flight refresh.
+- `POST /api/auth/logout`: Мгновенно отзывает сессию (`auth:revoked:<sid>` в Redis + `VisitorSession.revokedAt` в БД), очищает все 3 куки и возвращает статус `GUEST`.
 
 ## 4. Rate Limiting (`@nestjs/throttler`) и защита от брутфорса / SSE DoS
 
