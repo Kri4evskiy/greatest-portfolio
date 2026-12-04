@@ -18,8 +18,8 @@ apps/api/
 └── src/
     ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js) + __tests__/instrument.spec.ts
     ├── main.ts                     # Bootstrap: ранний import instrument.js, Helmet, CORS, CookieParser, Filters, Interceptors
-    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, ThrottlerGuard, TimeoutInterceptor, LoggingMiddleware
-    ├── app.controller.ts           # Healthcheck (/api/health — 0 SQL) и матрица возможностей (/api/capabilities с telemetryMode) + __tests__/app.controller.spec.ts
+    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), ThrottlerModule.forRootAsync (RedisThrottlerStorage), TimeoutInterceptor, LoggingMiddleware
+    ├── app.controller.ts           # Healthcheck (/api/health — 0 SQL / 0 Redis) и матрица возможностей (/api/capabilities с rateLimiter & telemetryMode) + __tests__/app.controller.spec.ts
     │
     ├── common/                     # Общий код фреймворка (Cross-Cutting Concerns)
     │   ├── decorators/             # public.decorator.ts (@Public), skip-timeout.decorator.ts (@SkipTimeout)
@@ -43,6 +43,13 @@ apps/api/
     │   ├── __tests__/              # prisma.service.spec.ts (In-Memory fallback, caps 200 и фильтрация)
     │   ├── prisma.module.ts
     │   └── prisma.service.ts
+    │
+    ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, Lua ThrottlerStorage)
+    │   ├── redis.constants.ts
+    │   ├── redis.module-definition.ts
+    │   ├── redis.module.ts
+    │   ├── redis.service.ts
+    │   └── redis-throttler.storage.ts
     │
     └── modules/                    # Доменные модули (Domain Modules)
         │

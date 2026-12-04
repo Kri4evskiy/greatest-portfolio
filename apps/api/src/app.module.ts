@@ -13,11 +13,14 @@ import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor.js
 import { CsrfOriginMiddleware } from './common/middleware/csrf-origin.middleware.js'
 import { LoggingMiddleware } from './common/middleware/logging.middleware.js'
 import { ObservabilityModule } from './common/observability/observability.module.js'
+import { appConfig } from './config/app.config.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js'
 import { TelemetryModule } from './modules/telemetry/telemetry.module.js'
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js'
 import { PrismaModule } from './prisma/prisma.module.js'
+import { RedisModule } from './redis/redis.module.js'
+import { RedisThrottlerStorage } from './redis/redis-throttler.storage.js'
 
 // NOTE / TODO (Dependency Maintenance):
 // @nestjs/core@12.x ships as native ESM ("type": "module"), whereas @nestjs/throttler@6.7.1
@@ -36,23 +39,30 @@ const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | und
   imports: [
     SentryModule.forRoot(),
     ObservabilityModule,
-    ThrottlerModule.forRoot({
-      throttlers: [
-        {
-          ttl: 60000,
-          limit: 60,
+    RedisModule.forRoot({
+      url: appConfig.redisUrl,
+    }),
+    ThrottlerModule.forRootAsync({
+      inject: [RedisThrottlerStorage],
+      useFactory: (storage: RedisThrottlerStorage) => ({
+        throttlers: [
+          {
+            ttl: 60000,
+            limit: 60,
+          },
+        ],
+        storage,
+        // Share a single rate-limit bucket across /api/auth/guest-pass and its /api/auth/login alias
+        // so attackers cannot double brute-force attempts across both endpoints.
+        generateKey: (context: ExecutionContext, trackerString: string, throttlerName: string): string => {
+          const className = context.getClass().name
+          const handlerName = context.getHandler().name
+          if (className === 'AuthController' && SHARED_AUTH_THROTTLE_HANDLERS.has(handlerName)) {
+            return `AuthController:issuePass:${trackerString}:${throttlerName}`
+          }
+          return `${className}:${handlerName}:${trackerString}:${throttlerName}`
         },
-      ],
-      // Share a single rate-limit bucket across /api/auth/guest-pass and its /api/auth/login alias
-      // so attackers cannot double brute-force attempts across both endpoints.
-      generateKey: (context: ExecutionContext, trackerString: string, throttlerName: string): string => {
-        const className = context.getClass().name
-        const handlerName = context.getHandler().name
-        if (className === 'AuthController' && SHARED_AUTH_THROTTLE_HANDLERS.has(handlerName)) {
-          return `AuthController:issuePass:${trackerString}:${throttlerName}`
-        }
-        return `${className}:${handlerName}:${trackerString}:${throttlerName}`
-      },
+      }),
     }),
     PrismaModule,
     TelemetryModule,

@@ -1,14 +1,16 @@
-import { Controller, Get, Inject } from '@nestjs/common'
+import { Controller, Get, Inject, Optional } from '@nestjs/common'
 import { type SystemCapabilities, SystemCapabilitiesSchema } from '@repo/shared-schemas'
 import { appConfig } from './config/app.config.js'
 import { TelemetryService } from './modules/telemetry/telemetry.service.js'
 import { PrismaService } from './prisma/prisma.service.js'
+import { RedisService } from './redis/redis.service.js'
 
 @Controller()
 export class AppController {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TelemetryService) private readonly telemetry: TelemetryService,
+    @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
 
   @Get('health')
@@ -23,16 +25,20 @@ export class AppController {
   @Get('capabilities')
   async getCapabilities(): Promise<SystemCapabilities> {
     const telemetryTcpConnected = await this.telemetry.checkMicroserviceConnected()
+    const redisReady = this.redis?.isReady() ?? false
     const mode = appConfig.isDemoMode ? 'demo' : appConfig.isProduction ? 'production' : 'development'
 
     return SystemCapabilitiesSchema.parse({
       status: 'ok',
       mode,
       persistence: this.prisma.isDatabaseConnected() ? 'postgresql' : 'in-memory-fallback',
-      rateLimiter: 'in-memory',
+      rateLimiter: redisReady ? 'redis' : 'in-memory',
       telemetryMode: telemetryTcpConnected ? 'tcp-microservice' : 'in-process-fallback',
       telemetryTcpConnected,
-      integrations: appConfig.integrations,
+      integrations: {
+        ...appConfig.integrations,
+        redisCache: redisReady,
+      },
       timestamp: new Date().toISOString(),
     })
   }

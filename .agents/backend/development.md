@@ -20,7 +20,9 @@
    - `scripts/seed.ts`: идемпотентный CLI-скрипт сидирования `ArticleMetrics` в PostgreSQL.
 4. **`prisma/` — Доступ к данным (`@Global()` `PrismaModule`, `PrismaService`):**
    - Управляет жизненным циклом соединения с PostgreSQL (`Neon.tech` / локальный Docker Postgres) и автоматическим In-Memory fallback.
-5. **`modules/` — Изолированные доменные модули (Domain-Driven NestJS Modules):**
+5. **`redis/` — Распределённый кэш и Rate Limiting (`@Global()` `RedisModule`, `RedisService`, `RedisThrottlerStorage`):**
+   - Оформлен через `ConfigurableModuleBuilder` (`forRoot`, `isGlobal: true`) поверх `ioredis` (fail-fast `enableOfflineQueue: false`, `keepAlive`, `OnModuleDestroy` ➔ `quit()`, TLS `rediss://` guard в `app.config.ts`) и собственного Lua `RedisThrottlerStorage` с автоматическим In-Memory fallback.
+6. **`modules/` — Изолированные доменные модули (Domain-Driven NestJS Modules):**
    - `auth/` (`guards/jwt-roles.guard.ts`, `decorators/roles.decorator.ts`, `dto/auth.dto.ts`, `auth.controller.ts`, `auth.service.ts`, `auth.module.ts`): Выпуск и верификация `JWT` в `HttpOnly Cookies`, управление гостевыми сессиями (`VisitorSession`) и `RBAC`.
    - `knowledge/` (`dto/knowledge.dto.ts`, `knowledge.controller.ts`, `knowledge.service.ts`, `knowledge.module.ts`): Управление метриками статей Базы Знаний — публичное витринное чтение `GET /api/knowledge/metrics/paginated` (`@Public()`, Read-Only, Offset-пагинация с фильтром `category` и сортировкой `sortBy`) под глобальным `ThrottlerGuard`, и защищённые `@Roles('USER', 'ADMIN')` эндпоинты (`GET /api/knowledge/metrics`, `POST /api/knowledge/:slug/view`, `POST /api/knowledge/:slug/helpful`).
    - `telemetry/` (`dto/telemetry.dto.ts`, `telemetry.controller.ts`, `telemetry.service.ts`, `telemetry.module.ts`): Проксирование событий в микросервис `apps/telemetry-ms` (`:4001`), проверка TCP-доступности для `GET /api/capabilities`, Cursor-пагинация логов (`GET /api/telemetry/events` с фильтром `eventType`) и раздача реального времени клиентам через `@Sse('/api/telemetry/stream')` с чистым завершением потоков через `takeUntil(this.shutdown$)` в `onModuleDestroy()`.

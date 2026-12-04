@@ -6,6 +6,16 @@ const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
 const MIN_PROD_JWT_SECRET_LENGTH = 32
 const MIN_PROD_ADMIN_PASSCODE_LENGTH = 16
 
+const INTERNAL_PLAINTEXT_REDIS_HOSTS = new Set([
+  'localhost',
+  '127.0.0.1',
+  '::1',
+  '[::1]',
+  'redis',
+  'workfolio-redis',
+  'workfolio-redis-prod',
+])
+
 const OptionalUrlSchema = z
   .string()
   .trim()
@@ -13,6 +23,27 @@ const OptionalUrlSchema = z
   .refine((val) => !val || z.url().safeParse(val).success, {
     message: 'Must be a valid URL when set',
   })
+
+const OptionalRedisUrlSchema = z
+  .string()
+  .trim()
+  .optional()
+  .refine(
+    (val) => {
+      if (!val) {
+        return true
+      }
+      try {
+        const parsed = new URL(val)
+        return (parsed.protocol === 'redis:' || parsed.protocol === 'rediss:') && parsed.hostname.length > 0
+      } catch {
+        return false
+      }
+    },
+    {
+      message: 'Must be a valid redis:// or rediss:// URL when set',
+    },
+  )
 
 const OptionalPositiveIntSchema = z
   .string()
@@ -46,7 +77,7 @@ const AppEnvSchema = z.object({
   POSTHOG_HOST: OptionalUrlSchema,
   POSTHOG_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
   POSTHOG_WEBHOOK_SECRET: z.string().trim().optional(),
-  REDIS_URL: z.string().trim().optional(),
+  REDIS_URL: OptionalRedisUrlSchema,
   S3_ENDPOINT: z.string().trim().optional(),
   S3_BUCKET: z.string().trim().optional(),
   S3_ACCESS_KEY_ID: z.string().trim().optional(),
@@ -83,6 +114,7 @@ export interface AppConfig {
   posthogHost: string
   posthogEnabled: boolean
   posthogWebhookSecret: string | undefined
+  redisUrl: string | undefined
   telegramBotToken: string | undefined
   telegramAdminChatId: string | undefined
   telegramThreads: TelegramTopicThreads
@@ -120,6 +152,16 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         `Security violation: ADMIN_SECRET_PASSCODE must be explicitly overridden with a strong secret (>= ${MIN_PROD_ADMIN_PASSCODE_LENGTH} chars) when NODE_ENV=production`,
       )
     }
+
+    if (data.REDIS_URL) {
+      const parsedRedis = new URL(data.REDIS_URL)
+      const normalizedHost = parsedRedis.hostname.toLowerCase()
+      if (parsedRedis.protocol !== 'rediss:' && !INTERNAL_PLAINTEXT_REDIS_HOSTS.has(normalizedHost)) {
+        throw new Error(
+          'Security violation: REDIS_URL must use TLS (rediss://) for external Redis hosts when NODE_ENV=production',
+        )
+      }
+    }
   } else if (isProduction && isDemoMode) {
     const rawSecret = data.JWT_SECRET ?? ''
     if (rawSecret.length > 0 && rawSecret.length < MIN_PROD_JWT_SECRET_LENGTH) {
@@ -146,6 +188,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const posthogApiKey = data.POSTHOG_API_KEY || undefined
   const posthogHost = data.POSTHOG_HOST || DEFAULT_POSTHOG_HOST
   const posthogEnabled = Boolean(posthogApiKey) && (isProduction || data.POSTHOG_ENABLE_IN_DEV === 'true')
+  const redisUrl = data.REDIS_URL || undefined
   const telegramBotToken = data.TELEGRAM_BOT_TOKEN || undefined
   const telegramAdminChatId = data.TELEGRAM_ADMIN_CHAT_ID || undefined
 
@@ -168,6 +211,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     posthogHost,
     posthogEnabled,
     posthogWebhookSecret: data.POSTHOG_WEBHOOK_SECRET || undefined,
+    redisUrl,
     telegramBotToken,
     telegramAdminChatId,
     telegramThreads: {
@@ -176,7 +220,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       alerts: data.TELEGRAM_ALERTS_THREAD_ID,
     },
     integrations: {
-      redisCache: Boolean(data.REDIS_URL),
+      redisCache: Boolean(redisUrl),
       s3ObjectStorage: Boolean(
         data.S3_ENDPOINT && data.S3_BUCKET && data.S3_ACCESS_KEY_ID && data.S3_SECRET_ACCESS_KEY,
       ),

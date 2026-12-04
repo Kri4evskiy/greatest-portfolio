@@ -23,6 +23,32 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: workfolio-redis
+    restart: unless-stopped
+    user: "redis"
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    # Loopback-only host port for local inspection; zero host ports in docker-compose.prod.yml
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    networks:
+      - backend-network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   telemetry-ms:
     build:
       context: .
@@ -46,6 +72,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       telemetry-ms:
         condition: service_started
     environment:
@@ -54,6 +82,7 @@ services:
       PORT: 4000
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/workfolio_db?schema=public
       DIRECT_URL: postgresql://postgres:postgres@postgres:5432/workfolio_db?schema=public
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:-}
       ADMIN_SECRET_PASSCODE: ${ADMIN_SECRET_PASSCODE:-workfolio-admin-2026}
       TELEMETRY_MS_HOST: telemetry-ms

@@ -14,3 +14,17 @@ export function sanitizeLogValue(value: string, maxLength = 300): string {
   const trimmed = cleaned.trim()
   return trimmed.length > maxLength ? `${trimmed.slice(0, maxLength)}…` : trimmed
 }
+
+/**
+ * Strips username/password credentials from connection URLs (e.g. REDIS_URL / DATABASE_URL)
+ * before logging or telemetry reporting so secrets never leak to stdout or Sentry.
+ */
+export function redactUrlCredentials(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    const portSuffix = parsed.port ? `:${parsed.port}` : ''
+    return `${parsed.protocol}//${parsed.hostname}${portSuffix}`
+  } catch {
+    return '[invalid-url]'
+  }
+}

@@ -34,6 +34,35 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: workfolio-redis-prod
+    restart: always
+    user: "redis"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set strong REDIS_PASSWORD in environment or .env.prod}
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+    # Fully isolated inside backend-network: zero host port exposure
+    networks:
+      - backend-network
+    healthcheck:
+      test: [ "CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG' ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   telemetry-ms:
     build:
       context: .
@@ -84,6 +113,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       telemetry-ms:
         condition: service_healthy
     environment:
@@ -92,6 +123,7 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workfolio_db}?schema=public}
       DIRECT_URL: ${DIRECT_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workfolio_db}?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (>=32 chars, non-default) in environment or .env.prod}
       ADMIN_SECRET_PASSCODE: ${ADMIN_SECRET_PASSCODE:?Set non-default ADMIN_SECRET_PASSCODE (>=16 chars) in environment or .env.prod}
       TELEMETRY_MS_HOST: telemetry-ms

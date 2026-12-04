@@ -20,8 +20,8 @@ apps/api/
 └── src/
     ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js, prismaIntegration, PII scrubbing) + __tests__/instrument.spec.ts
     ├── main.ts                     # Bootstrap: ранний import instrument.js, JSON-only bodyParser, Helmet (strict CSP), CORS, TRUST_PROXY_HOPS, enableShutdownHooks(), Sentry flush on fatal crash
-    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, ThrottlerModule (60 req/min + shared auth bucket), APP_GUARD, APP_INTERCEPTOR, LoggingMiddleware + CsrfOriginMiddleware
-    ├── app.controller.ts           # Healthcheck (GET /api/health — 0 SQL) и матрица возможностей (GET /api/capabilities с telemetryMode) + __tests__/app.controller.spec.ts
+    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), ThrottlerModule.forRootAsync (Lua RedisThrottlerStorage + In-Memory fallback), APP_GUARD, APP_INTERCEPTOR, LoggingMiddleware + CsrfOriginMiddleware
+    ├── app.controller.ts           # Healthcheck (GET /api/health — 0 SQL / 0 Redis) и матрица возможностей (GET /api/capabilities с rateLimiter & telemetryMode) + __tests__/app.controller.spec.ts
     │
     ├── common/                     # Сквозные механизмы фреймворка (Cross-Cutting Concerns)
     │   ├── decorators/             # @Public() и @SkipTimeout()
@@ -50,6 +50,13 @@ apps/api/
     │   ├── __tests__/              # prisma.service.spec.ts (тесты In-Memory fallback, лимитов 200 записей, пагинации и фильтрации)
     │   ├── prisma.module.ts
     │   └── prisma.service.ts       # Композиция PrismaClient + @prisma/adapter-pg + bounded In-Memory fallback (cap 200) без DATABASE_URL
+    │
+    ├── redis/                      # Распределённый кэш, Rate Limiting и сессии (@Global() ConfigurableModuleBuilder)
+    │   ├── redis.constants.ts      # Таймауты, keyPrefix (`workfolio:`) и интерфейс RedisModuleOptions
+    │   ├── redis.module-definition.ts # ConfigurableModuleBuilder (forRoot + isGlobal: true)
+    │   ├── redis.module.ts         # Глобальный RedisModule
+    │   ├── redis.service.ts        # Клиент ioredis (fail-fast enableOfflineQueue: false, keepAlive, quit() shutdown, fallback)
+    │   └── redis-throttler.storage.ts # Собственный ThrottlerStorage с атомарным Lua-скриптом (INCR + PEXPIRE) + In-Memory fallback
     │
     └── modules/                    # Изолированные доменные модули (Domain Modules)
         ├── auth/                   # JWT (HS256, 1d) в HttpOnly Cookies, Guest Pass, RBAC
