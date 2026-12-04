@@ -38,6 +38,8 @@
 - Глобальный префикс API: `/api`, лимит тела запроса `100kb` (`json` и `urlencoded`), активирован `app.enableShutdownHooks()`.
 - Включен `cookie-parser`, `LoggingInterceptor`, `LoggingMiddleware` и строгий `CORS` с `credentials: true` и `exposedHeaders: ['X-Request-Id']`, разрешающий обмен `HttpOnly` куками с `apps/web`.
 - Все исключения проходят через `SentryExceptionFilter` (с возвратом `requestId` и интеграцией в `Sentry`).
+- **Никаких magic strings и самописных валидаторов:** роли бери строго из `ROLES` (`@repo/shared-schemas`), ключи Redis — из `src/redis/redis-keys.ts`, а внутренние проверки форматов (UUID, URL) делегируй `Zod v4` (`isValidUuid(unknown)`) вместо дублируемых регулярок.
+- **Параллельный IO:** независимые вызовы к Redis / PostgreSQL (например, инвалидация версии кэша + `ZINCRBY`, либо отзыв ключей + апдейт БД) объединяй через `Promise.all(...)`, чтобы не удваивать сетевую задержку до облачных сервисов (Upstash / Neon).
 
 ## 4. Тестирование (`Vitest` + `unplugin-swc` + `Supertest`)
 

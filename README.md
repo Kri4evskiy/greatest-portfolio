@@ -48,12 +48,14 @@ flowchart LR
 
     subgraph Data["Persistence & Contracts"]
         DB[("PostgreSQL (Neon / Docker)")]
+        Redis[("Redis (Upstash TLS / Docker)")]
         Schemas["@repo/shared-schemas (Zod v4)"]
     end
 
     Browser -->|HTTP Requests| Proxy
     Proxy -->|Validated JWT| API
     API -->|Prisma ORM| DB
+    API -->|ioredis Lua / Cache / Auth| Redis
     API <-->|TCP Events & Stats| Telemetry
     API -.->|Live SSE Stream| Browser
     Schemas -.->|Shared DTOs & Types| Browser & API & Telemetry
@@ -101,21 +103,21 @@ Once running, open in your browser:
 
 ---
 
-### Option 2: Full Docker Stack (PostgreSQL 16 + Microservice + API + Web)
+### Option 2: Full Docker Stack (PostgreSQL 16 + Redis 7 + Microservice + API + Web)
 
 We provide two distinct Docker Compose configurations separating **1-Command Local Reviewer Demo** from **Strict Production Deployment**:
 
 #### 2A. Local Reviewer Demo (`docker-compose.yml` — Zero `.env` Required)
 
-Spins up the entire containerized topology (`postgres:16-alpine` + `telemetry-ms` + `api` + `web`) with `WORKFOLIO_DEMO_MODE=true` and pre-aligned reviewer demo credentials so any Team Lead or CTO can evaluate the full stack in one command:
+Spins up the entire containerized topology (`postgres:16-alpine` + `redis:7-alpine` + `telemetry-ms` + `api` + `web`) with `WORKFOLIO_DEMO_MODE=true` and pre-aligned reviewer demo credentials so any Team Lead or CTO can evaluate the full stack in one command:
 
 ```bash
 docker compose up --build -d
 ```
 
-#### 2B. Strict Production (`docker-compose.prod.yml` — Fail-Fast Secrets & Isolated DB)
+#### 2B. Strict Production (`docker-compose.prod.yml` — Fail-Fast Secrets & Isolated DB/Redis)
 
-Enforces non-default secrets (`JWT_SECRET >= 32` chars, `ADMIN_SECRET_PASSCODE >= 16` chars, `POSTGRES_PASSWORD`, `WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, configurable `TRUST_PROXY_HOPS`) at both Docker Compose parse time (`${VAR:?error}`) and NestJS startup (`WORKFOLIO_DEMO_MODE` disabled), applies container hardening (`no-new-privileges`, `cap_drop: ALL`, `read_only` + `tmpfs`, `pids_limit`, healthchecks), and completely unpublishes PostgreSQL port `5432` from the host machine:
+Enforces non-default secrets (`JWT_SECRET >= 32` chars, `ADMIN_SECRET_PASSCODE >= 16` chars, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, configurable `TRUST_PROXY_HOPS`) at both Docker Compose parse time (`${VAR:?error}`) and NestJS startup (`WORKFOLIO_DEMO_MODE` disabled), applies container hardening (`no-new-privileges`, `cap_drop: ALL`, `read_only` + `tmpfs`, `pids_limit`, healthchecks), and completely unpublishes PostgreSQL (`5432`) and Redis (`6379`) ports from the host machine:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d

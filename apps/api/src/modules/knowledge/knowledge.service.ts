@@ -139,7 +139,7 @@ export class KnowledgeService {
             score: computeTrendingScore(metric.viewsCount, metric.helpfulCount),
           }))
           await this.redis.zAddBatch(REDIS_KEYS.knowledgeTrendingLeaderboard, seedEntries)
-          zsetEntries = seedEntries
+          zsetEntries = [...seedEntries]
             .sort((a, b) => b.score - a.score || a.member.localeCompare(b.member))
             .slice(0, limit)
         }

@@ -114,7 +114,7 @@ Inside `apps/web/src/shared/lib/edge-jwt.ts`, `verifyEdgeJwtHs256()` is strictly
 
 ---
 
-## 4. API Gateway Hardening (`main.ts`), `1d` HS256 JWTs & Safe Error Handling
+## 4. API Gateway Hardening (`main.ts`), `15m` Access / `1d` Rotating Refresh JWTs & Safe Error Handling
 
 In `apps/api/src/main.ts`, Express runs with `bodyParser: false` and registers **only** a `100kb` JSON parser (removing `urlencoded` completely), configures `trust proxy` from validated `appConfig.trustProxyHops` (`0..5`, default `1`), and applies a **strict Helmet JSON CSP** alongside cross-origin CORP for authorized cross-domain Vercel ➔ Render API fetches:
 
@@ -156,8 +156,8 @@ async function bootstrap(): Promise<void> {
 ```
 
 ### Auth Hardening & Safe Error Serialization
-- **`1d` TTL, `HS256` Pinning & Fail-Closed Admin Escalation (`AuthService`):**
-  `KB_COOKIE_MAX_AGE_MS` is pinned to **1 day** (`expiresIn: '1d'`), `jwtService.signAsync` pins `algorithm: 'HS256'`, and `jwtService.verifyAsync` pins `algorithms: ['HS256']` (preventing algorithm-confusion attacks). If a non-empty `adminPasscode` is supplied, `isPasscodeMatch()` compares SHA-256 digests with `crypto.timingSafeEqual()` and throws **`403 ForbiddenException`** on mismatch — never silently downgrading to `USER`.
+- **`15m` Access JWT (`jti` + `HS256`), `1d` Rotating Refresh & Fail-Closed Admin Escalation (`AuthService`):**
+  Access tokens (`kb_access_token`) expire in **15 minutes** with RFC 7519 `jti` and strict `HS256` algorithm pinning, paired with a **1-day** opaque rotating refresh cookie (`kb_refresh_token`, `Path=/api/auth`, stored solely as a `SHA-256` hash with Reuse Detection and instant Redis/DB revocation). If a non-empty `adminPasscode` is supplied, `isPasscodeMatch()` compares SHA-256 digests with `crypto.timingSafeEqual()` and throws **`403 ForbiddenException`** on mismatch — never silently downgrading to `USER`.
 - **`headersSent` Guard & Log Sanitization (`SentryExceptionFilter`):**
   If a client disconnects mid-stream during an active SSE response, HTTP headers are already flushed; `if (response.headersSent) return` prevents uncaught `ERR_HTTP_HEADERS_SENT` worker crashes. All user-controlled URLs and headers pass through `sanitizeLogValue()` (stripping ANSI escape codes, `\r\n`, and control characters) to prevent Log Forging.
 - **Zero-Eval MDX Sanitization (`apps/web/src/entities/knowledge-content/lib/`):**
@@ -204,8 +204,8 @@ ThrottlerModule.forRoot({
 ### Bounded SSE Instead of `@SkipThrottle()`
 Rather than exempting SSE from rate limiting completely, `TelemetryController.streamEvents()` applies **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** to cap reconnect handshakes at `5/min/IP` while keeping **`@SkipTimeout()`** so `TimeoutInterceptor` never terminates healthy streams. Concurrently, `TelemetryService` caps active connections at **`2/IP`**, **`50` global**, and **`3 minutes` max stream TTL** (`res.once('close')` + `finalize()` release slots deterministically on disconnect, even over pooled keep-alive proxy sockets).
 
-### Evolution Path: In-Memory ➔ Distributed Redis Throttler
-Single-instance deployments use zero-cost In-Memory counters. When scaling `apps/api` horizontally across replicas, plugging `ThrottlerStorageRedisService` over `REDIS_URL` synchronizes sliding-window counters atomically with graceful fallback to local memory when `REDIS_URL` is absent.
+### Distributed Atomic Lua Redis Throttler (with Graceful In-Memory Fallback)
+`AppModule` configures `ThrottlerModule.forRootAsync` with our native ESM **`RedisThrottlerStorage`** (executing an atomic `INCR + PEXPIRE + blockDuration` Lua script over `ioredis` with `rediss://` TLS enforcement in production). When `REDIS_URL` is absent or temporarily unreachable, `RedisThrottlerStorage` seamlessly degrades to a bounded In-Memory bucket so brute-force protection never drops (full architecture in [**Redis in Production**](/knowledge-base/this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation)).
 
 ---
 
@@ -228,9 +228,9 @@ In `docker-compose.prod.yml`, every application container (`web`, `api`, `teleme
    - *Mitigation:* No untrusted user HTML is rendered (`.mdx` files are repository-controlled, compiled via Zero-Eval HAST with raw HTML stripped and URLs sanitized), and session JWTs live exclusively in `HttpOnly` cookies.
 2. **Hybrid Public Discovery (`/search-index/[locale]` & `/knowledge-base/this-project/**`) vs. Protected Study Notes:**
    - *Trade-off:* `proxy.ts` intentionally leaves `/search-index/[locale]`, `/knowledge-base`, and `/knowledge-base/this-project/**` public for SEO and instant recruiter evaluation while keeping all other KB categories gated behind fail-closed Edge `HS256` JWT verification.
-3. **Stateless `1d` Edge Verification vs. Instant Token Revocation (Pre-Redis):**
-   - *Trade-off:* `verifyEdgeJwtHs256` verifies signatures and `exp` in `< 0.2 ms` with zero DB round-trips, so an issued **`1d`** token cannot be individually revoked at the Edge without rotating `JWT_SECRET`.
-   - *Mitigation:* Shortening the cookie/JWT TTL from 7 days to **`1d`** shrinks the exposure window, while the Post-MVP roadmap pairs **Redis** with short-lived `Access` (`15m`) + rotating `HttpOnly Refresh` tokens backed by `VisitorSession`.
+3. **Stateless `15m` Edge Verification + Instant API Revocation (Redis + Rotating Refresh):**
+   - *Trade-off:* `verifyEdgeJwtHs256` verifies signatures and `exp` in `< 0.2 ms` at the Edge with zero DB round-trips, while API routes (`JwtRolesGuard`) verify instant Redis revocation (`auth:revoked:<sid>`, fail-closed for `ADMIN`).
+   - *Mitigation:* Shortening the Edge-checked `kb_access_token` to **`15m`** caps the stateless Edge window, while `kb_refresh_token` (`1d`, `Path=/api/auth`) + `kb_has_refresh=1` silent bounce + proactive `12m` client rotation keep the 24-hour user experience completely seamless.
 
 ---
 

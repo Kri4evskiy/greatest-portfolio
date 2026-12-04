@@ -114,7 +114,7 @@ export const config = {
 
 ---
 
-## 4. Защита API-шлюза (`main.ts`), JWT `1d` с `HS256` и безопасные фильтры ошибок
+## 4. Защита API-шлюза (`main.ts`), `15m` Access / `1d` Rotating Refresh JWT и безопасные фильтры ошибок
 
 В `apps/api/src/main.ts` Express запускается с `bodyParser: false` и регистрирует **только** JSON-парсер `100kb` (парсер `urlencoded` полностью удалён), настраивает `trust proxy` через валидированный `appConfig.trustProxyHops` (`0..5`, по умолчанию `1`) и включает **строгий Helmet JSON CSP** вместе с cross-origin CORP для авторизованных кросс-доменных запросов Vercel ➔ Render:
 
@@ -156,8 +156,8 @@ async function bootstrap(): Promise<void> {
 ```
 
 ### Усиление аутентификации и безопасная сериализация ошибок
-- **TTL `1d`, закрепление `HS256` и отказ при неверном `adminPasscode` (`AuthService`):**
-  `KB_COOKIE_MAX_AGE_MS` сокращён до **1 дня** (`expiresIn: '1d'`), подпись жёстко фиксирует `algorithm: 'HS256'`, а верификация — `algorithms: ['HS256']`. При передаче непустого `adminPasscode` метод `isPasscodeMatch()` сравнивает SHA-256 хеши через `crypto.timingSafeEqual()` и при несовпадении выбрасывает **`403 ForbiddenException`** без тихого понижения до `USER`.
+- **`15m` Access JWT (`jti` + `HS256`), `1d` Rotating Refresh и отказ при неверном `adminPasscode` (`AuthService`):**
+  Access-токены (`kb_access_token`) живут **15 минут** с полем RFC 7519 `jti` и жёстким закреплением `HS256` в паре с **1-дневным** opaque rotating refresh (`kb_refresh_token`, `Path=/api/auth`, хранится только `SHA-256` хэш с Reuse Detection и мгновенным отзывом в Redis/БД). При передаче непустого `adminPasscode` метод `isPasscodeMatch()` сравнивает SHA-256 хеши через `crypto.timingSafeEqual()` и при несовпадении выбрасывает **`403 ForbiddenException`** без тихого понижения до `USER`.
 - **Защита `headersSent` и санитизация логов (`SentryExceptionFilter`):**
   При обрыве активного SSE-потока HTTP-заголовки уже отправлены клиенту — проверка `if (response.headersSent) return` предотвращает неперехваченное падение воркера с `ERR_HTTP_HEADERS_SENT`. Все пользовательские URL и заголовки проходят через `sanitizeLogValue()` (удаление ANSI-последовательностей, `\r\n` и управляющих символов) против Log Forging.
 - **Zero-Eval санитизация MDX (`apps/web/src/entities/knowledge-content/lib/`):**
@@ -204,8 +204,8 @@ ThrottlerModule.forRoot({
 ### Ограниченный SSE вместо `@SkipThrottle()`
 Вместо полного снятия лимита метод `TelemetryController.streamEvents()` использует **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** (не более 5 переподключений в минуту с одного IP) в паре с **`@SkipTimeout()`**, чтобы `TimeoutInterceptor` не рвал открытый поток. Одновременно `TelemetryService` ограничивает активные стримы квотами **`2/IP`**, **`50` глобально** и максимальным временем жизни **`3 минуты`** (`res.once('close')` + `finalize()` освобождают слот при разрыве даже поверх пула keep-alive прокси).
 
-### Эволюция: In-Memory ➔ распределённый Redis Throttler
-На одном инстансе работают бесплатные In-Memory счётчики. При горизонтальном масштабировании `apps/api` подключение `ThrottlerStorageRedisService` поверх `REDIS_URL` синхронизирует скользящие окна между репликами с автоматическим откатом на локальную память при отсутствии `REDIS_URL`.
+### Распределённый атомарный Lua Redis Throttler (с In-Memory Fallback)
+`AppModule` подключает `ThrottlerModule.forRootAsync` с нашим нативным ESM **`RedisThrottlerStorage`** (атомарный Lua-скрипт `INCR + PEXPIRE + blockDuration` поверх `ioredis` и обязательного TLS `rediss://` в продакшене). При отсутствии или сбое `REDIS_URL` хранилище мгновенно откатывается на локальный bounded In-Memory бакет без потери защиты (подробный разбор в [**Redis в продакшене**](/knowledge-base/this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation)).
 
 ---
 
@@ -228,9 +228,9 @@ ThrottlerModule.forRoot({
    - *Компенсация:* Платформа не рендерит пользовательский UGC HTML (все `.mdx` лежат в репозитории, компилируются Zero-Eval HAST с вырезанием сырого HTML и санитизацией ссылок), а JWT-сессии изолированы в `HttpOnly` куках.
 2. **Гибридное дискавери (`/search-index/[locale]` и `/knowledge-base/this-project/**`) против защищённых конспектов:**
    - *Компромисс:* `proxy.ts` намеренно оставляет публичными `/search-index/[locale]`, `/knowledge-base` и `/knowledge-base/this-project/**` ради SEO и мгновенной оценки архитектуры рекрутерами, закрывая остальные категории БЗ fail-closed Edge `HS256` JWT-проверкой.
-3. **Stateless-проверка `1d` JWT на Edge против мгновенного отзыва сессий (до Redis):**
-   - *Компромисс:* `verifyEdgeJwtHs256` проверяет подпись и `exp` за `< 0.2 мс` без похода в БД, поэтому токен на **`1d`** нельзя отозвать индивидуально до истечения срока без ротации `JWT_SECRET`.
-   - *Компенсация:* Сокращение TTL токена с 7 дней до **`1d`** радикально сужает окно риска, а Post-MVP Roadmap предусматривает связку **Redis** + короткий `Access` (`15m`) + ротируемый `HttpOnly Refresh` на базе `VisitorSession`.
+3. **Stateless-проверка `15m` Access JWT на Edge + мгновенный отзыв на API (Redis + Rotating Refresh):**
+   - *Компромисс:* `verifyEdgeJwtHs256` проверяет подпись и `exp` на Edge за `< 0.2 мс` без похода в БД, а API-маршруты (`JwtRolesGuard`) проверяют мгновенный отзыв в Redis (`auth:revoked:<sid>`, fail-closed для `ADMIN`).
+   - *Компенсация:* Сокращение жизни `kb_access_token` до **`15m`** минимизирует stateless-окно на Edge, а `kb_refresh_token` (`1d`, `Path=/api/auth`) + тихий bounce по маркеру `kb_has_refresh=1` и проактивный `12m` refresh полностью сохраняют бесшовную 24-часовую сессию.
 
 ---
 

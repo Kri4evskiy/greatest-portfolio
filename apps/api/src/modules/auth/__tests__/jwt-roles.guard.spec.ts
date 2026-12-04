@@ -1,7 +1,13 @@
-import { type ExecutionContext, ForbiddenException } from '@nestjs/common'
+import { type ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
-import type { Role, SessionProfile } from '@repo/shared-schemas'
+import {
+  KB_HAS_REFRESH_COOKIE_NAME,
+  KB_HAS_REFRESH_COOKIE_VALUE,
+  ROLES,
+  type Role,
+  type SessionProfile,
+} from '@repo/shared-schemas'
 import { describe, expect, it, vi } from 'vitest'
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator.js'
 import { AuthService, KB_ACCESS_COOKIE_NAME } from '../auth.service.js'
@@ -97,5 +103,25 @@ describe('JwtRolesGuard (RBAC enforcement & @Public bypass)', () => {
     const userCtx = createExecutionContext({ [KB_ACCESS_COOKIE_NAME]: 'valid-user-jwt' }, { roles: ['USER', 'ADMIN'] })
     await expect(guard.canActivate(userCtx.context)).resolves.toBe(true)
     expect(userCtx.request.sessionProfile).toEqual(userProfile)
+  })
+
+  it('throws 401 Unauthorized when access token expired but kb_has_refresh=1 marker is present, and 403 for anonymous guest', async () => {
+    const guestProfile: SessionProfile = {
+      id: null,
+      displayName: null,
+      visitorType: null,
+      role: ROLES.GUEST,
+      expiresAt: null,
+    }
+    const { guard } = await createGuardWithProfile(guestProfile)
+
+    const refreshableCtx = createExecutionContext(
+      { [KB_HAS_REFRESH_COOKIE_NAME]: KB_HAS_REFRESH_COOKIE_VALUE },
+      { roles: [ROLES.USER, ROLES.ADMIN] },
+    )
+    await expect(guard.canActivate(refreshableCtx.context)).rejects.toThrow(UnauthorizedException)
+
+    const anonymousCtx = createExecutionContext({}, { roles: [ROLES.USER, ROLES.ADMIN] })
+    await expect(guard.canActivate(anonymousCtx.context)).rejects.toThrow(ForbiddenException)
   })
 })

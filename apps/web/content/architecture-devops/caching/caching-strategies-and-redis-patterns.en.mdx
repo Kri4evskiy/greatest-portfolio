@@ -1,0 +1,134 @@
+---
+title: "Caching Strategies & Redis Patterns: Complete Engineering Playbook (Data Structures, Lua, Security & Cloud Trade-Offs)"
+sidebarLabel: "Caching & Redis Playbook"
+summary: "Comprehensive field guide to Redis in backend architecture: when Redis helps vs. hurts, core data structures (Strings, Sets, ZSET, Streams), Top 5 caching strategies, ioredis vs node-redis vs Upstash, Lua atomicity, and production security pitfalls."
+category: "architecture-devops"
+format: "deep-dive"
+tags: ["redis", "caching", "architecture", "security", "lua", "performance", "backend"]
+readingTime: "14 min"
+publishedAt: "2026-12-04"
+order: 1
+tldr:
+  - "Redis is a single-threaded, in-memory data-structure server speaking the RESP protocol (`ioredis` / `node-redis` are merely client drivers). Because all commands run on one thread, single commands and **Lua scripts** execute atomically without locks."
+  - "Use Redis for hot shared reads, ephemeral TTL state (rate limits, dedup, one-time tokens, session revocation, idempotency keys), and `O(log N)` leaderboards (`ZSET`). Never use Redis as your primary source of truth, for static SSG pages, for unique high-cardinality per-user queries, or inside `GET /api/health`."
+  - "Combine **Cache-Aside + TTL Jitter (`±10%`)** against Cache Stampedes, **`O(1)` versioned namespace keys** instead of blocking `KEYS *`, and **cardinality caps** against Cache Flooding / Eviction DoS."
+  - "In production security: enforce `rediss://` TLS, store only `SHA-256` hashes of refresh/reset tokens, use `enableOfflineQueue: false` for fast Graceful Fallback, and pair `15m` Access JWTs (`jti`) with `1d`/`7d` Rotating Refresh tokens."
+---
+
+> [!NOTE]
+> **Want to see these exact patterns running in our live production codebase?**
+> Pair this educational playbook with our project implementation breakdown in [**Redis in Production: Atomic Lua Rate Limiting, Cache-Aside, Sorted Sets & Rotating Auth**](/knowledge-base/this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation).
+
+---
+
+## 1. Mental Model: Server vs. Client Driver & Single-Threaded Speed
+
+A common source of confusion when first approaching Redis is mixing up the **database server** and the **Node.js client library**:
+
+- **Redis Server** (`redis:7-alpine` / `redis:8` in Docker, **Upstash Redis**, or **Redis Cloud**) is the actual in-memory database engine holding data in RAM.
+- **`ioredis` / `node-redis` (`redis`)** are client drivers in Node.js (just like `pg` or `Prisma` for PostgreSQL). They speak the standard **RESP** (REdis Serialization Protocol) over TCP/TLS, giving full access to every Redis structure and command.
+- **Why is Redis sub-millisecond?** Data lives in RAM (no disk seeks) and commands run on a **single main event loop** (zero thread context-switching or mutex contention). That single-threaded property is also why **blocking commands like `KEYS *` freeze the entire database** for every connected user.
+
+---
+
+## 2. Engineering Decision Matrix: When Redis Helps vs. When Redis Hurts
+
+Adding Redis blindly to every endpoint increases latency (extra network hop), burns Free-Tier command quotas, and creates stale-cache bugs. Apply this checklist to every new route:
+
+| Scenario | Use Redis? | Engineering Reason |
+| :--- | :--- | :--- |
+| **Hot shared read-heavy endpoints** (same JSON for many visitors: rankings, stats, external API feeds) | ✅ **Yes** | High Cache Hit Ratio (90–99%); protects PostgreSQL compute units and third-party API rate limits. |
+| **Ephemeral shared state with TTL** (rate limits, reaction dedup, session revocation, `Forgot Password` / Telegram Deep Link `nonce`, Stripe `Idempotency-Key`) | ✅ **Yes** | Native `EX`/`PX` expiration + `SET NX` atomicity across restarts and multiple replicas. |
+| **Real-time rankings / leaderboards** (`Trending Articles`, top scores) | ✅ **Yes** | Native `Sorted Sets` (`ZINCRBY` / `ZREVRANGE`) run in `O(log N)` without heavy SQL `ORDER BY` scans. |
+| **Static SSG / ISR HTML pages** (Next.js `.mdx` docs on Vercel CDN) | ❌ **No** | Already cached globally at the edge CDN with zero origin compute. |
+| **Unique / high-cardinality per-user queries** (`GET /api/auth/me`, arbitrary cursor/search filters) | ❌ **No** | Cache Hit Ratio ≈ 0%; wastes RAM and Upstash monthly command quota while adding latency. |
+| **Primary Source of Truth** (user accounts, orders, audit logs) | ❌ **No** | Eviction policies (`allkeys-lru`) or restarts can drop keys; durable state belongs in PostgreSQL. |
+| **Liveness probes (`GET /api/health`)** | ❌ **No** | External monitors ping every 5–10 min (~4 300+ calls/mo). Pinging Redis wastes quota and couples container health to external network blips. |
+
+---
+
+## 3. Core Redis Data Structures & Real Backend Use Cases
+
+Redis is not just a `Map<string, string>` — choosing the right native structure saves memory and CPU:
+
+| Structure | Key Commands | Time Complexity | Practical Production Use Cases |
+| :--- | :--- | :--- | :--- |
+| **String** | `GET`, `SET EX`, `SET NX`, `INCR` | `O(1)` | JSON response caching, rate-limit counters, distributed locks/dedup (`SET ... NX EX`), `O(1)` cache version counters, revocation flags. |
+| **Hash** | `HGET`, `HSET`, `HGETALL`, `HINCRBY` | `O(1)` per field | Compact object storage (session metadata, feature flags, per-user counters without parsing JSON). |
+| **Set** | `SADD`, `SISMEMBER`, `SCARD` | `O(1)` | Unique membership sets (active session IDs per user, unique tags, allowlists). |
+| **Sorted Set (`ZSET`)** | `ZADD`, `ZINCRBY`, `ZREVRANGE WITHSCORES` | `O(log N)` | **Leaderboards** (Trending Articles weighted by `views + 5×helpful`), sliding-window rate limiters, delayed job queues. |
+| **Pub/Sub** | `PUBLISH`, `SUBSCRIBE` | `O(N)` subscribers | Fan-out for **multi-replica SSE / WebSockets** (fire-and-forget; messages are not persisted if a subscriber is offline). |
+| **Streams** | `XADD`, `XREADGROUP`, `XACK` | `O(1)` append | Durable append-only event log with consumer groups (lightweight Kafka alternative for background pipelines). |
+
+```ts title="Example: Weighted Trending Leaderboard with Redis Sorted Sets (O(log N))"
+// On article view (+1) or helpful click (+5):
+await redis.zincrby('workfolio:kb:leaderboard:trending', 5, 'adr-full-stack-catalog')
+
+// Read top 5 articles with scores in descending order:
+const top = await redis.zrevrange('workfolio:kb:leaderboard:trending', 0, 4, 'WITHSCORES')
+// -> ['adr-full-stack-catalog', '245', 'react-18-vs-19-compiler-d3', '210', ...]
+```
+
+---
+
+## 4. Top 5 Caching Strategies & Classic Failure Modes
+
+| Strategy | How It Works | Best For | Trade-Off |
+| :--- | :--- | :--- | :--- |
+| **1. Cache-Aside (Lazy Loading)** | App checks Redis ➔ on miss reads DB, writes Redis with TTL, returns. | Most web APIs (our default in `apps/api`). | First request pays cache-miss latency; must invalidate on writes. |
+| **2. Read-Through** | Cache library itself fetches from DB on miss transparently. | Standardized entity caches behind ORM/repository proxies. | Harder to customize partial queries or fallback policies. |
+| **3. Write-Through** | Every DB write synchronously updates Redis in the same flow. | Read-heavy configs that must never be stale right after write. | Higher write latency; caches data that might never be read. |
+| **4. Write-Behind (Write-Back)** | App writes to Redis immediately; async worker batches to DB later. | High-throughput telemetry/view counters (10k+ writes/sec). | Risk of data loss if Redis crashes before flush. |
+| **5. Refresh-Ahead** | Background job refreshes hot keys *before* TTL expires. | Predictable ultra-hot keys (homepage hero, exchange rates). | Extra complexity predicting which keys are hot. |
+
+### Three Failure Modes You Must Defend Against
+1. **Cache Stampede (Thundering Herd):** A hot key expires at `12:00:00` and 200 concurrent requests miss simultaneously, hammering PostgreSQL.
+   - **Fix — TTL Jitter:** randomize TTL by `±10%` (`60s` ➔ `54–66s`) so keys never expire in lockstep:
+     ```ts
+     export function computeJitteredTtlSeconds(baseTtlSeconds: number, jitterRatio = 0.1): number {
+       const spread = baseTtlSeconds * jitterRatio
+       return Math.max(1, Math.round(baseTtlSeconds + (Math.random() * 2 - 1) * spread))
+     }
+     ```
+2. **Cache Invalidation Without `KEYS *`:** Never run `KEYS kb:metrics:*` to purge paginated pages — it scans the entire keyspace (`O(N)`) and blocks Redis!
+   - **Fix — `O(1)` Versioned Namespace Key:** embed a tiny counter (`kb:metrics:ver`) into cache keys (`kb:metrics:v7:p:o0:l5:...`). On any write, run one `INCR kb:metrics:ver` (`O(1)`): old keys become unreachable instantly and expire naturally via TTL!
+3. **Cache Penetration & Cache Flooding (Eviction DoS):** Attackers query non-existent slugs or random `?offset=99999` values, filling RAM and forcing `allkeys-lru` to evict critical keys.
+   - **Fix:** validate inputs with Zod + slug allowlists before touching Redis, build canonical keys strictly from validated fields, and skip caching deep/rare pagination offsets (`offset > 200`).
+
+---
+
+## 5. Client Libraries & `$0/mo` Cloud Hosting Comparison
+
+### Node.js Clients
+| Client | Protocol | Best Fit | Key Caveat |
+| :--- | :--- | :--- | :--- |
+| **`ioredis`** | RESP over TCP/TLS | Long-lived Node.js servers (NestJS, BullMQ, Docker, VPS, Render). | Configure `enableOfflineQueue: false`, `keepAlive`, and `client.on('error', ...)` for Upstash idle drops. |
+| **`redis` (`node-redis` v4/v5)** | RESP over TCP/TLS | Official Redis Inc. TypeScript client; great for modern Node apps. | Slightly different API ergonomics for Lua/cluster than NestJS/BullMQ ecosystem. |
+| **`@upstash/redis`** | HTTP/REST (`fetch`) | Serverless Edge runtimes (Vercel Edge, Cloudflare Workers) where TCP sockets do not exist. | Vendor-locked to Upstash REST (cannot connect directly to local `redis:7-alpine` without an HTTP proxy). |
+
+### Managed Free Tiers vs. Docker
+| Option | Free Limits | Region & Security | When to Choose |
+| :--- | :--- | :--- | :--- |
+| **Upstash Redis Free** | `256 MB RAM`, `500k commands/mo`, no credit card | **EU Frankfurt**, mandatory `rediss://` TLS + REST backup | Best `$0/mo` cloud pairing with Vercel `fra1` + Render EU + Neon EU. |
+| **Redis Cloud Free** | `30 MB RAM`, 30 connections, unlimited commands, no card | Official Redis 8 with `RedisJSON` / `RediSearch` modules | Great when experimenting with Redis Search/JSON modules or very high command volume on small datasets. |
+| **Docker `redis:7-alpine`** | Local / VPS RAM (`--maxmemory 64mb`) | Isolated `backend-network`, `--requirepass`, `read_only: true`, `cap_drop: ALL` | Local development, CI, and paid VPS (`Hetzner CX22`) deployments. |
+
+---
+
+## 6. Production Security Checklist: Lua, `jti`, Rotation & Fail-Fast
+
+1. **Always Use Lua for Multi-Step Security State:** Rate limiting (`INCR` + `PEXPIRE`) and Refresh Token Rotation (`GET` + compare + `SET` + mark used) **must** be atomic Lua scripts (`EVAL`) to eliminate race conditions and save RTTs.
+2. **Short-Lived Access (`15m` + `jti`) + Rotating Refresh (`1d`/`7d`):**
+   - Users stay signed in seamlessly for 24h (or 7d) because the client silently exchanges the Refresh token (`Path=/api/auth`) for a new 15-minute Access JWT.
+   - Every Access JWT includes **`jti`** (RFC 7519 unique token ID). On logout, storing `auth:revoked:<sid>` in Redis only requires a **15-minute TTL** — zero unbounded denylist growth!
+   - Never store raw refresh or password-reset tokens in Redis or PostgreSQL — store **only `SHA-256` hashes**, and enable **Reuse Detection** so replaying an already-rotated token immediately revokes the entire session family.
+3. **Fail-Fast & Graceful Degradation:** Set `enableOfflineQueue: false` and `connectTimeout: 3000` so a transient Redis outage degrades to In-Memory / PostgreSQL in milliseconds instead of hanging HTTP requests. Enforce **fail-closed** checks on `ADMIN` routes if revocation verification fails.
+4. **Enforce TLS & Mask Secrets:** Reject plaintext `redis://` on external production hosts (`rediss://` only) and strip credentials (`redactUrlCredentials`) before logging or sending events to Sentry.
+
+---
+
+## 7. Further Learning Resources
+
+- **Redis University (Free Official Courses):** [university.redis.io](https://university.redis.io/) — hands-on courses on Data Structures (`RU101`), Redis for JavaScript Developers (`RU102JS`), and Redis Security (`RU330`).
+- **Official Redis Data Types & Commands Reference:** [redis.io/docs/latest/develop/data-types](https://redis.io/docs/latest/develop/data-types/)
+- **RFC 7519 (JSON Web Token `jti`, `sub`, `exp`) & RFC 9700 (OAuth 2.0 Security Best Current Practice — Refresh Token Rotation).**

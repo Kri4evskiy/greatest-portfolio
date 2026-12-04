@@ -3,17 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppController } from '../app.controller.js'
 import type { TelemetryService } from '../modules/telemetry/telemetry.service.js'
 import type { PrismaService } from '../prisma/prisma.service.js'
+import type { RedisService } from '../redis/redis.service.js'
 
 describe('AppController (/api/health & /api/capabilities)', () => {
-  it('returns cached database state on GET /api/health without touching SQL or telemetry', () => {
+  it('returns cached database state on GET /api/health without touching SQL, Redis, or telemetry', () => {
     const prisma = {
       isDatabaseConnected: vi.fn().mockReturnValue(true),
     } as unknown as PrismaService
     const telemetry = {
       checkMicroserviceConnected: vi.fn(),
     } as unknown as TelemetryService
+    const redis = {
+      isReady: vi.fn().mockReturnValue(true),
+    } as unknown as RedisService
 
-    const controller = new AppController(prisma, telemetry)
+    const controller = new AppController(prisma, telemetry, redis)
     const result = controller.check()
 
     expect(result.status).toBe('ok')
@@ -21,6 +25,7 @@ describe('AppController (/api/health & /api/capabilities)', () => {
     expect(typeof result.timestamp).toBe('string')
     expect(prisma.isDatabaseConnected).toHaveBeenCalledTimes(1)
     expect(telemetry.checkMicroserviceConnected).not.toHaveBeenCalled()
+    expect(redis.isReady).not.toHaveBeenCalled()
   })
 
   it('reports telemetryMode=in-process-fallback when TCP microservice is disconnected', async () => {
@@ -36,6 +41,8 @@ describe('AppController (/api/health & /api/capabilities)', () => {
 
     expect(SystemCapabilitiesSchema.parse(capabilities)).toEqual(capabilities)
     expect(capabilities.persistence).toBe('in-memory-fallback')
+    expect(capabilities.rateLimiter).toBe('in-memory')
+    expect(capabilities.integrations.redisCache).toBe(false)
     expect(capabilities.telemetryTcpConnected).toBe(false)
     expect(capabilities.telemetryMode).toBe('in-process-fallback')
     expect(typeof capabilities.integrations.posthogAnalytics).toBe('boolean')
@@ -56,5 +63,24 @@ describe('AppController (/api/health & /api/capabilities)', () => {
     expect(capabilities.persistence).toBe('postgresql')
     expect(capabilities.telemetryTcpConnected).toBe(true)
     expect(capabilities.telemetryMode).toBe('tcp-microservice')
+  })
+
+  it('reports rateLimiter=redis and integrations.redisCache=true when RedisService is ready', async () => {
+    const prisma = {
+      isDatabaseConnected: vi.fn().mockReturnValue(true),
+    } as unknown as PrismaService
+    const telemetry = {
+      checkMicroserviceConnected: vi.fn().mockResolvedValue(false),
+    } as unknown as TelemetryService
+    const redis = {
+      isReady: vi.fn().mockReturnValue(true),
+    } as unknown as RedisService
+
+    const controller = new AppController(prisma, telemetry, redis)
+    const capabilities = await controller.getCapabilities()
+
+    expect(SystemCapabilitiesSchema.parse(capabilities)).toEqual(capabilities)
+    expect(capabilities.rateLimiter).toBe('redis')
+    expect(capabilities.integrations.redisCache).toBe(true)
   })
 })

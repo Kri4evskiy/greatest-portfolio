@@ -1,4 +1,4 @@
-import { API_ENDPOINTS, SystemCapabilitiesSchema } from '@repo/shared-schemas'
+import { API_ENDPOINTS, ROLES, SystemCapabilitiesSchema } from '@repo/shared-schemas'
 import { HttpResponse, http } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import {
   compactQueryParams,
   DEFAULT_REQUEST_TIMEOUT_MS,
   isCancelledRequestError,
+  resetAuthRefreshCoordinatorForTests,
 } from '../api-client'
 
 const server = setupServer()
@@ -19,6 +20,7 @@ beforeAll(() => {
 
 afterEach(() => {
   server.resetHandlers()
+  resetAuthRefreshCoordinatorForTests()
 })
 
 afterAll(() => {
@@ -173,5 +175,70 @@ describe('apiClient (Axios instance & interceptors)', () => {
 
     expect(caught).not.toBeInstanceOf(ApiClientError)
     expect(isCancelledRequestError(caught)).toBe(true)
+  })
+
+  it('coalesces concurrent 401 responses into a single POST /api/auth/refresh call and transparently retries all requests', async () => {
+    let refreshCalls = 0
+    let refreshed = false
+
+    server.use(
+      http.get('http://localhost:3000/api/health', () => {
+        if (!refreshed) {
+          return HttpResponse.json({ message: 'Access token expired' }, { status: 401 })
+        }
+        return HttpResponse.json({ status: 'ok' })
+      }),
+      http.post('http://localhost:3000/api/auth/refresh', async () => {
+        refreshCalls += 1
+        await new Promise((resolve) => setTimeout(resolve, 25))
+        refreshed = true
+        return HttpResponse.json({
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          displayName: 'Alex • Team Lead',
+          visitorType: 'TEAM_LEAD',
+          role: ROLES.USER,
+          expiresAt: '2026-12-05T12:00:00.000Z',
+        })
+      }),
+    )
+
+    const schema = z.object({ status: z.string() })
+    const results = await Promise.all([
+      apiClient.get(API_ENDPOINTS.health, schema),
+      apiClient.get(API_ENDPOINTS.health, schema),
+      apiClient.get(API_ENDPOINTS.health, schema),
+    ])
+
+    expect(refreshCalls).toBe(1)
+    expect(results).toEqual([{ status: 'ok' }, { status: 'ok' }, { status: 'ok' }])
+  })
+
+  it('rejects cleanly with ApiClientError(401) without infinite retries when POST /api/auth/refresh fails', async () => {
+    let healthCalls = 0
+    let refreshCalls = 0
+
+    server.use(
+      http.get('http://localhost:3000/api/health', () => {
+        healthCalls += 1
+        return HttpResponse.json(
+          { message: 'Session expired' },
+          { status: 401, headers: { 'X-Request-Id': 'req-expired-401' } },
+        )
+      }),
+      http.post('http://localhost:3000/api/auth/refresh', () => {
+        refreshCalls += 1
+        return HttpResponse.json({ message: 'Refresh token invalid' }, { status: 401 })
+      }),
+    )
+
+    await expect(apiClient.get(API_ENDPOINTS.health, z.object({ status: z.string() }))).rejects.toMatchObject({
+      name: 'ApiClientError',
+      status: 401,
+      requestId: 'req-expired-401',
+      message: 'Session expired',
+    })
+
+    expect(healthCalls).toBe(1)
+    expect(refreshCalls).toBe(1)
   })
 })

@@ -77,6 +77,7 @@ export const INITIAL_ARTICLE_SEEDS: readonly ArticleMetricSeed[] = [
  */
 export const KNOWN_KNOWLEDGE_SLUGS: ReadonlySet<string> = new Set([
   ...INITIAL_ARTICLE_SEEDS.map((item) => item.slug),
+  'architecture-devops--caching--caching-strategies-and-redis-patterns',
   'gof-design-patterns-in-typescript-and-nestjs',
   'nextjs--app-router-internals--caching-boundaries-proxy-server-actions',
   'nextjs--rendering-caching--ssg-ssr-isr-ppr-complete-guide',
@@ -88,6 +89,7 @@ export const KNOWN_KNOWLEDGE_SLUGS: ReadonlySet<string> = new Set([
   'testing--backend--backend-integration-database-and-contract-testing',
   'testing--backend--load-chaos-mutation-and-ci-testing-strategy',
   'this-project--backend-architecture--nestjs-12-esm-prisma-7-sse-graceful-architecture',
+  'this-project--backend-architecture--redis-rate-limiting-cache-and-session-revocation',
   'this-project--design-system--multi-theme-tokens-tailwind-preset',
   'this-project--design-system--programmatic-scrollspy-section-nav',
   'this-project--frontend-architecture--production-seo-i18n-sitemap-architecture',

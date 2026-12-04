@@ -3,11 +3,14 @@ import { Test } from '@nestjs/testing'
 import {
   ArticleMetaSchema,
   KB_ACCESS_COOKIE_NAME,
+  KB_HAS_REFRESH_COOKIE_NAME,
+  KB_REFRESH_COOKIE_NAME,
   PaginatedArticleMetricsResponseSchema,
   PaginatedSystemEventsResponseSchema,
   SessionProfileSchema,
   SystemCapabilitiesSchema,
   TelemetryAdminDiagnosticsSchema,
+  TrendingArticlesResponseSchema,
 } from '@repo/shared-schemas'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
@@ -98,9 +101,15 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     const setCookieHeader = passRes.headers['set-cookie']
     const cookies = Array.isArray(setCookieHeader) ? setCookieHeader : setCookieHeader ? [setCookieHeader] : []
     const authCookie = cookies.find((c) => c.startsWith(`${KB_ACCESS_COOKIE_NAME}=`))
+    const refreshCookie = cookies.find((c) => c.startsWith(`${KB_REFRESH_COOKIE_NAME}=`))
+    const hasRefreshCookie = cookies.find((c) => c.startsWith(`${KB_HAS_REFRESH_COOKIE_NAME}=`))
     expect(authCookie).toBeDefined()
     expect(authCookie).toContain('HttpOnly')
     expect(authCookie).toContain('SameSite=Lax')
+    expect(refreshCookie).toBeDefined()
+    expect(refreshCookie).toContain('HttpOnly')
+    expect(refreshCookie).toContain('Path=/api/auth')
+    expect(hasRefreshCookie).toBeDefined()
 
     // 6. Authenticated USER can read /auth/me & mutate known slugs, gets 404 on unknown slugs & 403 on ADMIN diagnostics
     const cookiePair = authCookie ? authCookie.split(';')[0] : ''
@@ -179,5 +188,30 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     // 10. Unsigned webhook requests fail closed with 401 Unauthorized
     await request(httpServer).post('/api/webhooks/sentry').send({ action: 'created' }).expect(401)
     await request(httpServer).post('/api/webhooks/posthog').send({ event: 'test' }).expect(401)
+
+    // 11. Trending Articles Leaderboard conforms to TrendingArticlesResponseSchema
+    const trendingRes = await request(httpServer).get('/api/knowledge/trending?limit=3').expect(200)
+    const trending = TrendingArticlesResponseSchema.parse(trendingRes.body)
+    expect(trending.source).toBe('database-fallback')
+    expect(trending.items).toHaveLength(3)
+
+    // 12. Rotating refresh token succeeds once, and replaying the burnt refresh token triggers Reuse Detection (401 + session revoked)
+    const initialRefreshPair = refreshCookie ? refreshCookie.split(';')[0] : ''
+    const refreshRes = await request(httpServer).post('/api/auth/refresh').set('Cookie', initialRefreshPair).expect(200)
+    expect(SessionProfileSchema.parse(refreshRes.body).id).toBe(profile.id)
+
+    const rotatedCookies = Array.isArray(refreshRes.headers['set-cookie'])
+      ? refreshRes.headers['set-cookie']
+      : refreshRes.headers['set-cookie']
+        ? [refreshRes.headers['set-cookie']]
+        : []
+    const rotatedAccessPair = rotatedCookies.find((c) => c.startsWith(`${KB_ACCESS_COOKIE_NAME}=`))?.split(';')[0] ?? ''
+
+    // Replaying the already-rotated initialRefreshPair must fail with 401 and revoke the whole session family
+    await request(httpServer).post('/api/auth/refresh').set('Cookie', initialRefreshPair).expect(401)
+
+    // Even the newly rotated access token from that family is now immediately rejected (revoked)
+    const revokedMeRes = await request(httpServer).get('/api/auth/me').set('Cookie', rotatedAccessPair).expect(200)
+    expect(SessionProfileSchema.parse(revokedMeRes.body).role).toBe('GUEST')
   })
 })

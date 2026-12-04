@@ -135,4 +135,42 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       }),
     ).toThrow(/WORKFOLIO_DEMO_MODE/i)
   })
+
+  it('enforces valid redis:// or rediss:// URLs and requires TLS (rediss://) for external hosts in production', () => {
+    expect(() =>
+      loadAppConfig({
+        NODE_ENV: 'development',
+        REDIS_URL: 'https://not-a-redis-url.example',
+      }),
+    ).toThrow(/redis:\/\/ or rediss:\/\//i)
+
+    expect(() =>
+      loadAppConfig({
+        NODE_ENV: 'production',
+        WORKFOLIO_DEMO_MODE: 'false',
+        JWT_SECRET: STRONG_PROD_SECRET,
+        ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
+        REDIS_URL: 'redis://default:secret@eu1-demo.upstash.io:6379',
+      }),
+    ).toThrow(/TLS \(rediss:\/\/\)/i)
+
+    const prodUpstash = loadAppConfig({
+      NODE_ENV: 'production',
+      WORKFOLIO_DEMO_MODE: 'false',
+      JWT_SECRET: STRONG_PROD_SECRET,
+      ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
+      REDIS_URL: 'rediss://default:secret@eu1-demo.upstash.io:6379',
+    })
+    expect(prodUpstash.redisUrl).toBe('rediss://default:secret@eu1-demo.upstash.io:6379')
+    expect(prodUpstash.integrations.redisCache).toBe(true)
+
+    const prodInternalDocker = loadAppConfig({
+      NODE_ENV: 'production',
+      WORKFOLIO_DEMO_MODE: 'false',
+      JWT_SECRET: STRONG_PROD_SECRET,
+      ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
+      REDIS_URL: 'redis://:strong-pass@redis:6379',
+    })
+    expect(prodInternalDocker.redisUrl).toBe('redis://:strong-pass@redis:6379')
+  })
 })

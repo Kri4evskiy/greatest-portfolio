@@ -612,7 +612,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
   async logSystemEvent(eventType: string, payload: Record<string, unknown>): Promise<void> {
     const now = new Date()
-    const eventId = typeof payload.id === 'string' && isValidUuid(payload.id) ? payload.id : randomUUID()
+    const eventId = isValidUuid(payload.id) ? payload.id : randomUUID()
     const inMemoryItem = this.toPublicSystemEventItem(eventId, eventType, payload, now)
     if (inMemoryItem) {
       this.memoryEvents.unshift(inMemoryItem)
