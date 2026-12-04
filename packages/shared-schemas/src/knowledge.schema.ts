@@ -250,6 +250,30 @@ export type PaginatedArticleMetricsQuery = z.infer<typeof PaginatedArticleMetric
 export const PaginatedArticleMetricsResponseSchema = createOffsetPaginatedResponseSchema(ArticleMetaSchema)
 export type PaginatedArticleMetricsResponse = z.infer<typeof PaginatedArticleMetricsResponseSchema>
 
+export const TrendingArticlesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(5),
+})
+export type TrendingArticlesQuery = z.infer<typeof TrendingArticlesQuerySchema>
+
+export const TrendingArticleEntrySchema = z.object({
+  slug: z.string().min(1),
+  category: KnowledgeCategoryEnum,
+  score: z.number().nonnegative(),
+  viewsCount: z.number().int().nonnegative(),
+  helpfulCount: z.number().int().nonnegative(),
+})
+export type TrendingArticleEntry = z.infer<typeof TrendingArticleEntrySchema>
+
+export const TrendingArticlesSourceEnum = z.enum(['redis-zset', 'database-fallback'])
+export type TrendingArticlesSource = z.infer<typeof TrendingArticlesSourceEnum>
+
+export const TrendingArticlesResponseSchema = z.object({
+  source: TrendingArticlesSourceEnum,
+  items: z.array(TrendingArticleEntrySchema),
+  generatedAt: z.iso.datetime(),
+})
+export type TrendingArticlesResponse = z.infer<typeof TrendingArticlesResponseSchema>
+
 export const KnowledgeSearchHeadingSchema = z.object({
   id: z.string(),
   text: z.string(),

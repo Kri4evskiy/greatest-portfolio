@@ -7,4 +7,8 @@ export {
   type PaginatedArticleMetricsQuery,
   PaginatedArticleMetricsQuerySchema,
   type PaginatedArticleMetricsResponse,
+  type TrendingArticleEntry,
+  type TrendingArticlesQuery,
+  TrendingArticlesQuerySchema,
+  type TrendingArticlesResponse,
 } from '@repo/shared-schemas'

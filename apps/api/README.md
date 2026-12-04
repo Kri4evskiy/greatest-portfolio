@@ -158,24 +158,25 @@ apps/api/
 
 ## 5. Эндпоинты API (префикс `/api`)
 
-| Метод и путь                           | Доступ / Лимит                                   | Назначение                                                                                    |
-| :------------------------------------- | :----------------------------------------------- | :-------------------------------------------------------------------------------------------- |
-| `GET /api/health`                      | Public (`60/min`)                                | Проверка состояния сервиса и подключения к PostgreSQL                                         |
-| `GET /api/capabilities`                | Public (`60/min`)                                | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                  |
-| `POST /api/auth/guest-pass`            | Public (`5/min` общий бакет с `/login`)          | Выдача `Guest Pass` (`USER` или `ADMIN` по пасскоду, `403` на неверный код), `1d` cookie      |
-| `POST /api/auth/login`                 | Public (`5/min` общий бакет с `/guest-pass`)     | Алиас `guest-pass`                                                                            |
-| `GET /api/auth/me`                     | Public (`60/min`)                                | Чтение текущего профиля из cookie (возвращает `GUEST`, если cookie нет)                       |
-| `POST /api/auth/logout`                | Public (`60/min`, CSRF Origin guard)             | Очистка `kb_access_token` cookie                                                              |
-| `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only)                     | Список метрик статей Базы Знаний                                                              |
-| `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`)    | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                    |
-| `POST /api/knowledge/:slug/view`       | `@Roles('USER', 'ADMIN')` + slug allowlist       | Атомарный инкремент просмотров (`404` для неизвестных слагов) + событие в `telemetry-ms`      |
-| `POST /api/knowledge/:slug/helpful`    | `@Roles('USER', 'ADMIN')` + slug allowlist/dedup | Атомарный инкремент «полезно» (дедупликация на сессию) + событие в `telemetry-ms`             |
-| `GET /api/telemetry/stream`            | `5/min` handshake, `@SkipTimeout()`              | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`) |
-| `GET /api/telemetry/events`            | Public (`60/min`)                                | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                           |
-| `GET /api/telemetry/stats`             | Public (`60/min`)                                | Статистика из TCP-микросервиса `apps/telemetry-ms`                                            |
-| `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                       |
-| `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`    | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram        |
-| `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`             | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                          |
+| Метод и путь                           | Доступ / Лимит                                                 | Назначение                                                                                        |
+| :------------------------------------- | :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `GET /api/health`                      | Public (`60/min`)                                              | Проверка состояния сервиса и подключения к PostgreSQL                                             |
+| `GET /api/capabilities`                | Public (`60/min`)                                              | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                      |
+| `POST /api/auth/guest-pass`            | Public (`5/min` общий бакет с `/login`)                        | Выдача `Guest Pass` (`USER` или `ADMIN` по пасскоду, `403` на неверный код), `1d` cookie          |
+| `POST /api/auth/login`                 | Public (`5/min` общий бакет с `/guest-pass`)                   | Алиас `guest-pass`                                                                                |
+| `GET /api/auth/me`                     | Public (`60/min`)                                              | Чтение текущего профиля из cookie (возвращает `GUEST`, если cookie нет)                           |
+| `POST /api/auth/logout`                | Public (`60/min`, CSRF Origin guard)                           | Очистка `kb_access_token` cookie                                                                  |
+| `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only, Redis Cache-Aside `60s ± 10%`)    | Список метрик статей Базы Знаний (`O(1)` versioned invalidation)                                  |
+| `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`, cache `<= 200`)  | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                        |
+| `GET /api/knowledge/trending`          | Public (`60/min`, Read-Only, Redis `Sorted Sets` `ZSET`)       | Топ популярных статей в реальном времени (`limit: 1..20`, `views + 5×helpful`, DB fallback)       |
+| `POST /api/knowledge/:slug/view`       | `@Roles('USER', 'ADMIN')` + slug allowlist                     | Атомарный инкремент просмотров (`404` для неизвестных слагов), `ZINCRBY` + событие в телеметрию   |
+| `POST /api/knowledge/:slug/helpful`    | `@Roles('USER', 'ADMIN')` + slug allowlist + Redis `SET NX EX` | Атомарный инкремент «полезно» (распределённая дедупликация 24h), `ZINCRBY` + событие в телеметрию |
+| `GET /api/telemetry/stream`            | `5/min` handshake, `@SkipTimeout()`                            | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`)     |
+| `GET /api/telemetry/events`            | Public (`60/min`)                                              | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                               |
+| `GET /api/telemetry/stats`             | Public (`60/min`, Redis Cache-Aside `15s ± 10%`)               | Статистика из TCP-микросервиса `apps/telemetry-ms` (сброс кэша при `publishEvent`)                |
+| `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                              | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                           |
+| `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`                  | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram            |
+| `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`                           | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                              |
 
 ---
 

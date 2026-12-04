@@ -7,6 +7,7 @@ import {
   Logger,
   MessageEvent,
   OnModuleDestroy,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { ClientProxy } from '@nestjs/microservices'
@@ -35,8 +36,11 @@ import {
   timer,
 } from 'rxjs'
 import { PrismaService } from '../../prisma/prisma.service.js'
+import { RedisService } from '../../redis/redis.service.js'
 
 export const TELEMETRY_MS_CLIENT = 'TELEMETRY_MS_CLIENT'
+const TELEMETRY_STATS_CACHE_KEY = 'telemetry:stats:v1'
+const TELEMETRY_STATS_CACHE_TTL_SECONDS = 15
 
 // Strict Free-Tier SSE capacity bounds (prevents FD exhaustion and Render Free 512 MB memory spikes).
 // A 3-minute max stream lifetime ensures zombie sockets behind serverless edge rewrites (e.g. Vercel -> Render)
@@ -59,6 +63,7 @@ export class TelemetryService implements OnModuleDestroy {
   constructor(
     @Inject(TELEMETRY_MS_CLIENT) private readonly telemetryClient: ClientProxy,
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -97,6 +102,9 @@ export class TelemetryService implements OnModuleDestroy {
 
     this.events$.next(rawEvent)
     await this.prisma.logSystemEvent(rawEvent.type, rawEvent)
+    if (this.redis?.isReady()) {
+      void this.redis.del(TELEMETRY_STATS_CACHE_KEY)
+    }
 
     // ClientProxy.emit() returns a hot Observable whose TCP ECONNREFUSED failures happen
     // asynchronously — subscribing with an error handler prevents unhandled RxJS exceptions
@@ -118,11 +126,20 @@ export class TelemetryService implements OnModuleDestroy {
   }
 
   async checkMicroserviceConnected(): Promise<boolean> {
-    const stats = await this.getMicroserviceStats()
+    const stats = await this.getMicroserviceStats({ bypassCache: true })
     return stats.microserviceConnected
   }
 
-  async getMicroserviceStats(): Promise<TelemetryStatsResponse> {
+  async getMicroserviceStats(options?: { bypassCache?: boolean }): Promise<TelemetryStatsResponse> {
+    const useCache = !options?.bypassCache && Boolean(this.redis?.isReady())
+    if (useCache && this.redis) {
+      const cached = await this.redis.getJson<TelemetryStatsResponse>(TELEMETRY_STATS_CACHE_KEY)
+      if (cached !== null) {
+        return cached
+      }
+    }
+
+    let result: TelemetryStatsResponse
     try {
       const response = await firstValueFrom(
         this.telemetryClient
@@ -132,17 +149,23 @@ export class TelemetryService implements OnModuleDestroy {
           }>('telemetry.stats', {})
           .pipe(timeout(800)),
       )
-      return {
+      result = {
         ...response,
         microserviceConnected: true,
       }
     } catch {
-      return {
+      result = {
         totalEventsProcessed: this.localEventsCounter,
         recentEvents: this.recentEvents.slice(0, 5),
         microserviceConnected: false,
       }
     }
+
+    if (useCache && this.redis) {
+      await this.redis.setJsonWithJitter(TELEMETRY_STATS_CACHE_KEY, result, TELEMETRY_STATS_CACHE_TTL_SECONDS)
+    }
+
+    return result
   }
 
   getAdminDiagnostics(): TelemetryAdminDiagnostics {

@@ -7,6 +7,7 @@ export const API_ENDPOINTS = {
   authLogout: '/api/auth/logout',
   knowledgeMetrics: '/api/knowledge/metrics',
   knowledgeMetricsPaginated: '/api/knowledge/metrics/paginated',
+  knowledgeTrending: '/api/knowledge/trending',
   knowledgeArticleView: '/api/knowledge/:slug/view',
   knowledgeArticleHelpful: '/api/knowledge/:slug/helpful',
   telemetryStats: '/api/telemetry/stats',

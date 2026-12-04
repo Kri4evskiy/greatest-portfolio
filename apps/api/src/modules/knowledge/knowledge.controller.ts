@@ -14,12 +14,16 @@ import {
   type PaginatedArticleMetricsQuery,
   PaginatedArticleMetricsQuerySchema,
   type PaginatedArticleMetricsResponse,
+  type TrendingArticlesQuery,
+  TrendingArticlesQuerySchema,
+  type TrendingArticlesResponse,
 } from './dto/knowledge.dto.js'
 import { KnowledgeService } from './knowledge.service.js'
 
 const ArticleSlugPipe = new ZodValidationPipe(ArticleReactionInputSchema.shape.slug)
 const ArticleReactionBodyPipe = new ZodValidationPipe(ArticleReactionBodySchema)
 const PaginatedMetricsQueryPipe = new ZodValidationPipe(PaginatedArticleMetricsQuerySchema)
+const TrendingArticlesQueryPipe = new ZodValidationPipe(TrendingArticlesQuerySchema)
 
 @Controller('knowledge')
 @UseGuards(JwtRolesGuard)
@@ -41,6 +45,14 @@ export class KnowledgeController {
     @Query(PaginatedMetricsQueryPipe) query: PaginatedArticleMetricsQuery,
   ): Promise<PaginatedArticleMetricsResponse> {
     return this.knowledgeService.getPaginatedMetrics(query)
+  }
+
+  @Get('trending')
+  @Public()
+  async getTrendingArticles(
+    @Query(TrendingArticlesQueryPipe) query: TrendingArticlesQuery,
+  ): Promise<TrendingArticlesResponse> {
+    return this.knowledgeService.getTrendingArticles(query.limit)
   }
 
   @Post(':slug/view')

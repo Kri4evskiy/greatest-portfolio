@@ -18,6 +18,18 @@ export interface RedisLeaderboardEntry {
   score: number
 }
 
+/**
+ * Adds symmetric random jitter (default ±10%) to a base TTL to prevent synchronized
+ * Cache Stampede / Thundering Herd expirations under concurrent traffic.
+ */
+export function computeJitteredTtlSeconds(baseTtlSeconds: number, jitterRatio = 0.1): number {
+  const safeBase = Math.max(1, baseTtlSeconds)
+  const clampedRatio = Math.min(Math.max(jitterRatio, 0), 0.5)
+  const spread = safeBase * clampedRatio
+  const offset = (Math.random() * 2 - 1) * spread
+  return Math.max(1, Math.round(safeBase + offset))
+}
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name)
@@ -166,6 +178,51 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Cache-Aside JSON reader with self-healing eviction on malformed payloads.
+   */
+  async getJson<T>(key: string): Promise<T | null> {
+    const raw = await this.get(key)
+    if (raw === null) {
+      return null
+    }
+
+    try {
+      return JSON.parse(raw) as T
+    } catch (error: unknown) {
+      this.logThrottledError(`Corrupted JSON in Redis key "${key}" — evicting`, error)
+      await this.del(key)
+      return null
+    }
+  }
+
+  /**
+   * Cache-Aside JSON writer with TTL Jitter (default ±10%) against Cache Stampede.
+   */
+  async setJsonWithJitter(key: string, value: unknown, baseTtlSeconds: number, jitterRatio = 0.1): Promise<boolean> {
+    try {
+      const serialized = JSON.stringify(value)
+      const jitteredTtl = computeJitteredTtlSeconds(baseTtlSeconds, jitterRatio)
+      return await this.set(key, serialized, jitteredTtl)
+    } catch (error: unknown) {
+      this.logThrottledError(`Failed to serialize JSON for Redis key "${key}"`, error)
+      return false
+    }
+  }
+
+  /**
+   * Reads a lightweight version counter used for O(1) namespace cache invalidation
+   * (avoids O(N) blocking `KEYS *` / `SCAN` sweeps on mutations).
+   */
+  async getNamespaceVersion(versionKey: string): Promise<string> {
+    const current = await this.get(versionKey)
+    return current ?? '1'
+  }
+
+  async bumpNamespaceVersion(versionKey: string): Promise<void> {
+    await this.incr(versionKey)
+  }
+
+  /**
    * Atomically sets a key only if it does not already exist (SET NX EX).
    * Returns `true` if newly set, `false` if key already existed, or `null` if Redis is unavailable.
    */
@@ -226,6 +283,25 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
     const prefixedKeys = keys.map((key) => this.prefixKey(key))
     return client.eval(script, prefixedKeys.length, ...prefixedKeys, ...args)
+  }
+
+  async zAddBatch(key: string, entries: ReadonlyArray<RedisLeaderboardEntry>): Promise<boolean> {
+    const client = this.getClient()
+    if (!client || entries.length === 0) {
+      return false
+    }
+
+    try {
+      const scoreMemberArgs: Array<string | number> = []
+      for (const entry of entries) {
+        scoreMemberArgs.push(entry.score, entry.member)
+      }
+      await client.zadd(this.prefixKey(key), ...scoreMemberArgs)
+      return true
+    } catch (error: unknown) {
+      this.logThrottledError(`Redis ZADD batch failed for key "${key}"`, error)
+      return false
+    }
   }
 
   async zIncrBy(key: string, increment: number, member: string): Promise<number | null> {
