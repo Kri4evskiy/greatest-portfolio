@@ -20,6 +20,7 @@ import { ArrowUpRight, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useMemo } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { useExplorationActions } from '@/shared/store/use-exploration-store'
 import {
   useSelectedAdrItem,
   useTechRadarCategoryFilter,
@@ -50,6 +51,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
     openAdrInspector,
     closeAdrInspector,
   } = useUIActions()
+  const { markExplored } = useExplorationActions()
 
   const activeDialogItem = selectedAdrItem
     ? (localizedItems.find((item) => item.id === selectedAdrItem.id) ?? selectedAdrItem)
@@ -74,12 +76,13 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
   const handleInspectAdr = useCallback(
     (item: TechRadarItem) => {
       openAdrInspector(item)
+      markExplored('tech_radar_adr')
       trackEvent(CLIENT_ANALYTICS_EVENTS.adrPopoverInspected, {
         adrNumber: item.adrNumber,
         name: item.name,
       })
     },
-    [openAdrInspector],
+    [markExplored, openAdrInspector],
   )
 
   const columns = useMemo(

@@ -11,9 +11,9 @@ import {
   useKnowledgeMetrics,
 } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
+import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
 import { usePathname } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import { explorationStore } from '@/shared/store/use-exploration-store'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
 export function ArticleMetricsBar({ slug, category }: { slug: string; category: KnowledgeCategory }) {
@@ -27,11 +27,7 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
   const { mutate: recordArticleHelpful, isPending: isMarkingHelpful } = useIncrementHelpfulMutation()
   const viewRecordedRef = useRef<string | null>(null)
 
-  useEffect(() => {
-    if (category === 'this-project') {
-      explorationStore.getState().actions.markExplored('this_project_kb')
-    }
-  }, [category])
+  useTrackExploration('this_project_kb', category === 'this-project')
 
   useEffect(() => {
     if (!isUnlocked || viewRecordedRef.current === slug) {

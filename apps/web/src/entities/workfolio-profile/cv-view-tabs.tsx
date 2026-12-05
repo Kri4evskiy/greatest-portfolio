@@ -3,9 +3,9 @@
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
 import { Download, ExternalLink, FileText, LayoutList } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { Activity, type ReactNode, useEffect, useState } from 'react'
+import { Activity, type ReactNode, useState } from 'react'
+import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import { explorationStore } from '@/shared/store/use-exploration-store'
 import type { CvFileMetadata } from './cv-file'
 
 type CvViewMode = 'pdf' | 'structured'
@@ -63,9 +63,7 @@ export function CvViewTabs({ cvMeta, structuredSlot }: CvViewTabsProps) {
   const t = useTranslations('CvPage')
   const [viewMode, setViewMode] = useState<CvViewMode>('pdf')
 
-  useEffect(() => {
-    explorationStore.getState().actions.markExplored('cv_view')
-  }, [])
+  useTrackExploration('cv_view')
 
   const handleDownloadClick = (source: string) => {
     trackEvent(CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded, {

@@ -466,6 +466,7 @@
       "cacheRedis": "Redis Cache",
       "cacheMemory": "Memory Cache",
       "cacheLive": "Live Snapshot",
+      "noCacheLabel": "No Cache · 0 Redis ops",
       "status": {
         "ok": "Online",
         "degraded": "Degraded / Fallback",

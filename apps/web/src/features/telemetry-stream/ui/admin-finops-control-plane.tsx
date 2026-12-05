@@ -7,12 +7,11 @@ import {
   type AdminFinopsTone,
 } from '@repo/shared-schemas'
 import { Badge, Button, Skeleton, Tabs, TabsList, TabsTrigger } from '@repo/ui'
-import { useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, RefreshCw, Shield } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Activity, useState } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
-import { ADMIN_FINOPS_QUERY_KEY, fetchAdminFinopsTab, useAdminFinopsTab } from '../queries/use-system-observability'
+import { useAdminFinopsTab, useRefreshAdminFinopsMutation } from '../queries/use-system-observability'
 
 function getToneClass(tone: AdminFinopsTone | undefined): string {
   switch (tone) {
@@ -40,23 +39,10 @@ function getStatusBadgeVariant(status: AdminFinopsTabResponse['status']): 'succe
 
 function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider; isActive: boolean }) {
   const t = useTranslations('SystemStatusPage.finops')
-  const queryClient = useQueryClient()
-  const [isRefreshing, setIsRefreshing] = useState(false)
 
   // Zero Idle Polling: inactive tabs remain completely disabled until opened by an authenticated ADMIN
   const { data, isPending, isError } = useAdminFinopsTab(provider, isActive)
-
-  const handleManualRefresh = async () => {
-    setIsRefreshing(true)
-    try {
-      const fresh = await fetchAdminFinopsTab(provider, { refresh: true })
-      queryClient.setQueryData([...ADMIN_FINOPS_QUERY_KEY, provider], fresh)
-    } catch {
-      // Keep previous cached data intact if throttled or offline
-    } finally {
-      setIsRefreshing(false)
-    }
-  }
+  const { mutate: refreshTab, isPending: isRefreshing } = useRefreshAdminFinopsMutation(provider)
 
   if (isPending && !data) {
     return (
@@ -81,6 +67,11 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
   const cacheSourceLabel =
     data.cacheSource === 'redis' ? t('cacheRedis') : data.cacheSource === 'memory' ? t('cacheMemory') : t('cacheLive')
 
+  const ttlBadgeText =
+    data.ttlSeconds > 0
+      ? `${cacheSourceLabel} · TTL ${Math.max(1, Math.round(data.ttlSeconds / 60))}m`
+      : t('noCacheLabel')
+
   return (
     <div className="space-y-5 pt-4">
       {/* Summary & Controls Strip */}
@@ -90,9 +81,7 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
             <Badge variant={getStatusBadgeVariant(data.status)} className="font-mono text-[10px]">
               {t(`status.${data.status}`)}
             </Badge>
-            <span className="font-mono text-[11px] text-muted-foreground">
-              {cacheSourceLabel} · TTL {Math.round(data.ttlSeconds / 60)}m
-            </span>
+            <span className="font-mono text-[11px] text-muted-foreground">{ttlBadgeText}</span>
             <span className="font-mono text-[10px] text-muted-foreground">
               {new Date(data.cachedAt).toLocaleTimeString()}
             </span>
@@ -115,7 +104,7 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
             variant="outline"
             size="sm"
             disabled={isRefreshing}
-            onClick={() => void handleManualRefresh()}
+            onClick={() => refreshTab()}
             className="h-8 gap-1.5 font-mono text-xs"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />

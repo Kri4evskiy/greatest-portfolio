@@ -84,7 +84,7 @@ describe('AdminFinopsControlPlane (ADMIN-only Zero Idle Polling)', () => {
           status: 'not_configured',
           cacheSource: 'live',
           cachedAt: '2026-12-05T08:00:00.000Z',
-          ttlSeconds: 900,
+          ttlSeconds: 0,
           summary: 'Render Read-Only API key is not configured — 0 external requests sent.',
           metrics: [],
           missingEnvKeys: ['RENDER_API_KEY', 'RENDER_SERVICE_ID'],
@@ -115,6 +115,7 @@ describe('AdminFinopsControlPlane (ADMIN-only Zero Idle Polling)', () => {
     await waitFor(() => {
       expect(screen.getByText('RENDER_API_KEY, RENDER_SERVICE_ID')).toBeInTheDocument()
     })
+    expect(screen.getByText('No Cache · 0 Redis ops')).toBeInTheDocument()
     expect(requestedProviders).toEqual(['redis', 'render'])
   })
 })

@@ -4,9 +4,8 @@ import type { SupportedLocale } from '@repo/shared-schemas'
 import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
 import { Activity, ArrowLeft, Radio, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect } from 'react'
+import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
 import { Link } from '@/shared/i18n/navigation'
-import { explorationStore } from '@/shared/store/use-exploration-store'
 import { useTelemetryStream } from '../use-telemetry-stream'
 import { AdminDiagnosticsCard } from './admin-diagnostics-card'
 import { AdminFinopsControlPlane } from './admin-finops-control-plane'
@@ -20,9 +19,7 @@ export function SystemStatusDashboard({ locale }: { locale: SupportedLocale }) {
   const t = useTranslations('SystemStatusPage')
   const { sseConnected, recentEvents } = useTelemetryStream()
 
-  useEffect(() => {
-    explorationStore.getState().actions.markExplored('system_status')
-  }, [])
+  useTrackExploration('system_status')
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">

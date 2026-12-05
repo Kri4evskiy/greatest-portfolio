@@ -3,7 +3,7 @@
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@repo/ui'
 import { ArrowUpRight, ChevronDown, Lock } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { APP_ROUTES, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -15,8 +15,7 @@ interface HeroActionRowProps {
 }
 
 export function HeroActionRow({ ctaPrimary, ctaSecondary }: HeroActionRowProps) {
-  const { data: profile } = useVisitorProfile()
-  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
+  const { isUnlocked } = useCachedAuth()
   const primaryHref = isUnlocked ? APP_ROUTES.knowledgeBase : `${APP_ROUTES.knowledgeBase}/this-project`
 
   return (
@@ -54,10 +53,9 @@ export function CaseStudyReadButton({
   compact = false,
 }: CaseStudyReadButtonProps) {
   const router = useRouter()
-  const { data: profile } = useVisitorProfile()
+  const { isUnlocked } = useCachedAuth()
   const { openGuestPassModal } = useUIActions()
 
-  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
   const targetUrl = `/knowledge-base/${category}/${slug}`
   const isAccessible = isUnlocked || isPublicKnowledgeBasePath(targetUrl)
 
@@ -96,10 +94,9 @@ interface CaseStudyArchiveRowProps {
 
 export function CaseStudyArchiveRow({ category, slug, title, subtitle, metrics, tags }: CaseStudyArchiveRowProps) {
   const router = useRouter()
-  const { data: profile } = useVisitorProfile()
+  const { isUnlocked } = useCachedAuth()
   const { openGuestPassModal } = useUIActions()
 
-  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
   const targetUrl = `/knowledge-base/${category}/${slug}`
   const isAccessible = isUnlocked || isPublicKnowledgeBasePath(targetUrl)
 

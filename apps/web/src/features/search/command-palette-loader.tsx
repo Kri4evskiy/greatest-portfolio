@@ -3,6 +3,7 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
+import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
 import { useIsCommandPaletteOpen, useUIActions } from '@/shared/store/use-ui-store'
 
 const LazyCommandPaletteModal = dynamic(() => import('./ui/command-palette-modal').then((m) => m.CommandPaletteModal), {
@@ -17,6 +18,8 @@ export function CommandPaletteLoader({ locale }: { locale: SupportedLocale }) {
   const isOpen = useIsCommandPaletteOpen()
   const { openCommandPalette: openPalette, closeCommandPalette: closePalette } = useUIActions()
   const [hasLoaded, setHasLoaded] = useState(false)
+
+  useTrackExploration('cmd_k', isOpen)
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

@@ -2,36 +2,8 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import type { WorkfolioPalette } from '@/shared/lib/palette'
+import { PALETTE_SWATCH_META, type WorkfolioPalette } from '@/shared/lib/palette'
 import { useHasHydratedPalette, usePalette, useUIActions } from '@/shared/store/use-ui-store'
-
-interface PaletteSwatchItem {
-  id: WorkfolioPalette
-  label: string
-  paperColor: string
-  accentColor: string
-}
-
-const COLOPHON_SWATCHES: readonly PaletteSwatchItem[] = [
-  {
-    id: 'default',
-    label: 'Warm Paper',
-    paperColor: 'hsl(40 30% 96%)',
-    accentColor: 'hsl(14 68% 41%)',
-  },
-  {
-    id: 'graphite',
-    label: 'Graphite',
-    paperColor: 'hsl(220 22% 96%)',
-    accentColor: 'hsl(224 76% 46%)',
-  },
-  {
-    id: 'sepia',
-    label: 'Sepia',
-    paperColor: 'hsl(38 44% 93%)',
-    accentColor: 'hsl(348 58% 38%)',
-  },
-]
 
 interface PaletteSwatchesProps {
   label: string
@@ -52,14 +24,14 @@ export function PaletteSwatches({ label }: PaletteSwatchesProps) {
     <div className="inline-flex items-center gap-2">
       <span className="font-mono text-[11px] text-muted-foreground">{label}</span>
       <fieldset className="inline-flex items-center gap-1.5 border-0 p-0" aria-label={label}>
-        {COLOPHON_SWATCHES.map((swatch) => {
+        {PALETTE_SWATCH_META.map((swatch) => {
           const isActive = activePalette === swatch.id
           return (
             <Tooltip key={swatch.id}>
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label={swatch.label}
+                  aria-label={swatch.displayName}
                   aria-pressed={isActive}
                   onClick={() => handleSelect(swatch.id)}
                   className={`h-4 w-4 rounded-full border transition-transform hover:scale-110 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/60 ${
@@ -72,7 +44,7 @@ export function PaletteSwatches({ label }: PaletteSwatchesProps) {
                   }}
                 />
               </TooltipTrigger>
-              <TooltipContent side="top">{swatch.label}</TooltipContent>
+              <TooltipContent side="top">{swatch.displayName}</TooltipContent>
             </Tooltip>
           )
         })}

@@ -16,42 +16,10 @@ import { useTranslations } from 'next-intl'
 import { useTheme } from 'next-themes'
 import { useState } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import type { WorkfolioPalette } from '@/shared/lib/palette'
+import { PALETTE_SWATCH_META, type WorkfolioPalette } from '@/shared/lib/palette'
 import { useHasHydratedPalette, usePalette, useUIActions } from '@/shared/store/use-ui-store'
 
 type ThemeModeOption = 'light' | 'dark' | 'system'
-
-interface PaletteSwatchMeta {
-  id: WorkfolioPalette
-  labelKey: 'paletteDefault' | 'paletteGraphite' | 'paletteSepia'
-  hintKey: 'paletteDefaultHint' | 'paletteGraphiteHint' | 'paletteSepiaHint'
-  lightSwatch: string
-  darkSwatch: string
-}
-
-const PALETTE_SWATCHES: readonly PaletteSwatchMeta[] = [
-  {
-    id: 'default',
-    labelKey: 'paletteDefault',
-    hintKey: 'paletteDefaultHint',
-    lightSwatch: 'hsl(40 30% 96%)',
-    darkSwatch: 'hsl(14 68% 41%)',
-  },
-  {
-    id: 'graphite',
-    labelKey: 'paletteGraphite',
-    hintKey: 'paletteGraphiteHint',
-    lightSwatch: 'hsl(220 22% 96%)',
-    darkSwatch: 'hsl(224 76% 46%)',
-  },
-  {
-    id: 'sepia',
-    labelKey: 'paletteSepia',
-    hintKey: 'paletteSepiaHint',
-    lightSwatch: 'hsl(38 44% 93%)',
-    darkSwatch: 'hsl(348 58% 38%)',
-  },
-]
 
 const MODE_OPTIONS: readonly {
   id: ThemeModeOption
@@ -172,7 +140,7 @@ export function ThemeToggle() {
               }}
               className="flex w-full flex-col gap-1"
             >
-              {PALETTE_SWATCHES.map((item) => {
+              {PALETTE_SWATCH_META.map((item) => {
                 const isActive = activePalette === item.id
                 return (
                   <ToggleGroupItem
@@ -185,7 +153,7 @@ export function ThemeToggle() {
                         aria-hidden="true"
                         className="h-5 w-5 shrink-0 rounded-full border border-border shadow-2xs"
                         style={{
-                          background: `linear-gradient(135deg, ${item.lightSwatch} 50%, ${item.darkSwatch} 50%)`,
+                          background: `linear-gradient(135deg, ${item.paperColor} 50%, ${item.accentColor} 50%)`,
                         }}
                       />
                       <span className="min-w-0">

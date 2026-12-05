@@ -466,6 +466,7 @@
       "cacheRedis": "Кеш Redis",
       "cacheMemory": "Кеш RAM",
       "cacheLive": "Живий знімок",
+      "noCacheLabel": "Без кешу · 0 Redis ops",
       "status": {
         "ok": "Онлайн",
         "degraded": "Fallback / Обмежено",

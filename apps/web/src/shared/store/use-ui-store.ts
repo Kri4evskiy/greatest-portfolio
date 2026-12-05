@@ -7,8 +7,6 @@ import {
   type WorkfolioPalette,
 } from '@/shared/lib/palette'
 
-import { explorationStore } from './use-exploration-store'
-
 const KB_EXPANDED_SESSION_KEY = 'workfolio-kb-expanded'
 
 function readExpandedFoldersFromSession(): Record<string, boolean> {
@@ -116,24 +114,20 @@ const useUIStoreBase = create<UIStore>((set) => ({
         isGuestPassModalOpen: false,
         pendingRedirectPath: null,
       }),
-    openCommandPalette: (initialQuery = '') => {
-      explorationStore.getState().actions.markExplored('cmd_k')
+    openCommandPalette: (initialQuery = '') =>
       set({
         isCommandPaletteOpen: true,
         commandPaletteInitialQuery: initialQuery,
-      })
-    },
+      }),
     closeCommandPalette: () =>
       set({
         isCommandPaletteOpen: false,
         commandPaletteInitialQuery: '',
       }),
-    openAdrInspector: (item) => {
-      explorationStore.getState().actions.markExplored('tech_radar_adr')
+    openAdrInspector: (item) =>
       set({
         selectedAdrItem: item,
-      })
-    },
+      }),
     closeAdrInspector: () =>
       set({
         selectedAdrItem: null,

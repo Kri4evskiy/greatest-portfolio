@@ -15,7 +15,14 @@ import {
   type TelemetryStatsResponse,
   TelemetryStatsResponseSchema,
 } from '@repo/shared-schemas'
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { apiClient } from '@/shared/lib/api-client'
 
 export const SYSTEM_CAPABILITIES_QUERY_KEY = ['system', 'capabilities'] as const
@@ -118,12 +125,8 @@ export function useAdminDiagnostics(enabled: boolean) {
   })
 }
 
-/**
- * Lazy per-tab Admin Cloud FinOps query.
- * Strictly disabled for non-ADMIN roles and inactive tabs (Zero Idle Polling).
- */
-export function useAdminFinopsTab(provider: AdminFinopsProvider, enabled: boolean) {
-  return useQuery({
+export function adminFinopsTabQueryOptions(provider: AdminFinopsProvider, enabled: boolean) {
+  return queryOptions({
     queryKey: [...ADMIN_FINOPS_QUERY_KEY, provider] as const,
     queryFn: ({ signal }) => fetchAdminFinopsTab(provider, { signal }),
     enabled,
@@ -131,6 +134,25 @@ export function useAdminFinopsTab(provider: AdminFinopsProvider, enabled: boolea
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
+  })
+}
+
+/**
+ * Lazy per-tab Admin Cloud FinOps query.
+ * Strictly disabled for non-ADMIN roles and inactive tabs (Zero Idle Polling).
+ */
+export function useAdminFinopsTab(provider: AdminFinopsProvider, enabled: boolean) {
+  return useQuery(adminFinopsTabQueryOptions(provider, enabled))
+}
+
+export function useRefreshAdminFinopsMutation(provider: AdminFinopsProvider) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: () => fetchAdminFinopsTab(provider, { refresh: true }),
+    onSuccess: (fresh) => {
+      queryClient.setQueryData([...ADMIN_FINOPS_QUERY_KEY, provider], fresh)
+    },
   })
 }
 

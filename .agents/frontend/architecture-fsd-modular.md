@@ -98,7 +98,7 @@ apps/web/
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
         │                       # Фундамент, не знающий о специфике бизнес-фичей
         ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/* + posthog/posthog.config.ts (+ __tests__)
-        ├── hooks/              # Браузерные DOM/ScrollSpy UI-хуки (use-section-navigation.ts) + read-only auth cache subscriber (use-cached-auth.ts)
+        ├── hooks/              # Браузерные DOM/ScrollSpy UI-хуки (use-section-navigation.ts), read-only auth subscriber (use-cached-auth.ts) и use-track-exploration.ts
         ├── i18n/               # app-routes.ts (Hybrid KB policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
         ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, analytics.ts, palette.ts
         ├── providers/          # ThemeProvider, PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist + __tests__/query-provider.test.tsx)

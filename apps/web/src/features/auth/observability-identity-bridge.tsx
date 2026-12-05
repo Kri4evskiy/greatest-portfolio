@@ -5,7 +5,7 @@ import posthog from 'posthog-js'
 import { useEffect, useRef } from 'react'
 import { isWebPosthogEnabled } from '@/shared/config/posthog/posthog.config'
 import { isWebSentryEnabled } from '@/shared/config/sentry/sentry.config'
-import { explorationStore } from '@/shared/store/use-exploration-store'
+import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
 import { useVisitorProfile } from './queries/use-visitor-profile'
 
 /**
@@ -39,13 +39,14 @@ export function ObservabilityIdentityBridge(): null {
   const { data: profile } = useVisitorProfile()
   const lastSignatureRef = useRef<string | null>(null)
 
+  useTrackExploration('guest_pass_auth', Boolean(profile?.id && profile.role !== 'GUEST'))
+
   useEffect(() => {
     if (!profile) {
       return
     }
 
     if (profile.id && profile.role !== 'GUEST') {
-      explorationStore.getState().actions.markExplored('guest_pass_auth')
       const nextSignature = `${profile.id}:${profile.role}:${profile.displayName ?? ''}:${profile.visitorType ?? ''}`
       if (lastSignatureRef.current === nextSignature) {
         return
