@@ -10,10 +10,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@repo/ui'
-import { ArrowUpRight, KeyRound, LogOut, Menu, Send } from 'lucide-react'
+import { ArrowUpRight, KeyRound, Lock, LogOut, Menu, Send } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { AUTHOR_CONTACTS } from '@/entities/workfolio-profile/author-contacts'
+import { useSectionNavigation, type WorkfolioSectionId } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, isRouteActive } from '@/shared/i18n/app-routes'
 import { Link, usePathname } from '@/shared/i18n/navigation'
 import { GithubIcon, LinkedinIcon } from '@/shared/ui/brand-icons'
@@ -24,9 +25,20 @@ interface MobileNavSheetProps {
   currentRole: string
   displayName?: string | undefined
   isLoggingOut: boolean
-  onOpenGuestPass: () => void
+  onOpenGuestPass: (targetPath?: string) => void
   onLogout: () => void
 }
+
+const OVERVIEW_SECTIONS: ReadonlyArray<{
+  id: WorkfolioSectionId
+  labelKey: 'about' | 'projects' | 'experience' | 'techRadar' | 'roadmap'
+}> = [
+  { id: 'about', labelKey: 'about' },
+  { id: 'projects', labelKey: 'projects' },
+  { id: 'experience', labelKey: 'experience' },
+  { id: 'tech-radar', labelKey: 'techRadar' },
+  { id: 'roadmap', labelKey: 'roadmap' },
+]
 
 export function MobileNavSheet({
   isUnlocked,
@@ -38,21 +50,34 @@ export function MobileNavSheet({
 }: MobileNavSheetProps) {
   const t = useTranslations('Header')
   const pathname = usePathname()
+  const { scrollToSection } = useSectionNavigation()
   const [open, setOpen] = useState(false)
 
   const navItems = [
-    { href: APP_ROUTES.home, label: t('routes.overview'), active: isRouteActive(pathname, APP_ROUTES.home) },
+    {
+      href: APP_ROUTES.home,
+      label: t('routes.overview'),
+      active: isRouteActive(pathname, APP_ROUTES.home),
+      protectedRoute: false,
+    },
     {
       href: APP_ROUTES.knowledgeBase,
       label: t('routes.knowledgeBase'),
       active: isRouteActive(pathname, APP_ROUTES.knowledgeBase, true),
+      protectedRoute: true,
     },
-    { href: APP_ROUTES.cv, label: t('routes.cv'), active: isRouteActive(pathname, APP_ROUTES.cv) },
+    {
+      href: APP_ROUTES.cv,
+      label: t('routes.cv'),
+      active: isRouteActive(pathname, APP_ROUTES.cv),
+      protectedRoute: false,
+    },
     {
       href: APP_ROUTES.systemStatus,
       label: t('routes.liveStatus'),
-      active: isRouteActive(pathname, APP_ROUTES.systemStatus),
+      active: isRouteActive(pathname, APP_ROUTES.systemStatus, true),
       liveDot: true,
+      protectedRoute: true,
     },
   ]
 
@@ -70,7 +95,7 @@ export function MobileNavSheet({
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-sm p-5">
+      <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto p-5">
         <DialogHeader className="border-b border-border/60 pb-3 text-left">
           <DialogTitle className="font-mono text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
             {t('menu.title')}
@@ -80,29 +105,41 @@ export function MobileNavSheet({
 
         {/* Main routes */}
         <nav aria-label={t('menu.title')} className="divide-y divide-border/50">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setOpen(false)}
-              aria-current={item.active ? 'page' : undefined}
-              className={`flex items-center justify-between py-3 text-sm transition-colors ${
-                item.active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                {item.active ? <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-accent" /> : null}
-                <span>{item.label}</span>
-                {item.liveDot ? (
-                  <span aria-hidden="true" className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-70" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
-                  </span>
-                ) : null}
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5 opacity-50" />
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            const isLocked = item.protectedRoute && !isUnlocked
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={(event) => {
+                  setOpen(false)
+                  if (isLocked) {
+                    event.preventDefault()
+                    onOpenGuestPass(item.href)
+                  }
+                }}
+                aria-current={item.active ? 'page' : undefined}
+                className={`flex items-center justify-between py-3 text-sm transition-colors ${
+                  item.active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {item.active ? (
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-accent" />
+                  ) : null}
+                  <span>{item.label}</span>
+                  {item.liveDot ? (
+                    <span aria-hidden="true" className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-70" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
+                    </span>
+                  ) : null}
+                  {isLocked ? <Lock aria-hidden="true" className="h-3 w-3 opacity-60" /> : null}
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5 opacity-50" />
+              </Link>
+            )
+          })}
 
           {/* Disabled Lab preview row for consistent navigation structure */}
           <div
@@ -117,6 +154,28 @@ export function MobileNavSheet({
             </span>
           </div>
         </nav>
+
+        {/* Overview quick section jumps */}
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('routes.overviewMenuTitle')}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {OVERVIEW_SECTIONS.map((section) => (
+              <button
+                key={section.id}
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  scrollToSection(section.id)
+                }}
+                className="rounded-md border border-border/70 bg-surface-subtle/70 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand-accent/50 hover:text-foreground"
+              >
+                {t(`nav.${section.labelKey}`)}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {/* Session bar */}
         <div className="border-t border-border/60 pt-3">
@@ -154,15 +213,15 @@ export function MobileNavSheet({
           ) : (
             <Button
               type="button"
-              variant="outline"
+              variant="accent"
               size="sm"
               onClick={() => {
                 setOpen(false)
-                onOpenGuestPass()
+                onOpenGuestPass(APP_ROUTES.knowledgeBase)
               }}
               className="w-full justify-center gap-2 font-mono text-xs"
             >
-              <KeyRound className="h-3.5 w-3.5 text-brand-accent" />
+              <KeyRound className="h-3.5 w-3.5" />
               <span>{t('menu.unlockAccess')}</span>
             </Button>
           )}

@@ -10,9 +10,9 @@ Use this skill whenever adding UI sections, Knowledge Base topics/articles, navi
 
 ## 1. Sticky 3-Zone Header & Ergonomic Section Navigation (`360px` First)
 
-- **Keep `WorkfolioHeader` clean (Editorial 3-Zone layout):** Never place in-page section links (`About`, `Projects`, `Experience`, `Tech Radar`, `Roadmap`) inside the top sticky bar, and never display orange lock/`[Protected]` badges in the header. Keep strictly 3 zones:
-  1. **Left:** Author monogram & name (`SK / Stanislav Krychevskyi`, truncated gracefully on `lg` so `RU`/`UK` labels never wrap)
-  2. **Center (`lg+`):** Borderless top-level route links with bottom `--brand-accent` active indicator (`Overview`, `Knowledge Base`, `CV`, `Live Status` with pulsing green dot, and `Lab · Soon` disabled slot until Priority #2)
+- **Keep `WorkfolioHeader` clean (Editorial 3-Zone layout):** Never display loud orange lock/`[Protected]` badges in the header. Keep strictly 3 zones:
+  1. **Left:** Author monogram & name (`SK / Stanislav Krychevskyi`, truncated gracefully on `< sm` / `lg` so `RU`/`UK` labels never wrap)
+  2. **Center (`lg+`):** Borderless top-level navigation with bottom `--brand-accent` active indicator: `Overview ▾` (Popover dropdown linking to the 5 numbered home sections via `scrollToSection`), `Knowledge Base`, top-level `CV`, `Live Status` (with pulsing green dot), and disabled `Lab · Soon` slot until Priority #2
   3. **Right:** Compact utility cluster (`⌘K` search trigger, `ContactPopover` with 1-click Copy Email, `ThemeToggle`, `LanguageSwitcher`, active `USER`/`ADMIN` session Popover pill, and `MobileNavSheet` on `< lg`)
 - **Use `PageSectionNavigator` + `useSectionNavigation` for in-page sections:**
   - Whenever adding a new home-page `<section id="...">` (with `scroll-mt-20`), register its ID in `WORKFOLIO_SECTION_IDS` (`apps/web/src/shared/hooks/use-section-navigation.ts`) and `PageSectionNavigator` (`apps/web/src/widgets/section-nav/page-section-navigator.tsx`).

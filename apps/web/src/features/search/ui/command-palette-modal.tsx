@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
-import { APP_ROUTES, buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useCommandPaletteInitialQuery, useIsCommandPaletteOpen, useUIActions } from '@/shared/store/use-ui-store'
@@ -142,7 +142,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
   const isActiveEntryLocked =
     activeEntry?.kind === 'article' &&
     !isUnlocked &&
-    !isPublicKnowledgeBasePath(buildKnowledgeBasePath(activeEntry.item.routePath))
+    isProtectedRoutePath(buildKnowledgeBasePath(activeEntry.item.routePath))
 
   useEffect(() => {
     if (!isOpen || !shouldScrollActiveRef.current) return
@@ -163,10 +163,15 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
       if (entry.kind === 'quick-action') {
         if (entry.actionType === 'cv-home') router.push(APP_ROUTES.home)
         else if (entry.actionType === 'cv-pdf') router.push(APP_ROUTES.cv)
-        else if (entry.actionType === 'system-status') router.push(APP_ROUTES.systemStatus)
-        else if (entry.actionType === 'tech-radar') scrollToSection('tech-radar')
+        else if (entry.actionType === 'system-status') {
+          if (isUnlocked) router.push(APP_ROUTES.systemStatus)
+          else openGuestPassModal(APP_ROUTES.systemStatus)
+        } else if (entry.actionType === 'tech-radar') scrollToSection('tech-radar')
         else if (entry.actionType === 'roadmap') scrollToSection('roadmap')
-        else if (entry.actionType === 'kb-overview') router.push(APP_ROUTES.knowledgeBase)
+        else if (entry.actionType === 'kb-overview') {
+          if (isUnlocked) router.push(APP_ROUTES.knowledgeBase)
+          else openGuestPassModal(APP_ROUTES.knowledgeBase)
+        }
         return
       }
 
@@ -178,7 +183,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
         query: query.trim(),
       })
 
-      if (isUnlocked || isPublicKnowledgeBasePath(baseArticlePath)) {
+      if (isUnlocked || !isProtectedRoutePath(baseArticlePath)) {
         router.push(targetHref)
       } else {
         openGuestPassModal(baseArticlePath)

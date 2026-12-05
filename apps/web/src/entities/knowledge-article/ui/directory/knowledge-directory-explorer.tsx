@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
 import type { KnowledgeTreeFolderNode, MdxArticleFrontmatter } from '@/entities/knowledge-content'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { DirectoryFilterBar } from './directory-filter-bar'
 import { FilteredArticleCard } from './filtered-article-card'
@@ -103,11 +103,9 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
       ) : (
         <div className="space-y-4">
           {visibleTopics.map((topic, index) => {
-            const isPublicTopic = isPublicKnowledgeBasePath(buildKnowledgeBasePath(topic.pathKey))
+            const isPublicTopic = !isProtectedRoutePath(buildKnowledgeBasePath(topic.pathKey))
             const prevTopic = index > 0 ? visibleTopics[index - 1] : undefined
-            const prevWasPublic = prevTopic
-              ? isPublicKnowledgeBasePath(buildKnowledgeBasePath(prevTopic.pathKey))
-              : false
+            const prevWasPublic = prevTopic ? !isProtectedRoutePath(buildKnowledgeBasePath(prevTopic.pathKey)) : false
             const showProtectedDivider = prevWasPublic && !isPublicTopic
 
             return (

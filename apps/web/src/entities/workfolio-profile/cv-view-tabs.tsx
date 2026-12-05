@@ -2,11 +2,15 @@
 
 import { EXPLORATION_STEPS } from '@repo/shared-schemas'
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
-import { Download, ExternalLink, FileText, LayoutList } from 'lucide-react'
+import { ArrowUpRight, Download, ExternalLink, FileText, LayoutList, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Activity, type ReactNode, useState } from 'react'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { Link, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { useUIActions } from '@/shared/store/use-ui-store'
 import type { CvFileMetadata } from './cv-file'
 
 type CvViewMode = 'pdf' | 'structured'
@@ -157,5 +161,59 @@ export function CvViewTabs({ cvMeta, structuredSlot }: CvViewTabsProps) {
         <Activity mode={viewMode === 'structured' ? 'visible' : 'hidden'}>{structuredSlot}</Activity>
       </TabsContent>
     </Tabs>
+  )
+}
+
+interface CvDiscoverabilityLinksProps {
+  notesLabel: string
+  statusLabel: string
+  radarLabel: string
+}
+
+export function CvDiscoverabilityLinks({ notesLabel, statusLabel, radarLabel }: CvDiscoverabilityLinksProps) {
+  const router = useRouter()
+  const { isUnlocked } = useCachedAuth()
+  const { openGuestPassModal } = useUIActions()
+
+  const handleProtectedNavigate = (targetHref: string, source: string) => {
+    if (isUnlocked) {
+      router.push(targetHref)
+      return
+    }
+    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source })
+    openGuestPassModal(targetHref)
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium">
+      <button
+        type="button"
+        onClick={() => handleProtectedNavigate(`${APP_ROUTES.knowledgeBase}/this-project`, 'cv_discoverability_notes')}
+        className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
+      >
+        {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
+        <span>{notesLabel}</span>
+        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => handleProtectedNavigate(APP_ROUTES.systemStatus, 'cv_discoverability_status')}
+        className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+        {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
+        <span>{statusLabel}</span>
+        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+      </button>
+
+      <Link
+        href="/#tech-radar"
+        className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
+      >
+        <span>{radarLabel}</span>
+        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+      </Link>
+    </div>
   )
 }

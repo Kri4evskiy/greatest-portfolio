@@ -1,20 +1,18 @@
-import { KnowledgeCategoryEnum, LOCALE_METADATA, SUPPORTED_LOCALES } from '@repo/shared-schemas'
+import { LOCALE_METADATA, SUPPORTED_LOCALES } from '@repo/shared-schemas'
 import type { MetadataRoute } from 'next'
 import { resolvePublicSiteUrl } from '@/shared/config/env'
-import { APP_ROUTES, PUBLIC_KB_ROOT_SEGMENTS } from '@/shared/i18n/app-routes'
+import { PROTECTED_ROUTE_PREFIXES } from '@/shared/i18n/app-routes'
 
 export const dynamic = 'force-static'
 
-const PUBLIC_KB_SEGMENT_SET = new Set<string>(PUBLIC_KB_ROOT_SEGMENTS)
-
-function buildProtectedKbDisallowRules(): string[] {
-  const protectedCategories = KnowledgeCategoryEnum.options.filter((category) => !PUBLIC_KB_SEGMENT_SET.has(category))
+function buildProtectedRouteDisallowRules(): string[] {
   const rules: string[] = []
 
   for (const locale of SUPPORTED_LOCALES) {
     const prefix = LOCALE_METADATA[locale].urlPrefix
-    for (const category of protectedCategories) {
-      rules.push(`${prefix}${APP_ROUTES.knowledgeBase}/${category}/`)
+    for (const protectedRoute of PROTECTED_ROUTE_PREFIXES) {
+      rules.push(`${prefix}${protectedRoute}`)
+      rules.push(`${prefix}${protectedRoute}/`)
     }
   }
 
@@ -29,7 +27,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/search-index/', ...buildProtectedKbDisallowRules()],
+        disallow: ['/api/', '/search-index/', ...buildProtectedRouteDisallowRules()],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,

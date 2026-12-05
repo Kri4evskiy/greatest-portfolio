@@ -1,11 +1,7 @@
 import { KB_ACCESS_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_VALUE } from '@repo/shared-schemas'
 import { type NextRequest, NextResponse } from 'next/server'
 import createMiddleware from 'next-intl/middleware'
-import {
-  AUTH_REDIRECT_QUERY_PARAMS,
-  AUTH_REDIRECT_TARGETS,
-  isProtectedKnowledgeBasePath,
-} from './shared/i18n/app-routes'
+import { AUTH_REDIRECT_QUERY_PARAMS, AUTH_REDIRECT_TARGETS, isProtectedRoutePath } from './shared/i18n/app-routes'
 import { routing } from './shared/i18n/routing'
 import { verifyEdgeJwtHs256 } from './shared/lib/edge-jwt'
 
@@ -16,9 +12,10 @@ const LOCALE_PREFIX_MATCH_REGEX = /^\/(en|ua|ru)(?=\/|$)/
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
-  // Hybrid KB boundary: `/knowledge-base` and `/knowledge-base/this-project/**` are public & SEO-indexed;
-  // all other domain study-note trees require a valid Edge-verified HS256 `kb_access_token` cookie.
-  if (isProtectedKnowledgeBasePath(pathname)) {
+  // Strict Edge Auth boundary: `/` and `/cv` remain publicly accessible & SEO-indexed;
+  // ALL `/knowledge-base*` (including `this-project/**`) and `/system-status*` require
+  // a valid Edge-verified HS256 `kb_access_token` cookie (or trigger Silent Refresh).
+  if (isProtectedRoutePath(pathname)) {
     const token = request.cookies.get(KB_ACCESS_COOKIE_NAME)?.value
     const isValid = await verifyEdgeJwtHs256(token)
 
@@ -33,7 +30,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       // route through a silent client refresh handshake instead of interrupting with GuestPassModal.
       redirectUrl.searchParams.set(
         hasRefreshMarker ? AUTH_REDIRECT_QUERY_PARAMS.refresh : AUTH_REDIRECT_QUERY_PARAMS.unlock,
-        AUTH_REDIRECT_TARGETS.knowledgeBase,
+        AUTH_REDIRECT_TARGETS.access,
       )
       redirectUrl.searchParams.set(AUTH_REDIRECT_QUERY_PARAMS.redirect, pathname)
 

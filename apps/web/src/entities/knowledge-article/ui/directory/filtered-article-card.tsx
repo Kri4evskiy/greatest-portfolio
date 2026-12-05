@@ -10,7 +10,7 @@ import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from
 import { ArrowRight, Clock, Lock, Sparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { MdxArticleFrontmatter } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 
 interface FilteredArticleCardProps {
@@ -27,7 +27,7 @@ export function FilteredArticleCard({ article, locale, isUnlocked, onRequestUnlo
     .map((seg) => formatKnowledgeSegmentLabel(seg, locale))
     .join(' / ')
   const articleHref = buildKnowledgeBasePath(article.routePath)
-  const isLockedArticle = !isUnlocked && !isPublicKnowledgeBasePath(articleHref)
+  const isLockedArticle = !isUnlocked && isProtectedRoutePath(articleHref)
 
   return (
     <Link

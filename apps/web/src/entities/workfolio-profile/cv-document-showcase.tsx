@@ -2,12 +2,11 @@ import type { SupportedLocale } from '@repo/shared-schemas'
 import { HairlineList, HairlineRow } from '@repo/ui'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, COMMERCIAL_EXPERIENCE, pickLocalized } from './author-profile'
 import type { CvFileMetadata } from './cv-file'
-import { CvDownloadActions, CvViewTabs } from './cv-view-tabs'
+import { CvDiscoverabilityLinks, CvDownloadActions, CvViewTabs } from './cv-view-tabs'
 
 interface CvDocumentShowcaseProps {
   cvMeta: CvFileMetadata
@@ -219,30 +218,11 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
           <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{t('discoverabilityDesc')}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium">
-          <Link
-            href={`${APP_ROUTES.knowledgeBase}/this-project`}
-            className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
-          >
-            <span>{t('discoverabilityNotes')}</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-          </Link>
-          <Link
-            href={APP_ROUTES.systemStatus}
-            className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-            <span>{t('discoverabilityStatus')}</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-          </Link>
-          <Link
-            href="/#tech-radar"
-            className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
-          >
-            <span>{t('discoverabilityRadar')}</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-          </Link>
-        </div>
+        <CvDiscoverabilityLinks
+          notesLabel={t('discoverabilityNotes')}
+          statusLabel={t('discoverabilityStatus')}
+          radarLabel={t('discoverabilityRadar')}
+        />
       </aside>
 
       {/* Mode Switcher: Visual PDF Document vs Full Structured Web Resume */}

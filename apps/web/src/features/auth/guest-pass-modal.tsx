@@ -30,8 +30,8 @@ import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-s
 import {
   APP_ROUTES,
   AUTH_REDIRECT_QUERY_PARAMS,
-  AUTH_REDIRECT_TARGETS,
-  normalizeKbRedirectPath,
+  isAuthRedirectTarget,
+  normalizeAuthRedirectPath,
 } from '@/shared/i18n/app-routes'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -109,8 +109,8 @@ export function GuestPassModal() {
   })
 
   const clearUnlockSearchParams = useCallback(() => {
-    const hasUnlockParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock) === AUTH_REDIRECT_TARGETS.knowledgeBase
-    const hasRefreshParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh) === AUTH_REDIRECT_TARGETS.knowledgeBase
+    const hasUnlockParam = isAuthRedirectTarget(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock))
+    const hasRefreshParam = isAuthRedirectTarget(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh))
     if (!hasUnlockParam && !hasRefreshParam) {
       return
     }
@@ -136,7 +136,7 @@ export function GuestPassModal() {
     }
     inFlightRef.current = true
     const stayOnSystemStatus = pendingRedirectPath === APP_ROUTES.systemStatus && pathname === APP_ROUTES.systemStatus
-    const redirectTarget = stayOnSystemStatus ? null : normalizeKbRedirectPath(pendingRedirectPath)
+    const redirectTarget = stayOnSystemStatus ? null : normalizeAuthRedirectPath(pendingRedirectPath)
 
     try {
       const profile = await issueGuestPass(values)

@@ -1,6 +1,6 @@
 import MiniSearch from 'minisearch'
 import type { KnowledgeSearchItem } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 
 export type PaletteSection = 'quick-actions' | 'articles' | 'public-articles' | 'protected-articles'
 
@@ -133,7 +133,7 @@ export function filterCommandPaletteEntries({
     const publicEntries: ArticlePaletteEntry[] = []
     const protectedEntries: ArticlePaletteEntry[] = []
     for (const item of engine.items) {
-      const isPublic = isPublicKnowledgeBasePath(buildKnowledgeBasePath(item.routePath))
+      const isPublic = !isProtectedRoutePath(buildKnowledgeBasePath(item.routePath))
       if (isPublic) {
         publicEntries.push({ kind: 'article', section: 'public-articles', id: item.routePath, item })
       } else {

@@ -4,7 +4,7 @@ import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
 import { ArrowUpRight, ChevronDown, ChevronUp, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
-import { APP_ROUTES, buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { SubtopicPreviewCard } from './subtopic-preview-card'
 
@@ -30,7 +30,7 @@ export function TopicDirectorySection({
   const t = useTranslations('KnowledgeBase')
   const subtopics = topic.children.filter((child): child is KnowledgeTreeFolderNode => child.type === 'folder')
   const topicHref = buildKnowledgeBasePath(topic.pathKey)
-  const isPublicTopic = isPublicKnowledgeBasePath(topicHref)
+  const isPublicTopic = !isProtectedRoutePath(topicHref)
   const isLockedTopic = !isUnlocked && !isPublicTopic
   const isThisProject = topic.segment === 'this-project'
   const hiddenSubtopicsCount = Math.max(0, subtopics.length - MAX_VISIBLE_SUBTOPICS)

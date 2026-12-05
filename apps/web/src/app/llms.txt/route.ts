@@ -49,10 +49,9 @@ export function GET() {
     `- [Interactive Workfolio Home (RU)](${buildLocalizedUrl(APP_ROUTES.home, 'ru')}): Русскоязычная версия портфолио и базы знаний.`,
     `- [Full Resume / ATS CV & Interactive Viewer](${buildLocalizedUrl(APP_ROUTES.cv, 'en')}): Complete commercial timeline, hard skills matrix, and embedded PDF resume.`,
     `- [Direct Download: Original PDF Resume](${siteUrl}/cv/Stanislav_Krychevskyi_CV.pdf): Ready-to-share ATS-friendly PDF resume.`,
-    `- [System Observability & API Inspector](${buildLocalizedUrl(APP_ROUTES.systemStatus, 'en')}): Live capabilities matrix, Cursor-paginated SSE telemetry log, and Offset-paginated Knowledge Base leaderboard.`,
-    `- [Live System Capabilities JSON](${siteUrl}/api/capabilities): Public runtime proof endpoint returning live production mode, PostgreSQL persistence, and integration capabilities.`,
-    `- [Engineering Knowledge Base Hub & "This Project" Blueprint](${buildLocalizedUrl(`${APP_ROUTES.knowledgeBase}/this-project`, 'en')}): Public architectural documentation of this monorepo (EN/UA/RU), plus protected personal study notes unlockable in 1 click via Guest Pass.`,
-    `- [Public Sitemap XML](${siteUrl}/sitemap.xml): Complete index of all public multilingual (EN / UA / RU) pages and architectural deep-dives.`,
+    `- [Live System Capabilities JSON](${siteUrl}/api/capabilities): Public runtime proof endpoint returning live production mode, PostgreSQL persistence, Redis rate limiter, and integration capabilities.`,
+    `- [Public Sitemap XML](${siteUrl}/sitemap.xml): Complete index of public multilingual (EN / UA / RU) entry points (\`/\` and \`/cv\`).`,
+    '- **Protected Engineering Workspace (1-Click Guest Pass / Edge Web Crypto HS256 JWT):** Full Knowledge Base (`/knowledge-base`, including `/knowledge-base/this-project/**` architectural deep-dives and domain study notes) and Live System Observability (`/system-status`) are strictly gated behind Edge JWT verification + Silent Refresh.',
     `- [GitHub Profile](${AUTHOR_PROFILE.contacts.githubUrl}) | [Monorepo Source Code](${AUTHOR_PROFILE.contacts.repoUrl})`,
     `- [LinkedIn](${AUTHOR_PROFILE.contacts.linkedinUrl}) | [Telegram](${AUTHOR_PROFILE.contacts.telegramUrl}) | Email: ${AUTHOR_PROFILE.contacts.email}`,
     '',
@@ -68,7 +67,7 @@ export function GET() {
     '## Engineering Methodology & Automated Verification',
     '',
     '- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes `AGENTS.md` and domain-scoped specs (`.agents/`) as architectural guardrails — human-owned system design (16 ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.',
-    '- **Automated 3-Tier QA Pyramid:** `133` Vitest unit & integration tests across `34` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), timestamped exploration onboarding progress, Suspense-safe article TOC tracking, and Hybrid KB indexing.',
+    '- **Automated 3-Tier QA Pyramid:** `133` Vitest unit & integration tests across `34` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/` & `/cv` public; `/knowledge-base**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), timestamped exploration onboarding progress, and Suspense-safe article TOC tracking.',
     '- **Hard CI Quality Gates:** Strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, cached `actionlint`, weekly `security-audit`, and `Dependabot`.',
     '',
     '## Commercial Experience Highlights (2020 – 2026)',
@@ -122,12 +121,12 @@ export function GET() {
       '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification & silent refresh, `NestJS 12 ESM` 4-tier enterprise backend, `Redis` (`ioredis`, atomic Lua rate limiting, Cache-Aside + TTL Jitter, `Sorted Sets` leaderboard & `15m` Access / `1d` Rotating Refresh Auth), `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, `A+ CSP / Helmet / Throttler` security hardening, and full-stack `Sentry v11 + PostHog EU + Telegram Admin Ops` observability.',
     )
     lines.push('')
-    lines.push('#### Public Architectural Guides (Direct Links — No Auth Required)')
+    lines.push('#### Architectural Deep-Dive Guides (Inside Protected Knowledge Base — 1-Click Guest Pass)')
     for (const subtopic of subtopicFolders) {
       const subtopicArticles = collectArticles(subtopic.children)
       for (const article of subtopicArticles) {
-        const articleUrl = buildLocalizedUrl(buildKnowledgeBasePath(article.routePath), 'en')
-        lines.push(`- [${article.title}](${articleUrl}): ${article.summary}`)
+        const routePath = buildKnowledgeBasePath(article.routePath)
+        lines.push(`- **${article.title}** (\`${routePath}\`): ${article.summary}`)
       }
     }
   } else {

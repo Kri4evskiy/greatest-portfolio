@@ -63,7 +63,7 @@ const SAMPLE_ITEMS: readonly KnowledgeSearchItem[] = [
 describe('filterCommandPaletteEntries (MiniSearch)', () => {
   const engine = createKnowledgeSearchEngine(SAMPLE_ITEMS)
 
-  it('splits empty-query articles into public-articles and protected-articles for guests', () => {
+  it('places all KB articles under protected-articles for guests under Strict Edge Auth', () => {
     const entries = filterCommandPaletteEntries({
       engine,
       quickActions: SAMPLE_ACTIONS,
@@ -75,7 +75,7 @@ describe('filterCommandPaletteEntries (MiniSearch)', () => {
     expect(sections).toEqual([
       'quick-actions',
       'quick-actions',
-      'public-articles',
+      'protected-articles',
       'protected-articles',
       'protected-articles',
     ])

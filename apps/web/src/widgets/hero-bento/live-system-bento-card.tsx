@@ -6,16 +6,17 @@ import {
   type ExplorationMilestone,
   type SupportedLocale,
 } from '@repo/shared-schemas'
-import { ArrowRight, ArrowUpRight, Flame, Lock, Search } from 'lucide-react'
+import { Button } from '@repo/ui'
+import { ArrowRight, ArrowUpRight, Check, Flame, KeyRound, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
 import { useTrendingArticles } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
-import { prefetchKnowledgeSearchIndex } from '@/features/search/search-index-client'
 import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
 import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
-import { Link, useRouter } from '@/shared/i18n/navigation'
+import { useRouter } from '@/shared/i18n/navigation'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import {
   useExplorationActions,
   useExploredMilestones,
@@ -27,7 +28,6 @@ export interface BentoArticleProjection {
   slug: string
   routePath: string
   title: string
-  isPublic: boolean
 }
 
 interface LiveSystemBentoCardProps {
@@ -37,7 +37,7 @@ interface LiveSystemBentoCardProps {
   labSoonLabel: string
 }
 
-export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSoonLabel }: LiveSystemBentoCardProps) {
+export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel }: LiveSystemBentoCardProps) {
   const t = useTranslations('Hero.bento')
   const router = useRouter()
   const { scrollToSection } = useSectionNavigation()
@@ -56,7 +56,8 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
     hydrateFromSession()
   }, [hydrateFromSession])
 
-  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
+  const currentRole = profile?.role ?? 'GUEST'
+  const isUnlocked = currentRole === 'USER' || currentRole === 'ADMIN'
 
   // Zero-rerender spotlight position via CSS custom properties on ref
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -69,8 +70,16 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
 
   const isRedisLive = capabilities?.integrations.redisCache === true || capabilities?.rateLimiter === 'redis'
   const isApiOnline = Boolean(capabilities) && !isCapabilitiesError
-
   const statusText = isApiOnline ? (isRedisLive ? t('statusOnline') : t('statusFallback')) : t('statusOffline')
+
+  const openProtectedTarget = (href: string, source: string) => {
+    if (isUnlocked) {
+      router.push(href)
+      return
+    }
+    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source })
+    openGuestPassModal(href)
+  }
 
   // Merge live Redis ZSET trending slugs with server-projected titles/paths (Zero-CLS fallback to featured notes)
   const resolvedTrending = useMemo((): {
@@ -112,13 +121,13 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
     ? (EXPLORATION_MILESTONES.find((key) => !explored[key]) ?? null)
     : EXPLORATION_STEPS.CMD_K
 
-  const handleNextStepClick = (milestone: ExplorationMilestone) => {
+  const handleStepClick = (milestone: ExplorationMilestone) => {
     switch (milestone) {
       case EXPLORATION_STEPS.CMD_K:
         openCommandPalette('')
         break
       case EXPLORATION_STEPS.THIS_PROJECT_KB:
-        router.push(`${APP_ROUTES.knowledgeBase}/this-project`)
+        openProtectedTarget(`${APP_ROUTES.knowledgeBase}/this-project`, 'bento_step_this_project')
         break
       case EXPLORATION_STEPS.TECH_RADAR_ADR:
         scrollToSection('tech-radar')
@@ -127,21 +136,12 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
         router.push(APP_ROUTES.cv)
         break
       case EXPLORATION_STEPS.SYSTEM_STATUS:
-        router.push(APP_ROUTES.systemStatus)
+        openProtectedTarget(APP_ROUTES.systemStatus, 'bento_step_system_status')
         break
       case EXPLORATION_STEPS.GUEST_PASS_AUTH:
-        openGuestPassModal(APP_ROUTES.knowledgeBase)
+        openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_step_guest_pass')
         break
     }
-  }
-
-  const handleOpenTrending = (item: BentoArticleProjection) => {
-    const href = buildKnowledgeBasePath(item.routePath)
-    if (!item.isPublic && !isUnlocked) {
-      openGuestPassModal(href)
-      return
-    }
-    router.push(href)
   }
 
   return (
@@ -161,10 +161,11 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
       />
 
       <div className="relative space-y-4">
-        {/* 1. Live System Status Bar */}
+        {/* 1. Live System Heartbeat Bar */}
         <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-          <Link
-            href={APP_ROUTES.systemStatus}
+          <button
+            type="button"
+            onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_status_bar')}
             className="inline-flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium text-foreground transition-colors hover:text-brand-accent"
           >
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
@@ -178,111 +179,83 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
               />
             </span>
             <span className="truncate">{statusText}</span>
-          </Link>
+          </button>
 
-          <Link
-            href={APP_ROUTES.systemStatus}
-            className="group inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-brand-accent"
+          <button
+            type="button"
+            onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_inspect_btn')}
+            className="group inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-muted-foreground transition-colors hover:text-brand-accent"
           >
+            {!isUnlocked ? <Lock aria-hidden="true" className="h-2.5 w-2.5 opacity-70" /> : null}
             <span>{t('inspectStatus')}</span>
             <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </Link>
+          </button>
         </div>
 
-        {/* 2. Built-in Cmd+K Quick Search Trigger */}
-        <button
-          type="button"
-          onMouseEnter={() => prefetchKnowledgeSearchIndex(locale)}
-          onFocus={() => prefetchKnowledgeSearchIndex(locale)}
-          onClick={() => openCommandPalette('')}
-          className="flex w-full items-center justify-between gap-2 rounded-lg border border-border/75 bg-background/85 px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:border-brand-accent/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40"
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate">{t('searchPlaceholder')}</span>
-          </span>
-          <kbd className="shrink-0 rounded-xs border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-            ⌘K
-          </kbd>
-        </button>
-
-        {/* 3. Trending Articles (Redis ZSET with Zero-CLS SSR Fallback) */}
-        <div className="space-y-1.5 border-b border-border/60 pb-3.5">
+        {/* 2. Platform Access Doors & Auth Funnel CTA */}
+        <div className="space-y-2.5 border-b border-border/60 pb-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              <Flame className="h-3 w-3 text-brand-accent" />
-              <span>{t('trendingHeading')}</span>
-            </span>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              {resolvedTrending.isLiveRedis ? t('trendingRedisBadge') : t('trendingCuratedBadge')}
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {t('platformHeading')}
+            </p>
+            <span
+              className={`font-mono text-[10px] ${isUnlocked ? 'font-medium text-success' : 'text-muted-foreground'}`}
+            >
+              {isUnlocked ? t('platformBadgeUnlocked', { role: currentRole }) : t('platformBadgeLocked')}
             </span>
           </div>
 
-          <div className="min-h-[6.25rem] divide-y divide-border/45">
-            {resolvedTrending.items.map((item) => {
-              const needsUnlock = !item.isPublic && !isUnlocked
-              return (
-                <button
-                  key={item.slug}
-                  type="button"
-                  onClick={() => handleOpenTrending(item)}
-                  className="group flex w-full items-center justify-between gap-2 py-1.5 text-left text-xs transition-colors hover:text-brand-accent"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    {needsUnlock ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground/70" /> : null}
-                    <span className="truncate text-foreground/90 group-hover:text-brand-accent">{item.title}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
-                    {typeof item.viewsCount === 'number' && item.viewsCount > 0 ? <span>{item.viewsCount}</span> : null}
-                    <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* 4. Explore Under the Hood — 4 Native Doors */}
-        <div className="space-y-1">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('exploreHeading')}
-          </p>
           <div className="divide-y divide-border/45">
-            <Link
-              href={`${APP_ROUTES.knowledgeBase}/this-project`}
-              className="group flex items-center justify-between gap-3 py-2 transition-colors"
+            <button
+              type="button"
+              onClick={() => openProtectedTarget(`${APP_ROUTES.knowledgeBase}/this-project`, 'bento_door_this_project')}
+              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
             >
               <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                  {t('doorNotesTitle')}
+                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
+                  {!isUnlocked ? (
+                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                  ) : null}
+                  <span className="truncate">{t('doorNotesTitle')}</span>
                 </p>
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorNotesMeta')}</p>
               </div>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </Link>
+            </button>
 
-            <Link href={APP_ROUTES.cv} className="group flex items-center justify-between gap-3 py-2 transition-colors">
-              <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                  {t('doorCvTitle')}
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">{t('doorCvMeta')}</p>
-              </div>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </Link>
-
-            <Link
-              href={APP_ROUTES.systemStatus}
-              className="group flex items-center justify-between gap-3 py-2 transition-colors"
+            <button
+              type="button"
+              onClick={() => openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_door_kb')}
+              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
             >
               <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                  {t('doorStatusTitle')}
+                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
+                  {!isUnlocked ? (
+                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                  ) : null}
+                  <span className="truncate">{t('doorKbTitle')}</span>
+                </p>
+                <p className="font-mono text-[10px] text-muted-foreground">{t('doorKbMeta')}</p>
+              </div>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_door_status')}
+              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
+            >
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
+                  {!isUnlocked ? (
+                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                  ) : null}
+                  <span className="truncate">{t('doorStatusTitle')}</span>
                 </p>
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorStatusMeta')}</p>
               </div>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </Link>
+            </button>
 
             {/* Disabled Interactive Lab slot calibrated for Priority #2 */}
             <div
@@ -300,10 +273,73 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
               </div>
             </div>
           </div>
+
+          {!isUnlocked ? (
+            <div className="space-y-1.5 pt-1">
+              <Button
+                type="button"
+                variant="accent"
+                size="sm"
+                onClick={() => openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_unlock_cta')}
+                className="h-9 w-full justify-center gap-2 text-xs font-medium"
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('unlockCta')}</span>
+              </Button>
+              <p className="text-center font-mono text-[10px] text-muted-foreground">{t('unlockHint')}</p>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(APP_ROUTES.knowledgeBase)}
+              className="h-8 w-full justify-between px-3 font-mono text-xs"
+            >
+              <span>{t('openWorkspaceCta')}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-brand-accent" />
+            </Button>
+          )}
         </div>
 
-        {/* 5. Action-First Guided Exploration Progress */}
-        <div className="space-y-2 border-t border-border/60 pt-3">
+        {/* 3. Trending Notes (Redis ZSET with Zero-CLS SSR Fallback) */}
+        <div className="space-y-1.5 border-b border-border/60 pb-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              <Flame className="h-3 w-3 text-brand-accent" />
+              <span>{t('trendingHeading')}</span>
+            </span>
+            <span className="font-mono text-[10px] text-muted-foreground">
+              {resolvedTrending.isLiveRedis ? t('trendingRedisBadge') : t('trendingCuratedBadge')}
+            </span>
+          </div>
+
+          <div className="min-h-[5.75rem] divide-y divide-border/45">
+            {resolvedTrending.items.map((item) => {
+              const href = buildKnowledgeBasePath(item.routePath)
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  onClick={() => openProtectedTarget(href, 'bento_trending_note')}
+                  className="group flex w-full items-center justify-between gap-2 py-1.5 text-left text-xs transition-colors hover:text-brand-accent"
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground/70" /> : null}
+                    <span className="truncate text-foreground/90 group-hover:text-brand-accent">{item.title}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                    {typeof item.viewsCount === 'number' && item.viewsCount > 0 ? <span>{item.viewsCount}</span> : null}
+                    <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* 4. Expanded Action-First Guided Exploration Progress */}
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
             <span className="text-muted-foreground">
               {exploredCount >= totalMilestones
@@ -322,10 +358,36 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
             />
           </div>
 
+          {/* Interactive 6-Milestone Micro-Grid */}
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5 sm:grid-cols-3">
+            {EXPLORATION_MILESTONES.map((step) => {
+              const isDone = hasHydratedExploration && Boolean(explored[step])
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => handleStepClick(step)}
+                  className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-left font-mono text-[10px] transition-colors ${
+                    isDone
+                      ? 'border-brand-accent/35 bg-brand-accent/10 text-foreground'
+                      : 'border-border/60 bg-background/55 text-muted-foreground hover:border-brand-accent/40 hover:text-foreground'
+                  }`}
+                >
+                  {isDone ? (
+                    <Check aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-brand-accent" />
+                  ) : (
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-border" />
+                  )}
+                  <span className="truncate">{t(`stepLabels.${step}`)}</span>
+                </button>
+              )
+            })}
+          </div>
+
           {nextMilestone ? (
             <button
               type="button"
-              onClick={() => handleNextStepClick(nextMilestone)}
+              onClick={() => handleStepClick(nextMilestone)}
               className="group flex w-full items-center justify-between gap-2 pt-0.5 text-left text-[11px] text-muted-foreground transition-colors hover:text-foreground"
             >
               <span className="truncate">

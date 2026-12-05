@@ -103,10 +103,10 @@ apps/web/
 Входящий HTTP / RSC-запрос
   │
   ▼ 1. Edge Proxy (src/proxy.ts)
-       Проверка маршрута /knowledge-base ➔ verifyEdgeJwtHs256() через Web Crypto API (crypto.subtle)
-       Протухший 15m kb_access_token при наличии kb_has_refresh=1 ➔ Silent Refresh Bounce (/?refresh=knowledge-base&redirect=...)
-       Нет активной сессии ➔ Redirect на /?unlock=knowledge-base&redirect=...
-       Валидна (или публичный роут) ➔ next-intl роутинг (en без префикса, /ua, /ru)
+       Проверка маршрутов /knowledge-base* и /system-status* (isProtectedRoutePath) ➔ verifyEdgeJwtHs256() через Web Crypto API (crypto.subtle)
+       Протухший 15m kb_access_token при наличии kb_has_refresh=1 ➔ Silent Refresh Bounce (/?refresh=access&redirect=...)
+       Нет активной сессии ➔ Redirect на /?unlock=access&redirect=...
+       Валидна (или публичный роут `/` / `/cv`) ➔ next-intl роутинг (en без префикса, /ua, /ru)
   │
   ▼ 2. Server Components / SSG (app/[locale]/*)
        Дерево и хабы: getAllKnowledgeFrontmatters() (только gray-matter + mtimeMs-кэш, 0 парсинга тела)
@@ -166,7 +166,7 @@ apps/web/
    - На Edge перед рендерингом `/knowledge-base` проверяется `alg === 'HS256'`, `exp` и криптографическая подпись через нативный `crypto.subtle.verify` с кэшированием `CryptoKey` (`0 KB` внешних JWT-библиотек).
 3. **RBAC UI, Open Redirect и санитизация контента:**
    - Доступ к Базе Знаний и закрытым кейсам контролируется на уровне UI (`WorkfolioHeader`, `CaseStudyReadButton` с открытием `GuestPassModal` в 1 клик) и на уровне Edge (`src/proxy.ts`) + API (`JwtRolesGuard`), а публичный SSE-стрим и фронтенд не экспонируют чувствительные поля и админские секреты.
-   - `GuestPassModal` нормализует `?redirect=` через `normalizeKbRedirectPath` (разрешены только внутренние пути `/knowledge-base*`).
+   - `GuestPassModal` нормализует `?redirect=` через `normalizeAuthRedirectPath` (разрешены строго внутренние защищённые пути `/knowledge-base*` и `/system-status*`).
    - `link-sanitizer.ts` (`classifySafeMarkdownLink`, `isSafeMarkdownImageSrc`) блокирует `javascript:`, `data:` и protocol-relative `//` ссылки в Markdown.
 
 ---

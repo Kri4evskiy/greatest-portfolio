@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { AUTH_REDIRECT_QUERY_PARAMS, AUTH_REDIRECT_TARGETS, normalizeKbRedirectPath } from '@/shared/i18n/app-routes'
+import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget, normalizeAuthRedirectPath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
@@ -38,12 +38,12 @@ export function GuestPassModalLoader() {
     const redirectParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.redirect)
     const querySignature = `${refreshParam ?? ''}:${unlockParam ?? ''}:${redirectParam ?? ''}`
 
-    if (refreshParam === AUTH_REDIRECT_TARGETS.knowledgeBase) {
+    if (isAuthRedirectTarget(refreshParam)) {
       if (completedRefreshQueryRef.current === querySignature) {
         return undefined
       }
 
-      const safeRedirect = normalizeKbRedirectPath(redirectParam)
+      const safeRedirect = normalizeAuthRedirectPath(redirectParam)
       let cancelled = false
 
       // Re-attaching on React 19 StrictMode double-invoke shares the exact same in-flight promise.
@@ -73,12 +73,12 @@ export function GuestPassModalLoader() {
 
     completedRefreshQueryRef.current = null
 
-    if (unlockParam === AUTH_REDIRECT_TARGETS.knowledgeBase) {
+    if (isAuthRedirectTarget(unlockParam)) {
       if (handledUnlockQueryRef.current === querySignature) {
         return undefined
       }
       handledUnlockQueryRef.current = querySignature
-      openModal(normalizeKbRedirectPath(redirectParam))
+      openModal(normalizeAuthRedirectPath(redirectParam))
       trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'middleware_redirect' })
     } else {
       handledUnlockQueryRef.current = null

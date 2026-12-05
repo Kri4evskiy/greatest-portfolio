@@ -12,7 +12,7 @@ import {
 import { ChevronRight, Folder, FolderOpen, Layers, Lock, Sparkles } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { KnowledgeTreeNode } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
 
@@ -62,7 +62,7 @@ export function KnowledgeTreeItem({
   if (node.type === 'article') {
     const href = buildKnowledgeBasePath(node.article.routePath)
     const isActive = pathname === href
-    const isLocked = !isUnlocked && !isPublicKnowledgeBasePath(href)
+    const isLocked = !isUnlocked && isProtectedRoutePath(href)
 
     if (isLocked) {
       return (
@@ -110,7 +110,7 @@ export function KnowledgeTreeItem({
   const isInsideBranch = isExactFolderActive || pathname.startsWith(`${folderHref}/`)
   const isExpanded = expandedFolders[node.pathKey] ?? false
   const isThisProjectRoot = depth === 0 && node.segment === 'this-project'
-  const isLockedBranch = !isUnlocked && !isPublicKnowledgeBasePath(folderHref)
+  const isLockedBranch = !isUnlocked && isProtectedRoutePath(folderHref)
 
   if (isLockedBranch) {
     return (

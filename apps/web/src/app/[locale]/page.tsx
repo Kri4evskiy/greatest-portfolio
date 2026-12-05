@@ -11,7 +11,6 @@ import {
   WorkfolioHeroSection,
   WorkfolioProjectsSection,
 } from '@/entities/workfolio-profile/workfolio-sections'
-import { isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildProfilePageJsonLd } from '@/shared/lib/seo'
 import { type BentoArticleProjection, LiveSystemBentoCard } from '@/widgets/hero-bento/live-system-bento-card'
@@ -45,7 +44,6 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
       slug: note.slug,
       routePath: note.routePath,
       title: note.sidebarLabel || note.title,
-      isPublic: isPublicKnowledgeBasePath(`/knowledge-base/${note.routePath}`),
     }
   }
 

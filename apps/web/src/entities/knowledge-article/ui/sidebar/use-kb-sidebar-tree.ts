@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from 'react'
 import type { KnowledgeTreeFolderNode, KnowledgeTreeNode } from '@/entities/knowledge-content'
-import { APP_ROUTES, buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
 
 function collectAllFolderKeys(nodes: readonly KnowledgeTreeNode[]): string[] {
@@ -27,7 +27,7 @@ export function useKbSidebarTree(tree: readonly KnowledgeTreeFolderNode[], pathn
     const pub: KnowledgeTreeFolderNode[] = []
     const prot: KnowledgeTreeFolderNode[] = []
     for (const rootNode of tree) {
-      if (isPublicKnowledgeBasePath(buildKnowledgeBasePath(rootNode.pathKey))) {
+      if (!isProtectedRoutePath(buildKnowledgeBasePath(rootNode.pathKey))) {
         pub.push(rootNode)
       } else {
         prot.push(rootNode)
