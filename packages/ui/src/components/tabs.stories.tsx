@@ -70,3 +70,33 @@ export const WithDisabledTab: Story = {
     </Tabs>
   ),
 }
+
+export const EditorialUnderline: Story = {
+  render: () => (
+    <Tabs defaultValue="planned" className="max-w-lg">
+      <TabsList variant="underline">
+        <TabsTrigger variant="underline" value="planned">
+          Planned Next
+        </TabsTrigger>
+        <TabsTrigger variant="underline" value="evaluating">
+          Evaluating
+        </TabsTrigger>
+        <TabsTrigger variant="underline" value="shipped">
+          Shipped
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="planned">
+        <p className="pt-2 text-xs text-muted-foreground">
+          Editorial underline tabs remove heavy boxed borders while highlighting the active view with{' '}
+          <code className="font-mono text-foreground">--brand-accent</code>.
+        </p>
+      </TabsContent>
+      <TabsContent value="evaluating">
+        <p className="pt-2 text-xs text-muted-foreground">Architecture candidates currently under trade-off review.</p>
+      </TabsContent>
+      <TabsContent value="shipped">
+        <p className="pt-2 text-xs text-muted-foreground">Production-verified milestones shipped to EU cloud.</p>
+      </TabsContent>
+    </Tabs>
+  ),
+}

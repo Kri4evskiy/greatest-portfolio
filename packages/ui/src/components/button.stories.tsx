@@ -19,6 +19,13 @@ export const Default: Story = {
   },
 }
 
+export const Accent: Story = {
+  args: {
+    children: 'Explore Architecture',
+    variant: 'accent',
+  },
+}
+
 export const LockedKnowledgeBase: Story = {
   render: () => (
     <Button variant="locked" size="sm" className="gap-2">

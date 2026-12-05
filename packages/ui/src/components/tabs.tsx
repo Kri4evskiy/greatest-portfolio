@@ -1,39 +1,60 @@
 'use client'
 
 import * as TabsPrimitive from '@radix-ui/react-tabs'
+import { cva, type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 import { cn } from '../lib/utils'
 
 export const Tabs = TabsPrimitive.Root
 
-export const TabsList = React.forwardRef<
-  React.ComponentRef<typeof TabsPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
-    ref={ref}
-    className={cn(
-      'inline-flex h-9 items-center justify-center rounded-lg border border-border/60 bg-surface-subtle p-1 text-muted-foreground',
-      className,
-    )}
-    {...props}
-  />
-))
+const tabsListVariants = cva('inline-flex items-center text-muted-foreground', {
+  variants: {
+    variant: {
+      pill: 'h-9 justify-center rounded-lg border border-border/60 bg-surface-subtle p-1',
+      underline: 'w-full justify-start gap-5 border-b border-border/70 bg-transparent p-0',
+    },
+  },
+  defaultVariants: {
+    variant: 'pill',
+  },
+})
+
+const tabsTriggerVariants = cva(
+  'inline-flex items-center justify-center whitespace-nowrap text-xs font-medium transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50',
+  {
+    variants: {
+      variant: {
+        pill: 'rounded-md px-3 py-1 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
+        underline:
+          '-mb-px rounded-none border-b-2 border-transparent px-0.5 pb-2.5 pt-1 text-muted-foreground hover:text-foreground data-[state=active]:border-brand-accent data-[state=active]:text-foreground',
+      },
+    },
+    defaultVariants: {
+      variant: 'pill',
+    },
+  },
+)
+
+export interface TabsListProps
+  extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>,
+    VariantProps<typeof tabsListVariants> {}
+
+export const TabsList = React.forwardRef<React.ComponentRef<typeof TabsPrimitive.List>, TabsListProps>(
+  ({ className, variant, ...props }, ref) => (
+    <TabsPrimitive.List ref={ref} className={cn(tabsListVariants({ variant, className }))} {...props} />
+  ),
+)
 TabsList.displayName = TabsPrimitive.List.displayName
 
-export const TabsTrigger = React.forwardRef<
-  React.ComponentRef<typeof TabsPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Trigger
-    ref={ref}
-    className={cn(
-      'inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
-      className,
-    )}
-    {...props}
-  />
-))
+export interface TabsTriggerProps
+  extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>,
+    VariantProps<typeof tabsTriggerVariants> {}
+
+export const TabsTrigger = React.forwardRef<React.ComponentRef<typeof TabsPrimitive.Trigger>, TabsTriggerProps>(
+  ({ className, variant, ...props }, ref) => (
+    <TabsPrimitive.Trigger ref={ref} className={cn(tabsTriggerVariants({ variant, className }))} {...props} />
+  ),
+)
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName
 
 export const TabsContent = React.forwardRef<
