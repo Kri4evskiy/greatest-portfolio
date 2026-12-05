@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
   telemetryEvents: '/api/telemetry/events',
   telemetryStream: '/api/telemetry/stream',
   telemetryAdminDiagnostics: '/api/telemetry/admin-diagnostics',
+  adminFinopsProvider: '/api/admin/finops/:provider',
 } as const
 
 export type ApiEndpointPath = (typeof API_ENDPOINTS)[keyof typeof API_ENDPOINTS]

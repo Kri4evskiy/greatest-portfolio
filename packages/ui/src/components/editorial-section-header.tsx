@@ -27,7 +27,7 @@ export const EditorialSectionHeader = React.forwardRef<HTMLDivElement, Editorial
         </p>
         <h2
           id={headingId}
-          className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl sm:leading-[1.15]"
+          className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl sm:leading-[1.15]"
         >
           {title}
         </h2>
