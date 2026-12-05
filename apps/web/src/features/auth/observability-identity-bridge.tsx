@@ -1,5 +1,6 @@
 'use client'
 
+import { EXPLORATION_STEPS } from '@repo/shared-schemas'
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
 import { useEffect, useRef } from 'react'
@@ -39,7 +40,7 @@ export function ObservabilityIdentityBridge(): null {
   const { data: profile } = useVisitorProfile()
   const lastSignatureRef = useRef<string | null>(null)
 
-  useTrackExploration('guest_pass_auth', Boolean(profile?.id && profile.role !== 'GUEST'))
+  useTrackExploration(EXPLORATION_STEPS.GUEST_PASS_AUTH, Boolean(profile?.id && profile.role !== 'GUEST'))
 
   useEffect(() => {
     if (!profile) {

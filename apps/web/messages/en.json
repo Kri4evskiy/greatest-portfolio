@@ -282,7 +282,7 @@
   "Roadmap": {
     "indexLabel": "05 / ENGINEERING BACKLOG",
     "title": "Engineering Backlog, Tech Debt & Trade-offs",
-    "subtitle": "Living registry of upcoming upgrades (including Workfolio UI v2), known tech debt, product ideas, and explicit engineering arguments on why certain features are prioritized or deferred.",
+    "subtitle": "Living registry of upcoming upgrades, known tech debt, product ideas, and explicit engineering arguments on why certain features are prioritized or deferred.",
     "filterAll": "All Items",
     "statusPlanned": "Planned Next",
     "statusEvaluating": "Evaluating Idea",

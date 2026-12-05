@@ -1,6 +1,11 @@
 'use client'
 
-import type { SupportedLocale } from '@repo/shared-schemas'
+import {
+  EXPLORATION_MILESTONES,
+  EXPLORATION_STEPS,
+  type ExplorationMilestone,
+  type SupportedLocale,
+} from '@repo/shared-schemas'
 import { ArrowRight, ArrowUpRight, Flame, Lock, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
@@ -11,7 +16,6 @@ import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-s
 import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link, useRouter } from '@/shared/i18n/navigation'
-import { EXPLORATION_MILESTONES, type ExplorationMilestone } from '@/shared/lib/exploration-tracker'
 import {
   useExplorationActions,
   useExploredMilestones,
@@ -100,30 +104,32 @@ export function LiveSystemBentoCard({ locale, articleMap, defaultTrending, labSo
     }
   }, [articleMap, defaultTrending, trendingResponse])
 
-  const exploredCount = hasHydratedExploration ? EXPLORATION_MILESTONES.filter((key) => explored[key]).length : 0
+  const exploredCount = hasHydratedExploration
+    ? EXPLORATION_MILESTONES.filter((key) => Boolean(explored[key])).length
+    : 0
   const totalMilestones = EXPLORATION_MILESTONES.length
   const nextMilestone: ExplorationMilestone | null = hasHydratedExploration
     ? (EXPLORATION_MILESTONES.find((key) => !explored[key]) ?? null)
-    : 'cmd_k'
+    : EXPLORATION_STEPS.CMD_K
 
   const handleNextStepClick = (milestone: ExplorationMilestone) => {
     switch (milestone) {
-      case 'cmd_k':
+      case EXPLORATION_STEPS.CMD_K:
         openCommandPalette('')
         break
-      case 'this_project_kb':
+      case EXPLORATION_STEPS.THIS_PROJECT_KB:
         router.push(`${APP_ROUTES.knowledgeBase}/this-project`)
         break
-      case 'tech_radar_adr':
+      case EXPLORATION_STEPS.TECH_RADAR_ADR:
         scrollToSection('tech-radar')
         break
-      case 'cv_view':
+      case EXPLORATION_STEPS.CV_VIEW:
         router.push(APP_ROUTES.cv)
         break
-      case 'system_status':
+      case EXPLORATION_STEPS.SYSTEM_STATUS:
         router.push(APP_ROUTES.systemStatus)
         break
-      case 'guest_pass_auth':
+      case EXPLORATION_STEPS.GUEST_PASS_AUTH:
         openGuestPassModal(APP_ROUTES.knowledgeBase)
         break
     }

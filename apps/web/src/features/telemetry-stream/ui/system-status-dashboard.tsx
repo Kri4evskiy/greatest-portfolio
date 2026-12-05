@@ -1,6 +1,6 @@
 'use client'
 
-import type { SupportedLocale } from '@repo/shared-schemas'
+import { EXPLORATION_STEPS, type SupportedLocale } from '@repo/shared-schemas'
 import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
 import { Activity, ArrowLeft, Radio, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -19,7 +19,7 @@ export function SystemStatusDashboard({ locale }: { locale: SupportedLocale }) {
   const t = useTranslations('SystemStatusPage')
   const { sseConnected, recentEvents } = useTelemetryStream()
 
-  useTrackExploration('system_status')
+  useTrackExploration(EXPLORATION_STEPS.SYSTEM_STATUS)
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">

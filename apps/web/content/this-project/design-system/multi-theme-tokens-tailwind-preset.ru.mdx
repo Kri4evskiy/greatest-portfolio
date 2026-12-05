@@ -19,7 +19,7 @@ tldr:
 Вместо привязки компонентов к конкретным палитрам Tailwind (`slate-*`, `emerald-*`, `amber-*`) вся цветовая система вынесена в семантические CSS-переменные в формате `H S% L%` (совместимом как с нативным `color-mix()` для модификаторов прозрачности в Tailwind v4, так и с SVG-атрибутами `hsl(var(--chart-1))`):
 
 - **Иерархия поверхностей:** `--background`, `--surface-subtle`, `--surface-elevated`, `--card`, `--popover`.
-- **Фирменный акцент (`UI v2`):** `--brand-accent` / `--brand-accent-foreground` (WCAG AA ≥ 4.5:1 во всех 6 пресетах — тёплая терракота в `Warm Paper`, инженерный кобальт в `Graphite`, глубокий бордо в `Sepia`).
+- **Фирменный акцент:** `--brand-accent` / `--brand-accent-foreground` (WCAG AA ≥ 4.5:1 во всех 6 пресетах — тёплая терракота в `Warm Paper`, инженерный кобальт в `Graphite`, глубокий бордо в `Sepia`).
 - **Семантические статусы:** `--success`, `--warning`, `--info`, `--destructive` (с парными `*-foreground`).
 - **Визуализация и код:** `--chart-1..4` для SVG/D3-диаграмм и `--code-bg`, `--code-header`, `--code-border` для блоков кода.
 

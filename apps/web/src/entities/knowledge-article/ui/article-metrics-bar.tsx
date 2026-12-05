@@ -1,6 +1,6 @@
 'use client'
 
-import type { KnowledgeCategory } from '@repo/shared-schemas'
+import { EXPLORATION_STEPS, type KnowledgeCategory } from '@repo/shared-schemas'
 import { Button, Skeleton } from '@repo/ui'
 import { Database, Eye, Loader2, ThumbsUp } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -27,7 +27,7 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
   const { mutate: recordArticleHelpful, isPending: isMarkingHelpful } = useIncrementHelpfulMutation()
   const viewRecordedRef = useRef<string | null>(null)
 
-  useTrackExploration('this_project_kb', category === 'this-project')
+  useTrackExploration(EXPLORATION_STEPS.THIS_PROJECT_KB, category === 'this-project')
 
   useEffect(() => {
     if (!isUnlocked || viewRecordedRef.current === slug) {

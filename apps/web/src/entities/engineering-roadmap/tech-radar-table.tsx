@@ -1,6 +1,6 @@
 'use client'
 
-import type { TechCategory, TechRadarItem } from '@repo/shared-schemas'
+import { EXPLORATION_STEPS, type TechCategory, type TechRadarItem } from '@repo/shared-schemas'
 import {
   Badge,
   Dialog,
@@ -76,7 +76,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
   const handleInspectAdr = useCallback(
     (item: TechRadarItem) => {
       openAdrInspector(item)
-      markExplored('tech_radar_adr')
+      markExplored(EXPLORATION_STEPS.TECH_RADAR_ADR)
       trackEvent(CLIENT_ANALYTICS_EVENTS.adrPopoverInspected, {
         adrNumber: item.adrNumber,
         name: item.name,

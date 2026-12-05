@@ -6,11 +6,11 @@ description: Architectural and UX guidelines for maintaining and extending the M
 
 # Mobile-First Workfolio & 3-Tier Second Brain Skill
 
-Use this skill whenever adding UI sections, Knowledge Base topics/articles, navigation controls, or planning the Workfolio Editorial UI v2 visual redesign in `apps/web`.
+Use this skill whenever adding UI sections, Knowledge Base topics/articles, navigation controls, or extending the Workfolio Editorial visual design system in `apps/web`.
 
 ## 1. Sticky 3-Zone Header & Ergonomic Section Navigation (`360px` First)
 
-- **Keep `WorkfolioHeader` clean (`UI v2` Editorial 3-Zone layout):** Never place in-page section links (`About`, `Projects`, `Experience`, `Tech Radar`, `Roadmap`) inside the top sticky bar, and never display orange lock/`[Protected]` badges in the header. Keep strictly 3 zones:
+- **Keep `WorkfolioHeader` clean (Editorial 3-Zone layout):** Never place in-page section links (`About`, `Projects`, `Experience`, `Tech Radar`, `Roadmap`) inside the top sticky bar, and never display orange lock/`[Protected]` badges in the header. Keep strictly 3 zones:
   1. **Left:** Author monogram & name (`SK / Stanislav Krychevskyi`, truncated gracefully on `lg` so `RU`/`UK` labels never wrap)
   2. **Center (`lg+`):** Borderless top-level route links with bottom `--brand-accent` active indicator (`Overview`, `Knowledge Base`, `CV`, `Live Status` with pulsing green dot, and `Lab · Soon` disabled slot until Priority #2)
   3. **Right:** Compact utility cluster (`⌘K` search trigger, `ContactPopover` with 1-click Copy Email, `ThemeToggle`, `LanguageSwitcher`, active `USER`/`ADMIN` session Popover pill, and `MobileNavSheet` on `< lg`)

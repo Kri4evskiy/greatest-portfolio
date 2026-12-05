@@ -3,7 +3,7 @@
 import { Button } from '@repo/ui'
 import { ArrowUp, ChevronDown, ListTree } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface ArticleTocItem {
   id: string
@@ -11,69 +11,138 @@ export interface ArticleTocItem {
   level: 2 | 3 | 4
 }
 
-function useActiveHeading(items: readonly ArticleTocItem[]): string {
+/**
+ * Matches sticky header height (56px) + heading `scroll-mt-24` (96px) with a small reading margin
+ * so clicking any TOC entry or scrolling past a heading reliably marks it active.
+ */
+const ACTIVE_HEADING_OFFSET_PX = 120
+const BOTTOM_THRESHOLD_PX = 40
+const CLICK_SCROLL_LOCK_MS = 650
+
+function resolveActiveHeadingId(items: readonly ArticleTocItem[]): string | null {
+  const mounted = items
+    .map((item) => ({ id: item.id, el: document.getElementById(item.id) }))
+    .filter((entry): entry is { id: string; el: HTMLElement } => entry.el !== null)
+
+  if (mounted.length === 0) {
+    return null
+  }
+
+  const doc = document.documentElement
+  const isAtBottom =
+    window.scrollY > 0 &&
+    doc.scrollHeight > window.innerHeight &&
+    window.innerHeight + window.scrollY >= doc.scrollHeight - BOTTOM_THRESHOLD_PX
+
+  if (isAtBottom) {
+    return mounted[mounted.length - 1]?.id ?? null
+  }
+
+  let currentId = mounted[0]?.id ?? null
+  for (const { id, el } of mounted) {
+    if (el.getBoundingClientRect().top <= ACTIVE_HEADING_OFFSET_PX) {
+      currentId = id
+    } else {
+      break
+    }
+  }
+
+  return currentId
+}
+
+function useActiveHeading(items: readonly ArticleTocItem[]) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? '')
+  const clickLockUntilRef = useRef<number>(0)
+
+  const selectHeading = useCallback((id: string) => {
+    clickLockUntilRef.current = performance.now() + CLICK_SCROLL_LOCK_MS
+    setActiveId(id)
+  }, [])
 
   useEffect(() => {
-    if (items.length === 0) return
-    const firstId = items[0]?.id ?? ''
-    setActiveId(firstId)
-
-    const headingElements = items
-      .map((item) => ({ id: item.id, el: document.getElementById(item.id) }))
-      .filter((entry): entry is { id: string; el: HTMLElement } => entry.el !== null)
-
-    if (headingElements.length === 0) return
-
-    const visibleIds = new Set<string>()
-    const lastTopById = new Map<string, number>()
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = entry.target.id
-          lastTopById.set(id, entry.boundingClientRect.top)
-          if (entry.isIntersecting) {
-            visibleIds.add(id)
-          } else {
-            visibleIds.delete(id)
-          }
-        }
-
-        // Prefer the first heading currently intersecting the upper reading band
-        for (const item of items) {
-          if (visibleIds.has(item.id)) {
-            setActiveId(item.id)
-            return
-          }
-        }
-
-        // When reading the body between two headings, keep the last heading passed above the band
-        let current = firstId
-        for (const item of items) {
-          const top = lastTopById.get(item.id)
-          if (top !== undefined && top <= 140) {
-            current = item.id
-          }
-        }
-        setActiveId(current)
-      },
-      {
-        rootMargin: '-88px 0px -65% 0px',
-        threshold: [0, 1],
-      },
-    )
-
-    for (const { el } of headingElements) {
-      observer.observe(el)
+    if (items.length === 0) {
+      return
     }
 
+    const firstId = items[0]?.id ?? ''
+    const hashId = window.location.hash.replace(/^#/, '')
+    const initialFromHash = hashId && items.some((item) => item.id === hashId) ? hashId : firstId
+    setActiveId(initialFromHash)
+
+    let rafId: number | null = null
+    let mutationObserver: MutationObserver | null = null
+
+    const updateActiveHeading = (ignoreClickLock = false) => {
+      if (!ignoreClickLock && performance.now() < clickLockUntilRef.current) {
+        return
+      }
+      const nextId = resolveActiveHeadingId(items)
+      if (nextId !== null) {
+        setActiveId((prev) => (prev === nextId ? prev : nextId))
+      }
+    }
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) {
+        return
+      }
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null
+        updateActiveHeading(false)
+      })
+    }
+
+    const releaseClickLockOnUserScroll = () => {
+      clickLockUntilRef.current = 0
+    }
+
+    const handleHashChange = () => {
+      const nextHash = window.location.hash.replace(/^#/, '')
+      if (nextHash && items.some((item) => item.id === nextHash)) {
+        clickLockUntilRef.current = performance.now() + CLICK_SCROLL_LOCK_MS
+        setActiveId(nextHash)
+      }
+    }
+
+    const checkHeadingsReady = () => {
+      const mountedCount = items.reduce((count, item) => count + (document.getElementById(item.id) ? 1 : 0), 0)
+      if (mountedCount > 0) {
+        updateActiveHeading(true)
+      }
+      if (mountedCount >= items.length && mutationObserver) {
+        mutationObserver.disconnect()
+        mutationObserver = null
+      }
+    }
+
+    // MdxArticleRenderer streams inside <Suspense>, so headings may mount after this TOC component.
+    checkHeadingsReady()
+    const allMountedNow = items.every((item) => document.getElementById(item.id) !== null)
+    if (!allMountedNow && typeof MutationObserver !== 'undefined') {
+      mutationObserver = new MutationObserver(checkHeadingsReady)
+      mutationObserver.observe(document.body, { childList: true, subtree: true })
+    }
+
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.addEventListener('resize', scheduleUpdate, { passive: true })
+    window.addEventListener('wheel', releaseClickLockOnUserScroll, { passive: true })
+    window.addEventListener('touchstart', releaseClickLockOnUserScroll, { passive: true })
+    window.addEventListener('hashchange', handleHashChange)
+
     return () => {
-      observer.disconnect()
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId)
+      }
+      mutationObserver?.disconnect()
+      window.removeEventListener('scroll', scheduleUpdate)
+      window.removeEventListener('resize', scheduleUpdate)
+      window.removeEventListener('wheel', releaseClickLockOnUserScroll)
+      window.removeEventListener('touchstart', releaseClickLockOnUserScroll)
+      window.removeEventListener('hashchange', handleHashChange)
     }
   }, [items])
 
-  return activeId
+  return { activeId, selectHeading }
 }
 
 function scrollToHeadingId(id: string) {
@@ -100,7 +169,7 @@ export function MobileArticleToc({ items }: { items: readonly ArticleTocItem[] }
         className="h-auto w-full justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-medium text-foreground hover:bg-muted/40"
       >
         <span className="flex items-center gap-2 font-mono uppercase tracking-wider text-muted-foreground">
-          <ListTree className="h-3.5 w-3.5 text-primary" />
+          <ListTree className="h-3.5 w-3.5 text-brand-accent" />
           <span>{t('tocTitle')}</span>
           <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px]">{items.length}</span>
         </span>
@@ -139,7 +208,7 @@ export function MobileArticleToc({ items }: { items: readonly ArticleTocItem[] }
 export function DesktopArticleToc({ items }: { items: readonly ArticleTocItem[] }) {
   const t = useTranslations('KnowledgeBase')
   const tHeader = useTranslations('Header')
-  const activeId = useActiveHeading(items)
+  const { activeId, selectHeading } = useActiveHeading(items)
 
   if (items.length === 0) return null
 
@@ -147,11 +216,11 @@ export function DesktopArticleToc({ items }: { items: readonly ArticleTocItem[] 
     <aside className="hidden w-56 shrink-0 xl:sticky xl:top-20 xl:block">
       <div className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-3.5 shadow-xs">
         <div className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          <ListTree className="h-3.5 w-3.5 text-primary" />
+          <ListTree className="h-3.5 w-3.5 text-brand-accent" />
           <span>{t('tocTitle')}</span>
         </div>
 
-        <nav>
+        <nav aria-label={t('tocTitle')}>
           <ul className="space-y-1 border-l border-border/70">
             {items.map((item) => {
               const isActive = activeId === item.id
@@ -162,10 +231,14 @@ export function DesktopArticleToc({ items }: { items: readonly ArticleTocItem[] 
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => scrollToHeadingId(item.id)}
+                    aria-current={isActive ? 'location' : undefined}
+                    onClick={() => {
+                      selectHeading(item.id)
+                      scrollToHeadingId(item.id)
+                    }}
                     className={`-ml-px h-auto w-full justify-start whitespace-normal rounded-none border-l-2 py-1 pr-0 text-left text-xs leading-snug hover:bg-transparent ${indentClass} ${
                       isActive
-                        ? 'border-primary font-semibold text-foreground'
+                        ? 'border-brand-accent font-semibold text-foreground'
                         : 'border-transparent font-normal text-muted-foreground hover:border-border hover:text-foreground'
                     }`}
                   >
@@ -183,6 +256,10 @@ export function DesktopArticleToc({ items }: { items: readonly ArticleTocItem[] 
             variant="ghost"
             size="sm"
             onClick={() => {
+              const firstId = items[0]?.id
+              if (firstId) {
+                selectHeading(firstId)
+              }
               window.scrollTo({ top: 0, behavior: 'smooth' })
               window.history.replaceState(null, '', window.location.pathname + window.location.search)
             }}

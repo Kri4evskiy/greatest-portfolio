@@ -1,43 +1,77 @@
+import {
+  createEmptyExplorationProgress,
+  EXPLORATION_MILESTONES,
+  EXPLORATION_STEPS,
+  getTimeToCompleteMs,
+  isOnboardingCompleted,
+  markExplorationStep,
+} from '@repo/shared-schemas'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createEmptyExplorationMap } from '@/shared/lib/exploration-tracker'
+import { EXPLORATION_STORAGE_KEY } from '@/shared/lib/exploration-tracker'
 import { explorationStore } from '../use-exploration-store'
 
 describe('use-exploration-store', () => {
   beforeEach(() => {
     window.sessionStorage.clear()
-    // Reset internal state cleanly between test cases
     const state = explorationStore.getState()
-    const empty = createEmptyExplorationMap()
-    Object.assign(state, { explored: empty, hasHydrated: false })
+    Object.assign(state, { progress: createEmptyExplorationProgress(), hasHydrated: false })
   })
 
-  it('marks milestones and persists them to sessionStorage', () => {
-    explorationStore.getState().actions.markExplored('cmd_k')
-    explorationStore.getState().actions.markExplored('tech_radar_adr')
+  it('marks milestones with ISO timestamps, preserves first timestamp, and persists to sessionStorage', () => {
+    explorationStore.getState().actions.markExplored(EXPLORATION_STEPS.CMD_K)
+    const firstCmdKTimestamp = explorationStore.getState().progress.steps[EXPLORATION_STEPS.CMD_K]
 
-    const { explored, hasHydrated } = explorationStore.getState()
+    explorationStore.getState().actions.markExplored(EXPLORATION_STEPS.CMD_K)
+    explorationStore.getState().actions.markExplored(EXPLORATION_STEPS.TECH_RADAR_ADR)
+
+    const { progress, hasHydrated } = explorationStore.getState()
     expect(hasHydrated).toBe(true)
-    expect(explored.cmd_k).toBe(true)
-    expect(explored.tech_radar_adr).toBe(true)
-    expect(explored.cv_view).toBe(false)
+    expect(progress.startedAt).toBe(firstCmdKTimestamp)
+    expect(progress.completedAt).toBeNull()
+    expect(isOnboardingCompleted(progress)).toBe(false)
+    expect(progress.steps[EXPLORATION_STEPS.CMD_K]).toBe(firstCmdKTimestamp)
+    expect(progress.steps[EXPLORATION_STEPS.TECH_RADAR_ADR]).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    expect(progress.steps[EXPLORATION_STEPS.CV_VIEW]).toBeNull()
 
-    const raw = window.sessionStorage.getItem('workfolio-explored-systems-v1')
+    const raw = window.sessionStorage.getItem(EXPLORATION_STORAGE_KEY)
     expect(raw).not.toBeNull()
-    expect(JSON.parse(raw ?? '[]')).toEqual(['cmd_k', 'tech_radar_adr'])
+    const parsed = JSON.parse(raw ?? '{}') as { steps: Record<string, string | null> }
+    expect(parsed.steps[EXPLORATION_STEPS.CMD_K]).toBe(firstCmdKTimestamp)
+    expect(parsed.steps[EXPLORATION_STEPS.TECH_RADAR_ADR]).not.toBeNull()
   })
 
-  it('hydrates previously stored milestones and ignores invalid entries', () => {
+  it('migrates legacy v1 sessionStorage array and ignores invalid entries', () => {
     window.sessionStorage.setItem(
       'workfolio-explored-systems-v1',
-      JSON.stringify(['cv_view', 'system_status', 'unknown_key', 123]),
+      JSON.stringify([EXPLORATION_STEPS.CV_VIEW, EXPLORATION_STEPS.SYSTEM_STATUS, 'unknown_key', 123]),
     )
 
     explorationStore.getState().actions.hydrateFromSession()
 
-    const { explored, hasHydrated } = explorationStore.getState()
+    const { progress, hasHydrated } = explorationStore.getState()
     expect(hasHydrated).toBe(true)
-    expect(explored.cv_view).toBe(true)
-    expect(explored.system_status).toBe(true)
-    expect(explored.cmd_k).toBe(false)
+    expect(progress.steps[EXPLORATION_STEPS.CV_VIEW]).not.toBeNull()
+    expect(progress.steps[EXPLORATION_STEPS.SYSTEM_STATUS]).not.toBeNull()
+    expect(progress.steps[EXPLORATION_STEPS.CMD_K]).toBeNull()
+    expect(window.sessionStorage.getItem('workfolio-explored-systems-v1')).toBeNull()
+    expect(window.sessionStorage.getItem(EXPLORATION_STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('stamps completedAt and computes Time-to-Complete once every milestone is finished', () => {
+    let progress = createEmptyExplorationProgress()
+    const start = '2026-12-05T10:00:00.000Z'
+    const end = '2026-12-05T10:02:30.000Z'
+
+    for (let i = 0; i < EXPLORATION_MILESTONES.length; i += 1) {
+      const step = EXPLORATION_MILESTONES[i]
+      if (!step) continue
+      const ts = i === EXPLORATION_MILESTONES.length - 1 ? end : start
+      progress = markExplorationStep(progress, step, ts)
+    }
+
+    expect(isOnboardingCompleted(progress)).toBe(true)
+    expect(progress.startedAt).toBe(start)
+    expect(progress.completedAt).toBe(end)
+    expect(getTimeToCompleteMs(progress)).toBe(150_000)
   })
 })

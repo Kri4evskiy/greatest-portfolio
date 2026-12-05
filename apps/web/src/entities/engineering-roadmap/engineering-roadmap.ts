@@ -140,25 +140,25 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     },
   },
   {
-    id: 'workfolio-ui-v2-redesign',
-    status: 'planned',
+    id: 'editorial-visual-redesign',
+    status: 'shipped',
     kind: 'ui-ux',
-    priority: 'P2',
+    priority: 'P1',
     effort: 'M',
     title: {
-      en: 'Editorial Mobile-First Visual Redesign (Workfolio UI v2)',
-      uk: 'Авторський Mobile-First візуальний редизайн (Workfolio UI v2)',
-      ru: 'Авторский Mobile-First визуальный редизайн (Workfolio UI v2)',
+      en: 'Editorial Mobile-First Visual Design System',
+      uk: 'Авторська Mobile-First редакційна дизайн-система',
+      ru: 'Авторская Mobile-First редакционная дизайн-система',
     },
     summary: {
-      en: 'Craft a cohesive, distinctive editorial visual identity and calmer layout rhythm on top of the shipped Tailwind v4 2D token matrix, Zero-CLS typography, @container queries, and @starting-style transitions.',
-      uk: 'Переосмислити авторський візуальний стиль і типографічний ритм поверх готового фундаменту Tailwind v4: 2D-палітр, Zero-CLS шрифтів, @container-запитів і @starting-style переходів.',
-      ru: 'Переосмыслить авторский визуальный язык и композиционный ритм поверх уже готового фундамента Tailwind v4: 2D-палитр, Zero-CLS шрифтов, @container-запросов и @starting-style анимаций.',
+      en: 'Shipped a cohesive, distinctive editorial visual identity and calm hairline layout rhythm on top of the Tailwind v4 2D token matrix, self-hosted Lora + Inter + JetBrains Mono typography, and WCAG AA brand accent tokens.',
+      uk: 'Реалізовано авторську редакційну візуальну мову та спокійний типографічний ритм поверх 2D-палітр Tailwind v4, self-hosted шрифтів Lora + Inter + JetBrains Mono та WCAG AA токенів брендового акценту.',
+      ru: 'Реализован авторский редакционный визуальный язык и спокойный типографический ритм поверх 2D-палитр Tailwind v4, self-hosted шрифтов Lora + Inter + JetBrains Mono и WCAG AA токенов брендового акцента.',
     },
     rationale: {
-      en: 'With Tailwind v4, CSS-first palettes, Storybook 10 (100% coverage), and core MDX/Auth mechanics already shipped, UI v2 can focus 100% on visual craft, hierarchy, and mobile ergonomics without touching state or routing.',
-      uk: 'Коли Tailwind v4, 2D-палітри, Storybook 10 (100% покриття) та ядро MDX/Auth уже реалізовані, редизайн UI v2 сфокусується виключно на візуальній якості, ієрархії та мобільній ергономіці без переписування логіки.',
-      ru: 'Когда Tailwind v4, 2D-палитры, Storybook 10 (100% покрытие) и ядро MDX/Auth уже готовы, UI v2 может на 100% сфокусироваться на визуальном вкусе, иерархии и мобильной эргономике без правок логики.',
+      en: 'Built on top of Tailwind v4, CSS-first palettes, Storybook 10 (100% coverage), and isolated MDX/Auth primitives so visual craft, hierarchy, and mobile ergonomics evolve cleanly without touching state or routing.',
+      uk: 'Побудовано поверх Tailwind v4, 2D-палітр, Storybook 10 (100% покриття) та ізольованого ядра MDX/Auth, завдяки чому візуальна якість, ієрархія та мобільна ергономіка розвиваються без переписування бізнес-логіки.',
+      ru: 'Построено поверх Tailwind v4, 2D-палитр, Storybook 10 (100% покрытие) и изолированного ядра MDX/Auth, благодаря чему визуальный вкус, иерархия и мобильная эргономика развиваются без правок бизнес-логики.',
     },
     pros: {
       en: [
@@ -226,13 +226,13 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     },
     constraints: {
       en: [
-        'Starter Playwright suite keeps 1 focused POM flow until UI v2 visual redesign lands; Windows Node 24 proxy requires IPv4-first DNS flags',
+        'Starter Playwright suite keeps 1 focused POM flow ready for multi-scenario expansion; Windows Node 24 proxy requires IPv4-first DNS flags',
       ],
       uk: [
-        'Стартовий Playwright E2E тримає 1 ключовий POM-сценарій до візуального редизайну UI v2; локальний Windows Node 24 потребує IPv4-first DNS прапорців',
+        'Стартовий Playwright E2E тримає 1 ключовий POM-сценарій із готовністю до розширення; локальний Windows Node 24 потребує IPv4-first DNS прапорців',
       ],
       ru: [
-        'Стартовый Playwright E2E покрывает 1 ключевой POM-сценарий до визуального редизайна UI v2; локальный Windows Node 24 требует флагов IPv4-first DNS',
+        'Стартовый Playwright E2E покрывает 1 ключевой POM-сценарий с готовностью к расширению; локальный Windows Node 24 требует флагов IPv4-first DNS',
       ],
     },
   },

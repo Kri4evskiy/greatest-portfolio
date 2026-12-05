@@ -1,6 +1,6 @@
 'use client'
 
-import type { SupportedLocale } from '@repo/shared-schemas'
+import { EXPLORATION_STEPS, type SupportedLocale } from '@repo/shared-schemas'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
@@ -19,7 +19,7 @@ export function CommandPaletteLoader({ locale }: { locale: SupportedLocale }) {
   const { openCommandPalette: openPalette, closeCommandPalette: closePalette } = useUIActions()
   const [hasLoaded, setHasLoaded] = useState(false)
 
-  useTrackExploration('cmd_k', isOpen)
+  useTrackExploration(EXPLORATION_STEPS.CMD_K, isOpen)
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

@@ -1,4 +1,4 @@
-# 🎨 Workfolio UI v2 — Мастер-спецификация редизайна (Editorial Craft × Linear Precision)
+# 🎨 Workfolio Editorial Design — Мастер-спецификация дизайн-системы (Editorial Craft × Linear Precision)
 
 > **Статус:** Спецификация для **Приоритета №1** (поверх живого `Baseline v0.12.0`: Live Deploy, Sentry/PostHog/Telegram и Upstash Redis + Rotating Refresh Auth).
 > **Цель:** Пересобрать визуальный язык, композицию и продуктовую навигацию (`discoverability`) так, чтобы сайт перестал ощущаться как «аккуратная шаблонная `shadcn/ui`-админка», перестал утомлять глаза десятками одинаковых рамок и бейджей, и стал запоминающимся авторским инженерным портфолио, по которому **хочется** кликать дальше.
@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Честный диагноз `UI v1` (почему «болят глаза», даже если цвета красивые)
+## 1. Диагноз прежнего коробочного макета (почему «болят глаза», даже если цвета красивые)
 
 Проблема текущей версии не в цветовых палитрах (они подобраны удачно для чтения), а в **композиционной усталости и отсутствии визуальной иерархии**:
 
@@ -33,7 +33,7 @@
 
 ---
 
-## 2. Визуальное направление `UI v2`: _Editorial Craft × Linear Precision_
+## 2. Визуальное направление: _Editorial Craft × Linear Precision_
 
 Мы сознательно **отказываемся** от вычурных 3D-шаров, тяжёлого WebGL, кислотных градиентов и параллакса (они вредят CWV, отвлекают от чтения и выглядят неуместно для Senior Full-Stack / Architecture профиля).
 
@@ -171,9 +171,9 @@
    - 2-колоночный Statement Hero + `Live System Bento Card` (со статусом Redis/SSE и живым `Trending Articles` из Redis `Sorted Sets`).
    - Hairline Skills Table (вместо 30 бейджей), Editorial Work Archive, 2-колоночный Experience Timeline (без `<ShieldCheck />`), облегчённые `TechRadarTable` и `EngineeringRoadmapBoard`.
 4. **Фаза 1.4 — Полировка Базы Знаний, `/system-status` (Admin Cloud FinOps Control Plane) и запуск `/[locale]/lab`:**
-   - Выровнять визуальный ритм каталога/статей под новый `UI v2` (уменьшить количество обводок в `KnowledgeDirectoryExplorer`, сохранив Soft-Lock UX и Silent Refresh).
+   - Выровнять визуальный ритм каталога/статей под единый редакционный язык (уменьшить количество обводок в `KnowledgeDirectoryExplorer`, сохранив Soft-Lock UX и Silent Refresh).
    - Расширить `/system-status` табовым **Admin Cloud FinOps & Ops Control Plane** (строго `ADMIN`-only, `<Activity>`, lazy per-tab fetch + 15-минутный Redis-кэш, ноль фонового поллинга: Фаза A `Redis Live` + `Postgres / App`, Фаза B Read-Only метрики `Upstash / Neon / Render / Vercel / Sentry EU / PostHog EU`).
-   - Запустить `/[locale]/lab` (`XYFlow` + `Redis Playground`) сразу в новом визуальном языке `UI v2`.
+   - Запустить `/[locale]/lab` (`XYFlow` + `Redis Playground`) сразу в новом редакционном визуальном языке.
 5. **Фаза 1.5 — Визуальный QA и E2E-проверка:**
    - Проверить все брейкпоинты (`360px`, `768px`, `1280px`, `1440px`) во всех темах через `browser`-субагента.
    - Обновить Playwright E2E (если изменились селекторы/тексты) и прогнать Lighthouse (цель: Performance / Accessibility / Best Practices / SEO >= 95).

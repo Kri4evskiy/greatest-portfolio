@@ -1,5 +1,6 @@
 'use client'
 
+import { EXPLORATION_STEPS } from '@repo/shared-schemas'
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
 import { Download, ExternalLink, FileText, LayoutList } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -63,7 +64,7 @@ export function CvViewTabs({ cvMeta, structuredSlot }: CvViewTabsProps) {
   const t = useTranslations('CvPage')
   const [viewMode, setViewMode] = useState<CvViewMode>('pdf')
 
-  useTrackExploration('cv_view')
+  useTrackExploration(EXPLORATION_STEPS.CV_VIEW)
 
   const handleDownloadClick = (source: string) => {
     trackEvent(CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded, {

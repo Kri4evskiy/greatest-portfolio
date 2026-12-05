@@ -1,7 +1,7 @@
 'use client'
 
+import type { ExplorationMilestone } from '@repo/shared-schemas'
 import { useEffect } from 'react'
-import type { ExplorationMilestone } from '@/shared/lib/exploration-tracker'
 import { useExplorationActions } from '@/shared/store/use-exploration-store'
 
 /**

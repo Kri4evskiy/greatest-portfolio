@@ -19,7 +19,7 @@ tldr:
 Instead of coupling components to raw Tailwind palette classes (`slate-*`, `emerald-*`, `amber-*`), the entire color system is defined as semantic HSL CSS variables (supporting alpha modifiers via native `color-mix()` in Tailwind v4 as well as SVG attributes like `hsl(var(--chart-1))`):
 
 - **Surface Hierarchy:** `--background`, `--surface-subtle`, `--surface-elevated`, `--card`, `--popover`.
-- **Brand Accent (`UI v2`):** `--brand-accent` / `--brand-accent-foreground` (WCAG AA ≥ 4.5:1 across all 6 presets — warm terracotta in `Warm Paper`, engineering cobalt in `Graphite`, deep burgundy in `Sepia`).
+- **Brand Accent:** `--brand-accent` / `--brand-accent-foreground` (WCAG AA ≥ 4.5:1 across all 6 presets — warm terracotta in `Warm Paper`, engineering cobalt in `Graphite`, deep burgundy in `Sepia`).
 - **Semantic Statuses:** `--success`, `--warning`, `--info`, `--destructive` (paired with `*-foreground`).
 - **Visualization & Code:** `--chart-1..4` for SVG/D3 diagrams and `--code-bg`, `--code-header`, `--code-border` for code blocks.
 

@@ -1,14 +1,18 @@
+import {
+  createEmptyExplorationProgress,
+  type ExplorationMilestone,
+  type ExplorationProgress,
+  markExplorationStep,
+} from '@repo/shared-schemas'
 import { create, type StoreApi } from 'zustand'
 import {
-  createEmptyExplorationMap,
-  EXPLORATION_MILESTONES,
-  type ExplorationMilestone,
-  persistExploredMilestonesToSession,
-  readExploredMilestonesFromSession,
+  mergeExplorationProgress,
+  persistExplorationProgressToSession,
+  readExplorationProgressFromSession,
 } from '@/shared/lib/exploration-tracker'
 
 export interface ExplorationState {
-  explored: Record<ExplorationMilestone, boolean>
+  progress: ExplorationProgress
   hasHydrated: boolean
 }
 
@@ -22,7 +26,7 @@ export type ExplorationStore = ExplorationState & {
 }
 
 const initialState: ExplorationState = {
-  explored: createEmptyExplorationMap(),
+  progress: createEmptyExplorationProgress(),
   hasHydrated: false,
 }
 
@@ -35,30 +39,24 @@ const useExplorationStoreBase = create<ExplorationStore>((set) => ({
         if (state.hasHydrated) {
           return state
         }
-        const restored = readExploredMilestonesFromSession()
-        const merged = createEmptyExplorationMap()
-        for (const key of EXPLORATION_MILESTONES) {
-          merged[key] = restored[key] || state.explored[key]
-        }
-        persistExploredMilestonesToSession(merged)
+        const restored = readExplorationProgressFromSession()
+        const merged = mergeExplorationProgress(restored, state.progress)
+        persistExplorationProgressToSession(merged)
         return {
-          explored: merged,
+          progress: merged,
           hasHydrated: true,
         }
       }),
     markExplored: (milestone) =>
       set((state) => {
-        const base = state.hasHydrated ? state.explored : readExploredMilestonesFromSession()
-        if (state.hasHydrated && base[milestone]) {
+        const base = state.hasHydrated ? state.progress : readExplorationProgressFromSession()
+        if (state.hasHydrated && base.steps[milestone] !== null) {
           return state
         }
-        const next: Record<ExplorationMilestone, boolean> = {
-          ...base,
-          [milestone]: true,
-        }
-        persistExploredMilestonesToSession(next)
+        const next = markExplorationStep(base, milestone)
+        persistExplorationProgressToSession(next)
         return {
-          explored: next,
+          progress: next,
           hasHydrated: true,
         }
       }),
@@ -70,6 +68,8 @@ export const explorationStore: Pick<StoreApi<ExplorationStore>, 'getState' | 'su
   subscribe: useExplorationStoreBase.subscribe,
 }
 
-export const useExploredMilestones = () => useExplorationStoreBase((s) => s.explored)
+export const useExplorationProgress = () => useExplorationStoreBase((s) => s.progress)
+export const useExploredMilestones = () => useExplorationStoreBase((s) => s.progress.steps)
+export const useIsOnboardingCompleted = () => useExplorationStoreBase((s) => s.progress.completedAt !== null)
 export const useHasHydratedExploration = () => useExplorationStoreBase((s) => s.hasHydrated)
 export const useExplorationActions = () => useExplorationStoreBase((s) => s.actions)
