@@ -1,111 +1,104 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
-import { Badge } from '@repo/ui'
-import { Database, ExternalLink, FileDown, Mail, MapPin, Send } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { AUTHOR_PROFILE, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { FooterSseStatus } from '@/features/telemetry-stream/footer-sse-status'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
-import { GithubIcon, LinkedinIcon } from '@/shared/ui/brand-icons'
+import { CopyEmailButton } from '@/shared/ui/copy-email-button'
+import { PaletteSwatches } from './palette-swatches'
 
 export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
   const t = await getTranslations({ locale, namespace: 'Footer' })
 
   return (
-    <footer className="mt-16 border-t border-border/70 bg-surface-subtle sm:mt-20">
-      <div className="mx-auto max-w-[84rem] space-y-6 px-4 pb-20 pt-8 sm:px-6 xl:pb-10">
-        {/* Top Row: Personal Contact Identity + Direct Links */}
-        <div className="flex flex-col justify-between gap-4 border-b border-border/60 pb-6 md:flex-row md:items-center">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-foreground">
+    <footer className="mt-20 border-t border-border/60 bg-surface-subtle/60 sm:mt-28">
+      <div className="mx-auto max-w-[84rem] space-y-6 px-4 pb-20 pt-10 sm:px-6 xl:pb-10">
+        {/* Top Row: Editorial Identity & Clean Contact Strip */}
+        <div className="flex flex-col justify-between gap-5 border-b border-border/60 pb-6 md:flex-row md:items-end">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <span className="text-sm font-semibold tracking-tight text-foreground">
                 {pickLocalized(AUTHOR_PROFILE.fullName, locale)}
               </span>
-              <span className="text-xs text-muted-foreground">•</span>
-              <span className="font-mono text-xs text-primary">{pickLocalized(AUTHOR_PROFILE.roleTitle, locale)}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-primary" />
-                {pickLocalized(AUTHOR_PROFILE.location, locale)}
+              <span className="font-mono text-xs text-muted-foreground">
+                {pickLocalized(AUTHOR_PROFILE.roleTitle, locale)}
               </span>
-              <span>•</span>
-              <span>{t('contactPrompt')}</span>
             </div>
+            <p className="text-xs text-muted-foreground">
+              {pickLocalized(AUTHOR_PROFILE.location, locale)} · {t('contactPrompt')}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
             <Link
               href={APP_ROUTES.cv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary/10"
+              className="group inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-brand-accent"
             >
-              <FileDown className="h-3.5 w-3.5 text-primary" />
               <span>CV (PDF)</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
             </Link>
             <a
               href={AUTHOR_PROFILE.contacts.telegramUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+              className="group inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
             >
-              <Send className="h-3.5 w-3.5 text-primary" />
               <span>Telegram</span>
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+              <ArrowUpRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </a>
             <a
               href={AUTHOR_PROFILE.contacts.linkedinUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+              className="group inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
             >
-              <LinkedinIcon className="h-3.5 w-3.5 text-primary" />
               <span>LinkedIn</span>
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+              <ArrowUpRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </a>
             <a
               href={AUTHOR_PROFILE.contacts.githubUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+              className="group inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
             >
-              <GithubIcon className="h-3.5 w-3.5 text-primary" />
               <span>GitHub</span>
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+              <ArrowUpRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </a>
-            <a
-              href={`mailto:${AUTHOR_PROFILE.contacts.email}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
-            >
-              <Mail className="h-3.5 w-3.5 text-primary" />
-              <span>{AUTHOR_PROFILE.contacts.email}</span>
-            </a>
+            <CopyEmailButton
+              email={AUTHOR_PROFILE.contacts.email}
+              copyLabel={t('copyEmail')}
+              copiedLabel={t('emailCopied')}
+              className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
+            />
           </div>
         </div>
 
-        {/* Bottom Row: Monorepo Telemetry & Version Metadata */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={AUTHOR_PROFILE.contacts.repoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-xs font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
-              >
-                Kri4evskiy/greatest-portfolio
-              </a>
-              <Badge variant="secondary" className="font-mono text-[11px]">
-                <Database className="mr-1 h-3 w-3" />
-                IndexedDB Offline-First
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Monorepo: Next.js 16 (App Router) • NestJS 12 (Native ESM) • Prisma (Neon PostgreSQL) • Microservices TCP
-              &amp; SSE
-            </p>
+        {/* Bottom Row: Designer Colophon (Typography · Interactive Palette Swatches · Live SSE) */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted-foreground">
+            <a
+              href={AUTHOR_PROFILE.contacts.repoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono font-medium text-foreground underline-offset-4 transition-colors hover:text-brand-accent hover:underline"
+            >
+              Kri4evskiy/greatest-portfolio
+            </a>
+            <span aria-hidden="true" className="text-border">
+              /
+            </span>
+            <span className="font-mono">{t('colophonTypography')}</span>
+            <span aria-hidden="true" className="hidden text-border sm:inline">
+              /
+            </span>
+            <PaletteSwatches label={t('colophonPaletteLabel')} />
           </div>
 
-          <FooterSseStatus waitingLabel={t('waitingPulse')} inspectLabel={t('inspectLiveApi')} />
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="hidden font-mono text-[11px] text-muted-foreground xl:inline">{t('colophonStack')}</span>
+            <FooterSseStatus waitingLabel={t('waitingPulse')} inspectLabel={t('inspectLiveApi')} />
+          </div>
         </div>
       </div>
     </footer>

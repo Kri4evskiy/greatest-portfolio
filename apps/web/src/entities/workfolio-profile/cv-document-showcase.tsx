@@ -1,9 +1,10 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
-import { Badge } from '@repo/ui'
-import { ArrowLeft, Award, Briefcase, GraduationCap, Languages, Mail, MapPin, Send, ShieldCheck } from 'lucide-react'
+import { HairlineList, HairlineRow } from '@repo/ui'
+import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
-import { GithubIcon, LinkedinIcon } from '@/shared/ui/brand-icons'
+import { CopyEmailButton } from '@/shared/ui/copy-email-button'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, COMMERCIAL_EXPERIENCE, pickLocalized } from './author-profile'
 import type { CvFileMetadata } from './cv-file'
 import { CvDownloadActions, CvViewTabs } from './cv-view-tabs'
@@ -20,90 +21,78 @@ interface CvDocumentShowcaseProps {
  * receive the complete structured ATS resume HTML at SSR time.
  */
 export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseProps) {
-  const [t, tHero] = await Promise.all([
+  const [t, tHero, tFooter] = await Promise.all([
     getTranslations({ locale, namespace: 'CvPage' }),
     getTranslations({ locale, namespace: 'Hero' }),
+    getTranslations({ locale, namespace: 'Footer' }),
   ])
 
   const structuredResumeNode = (
-    <article className="space-y-8 rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-8">
+    <article className="space-y-10 border-t border-border/70 pt-8">
       {/* Summary */}
-      <section className="space-y-2 border-b border-border/60 pb-6">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">{t('summaryHeading')}</h2>
-        <p className="text-sm leading-relaxed text-foreground/90 sm:text-base">{tHero('description')}</p>
+      <section className="grid gap-3 md:grid-cols-[11rem_1fr] md:gap-8">
+        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          {t('summaryHeading')}
+        </h2>
+        <p className="max-w-3xl text-sm leading-relaxed text-foreground/90 sm:text-[15px]">{tHero('description')}</p>
       </section>
 
-      {/* Hard Skills */}
-      <section className="space-y-3 border-b border-border/60 pb-6">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+      {/* Hard Skills — Hairline Table */}
+      <section className="grid gap-3 border-t border-border/60 pt-8 md:grid-cols-[11rem_1fr] md:gap-8">
+        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
           {t('hardSkillsHeading')}
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <HairlineList>
           {AUTHOR_SKILL_GROUPS.map((group) => (
-            <div key={group.id} className="rounded-xl border border-border/70 bg-muted/20 p-3.5">
-              <div className="font-mono text-[11px] font-semibold text-foreground">
-                {pickLocalized(group.label, locale)}
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {group.skills.map((skill) => (
-                  <Badge key={skill} variant="outline" className="bg-background font-mono text-[10px]">
-                    {skill}
-                  </Badge>
-                ))}
-              </div>
-            </div>
+            <HairlineRow key={group.id} className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:items-baseline sm:gap-6">
+              <span className="font-mono text-xs text-muted-foreground">{pickLocalized(group.label, locale)}</span>
+              <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
+            </HairlineRow>
           ))}
-        </div>
+        </HairlineList>
       </section>
 
-      {/* All 6 Commercial Roles Expanded */}
-      <section className="space-y-4 border-b border-border/60 pb-6">
-        <div className="flex items-center gap-2">
-          <Briefcase className="h-4 w-4 text-primary" />
-          <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-            {t('experienceHeading')}
-          </h2>
-        </div>
+      {/* All 6 Commercial Roles Expanded — 2-Column Editorial Timeline */}
+      <section className="space-y-6 border-t border-border/60 pt-8">
+        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          {t('experienceHeading')}
+        </h2>
 
-        <div className="space-y-5">
+        <div className="divide-y divide-border/60 border-y border-border/60">
           {COMMERCIAL_EXPERIENCE.map((role) => {
             const points = role.highlights[locale] ?? role.highlights.en
             return (
-              <div key={role.id} className="rounded-xl border border-border/70 bg-background p-4 sm:p-5">
-                <div className="flex flex-col justify-between gap-1.5 sm:flex-row sm:items-start">
+              <div key={role.id} className="grid gap-4 py-6 md:grid-cols-[11rem_1fr] md:gap-8">
+                <div className="space-y-1">
+                  <div className="font-mono text-xs font-medium text-foreground">
+                    {pickLocalized(role.period, locale)}
+                  </div>
+                  <div className="font-mono text-[11px] text-muted-foreground">
+                    {pickLocalized(role.domain, locale)}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-foreground">{role.company}</h3>
-                      <Badge variant="secondary" className="font-mono text-[10px]">
-                        {pickLocalized(role.domain, locale)}
-                      </Badge>
-                    </div>
-                    <p className="text-xs font-medium text-primary">{pickLocalized(role.engagement, locale)}</p>
+                    <h3 className="text-base font-semibold tracking-tight text-foreground">{role.company}</h3>
+                    <p className="text-xs font-medium text-brand-accent">{pickLocalized(role.engagement, locale)}</p>
                     {role.projects.length > 0 ? (
                       <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{role.projects.join(' / ')}</p>
                     ) : null}
                   </div>
 
-                  <Badge variant="outline" className="w-fit shrink-0 font-mono text-xs">
-                    {pickLocalized(role.period, locale)}
-                  </Badge>
-                </div>
+                  <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    {points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-2.5">
+                        <span aria-hidden="true" className="select-none text-muted-foreground/60">
+                          —
+                        </span>
+                        <span className="text-foreground/85">{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
 
-                <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                  {points.map((pt) => (
-                    <li key={pt} className="flex items-start gap-2">
-                      <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/50 pt-2.5">
-                  {role.technologies.map((tech) => (
-                    <Badge key={tech} variant="outline" className="font-mono text-[10px]">
-                      {tech}
-                    </Badge>
-                  ))}
+                  <p className="pt-1 font-mono text-[11px] text-muted-foreground">{role.technologies.join(' · ')}</p>
                 </div>
               </div>
             )
@@ -112,38 +101,35 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
       </section>
 
       {/* Education, Courses & Spoken Languages */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
-            <GraduationCap className="h-4 w-4" />
-            <span>{t('educationHeading')}</span>
+      <section className="grid gap-6 pt-2 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('educationHeading')}
           </div>
-          <div className="mt-2 text-sm font-semibold text-foreground">
+          <div className="text-sm font-medium text-foreground">
             {pickLocalized(AUTHOR_PROFILE.education.degree, locale)}
           </div>
-          <div className="mt-0.5 text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {pickLocalized(AUTHOR_PROFILE.education.institution, locale)}
           </div>
         </div>
 
-        <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
-            <Award className="h-4 w-4" />
-            <span>{t('coursesHeading')}</span>
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('coursesHeading')}
           </div>
-          <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+          <ul className="space-y-1 text-xs leading-relaxed text-muted-foreground">
             {AUTHOR_PROFILE.courses.map((course) => (
-              <li key={course}>• {course}</li>
+              <li key={course}>— {course}</li>
             ))}
           </ul>
         </div>
 
-        <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
-            <Languages className="h-4 w-4" />
-            <span>{t('languagesHeading')}</span>
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('languagesHeading')}
           </div>
-          <div className="mt-2 text-xs font-medium leading-relaxed text-foreground">
+          <div className="text-xs font-medium leading-relaxed text-foreground">
             {pickLocalized(AUTHOR_PROFILE.spokenLanguages, locale)}
           </div>
         </div>
@@ -152,10 +138,10 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
   )
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      {/* Top Navigation & Primary Download Bar */}
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3.5">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      {/* Top Editorial Header */}
+      <header className="space-y-6 border-b border-border/60 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
@@ -164,77 +150,100 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
             <span>{t('backToWorkfolio')}</span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {cvMeta.exists ? (
-              <Badge variant="success" className="font-mono text-[10px]">
-                PDF • {cvMeta.sizeKb} KB • {t('updatedLabel')} {cvMeta.updatedAt}
-              </Badge>
-            ) : (
-              <Badge variant="warning" className="font-mono text-[10px]">
-                {t('missingPdfBadge')}
-              </Badge>
-            )}
-          </div>
+          <span className="font-mono text-[11px] text-muted-foreground">
+            {cvMeta.exists
+              ? `PDF · ${cvMeta.sizeKb} KB · ${t('updatedLabel')} ${cvMeta.updatedAt}`
+              : t('missingPdfBadge')}
+          </span>
         </div>
 
-        <div className="mt-4 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div className="space-y-1.5">
+            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
               {pickLocalized(AUTHOR_PROFILE.fullName, locale)}
             </h1>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
-              <span className="font-mono font-semibold text-primary">
-                {pickLocalized(AUTHOR_PROFILE.roleTitle, locale)}
-              </span>
-              <span>•</span>
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-primary" />
-                {pickLocalized(AUTHOR_PROFILE.location, locale)}
-              </span>
-            </div>
+            <p className="font-mono text-xs text-muted-foreground sm:text-sm">
+              <span className="text-brand-accent">{pickLocalized(AUTHOR_PROFILE.roleTitle, locale)}</span>
+              <span className="mx-2 text-border">/</span>
+              <span>{pickLocalized(AUTHOR_PROFILE.location, locale)}</span>
+            </p>
           </div>
 
           <CvDownloadActions cvMeta={cvMeta} />
         </div>
 
-        {/* Direct Contacts Row */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3.5">
+        {/* Clean Inline Contacts Strip */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
           <a
             href={AUTHOR_PROFILE.contacts.telegramUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+            className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
           >
-            <Send className="h-3 w-3 text-primary" />
-            <span>{AUTHOR_PROFILE.contacts.telegramHandle}</span>
+            <span>Telegram ({AUTHOR_PROFILE.contacts.telegramHandle})</span>
+            <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </a>
           <a
             href={AUTHOR_PROFILE.contacts.linkedinUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+            className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
           >
-            <LinkedinIcon className="h-3 w-3 text-primary" />
-            <span>{AUTHOR_PROFILE.contacts.linkedinHandle}</span>
+            <span>LinkedIn</span>
+            <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </a>
           <a
             href={AUTHOR_PROFILE.contacts.githubUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+            className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
           >
-            <GithubIcon className="h-3 w-3 text-primary" />
-            <span>{AUTHOR_PROFILE.contacts.githubHandle}</span>
+            <span>GitHub</span>
+            <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </a>
-          <a
-            href={`mailto:${AUTHOR_PROFILE.contacts.email}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
-          >
-            <Mail className="h-3 w-3 text-primary" />
-            <span>{AUTHOR_PROFILE.contacts.email}</span>
-          </a>
+          <CopyEmailButton
+            email={AUTHOR_PROFILE.contacts.email}
+            copyLabel={tFooter('copyEmail')}
+            copiedLabel={tFooter('emailCopied')}
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
+          />
         </div>
-      </div>
+      </header>
+
+      {/* Feature Discoverability Strip for Direct Recruiter Visits */}
+      <aside className="flex flex-col justify-between gap-4 rounded-xl border border-border/70 bg-surface-subtle/60 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center">
+        <div className="space-y-0.5">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
+            {t('discoverabilityLabel')}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{t('discoverabilityDesc')}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium">
+          <Link
+            href={`${APP_ROUTES.knowledgeBase}/this-project`}
+            className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
+          >
+            <span>{t('discoverabilityNotes')}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+          </Link>
+          <Link
+            href={APP_ROUTES.systemStatus}
+            className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+            <span>{t('discoverabilityStatus')}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+          </Link>
+          <Link
+            href="/#tech-radar"
+            className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
+          >
+            <span>{t('discoverabilityRadar')}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+          </Link>
+        </div>
+      </aside>
 
       {/* Mode Switcher: Visual PDF Document vs Full Structured Web Resume */}
       <CvViewTabs cvMeta={cvMeta} structuredSlot={structuredResumeNode} />

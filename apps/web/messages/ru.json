@@ -11,6 +11,33 @@
       "techRadar": "Tech Radar (16 ADR)",
       "roadmap": "Tech Debt и Идеи"
     },
+    "routes": {
+      "overview": "Обзор",
+      "knowledgeBase": "База знаний",
+      "knowledgeBaseCompact": "База",
+      "cv": "CV",
+      "liveStatus": "Статус",
+      "lab": "Lab",
+      "labSoonBadge": "Скоро",
+      "labSoonTooltip": "Интерактивная лаборатория XYFlow и Redis — запланирована на следующий этап"
+    },
+    "contact": {
+      "trigger": "Контакты",
+      "aria": "Быстрые контакты и прямые ссылки",
+      "status": "Открыт к Senior Frontend / Fullstack",
+      "location": "Киев / Удалённо",
+      "copyEmail": "Копировать email",
+      "emailCopied": "Скопировано",
+      "fastReply": "Быстрее всего",
+      "viewCv": "Открыть и скачать CV (PDF)"
+    },
+    "menu": {
+      "openAria": "Открыть меню навигации",
+      "title": "Навигация",
+      "sessionLabel": "Активная сессия",
+      "unlockAccess": "1-Click Guest Pass",
+      "signOut": "Выйти"
+    },
     "knowledgeBase": "Base of Knowledge",
     "knowledgeBaseShort": "База",
     "protectedBadge": "Защищено • 1-Клик",
@@ -26,11 +53,11 @@
       "modeSystem": "Система",
       "paletteLabel": "Палитра",
       "paletteDefault": "Warm Paper",
-      "paletteDefaultHint": "Тёплая бумага и чернила",
+      "paletteDefaultHint": "Тёплая бумага и терракота",
       "paletteGraphite": "Graphite",
-      "paletteGraphiteHint": "Холодный сланец",
+      "paletteGraphiteHint": "Холодный сланец и кобальт",
       "paletteSepia": "Sepia",
-      "paletteSepiaHint": "Режим чтения"
+      "paletteSepiaHint": "Книжная сепия и бордо"
     },
     "sectionNavTitle": "Навигация по странице",
     "scrollToTop": "Наверх",
@@ -40,13 +67,53 @@
   },
   "Hero": {
     "openBadge": "● Открыт к предложениям Senior Frontend / Fullstack",
+    "statusLine": "Открыт к ролям Senior Frontend / Fullstack · Киев / Удалённо · 5+ лет",
+    "headlinePrefix": "Senior Full-Stack инженер, создающий",
+    "headlineAccent": "надёжные",
+    "headlineSuffix": "веб-системы.",
+    "lead": "5+ лет коммерческой разработки высоконагруженных интерфейсов на React и Next.js, визуальных графов (XYFlow, D3.js) и строго типизированных бэкендов на NestJS с измеримым ускорением LCP/TTI.",
     "yearsExpBadge": "лет коммерческого опыта",
     "description": "Frontend Engineer с 5+ годами коммерческого опыта в экосистеме React и Next.js с компетенциями Fullstack (Node.js, NestJS, Python, PostgreSQL). Специализируюсь на оптимизации производительности (-15–40% LCP/TTI), визуальных графах и воркфлоу (XYFlow, D3.js), строгой сквозной типизации и AI-инжиниринге (Cursor, Claude, LLM workflows).",
+    "ctaPrimary": "Изучить архитектуру",
+    "ctaSecondary": "Открыть CV (PDF)",
     "ctaUnlocked": "Открыть Инженерную Базу Знаний",
     "ctaLocked": "Разблокировать Базу Знаний (1-Click Guest Pass)",
     "ctaCvPdf": "Открыть и скачать CV (PDF)",
     "ctaTechRadar": "Матрица 16 технологий (ADR)",
     "ctaRoadmap": "Tech Debt, Идеи и Компромиссы",
+    "capabilitiesIndex": "01 / КОМПЕТЕНЦИИ",
+    "capabilitiesTitle": "Ключевой инженерный стек",
+    "capabilitiesSubtitle": "Production TypeScript-экосистема: от конвейера рендера браузера до распределённого кэширования и CI-гейтов.",
+    "bento": {
+      "statusOnline": "API · Redis · SSE Онлайн",
+      "statusFallback": "API · In-Memory · SSE",
+      "statusOffline": "SSG-оболочка · Offline-First",
+      "inspectStatus": "Инспектор",
+      "searchPlaceholder": "Поиск по 32+ статьям, 16 ADR, #тегам…",
+      "trendingHeading": "Популярно сейчас",
+      "trendingRedisBadge": "Redis ZSET",
+      "trendingCuratedBadge": "Флагманские",
+      "exploreHeading": "Заглянуть под капот",
+      "doorNotesTitle": "This Project · 16+ разборов",
+      "doorNotesMeta": "Открыто · 0 КБ JS подсветки",
+      "doorCvTitle": "CV / Резюме · PDF + ATS",
+      "doorCvMeta": "Открыто · Прямое скачивание",
+      "doorStatusTitle": "System Status · Живая телеметрия",
+      "doorStatusMeta": "Capabilities · Cursor и Offset API",
+      "doorLabTitle": "Interactive Lab · XYFlow и Redis",
+      "doorLabMeta": "Запланировано на следующий этап",
+      "progressLabel": "Исследовано {done} / {total} живых систем",
+      "progressAllDone": "Все 6 живых систем исследованы",
+      "nextPrefix": "Далее:",
+      "nextSteps": {
+        "cmd_k": "Откройте поиск ⌘K по статьям и ADR",
+        "this_project_kb": "Прочитайте разбор из This Project",
+        "tech_radar_adr": "Откройте любой ADR в Tech Radar",
+        "cv_view": "Откройте витрину PDF и ATS резюме",
+        "system_status": "Проверьте живой API, Redis и SSE",
+        "guest_pass_auth": "Откройте закрытые заметки за 1 клик"
+      }
+    },
     "calloutTitle": "Как этот живой монорепозиторий дополняет моё резюме",
     "pillar1Title": "1. 1-Click Zero-Trust RBAC",
     "pillar1Desc": "Клик по Base of Knowledge открывает микро-форму на RHF + Zod, выписывает HttpOnly JWT куку и пушит событие в SSE.",
@@ -56,6 +123,8 @@
     "pillar3Desc": "Содержит 16 интерактивных ADR и открытую доску Tech Debt и отложенных идей с аргументацией За и Против."
   },
   "Projects": {
+    "indexLabel": "02 / ИЗБРАННАЯ АРХИТЕКТУРА",
+    "flagshipBadge": "Флагманский монорепо",
     "title": "Живые архитектурные кейсы этого монорепозитория",
     "subtitle": "Интерактивные модули, реализованные прямо в этом проекте с переходом к подробным MDX-конспектам и D3.js симуляциям.",
     "readUnlocked": "Читать инженерный разбор в Базе Знаний",
@@ -89,6 +158,7 @@
     }
   },
   "Experience": {
+    "indexLabel": "03 / ОПЫТ",
     "title": "Коммерческий опыт (5+ лет)",
     "subtitle": "Продакшен-опыт в высоконагруженном e-commerce (50k+ DAU), визуальных SaaS-конструкторах и токенизации активов (RWA).",
     "projectsLabel": "Проекты",
@@ -99,6 +169,7 @@
     "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot и структурированные LLM-воркфлоу"
   },
   "TechRadar": {
+    "indexLabel": "04 / TECH RADAR",
     "title": "Tech Radar Database (16 Architecture Decision Records)",
     "subtitle": "Интерактивная база данных стека на движке TanStack Table. Нажмите «Почему / Где / Как» на любой строке для просмотра ADR.",
     "shownCount": "Показано: {filtered} из {total}",
@@ -209,6 +280,7 @@
     "cmdGuestUnlockBanner": "This Project открыт. Остальные разделы — в 1 клик:"
   },
   "Roadmap": {
+    "indexLabel": "05 / ИНЖЕНЕРНЫЙ БЭКЛОГ",
     "title": "Инженерный бэклог, Tech Debt и архитектурные компромиссы",
     "subtitle": "Живой реестр следующих улучшений (включая обновление дизайна Workfolio UI v2), технического долга, продуктовых идей и аргументов — почему одни задачи в приоритете, а другие осознанно отложены.",
     "filterAll": "Все пункты",
@@ -232,12 +304,22 @@
   "Footer": {
     "contactPrompt": "Открыт к диалогу по позициям Senior Frontend / Fullstack",
     "waitingPulse": "/api/telemetry/stream • Waiting for pulse...",
-    "inspectLiveApi": "Инспектор API"
+    "inspectLiveApi": "Инспектор API",
+    "copyEmail": "Копировать email",
+    "emailCopied": "Скопировано",
+    "colophonTypography": "Inter · JetBrains Mono · Lora",
+    "colophonPaletteLabel": "Палитра",
+    "colophonStack": "Next.js 16 · NestJS 12 ESM · Prisma 7 · Upstash Redis · SSE"
   },
   "CvPage": {
     "metaTitle": "Станислав Кричевский — CV / Резюме (PDF и полный профиль)",
     "metaDescription": "Просмотр и скачивание актуального PDF-резюме Станислава Кричевского (Senior Frontend / Fullstack Engineer, 5+ лет React, Next.js, TypeScript, NestJS).",
     "backToWorkfolio": "На главную Workfolio",
+    "discoverabilityLabel": "Работает внутри живого Full-Stack монорепозитория",
+    "discoverabilityDesc": "Это резюме — часть боевой платформы на Next.js 16, NestJS 12 и Upstash Redis. Загляните под капот:",
+    "discoverabilityNotes": "16+ разборов архитектуры",
+    "discoverabilityStatus": "Живой API, Redis и SSE",
+    "discoverabilityRadar": "Tech Radar (16 ADR)",
     "updatedLabel": "Обновлено:",
     "missingPdfBadge": "PDF не найден в public/cv/",
     "downloadPdfBtn": "Скачать CV (PDF)",
@@ -370,6 +452,33 @@
     "adminSseSlotsLabel": "Слоты SSE",
     "adminMemoryLabel": "RAM-буферы",
     "adminEventsLabel": "Всего событий",
-    "adminUptimeLabel": "Аптайм API"
+    "adminUptimeLabel": "Аптайм API",
+    "finops": {
+      "eyebrow": "Только ADMIN · $0/мес Free-Tier Control Plane",
+      "title": "Cloud FinOps и телеметрия облачных провайдеров",
+      "subtitle": "Zero Idle Polling: внешние Read-Only API никогда не опрашиваются в фоне — запрос уходит строго on-demand при открытии вкладки с 15-минутным Redis-кэшем.",
+      "zeroIdleBadge": "On-Demand · 15m Redis Cache",
+      "refreshBtn": "Обновить (кулдаун 60с)",
+      "openConsole": "Консоль",
+      "fetchError": "Не удалось загрузить FinOps-метрики для этого провайдера.",
+      "recentActivityHeading": "Последняя активность",
+      "missingEnvPrefix": "Capability-Gated — добавьте Read-Only ключи на Render:",
+      "cacheRedis": "Кэш Redis",
+      "cacheMemory": "Кэш RAM",
+      "cacheLive": "Живой снимок",
+      "status": {
+        "ok": "Онлайн",
+        "degraded": "Fallback / Ограничено",
+        "not_configured": "Не настроено"
+      },
+      "tabs": {
+        "redis": "Redis и Upstash",
+        "postgres": "Postgres и Neon",
+        "render": "Render API",
+        "vercel": "Vercel Web",
+        "sentry": "Sentry EU",
+        "posthog": "PostHog EU"
+      }
+    }
   }
 }

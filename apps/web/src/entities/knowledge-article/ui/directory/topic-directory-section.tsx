@@ -1,7 +1,7 @@
 'use client'
 
-import { Badge, Button, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
-import { ArrowRight, ChevronDown, ChevronUp, Layers, Lock, Sparkles } from 'lucide-react'
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
+import { ArrowUpRight, ChevronDown, ChevronUp, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
 import { APP_ROUTES, buildKnowledgeBasePath, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
@@ -45,27 +45,21 @@ export function TopicDirectorySection({
           onRequestUnlock(topicHref)
         }
       }}
-      className={`group inline-flex items-center gap-2.5 text-lg font-bold tracking-tight transition-colors ${
-        isLockedTopic ? 'text-muted-foreground hover:text-foreground' : 'text-foreground hover:text-primary'
+      className={`group inline-flex items-center gap-2 text-lg font-semibold tracking-tight transition-colors ${
+        isLockedTopic ? 'text-muted-foreground hover:text-foreground' : 'text-foreground hover:text-brand-accent'
       }`}
     >
-      {isLockedTopic ? (
-        <Lock className="h-4.5 w-4.5 text-warning" />
-      ) : isThisProject ? (
-        <Sparkles className="h-5 w-5 text-primary" />
-      ) : (
-        <Layers className="h-5 w-5 text-primary" />
-      )}
+      {isLockedTopic ? <Lock className="h-4 w-4 text-warning" /> : null}
       <span>{topic.label}</span>
-      <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" />
+      <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
     </Link>
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {showProtectedDivider ? (
-        <div className="flex items-center gap-3 pt-2">
-          <div className="h-px flex-1 bg-border/80" />
+        <div className="flex items-center gap-3 pt-4">
+          <div className="h-px flex-1 bg-border/70" />
           {!isUnlocked ? (
             <Button
               type="button"
@@ -78,25 +72,23 @@ export function TopicDirectorySection({
               <span>{t('lockedSectionDivider')}</span>
             </Button>
           ) : (
-            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
               {t('sidebarNavTitle')}
             </span>
           )}
-          <div className="h-px flex-1 bg-border/80" />
+          <div className="h-px flex-1 bg-border/70" />
         </div>
       ) : null}
 
       <section
-        className={`rounded-xl border p-5 shadow-xs transition-colors ${
+        className={
           isThisProject
-            ? 'border-primary/40 bg-primary/5'
-            : isLockedTopic
-              ? 'border-dashed border-border/80 bg-muted/20'
-              : 'border-border bg-card'
-        }`}
+            ? 'rounded-2xl border border-brand-accent/30 bg-surface-subtle/60 p-5 sm:p-6'
+            : 'border-t border-border/60 pt-6'
+        }
       >
         {/* Level 1: Topic Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
           {isLockedTopic ? (
             <Tooltip>
               <TooltipTrigger asChild>{topicHeadingLink}</TooltipTrigger>
@@ -106,7 +98,7 @@ export function TopicDirectorySection({
             topicHeadingLink
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             {isLockedTopic ? (
               <Button
                 type="button"
@@ -119,16 +111,16 @@ export function TopicDirectorySection({
                 <span>{t('unlockInPlaceCta')}</span>
               </Button>
             ) : null}
-            <Badge variant="secondary" className="font-mono text-[11px]">
+            <span className="font-mono text-[11px] text-muted-foreground">
               {t('subtopicsCountBadge', { subtopics: subtopics.length, articles: topic.articleCount })}
-            </Badge>
+            </span>
           </div>
         </div>
 
-        {/* Level 2: Clickable Subtopic Cards inside the Topic */}
+        {/* Level 2: Clean Subtopic Cards inside the Topic */}
         {subtopics.length > 0 ? (
           <>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {visibleSubtopics.map((sub) => (
                 <SubtopicPreviewCard
                   key={sub.pathKey}
@@ -140,23 +132,23 @@ export function TopicDirectorySection({
             </div>
 
             {hiddenSubtopicsCount > 0 ? (
-              <div className="mt-3 flex justify-center border-t border-border/50 pt-3">
+              <div className="mt-4 flex justify-center">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   aria-expanded={isExpanded}
                   onClick={onToggleExpand}
-                  className="h-auto gap-1.5 rounded-lg bg-background/80 px-3 py-1.5 font-mono text-xs font-medium text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
+                  className="h-auto gap-1.5 px-3 py-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
                 >
                   {isExpanded ? (
                     <>
-                      <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                      <ChevronUp className="h-3.5 w-3.5 text-brand-accent" />
                       <span>{t('showLessSubtopics')}</span>
                     </>
                   ) : (
                     <>
-                      <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                      <ChevronDown className="h-3.5 w-3.5 text-brand-accent" />
                       <span>{t('showMoreSubtopics', { count: hiddenSubtopicsCount })}</span>
                     </>
                   )}

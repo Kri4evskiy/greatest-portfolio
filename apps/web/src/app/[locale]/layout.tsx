@@ -2,7 +2,7 @@ import '../globals.css'
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, SupportedLocaleEnum } from '@repo/shared-schemas'
 import { TooltipProvider } from '@repo/ui'
 import type { Metadata, Viewport } from 'next'
-import { Inter, JetBrains_Mono } from 'next/font/google'
+import { Inter, JetBrains_Mono, Lora } from 'next/font/google'
 import { notFound } from 'next/navigation'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
@@ -30,6 +30,14 @@ const inter = Inter({
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin', 'cyrillic'],
   variable: '--font-jetbrains-mono',
+  display: 'swap',
+})
+
+const lora = Lora({
+  subsets: ['latin', 'cyrillic'],
+  style: ['italic'],
+  weight: ['400', '500'],
+  variable: '--font-lora',
   display: 'swap',
 })
 
@@ -110,7 +118,7 @@ export default async function LocaleRootLayout({
     <html
       lang={parsed.data}
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable} ${lora.variable}`}
       suppressHydrationWarning
     >
       <head>

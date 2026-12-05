@@ -34,22 +34,22 @@ const PALETTE_SWATCHES: readonly PaletteSwatchMeta[] = [
     id: 'default',
     labelKey: 'paletteDefault',
     hintKey: 'paletteDefaultHint',
-    lightSwatch: 'hsl(40 20% 99%)',
-    darkSwatch: 'hsl(24 10% 10%)',
+    lightSwatch: 'hsl(40 30% 96%)',
+    darkSwatch: 'hsl(14 68% 41%)',
   },
   {
     id: 'graphite',
     labelKey: 'paletteGraphite',
     hintKey: 'paletteGraphiteHint',
-    lightSwatch: 'hsl(220 20% 97%)',
-    darkSwatch: 'hsl(222 28% 12%)',
+    lightSwatch: 'hsl(220 22% 96%)',
+    darkSwatch: 'hsl(224 76% 46%)',
   },
   {
     id: 'sepia',
     labelKey: 'paletteSepia',
     hintKey: 'paletteSepiaHint',
-    lightSwatch: 'hsl(38 42% 94%)',
-    darkSwatch: 'hsl(28 22% 14%)',
+    lightSwatch: 'hsl(38 44% 93%)',
+    darkSwatch: 'hsl(348 58% 38%)',
   },
 ]
 
@@ -75,7 +75,7 @@ export function ThemeToggle() {
 
   const activeMode = hasHydratedPalette ? (theme ?? 'system') : undefined
   const activePalette = hasHydratedPalette ? palette : 'default'
-  const paletteDotClass = activePalette === 'graphite' ? 'bg-info' : activePalette === 'sepia' ? 'bg-warning' : ''
+  const paletteDotClass = activePalette !== 'default' ? 'bg-brand-accent' : ''
 
   const handlePopoverOpenChange = (open: boolean) => {
     setPopoverOpen(open)
@@ -105,10 +105,10 @@ export function ThemeToggle() {
           <PopoverTrigger asChild>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="icon-sm"
               aria-label={t('themeToggle')}
-              className="relative bg-muted/40 text-muted-foreground hover:text-foreground"
+              className="relative text-muted-foreground hover:text-foreground"
             >
               <Sun className="h-3.5 w-3.5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
               <Moon className="absolute h-3.5 w-3.5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
@@ -197,7 +197,7 @@ export function ThemeToggle() {
                         </span>
                       </span>
                     </span>
-                    {isActive ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" /> : null}
+                    {isActive ? <Check className="h-3.5 w-3.5 shrink-0 text-brand-accent" /> : null}
                   </ToggleGroupItem>
                 )
               })}

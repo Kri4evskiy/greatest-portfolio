@@ -3,17 +3,20 @@
 import type { TechCategory, TechRadarItem } from '@repo/shared-schemas'
 import {
   Badge,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  EditorialSectionHeader,
+  HairlineList,
+  HairlineRow,
   Input,
-  ToggleGroup,
-  ToggleGroupItem,
+  Tabs,
+  TabsList,
+  TabsTrigger,
 } from '@repo/ui'
-import { BookOpenCheck, Compass, Layers, Search, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useMemo } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -96,103 +99,84 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
   )
 
   return (
-    <section id="tech-radar" className="scroll-mt-20 space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Compass className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-bold tracking-tight">{t('title')}</h2>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
-        </div>
-        <Badge variant="outline" className="w-fit font-mono text-xs">
-          {t('shownCount', { filtered: filteredData.length, total: localizedItems.length })}
-        </Badge>
-      </div>
+    <section id="tech-radar" className="scroll-mt-20 space-y-6">
+      <EditorialSectionHeader
+        indexLabel={t('indexLabel')}
+        title={t('title')}
+        description={t('subtitle')}
+        action={
+          <span className="font-mono text-xs text-muted-foreground">
+            {t('shownCount', { filtered: filteredData.length, total: localizedItems.length })}
+          </span>
+        }
+      />
 
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="sm"
+      {/* Editorial Underline Filter Tabs + Compact Search */}
+      <div className="flex flex-col gap-4 border-b border-border/70 pb-3 lg:flex-row lg:items-end lg:justify-between lg:pb-0">
+        <Tabs
           value={categoryFilter}
-          aria-label={t('colDomain')}
           onValueChange={(nextValue) => {
             const matched = CATEGORIES.find((cat) => cat === nextValue)
             if (matched) {
               setCategoryFilter(matched)
             }
           }}
-          className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+          className="min-w-0 overflow-x-auto"
         >
-          {CATEGORIES.map((category) => (
-            <ToggleGroupItem
-              key={category}
-              value={category}
-              className="h-auto shrink-0 border-transparent bg-muted/60 px-2.5 py-1 font-mono text-xs font-normal text-muted-foreground hover:bg-muted hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-medium data-[state=on]:text-primary-foreground"
-            >
-              {category === 'ALL' ? t('allDomains') : category}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          <TabsList variant="underline" className="w-max border-b-0">
+            {CATEGORIES.map((category) => (
+              <TabsTrigger key={category} value={category} variant="underline" className="font-mono">
+                {category === 'ALL' ? t('allDomains') : category}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full lg:mb-2 lg:w-64">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="h-8 pl-8 text-base sm:text-xs"
+            className="h-8 bg-surface-subtle/50 pl-8 text-base sm:text-xs"
           />
         </div>
       </div>
 
-      {/* Mobile Card View (< md) — Zero horizontal table scroll */}
-      <div className="grid gap-3 md:hidden">
+      {/* Mobile Hairline View (< md) — Zero horizontal scroll */}
+      <div className="md:hidden">
         {filteredData.length > 0 ? (
-          filteredData.map((item) => {
-            const levelVariant = item.level === 'Core' ? 'success' : item.level === 'Production' ? 'default' : 'warning'
-            return (
-              <div key={item.id} className="rounded-lg border border-border bg-card p-3.5 shadow-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-semibold text-muted-foreground">
-                      #{String(item.adrNumber).padStart(2, '0')}
+          <HairlineList>
+            {filteredData.map((item) => (
+              <HairlineRow key={item.id} interactive asChild>
+                <button
+                  type="button"
+                  onClick={() => handleInspectAdr(item)}
+                  className="group flex w-full flex-col gap-1.5 text-left"
+                >
+                  <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+                    <span>
+                      #{String(item.adrNumber).padStart(2, '0')} · {item.category}
                     </span>
-                    <Badge variant="secondary" className="font-mono text-[10px]">
-                      {item.category}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Badge variant={levelVariant} className="font-mono text-[10px]">
-                      {item.level}
-                    </Badge>
-                    <span className="font-mono text-[11px] font-medium text-muted-foreground">
-                      {t('yearsSuffix', { years: item.experienceYears })}
+                    <span>
+                      {item.level} · {t('yearsSuffix', { years: item.experienceYears })}
                     </span>
                   </div>
-                </div>
 
-                <div className="mt-2 font-semibold text-sm text-foreground">{item.name}</div>
-                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.summary}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground group-hover:text-brand-accent">
+                      {item.name}
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                  </div>
 
-                <div className="mt-3 border-t border-border/60 pt-2.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleInspectAdr(item)}
-                    className="h-8 w-full justify-center gap-1.5 font-mono text-xs"
-                  >
-                    <BookOpenCheck className="h-3.5 w-3.5" />
-                    <span>{t('inspectBtn')}</span>
-                  </Button>
-                </div>
-              </div>
-            )
-          })
+                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.summary}</p>
+                </button>
+              </HairlineRow>
+            ))}
+          </HairlineList>
         ) : (
-          <div className="rounded-lg border border-border bg-card py-8 text-center text-sm text-muted-foreground">
+          <div className="border-y border-border/60 py-8 text-center text-sm text-muted-foreground">
             {t('emptyResult')}
           </div>
         )}
@@ -207,51 +191,48 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
           if (!open) closeAdrInspector()
         }}
       >
-        <DialogContent className="max-h-[88dvh] w-[calc(100vw-1.5rem)] overflow-y-auto p-4 sm:max-w-xl sm:p-6">
+        <DialogContent className="max-h-[88dvh] w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:max-w-xl sm:p-6">
           {activeDialogItem ? (
             <>
-              <DialogHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="font-mono text-xs">
+              <DialogHeader className="border-b border-border/60 pb-4">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                  <span className="font-medium text-brand-accent">
                     ADR-{String(activeDialogItem.adrNumber).padStart(2, '0')}
-                  </Badge>
-                  <Badge variant="secondary" className="font-mono text-xs">
-                    {activeDialogItem.category}
-                  </Badge>
-                  <Badge variant="success" className="font-mono text-xs">
+                  </span>
+                  <span>/</span>
+                  <span>{activeDialogItem.category}</span>
+                  <span>/</span>
+                  <Badge variant="secondary" className="px-1.5 py-0 font-mono text-[10px]">
                     {t('dialogExpBadge', {
                       years: activeDialogItem.experienceYears,
                       level: activeDialogItem.level,
                     })}
                   </Badge>
                 </div>
-                <DialogTitle className="mt-2 text-xl">{activeDialogItem.name}</DialogTitle>
+                <DialogTitle className="mt-2 text-xl tracking-tight">{activeDialogItem.name}</DialogTitle>
                 <DialogDescription>{activeDialogItem.summary}</DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-3 py-2 text-sm">
-                <div className="rounded-lg border border-border bg-muted/30 p-3.5">
-                  <div className="mb-1 flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{t('whyHeading')}</span>
-                  </div>
-                  <p className="text-muted-foreground leading-relaxed">{activeDialogItem.adrWhy}</p>
+              <div className="divide-y divide-border/60 text-sm">
+                <div className="space-y-1.5 py-4">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
+                    {t('whyHeading')}
+                  </p>
+                  <p className="leading-relaxed text-foreground/85">{activeDialogItem.adrWhy}</p>
                 </div>
 
-                <div className="rounded-lg border border-border bg-muted/30 p-3.5">
-                  <div className="mb-1 flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-                    <Layers className="h-3.5 w-3.5" />
-                    <span>{t('whereHeading')}</span>
-                  </div>
-                  <p className="text-muted-foreground leading-relaxed">{activeDialogItem.adrWhere}</p>
+                <div className="space-y-1.5 py-4">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                    {t('whereHeading')}
+                  </p>
+                  <p className="leading-relaxed text-foreground/85">{activeDialogItem.adrWhere}</p>
                 </div>
 
-                <div className="rounded-lg border border-border bg-muted/30 p-3.5">
-                  <div className="mb-1 flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-                    <BookOpenCheck className="h-3.5 w-3.5" />
-                    <span>{t('howHeading')}</span>
-                  </div>
-                  <p className="text-muted-foreground leading-relaxed">{activeDialogItem.adrHow}</p>
+                <div className="space-y-1.5 pt-4">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                    {t('howHeading')}
+                  </p>
+                  <p className="leading-relaxed text-foreground/85">{activeDialogItem.adrHow}</p>
                 </div>
               </div>
             </>

@@ -1,6 +1,4 @@
 import { DEFAULT_LOCALE, SupportedLocaleEnum } from '@repo/shared-schemas'
-import { Badge } from '@repo/ui'
-import { Database } from 'lucide-react'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
@@ -50,18 +48,13 @@ export default async function KnowledgeBaseIndexPage({ params }: { params: Promi
 
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-border/70 pb-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="success" className="font-mono text-xs">
-            {t('protectedBadge')}
-          </Badge>
-          <Badge variant="outline" className="font-mono text-xs">
-            Topic → Subtopic → Articles • ⌘K Search • #Tags
-          </Badge>
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">{t('description')}</p>
-      </div>
+      <header className="space-y-2.5 border-b border-border/60 pb-6">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          Topic → Subtopic → Notes · ⌘K · #Tags
+        </p>
+        <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">{t('title')}</h1>
+        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{t('description')}</p>
+      </header>
 
       <KnowledgeAccessCallout />
 
@@ -69,12 +62,9 @@ export default async function KnowledgeBaseIndexPage({ params }: { params: Promi
         <KnowledgeDirectoryExplorer tree={tree} articles={lightweightArticles} tags={tags} locale={resolvedLocale} />
       </Suspense>
 
-      <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2 font-mono font-semibold text-foreground">
-          <Database className="h-4 w-4 text-primary" />
-          <span>{t('howToAddTitle')}</span>
-        </div>
-        <p className="mt-1">{t('howToAddBody')}</p>
+      <div className="border-t border-border/60 pt-5 text-xs text-muted-foreground">
+        <p className="font-mono font-medium text-foreground">{t('howToAddTitle')}</p>
+        <p className="mt-1 max-w-3xl leading-relaxed">{t('howToAddBody')}</p>
       </div>
     </div>
   )

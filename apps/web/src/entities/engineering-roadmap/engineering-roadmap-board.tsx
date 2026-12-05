@@ -1,18 +1,16 @@
 'use client'
 
-import { Badge, Button, ToggleGroup, ToggleGroupItem } from '@repo/ui'
 import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Compass,
-  FileCode2,
-  Lightbulb,
-  Scale,
-  ShieldAlert,
-  Sparkles,
-} from 'lucide-react'
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  EditorialSectionHeader,
+  HairlineList,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@repo/ui'
+import { ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
 import type { LocalizedRoadmapItem, RoadmapItemKind, RoadmapItemStatus } from './engineering-roadmap'
@@ -21,11 +19,6 @@ type FilterTab = 'all' | RoadmapItemStatus
 
 export function EngineeringRoadmapBoard({ items }: { items: readonly LocalizedRoadmapItem[] }) {
   const t = useTranslations('Roadmap')
-
-  const [activeFilter, setActiveFilter] = useState<FilterTab>('all')
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
-    'seo-og-error-boundaries': true,
-  })
 
   const counts = useMemo(() => {
     const result: Record<FilterTab, number> = {
@@ -40,6 +33,10 @@ export function EngineeringRoadmapBoard({ items }: { items: readonly LocalizedRo
     }
     return result
   }, [items])
+
+  const defaultTab: FilterTab = counts.planned > 0 ? 'planned' : 'all'
+  const [activeFilter, setActiveFilter] = useState<FilterTab>(defaultTab)
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
 
   const filteredItems = useMemo(() => {
     if (activeFilter === 'all') {
@@ -56,11 +53,11 @@ export function EngineeringRoadmapBoard({ items }: { items: readonly LocalizedRo
   }
 
   const filterTabs: ReadonlyArray<{ id: FilterTab; label: string }> = [
-    { id: 'all', label: t('filterAll') },
     { id: 'planned', label: t('statusPlanned') },
     { id: 'evaluating', label: t('statusEvaluating') },
     { id: 'deferred', label: t('statusDeferred') },
     { id: 'shipped', label: t('statusShipped') },
+    { id: 'all', label: t('filterAll') },
   ].filter(
     (tab): tab is { id: FilterTab; label: string } => tab.id === 'all' || counts[tab.id as RoadmapItemStatus] > 0,
   )
@@ -80,190 +77,146 @@ export function EngineeringRoadmapBoard({ items }: { items: readonly LocalizedRo
     }
   }
 
-  const renderStatusBadge = (status: RoadmapItemStatus) => {
+  const getStatusMeta = (status: RoadmapItemStatus): { label: string; dotClass: string } => {
     switch (status) {
       case 'planned':
-        return (
-          <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-medium text-primary">
-            <Clock className="h-3 w-3" />
-            {t('statusPlanned')}
-          </span>
-        )
+        return { label: t('statusPlanned'), dotClass: 'bg-brand-accent' }
       case 'evaluating':
-        return (
-          <span className="inline-flex items-center gap-1 rounded-md border border-warning/30 bg-warning/10 px-2 py-0.5 font-mono text-[11px] font-medium text-warning">
-            <Lightbulb className="h-3 w-3" />
-            {t('statusEvaluating')}
-          </span>
-        )
+        return { label: t('statusEvaluating'), dotClass: 'bg-warning' }
       case 'deferred':
-        return (
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
-            <Scale className="h-3 w-3" />
-            {t('statusDeferred')}
-          </span>
-        )
+        return { label: t('statusDeferred'), dotClass: 'bg-muted-foreground' }
       case 'shipped':
-        return (
-          <span className="inline-flex items-center gap-1 rounded-md border border-success/30 bg-success/10 px-2 py-0.5 font-mono text-[11px] font-medium text-success">
-            <CheckCircle2 className="h-3 w-3" />
-            {t('statusShipped')}
-          </span>
-        )
+        return { label: t('statusShipped'), dotClass: 'bg-success' }
     }
   }
 
   return (
-    <section id="roadmap" className="scroll-mt-20 space-y-4">
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <Compass className="h-5 w-5 text-primary" />
-          <h2 className="text-xl font-bold tracking-tight">{t('title')}</h2>
-        </div>
-        <p className="max-w-3xl text-sm text-muted-foreground">{t('subtitle')}</p>
-      </div>
+    <section id="roadmap" className="scroll-mt-20 space-y-6">
+      <EditorialSectionHeader indexLabel={t('indexLabel')} title={t('title')} description={t('subtitle')} />
 
-      {/* Mobile-First Horizontal Scrollable Filter Tabs */}
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        size="sm"
+      {/* Editorial Underline Filter Tabs */}
+      <Tabs
         value={activeFilter}
-        aria-label={t('title')}
         onValueChange={(nextValue) => {
           const matched = filterTabs.find((tab) => tab.id === nextValue)
           if (matched) {
             setActiveFilter(matched.id)
           }
         }}
-        className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1"
+        className="overflow-x-auto border-b border-border/70"
       >
-        {filterTabs.map((tab) => {
-          const isActive = activeFilter === tab.id
-          return (
-            <ToggleGroupItem
-              key={tab.id}
-              value={tab.id}
-              className="h-auto shrink-0 gap-1.5 rounded-lg bg-card px-3 py-1.5 text-xs text-muted-foreground hover:border-primary/40 hover:bg-card hover:text-foreground data-[state=on]:shadow-xs"
-            >
+        <TabsList variant="underline" className="w-max border-b-0">
+          {filterTabs.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id} variant="underline" className="gap-1.5">
               <span>{tab.label}</span>
-              <span
-                className={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] ${
-                  isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
-                }`}
-              >
-                {counts[tab.id]}
-              </span>
-            </ToggleGroupItem>
-          )
-        })}
-      </ToggleGroup>
+              <span className="font-mono text-[10px] text-muted-foreground">{counts[tab.id]}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
-      {/* Cards List */}
-      <div className="space-y-3">
+      {/* Border-Diet Collapsible Hairline List */}
+      <HairlineList>
         {filteredItems.map((item) => {
           const isExpanded = Boolean(expandedIds[item.id])
+          const statusMeta = getStatusMeta(item.status)
 
           return (
-            <div
-              key={item.id}
-              className="rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/30 sm:p-5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {renderStatusBadge(item.status)}
-                  <Badge variant="secondary" className="font-mono text-[10px]">
-                    {getKindLabel(item.kind)}
-                  </Badge>
+            <Collapsible key={item.id} open={isExpanded} onOpenChange={() => toggleExpanded(item.id)}>
+              <div className="py-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-foreground">
+                      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+                      <span>{statusMeta.label}</span>
+                    </span>
+                    <span className="text-border">/</span>
+                    <span>{getKindLabel(item.kind)}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className={item.priority === 'P1' ? 'font-semibold text-brand-accent' : ''}>
+                      {item.priority}
+                    </span>
+                    <span className="text-border">·</span>
+                    <span>
+                      {t('effortLabel')}: {item.effort}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-                  <Badge
-                    variant={item.priority === 'P1' ? 'warning' : 'outline'}
-                    className="px-1.5 py-0 font-mono text-[10px]"
+                <h3 className="mt-2 text-base font-medium tracking-tight text-foreground">{item.title}</h3>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  {item.summary}
+                </p>
+
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:text-brand-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40"
                   >
-                    {item.priority}
-                  </Badge>
-                  <span className="rounded-sm border border-border/70 bg-muted/40 px-1.5 py-0.5 text-[10px]">
-                    {t('effortLabel')}: {item.effort}
-                  </span>
-                </div>
-              </div>
+                    <span>{isExpanded ? t('hideArgumentsBtn') : t('showArgumentsBtn')}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-brand-accent' : ''}`}
+                    />
+                  </button>
+                </CollapsibleTrigger>
 
-              <h3 className="mt-2.5 text-base font-semibold leading-snug text-foreground">{item.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">{item.summary}</p>
-
-              <div className="mt-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-expanded={isExpanded}
-                  onClick={() => toggleExpanded(item.id)}
-                  className="h-auto gap-1.5 border-border/80 bg-muted/30 px-2.5 py-1 font-mono text-[11px] font-medium hover:border-primary/40 hover:bg-muted"
-                >
-                  <Scale className="h-3 w-3 text-primary" />
-                  <span>{isExpanded ? t('hideArgumentsBtn') : t('showArgumentsBtn')}</span>
-                  {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                </Button>
-              </div>
-
-              {isExpanded ? (
-                <div className="mt-3 space-y-3 border-t border-border/60 pt-3 text-xs">
-                  <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
-                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                      <span>{t('rationaleHeading')}</span>
-                    </div>
-                    <p className="mt-1 leading-relaxed text-foreground/90">{item.rationale}</p>
-                  </div>
-
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="rounded-lg border border-success/25 bg-success/5 p-3">
-                      <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-success">
-                        {t('prosHeading')}
-                      </div>
-                      <ul className="mt-1.5 space-y-1.5 text-muted-foreground">
-                        {item.pros.map((pro) => (
-                          <li key={pro} className="flex items-start gap-2">
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
-                            <span>{pro}</span>
-                          </li>
-                        ))}
-                      </ul>
+                <CollapsibleContent className="pt-4">
+                  <div className="space-y-4 rounded-xl border border-border/60 bg-surface-subtle/50 p-4 text-xs sm:p-5">
+                    <div className="space-y-1">
+                      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-brand-accent">
+                        {t('rationaleHeading')}
+                      </p>
+                      <p className="leading-relaxed text-foreground/90">{item.rationale}</p>
                     </div>
 
-                    <div className="rounded-lg border border-warning/25 bg-warning/5 p-3">
-                      <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-warning">
-                        {t('constraintsHeading')}
+                    <div className="grid gap-4 border-t border-border/50 pt-4 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-success">
+                          {t('prosHeading')}
+                        </p>
+                        <ul className="space-y-1.5 text-muted-foreground">
+                          {item.pros.map((pro) => (
+                            <li key={pro} className="flex items-start gap-2">
+                              <span aria-hidden="true" className="text-success">
+                                +
+                              </span>
+                              <span className="text-foreground/85">{pro}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                      <ul className="mt-1.5 space-y-1.5 text-muted-foreground">
-                        {item.constraints.map((con) => (
-                          <li key={con} className="flex items-start gap-2">
-                            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
-                            <span>{con}</span>
-                          </li>
-                        ))}
-                      </ul>
+
+                      <div className="space-y-1.5">
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-warning">
+                          {t('constraintsHeading')}
+                        </p>
+                        <ul className="space-y-1.5 text-muted-foreground">
+                          {item.constraints.map((con) => (
+                            <li key={con} className="flex items-start gap-2">
+                              <span aria-hidden="true" className="text-warning">
+                                —
+                              </span>
+                              <span className="text-foreground/85">{con}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : null}
-            </div>
+                </CollapsibleContent>
+              </div>
+            </Collapsible>
           )
         })}
-      </div>
+      </HairlineList>
 
-      {/* Author Note: How to append new ideas */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3.5 py-2.5 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <FileCode2 className="h-4 w-4 shrink-0 text-primary" />
-          <span>{t('sourceNote')}</span>
-        </div>
-        <code className="rounded-sm bg-background px-2 py-0.5 font-mono text-[11px] text-foreground">
-          apps/web/src/entities/engineering-roadmap/engineering-roadmap.ts
-        </code>
-      </div>
+      {/* Quiet Source Colophon Note */}
+      <p className="font-mono text-[11px] text-muted-foreground">
+        {t('sourceNote')}{' '}
+        <code className="text-foreground">apps/web/src/entities/engineering-roadmap/engineering-roadmap.ts</code>
+      </p>
     </section>
   )
 }

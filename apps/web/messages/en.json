@@ -11,6 +11,33 @@
       "techRadar": "Tech Radar (16 ADR)",
       "roadmap": "Tech Debt & Ideas"
     },
+    "routes": {
+      "overview": "Overview",
+      "knowledgeBase": "Knowledge Base",
+      "knowledgeBaseCompact": "Knowledge",
+      "cv": "CV",
+      "liveStatus": "Live Status",
+      "lab": "Lab",
+      "labSoonBadge": "Soon",
+      "labSoonTooltip": "Interactive XYFlow & Redis Engineering Lab — scheduled in the next milestone"
+    },
+    "contact": {
+      "trigger": "Contact",
+      "aria": "Quick contact & direct links",
+      "status": "Open to Senior Frontend / Fullstack",
+      "location": "Kyiv / Remote",
+      "copyEmail": "Copy email",
+      "emailCopied": "Copied",
+      "fastReply": "Fastest reply",
+      "viewCv": "View & download CV (PDF)"
+    },
+    "menu": {
+      "openAria": "Open navigation menu",
+      "title": "Navigation",
+      "sessionLabel": "Active session",
+      "unlockAccess": "1-Click Guest Pass",
+      "signOut": "Sign out"
+    },
     "knowledgeBase": "Base of Knowledge",
     "knowledgeBaseShort": "KB",
     "protectedBadge": "Protected • 1-Click",
@@ -26,11 +53,11 @@
       "modeSystem": "System",
       "paletteLabel": "Palette",
       "paletteDefault": "Warm Paper",
-      "paletteDefaultHint": "Warm paper & obsidian ink",
+      "paletteDefaultHint": "Warm ivory & terracotta",
       "paletteGraphite": "Graphite",
-      "paletteGraphiteHint": "Cool slate high-contrast",
+      "paletteGraphiteHint": "Cool slate & cobalt",
       "paletteSepia": "Sepia",
-      "paletteSepiaHint": "Soft reading mode"
+      "paletteSepiaHint": "Book paper & burgundy"
     },
     "sectionNavTitle": "On this page",
     "scrollToTop": "Back to top",
@@ -40,13 +67,53 @@
   },
   "Hero": {
     "openBadge": "● Open to Senior Frontend / Fullstack Proposals",
+    "statusLine": "Open to Senior Frontend / Fullstack roles · Kyiv / Remote · 5+ yrs",
+    "headlinePrefix": "Senior Full-Stack Engineer building",
+    "headlineAccent": "resilient",
+    "headlineSuffix": "web systems.",
+    "lead": "5+ years crafting high-load React & Next.js interfaces, interactive node/data visualizations (XYFlow, D3.js), and strictly typed NestJS backends with measurable LCP/TTI gains.",
     "yearsExpBadge": "Years Commercial Experience",
     "description": "Frontend Engineer with 5+ years of commercial experience specializing in the React & Next.js ecosystem with Fullstack capabilities (Node.js, NestJS, Python, PostgreSQL). Focused on performance optimization (-15–40% LCP/TTI), interactive data & workflow visualization (XYFlow, D3.js), strict typesafe architectures, and AI-assisted engineering (Cursor, Claude, LLM workflows).",
+    "ctaPrimary": "Explore Architecture",
+    "ctaSecondary": "View CV (PDF)",
     "ctaUnlocked": "Open Engineering Knowledge Base",
     "ctaLocked": "Unlock Knowledge Base (1-Click Guest Pass)",
     "ctaCvPdf": "View & Download CV (PDF)",
     "ctaTechRadar": "16-Technology Matrix (ADR)",
     "ctaRoadmap": "Tech Debt & Ideas Log",
+    "capabilitiesIndex": "01 / CAPABILITIES",
+    "capabilitiesTitle": "Core engineering stack",
+    "capabilitiesSubtitle": "Production TypeScript ecosystem from browser rendering pipelines to distributed caching and CI quality gates.",
+    "bento": {
+      "statusOnline": "API · Redis · SSE Live",
+      "statusFallback": "API · In-Memory · SSE",
+      "statusOffline": "Static SSG Shell · Offline-First",
+      "inspectStatus": "Inspect",
+      "searchPlaceholder": "Search 32+ notes, 16 ADRs, #tags…",
+      "trendingHeading": "Trending Now",
+      "trendingRedisBadge": "Redis ZSET",
+      "trendingCuratedBadge": "Featured",
+      "exploreHeading": "Explore Under the Hood",
+      "doorNotesTitle": "This Project · 16+ Deep-Dives",
+      "doorNotesMeta": "Public · 0 KB Highlight JS",
+      "doorCvTitle": "CV / Resume · PDF + ATS",
+      "doorCvMeta": "Public · Direct download",
+      "doorStatusTitle": "System Status · Live Telemetry",
+      "doorStatusMeta": "Capabilities · Cursor & Offset API",
+      "doorLabTitle": "Interactive Lab · XYFlow & Redis",
+      "doorLabMeta": "Scheduled next milestone",
+      "progressLabel": "Explored {done} / {total} live systems",
+      "progressAllDone": "All 6 live systems explored",
+      "nextPrefix": "Next:",
+      "nextSteps": {
+        "cmd_k": "Press ⌘K to search notes & ADRs",
+        "this_project_kb": "Read a This Project deep-dive",
+        "tech_radar_adr": "Inspect an ADR in Tech Radar",
+        "cv_view": "Open the PDF & ATS CV showcase",
+        "system_status": "Inspect live API, Redis & SSE",
+        "guest_pass_auth": "Unlock protected notes via 1-Click Pass"
+      }
+    },
     "calloutTitle": "How this live monorepo complements my CV",
     "pillar1Title": "1. 1-Click Zero-Trust RBAC",
     "pillar1Desc": "Clicking Base of Knowledge opens a RHF + Zod micro-form, issues an HttpOnly JWT cookie, and streams a live event over SSE.",
@@ -56,6 +123,8 @@
     "pillar3Desc": "Includes 16 interactive ADRs plus an open Engineering Backlog & Trade-offs board explaining what was built vs deferred."
   },
   "Projects": {
+    "indexLabel": "02 / SELECTED ARCHITECTURE",
+    "flagshipBadge": "Flagship Monorepo",
     "title": "Live Monorepo Architecture Case Studies",
     "subtitle": "Interactive modules built directly inside this repository, linked to in-depth MDX notes and D3.js simulations.",
     "readUnlocked": "Read engineering deep-dive in Knowledge Base",
@@ -89,6 +158,7 @@
     }
   },
   "Experience": {
+    "indexLabel": "03 / EXPERIENCE",
     "title": "Commercial Experience (5+ Years)",
     "subtitle": "Production track record across high-load e-commerce (50k+ DAU), visual workflow SaaS, and RWA tokenization.",
     "projectsLabel": "Projects",
@@ -99,6 +169,7 @@
     "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot & structured LLM workflows"
   },
   "TechRadar": {
+    "indexLabel": "04 / TECH RADAR",
     "title": "Tech Radar Database (16 Architecture Decision Records)",
     "subtitle": "Interactive tech-stack database powered by TanStack Table. Click \"Why / Where / How\" on any row to inspect its ADR.",
     "shownCount": "Showing: {filtered} of {total}",
@@ -209,6 +280,7 @@
     "cmdGuestUnlockBanner": "This Project is open. Unlock all domain notes in 1 click:"
   },
   "Roadmap": {
+    "indexLabel": "05 / ENGINEERING BACKLOG",
     "title": "Engineering Backlog, Tech Debt & Trade-offs",
     "subtitle": "Living registry of upcoming upgrades (including Workfolio UI v2), known tech debt, product ideas, and explicit engineering arguments on why certain features are prioritized or deferred.",
     "filterAll": "All Items",
@@ -232,12 +304,22 @@
   "Footer": {
     "contactPrompt": "Available for Senior Frontend / Fullstack conversations",
     "waitingPulse": "/api/telemetry/stream • Waiting for pulse...",
-    "inspectLiveApi": "Inspect Live API"
+    "inspectLiveApi": "Inspect Live API",
+    "copyEmail": "Copy email",
+    "emailCopied": "Copied",
+    "colophonTypography": "Inter · JetBrains Mono · Lora",
+    "colophonPaletteLabel": "Palette",
+    "colophonStack": "Next.js 16 · NestJS 12 ESM · Prisma 7 · Upstash Redis · SSE"
   },
   "CvPage": {
     "metaTitle": "Stanislav Krychevskyi — CV / Resume (PDF & Full Profile)",
     "metaDescription": "View and download the latest PDF resume of Stanislav Krychevskyi (Senior Frontend / Fullstack Engineer, 5+ years React, Next.js, TypeScript, NestJS).",
     "backToWorkfolio": "Back to Workfolio Home",
+    "discoverabilityLabel": "Built as a Live Full-Stack Monorepo",
+    "discoverabilityDesc": "This CV lives inside a production Next.js 16 + NestJS 12 + Redis monorepo. Inspect the engineering work behind it:",
+    "discoverabilityNotes": "16+ Architecture Notes",
+    "discoverabilityStatus": "Live API, Redis & SSE",
+    "discoverabilityRadar": "Tech Radar (16 ADRs)",
     "updatedLabel": "Updated:",
     "missingPdfBadge": "PDF not found in public/cv/",
     "downloadPdfBtn": "Download CV (PDF)",
@@ -370,6 +452,33 @@
     "adminSseSlotsLabel": "Active SSE Slots",
     "adminMemoryLabel": "RAM Buffers",
     "adminEventsLabel": "Total Events",
-    "adminUptimeLabel": "API Uptime"
+    "adminUptimeLabel": "API Uptime",
+    "finops": {
+      "eyebrow": "Admin-Only · $0/mo Free-Tier Control Plane",
+      "title": "Cloud FinOps & Infrastructure Telemetry",
+      "subtitle": "Zero Idle Polling: external Read-Only APIs are never polled in the background and fetch strictly on-demand with a 15-minute server-side Redis cache.",
+      "zeroIdleBadge": "On-Demand · 15m Redis Cache",
+      "refreshBtn": "Refresh (60s cooldown)",
+      "openConsole": "Console",
+      "fetchError": "Unable to load FinOps metrics for this provider right now.",
+      "recentActivityHeading": "Recent Activity",
+      "missingEnvPrefix": "Capability-Gated — add Read-Only env vars on Render:",
+      "cacheRedis": "Redis Cache",
+      "cacheMemory": "Memory Cache",
+      "cacheLive": "Live Snapshot",
+      "status": {
+        "ok": "Online",
+        "degraded": "Degraded / Fallback",
+        "not_configured": "Not Configured"
+      },
+      "tabs": {
+        "redis": "Redis & Upstash",
+        "postgres": "Postgres & Neon",
+        "render": "Render API",
+        "vercel": "Vercel Web",
+        "sentry": "Sentry EU",
+        "posthog": "PostHog EU"
+      }
+    }
   }
 }

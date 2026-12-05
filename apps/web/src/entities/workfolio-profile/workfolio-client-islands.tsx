@@ -1,98 +1,38 @@
 'use client'
 
-import { Button } from '@repo/ui'
-import {
-  ArrowUpRight,
-  ChevronDown,
-  ChevronUp,
-  Compass,
-  Cpu,
-  ExternalLink,
-  FileDown,
-  Lock,
-  LockOpen,
-} from 'lucide-react'
+import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@repo/ui'
+import { ArrowUpRight, ChevronDown, Lock } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
-import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, isPublicKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
 interface HeroActionRowProps {
-  ctaUnlocked: string
-  ctaLocked: string
-  ctaCvPdf: string
-  ctaTechRadar: string
-  ctaRoadmap: string
+  ctaPrimary: string
+  ctaSecondary: string
 }
 
-export function HeroActionRow({ ctaUnlocked, ctaLocked, ctaCvPdf, ctaTechRadar, ctaRoadmap }: HeroActionRowProps) {
-  const router = useRouter()
-  const { scrollToSection } = useSectionNavigation()
+export function HeroActionRow({ ctaPrimary, ctaSecondary }: HeroActionRowProps) {
   const { data: profile } = useVisitorProfile()
-
   const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
-
-  const handleOpenKnowledgeBase = () => {
-    router.push(APP_ROUTES.knowledgeBase)
-  }
+  const primaryHref = isUnlocked ? APP_ROUTES.knowledgeBase : `${APP_ROUTES.knowledgeBase}/this-project`
 
   return (
-    <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-      <Button
-        type="button"
-        size="lg"
-        onClick={handleOpenKnowledgeBase}
-        className="w-full justify-center gap-2 sm:w-auto"
-      >
-        {isUnlocked ? (
-          <>
-            <LockOpen className="h-4 w-4 shrink-0 text-success" />
-            <span className="truncate">{ctaUnlocked}</span>
-          </>
-        ) : (
-          <>
-            <Lock className="h-4 w-4 shrink-0 text-warning" />
-            <span className="truncate">{ctaLocked}</span>
-          </>
-        )}
-        <ArrowUpRight className="h-4 w-4 shrink-0" />
-      </Button>
-
-      <Button
-        asChild
-        variant="outline"
-        size="lg"
-        className="w-full justify-center gap-2 border-primary/30 bg-primary/5 px-4 text-foreground hover:border-primary hover:bg-primary/10 sm:w-auto"
-      >
-        <Link href="/cv">
-          <FileDown className="h-4 w-4 shrink-0 text-primary" />
-          <span>{ctaCvPdf}</span>
+    <div className="flex flex-col gap-2.5 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+      <Button asChild variant="accent" size="lg" className="group w-full justify-center gap-2 sm:w-auto">
+        <Link href={primaryHref}>
+          <span>{ctaPrimary}</span>
+          <ArrowUpRight className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </Link>
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        onClick={() => scrollToSection('tech-radar')}
-        className="w-full justify-center gap-2 px-4 sm:w-auto"
-      >
-        <Cpu className="h-4 w-4 shrink-0 text-primary" />
-        <span>{ctaTechRadar}</span>
-      </Button>
-
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        onClick={() => scrollToSection('roadmap')}
-        className="w-full justify-center gap-2 px-4 sm:w-auto"
-      >
-        <Compass className="h-4 w-4 shrink-0 text-primary" />
-        <span>{ctaRoadmap}</span>
+      <Button asChild variant="outline" size="lg" className="group w-full justify-center gap-2 sm:w-auto">
+        <Link href={APP_ROUTES.cv}>
+          <span>{ctaSecondary}</span>
+          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
+        </Link>
       </Button>
     </div>
   )
@@ -103,15 +43,21 @@ interface CaseStudyReadButtonProps {
   slug: string
   readUnlockedLabel: string
   readLockedLabel: string
+  compact?: boolean | undefined
 }
 
-export function CaseStudyReadButton({ category, slug, readUnlockedLabel, readLockedLabel }: CaseStudyReadButtonProps) {
+export function CaseStudyReadButton({
+  category,
+  slug,
+  readUnlockedLabel,
+  readLockedLabel,
+  compact = false,
+}: CaseStudyReadButtonProps) {
   const router = useRouter()
   const { data: profile } = useVisitorProfile()
   const { openGuestPassModal } = useUIActions()
 
   const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
-
   const targetUrl = `/knowledge-base/${category}/${slug}`
   const isAccessible = isUnlocked || isPublicKnowledgeBasePath(targetUrl)
 
@@ -125,16 +71,69 @@ export function CaseStudyReadButton({ category, slug, readUnlockedLabel, readLoc
   }
 
   return (
-    <Button
+    <button
       type="button"
-      variant="ghost"
-      size="sm"
       onClick={handleReadCaseStudy}
-      className="w-full justify-between font-mono text-xs"
+      className={`group inline-flex items-center gap-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:text-brand-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40 ${
+        compact ? '' : 'pt-1'
+      }`}
     >
+      {!isAccessible ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
       <span>{isAccessible ? readUnlockedLabel : readLockedLabel}</span>
-      <ExternalLink className="h-3.5 w-3.5" />
-    </Button>
+      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+    </button>
+  )
+}
+
+interface CaseStudyArchiveRowProps {
+  category: string
+  slug: string
+  title: string
+  subtitle: string
+  metrics: string
+  tags: readonly string[]
+}
+
+export function CaseStudyArchiveRow({ category, slug, title, subtitle, metrics, tags }: CaseStudyArchiveRowProps) {
+  const router = useRouter()
+  const { data: profile } = useVisitorProfile()
+  const { openGuestPassModal } = useUIActions()
+
+  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
+  const targetUrl = `/knowledge-base/${category}/${slug}`
+  const isAccessible = isUnlocked || isPublicKnowledgeBasePath(targetUrl)
+
+  const handleClick = () => {
+    if (isAccessible) {
+      router.push(targetUrl)
+      return
+    }
+    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: `case_study_${slug}` })
+    openGuestPassModal(targetUrl)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className="group -mx-3 flex w-[calc(100%+1.5rem)] flex-col gap-2 rounded-lg px-3 py-4 text-left transition-colors hover:bg-surface-subtle/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40 md:flex-row md:items-baseline md:justify-between md:gap-8"
+    >
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-base font-medium tracking-tight text-foreground transition-colors group-hover:text-brand-accent">
+            {title}
+          </h3>
+          {!isAccessible ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground/75" /> : null}
+        </div>
+        <p className="line-clamp-2 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">{subtitle}</p>
+        <p className="pt-0.5 font-mono text-[11px] text-muted-foreground/85">{tags.slice(0, 4).join(' · ')}</p>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between gap-3 md:justify-end">
+        <span className="font-mono text-[11px] text-muted-foreground">{metrics}</span>
+        <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+      </div>
+    </button>
   )
 }
 
@@ -145,22 +144,25 @@ interface EarlierRolesDisclosureProps {
 }
 
 export function EarlierRolesDisclosure({ showLabel, hideLabel, children }: EarlierRolesDisclosureProps) {
-  const [showEarlierRoles, setShowEarlierRoles] = useState(false)
+  const [open, setOpen] = useState(false)
 
   return (
-    <div className="space-y-3">
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={showEarlierRoles}
-        onClick={() => setShowEarlierRoles((prev) => !prev)}
-        className="h-auto w-full justify-between whitespace-normal rounded-xl border-dashed bg-muted/30 px-4 py-2.5 text-left font-mono text-xs font-medium text-foreground hover:border-primary/40 hover:bg-muted/60"
-      >
-        <span>{showEarlierRoles ? hideLabel : showLabel}</span>
-        {showEarlierRoles ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
-      </Button>
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger asChild>
+        <button
+          type="button"
+          className="group flex w-full items-center justify-between gap-3 border-b border-border/60 py-3.5 text-left font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40"
+        >
+          <span>{open ? hideLabel : showLabel}</span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform duration-200 ${open ? 'rotate-180 text-brand-accent' : ''}`}
+          />
+        </button>
+      </CollapsibleTrigger>
 
-      {showEarlierRoles ? <div className="space-y-3">{children}</div> : null}
-    </div>
+      <CollapsibleContent className="divide-y divide-border/60 border-b border-border/60">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

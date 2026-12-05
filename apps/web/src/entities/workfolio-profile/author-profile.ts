@@ -1,4 +1,5 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
+import { AUTHOR_CONTACTS } from './author-contacts'
 
 export interface LocalizedText {
   en: string
@@ -47,16 +48,7 @@ export const AUTHOR_PROFILE = {
     ru: 'Киев, Украина (Remote / Hybrid)',
   } satisfies LocalizedText,
   yearsOfExperience: '5+',
-  contacts: {
-    telegramUrl: 'https://t.me/Kri4evskiy',
-    telegramHandle: '@Kri4evskiy',
-    linkedinUrl: 'https://linkedin.com/in/kri4evskiy',
-    linkedinHandle: 'in/kri4evskiy',
-    githubUrl: 'https://github.com/Kri4evskiy',
-    githubHandle: 'github.com/Kri4evskiy',
-    repoUrl: 'https://github.com/Kri4evskiy/greatest-portfolio',
-    email: 'kri4evskiy@gmail.com',
-  },
+  contacts: AUTHOR_CONTACTS,
   education: {
     institution: {
       en: 'Kyiv International University (2006 – 2011)',

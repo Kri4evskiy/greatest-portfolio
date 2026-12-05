@@ -8,6 +8,8 @@ import {
   type KnowledgeMetricsSortBy,
   type PaginatedArticleMetricsResponse,
   PaginatedArticleMetricsResponseSchema,
+  type TrendingArticlesResponse,
+  TrendingArticlesResponseSchema,
 } from '@repo/shared-schemas'
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -15,6 +17,7 @@ import { apiClient } from '@/shared/lib/api-client'
 
 export const KNOWLEDGE_METRICS_QUERY_KEY = ['knowledge', 'metrics'] as const
 export const KNOWLEDGE_PAGINATED_METRICS_QUERY_KEY = ['knowledge', 'metrics', 'paginated'] as const
+export const KNOWLEDGE_TRENDING_QUERY_KEY = ['knowledge', 'trending'] as const
 
 const ArticleMetaArraySchema = z.array(ArticleMetaSchema).max(500)
 
@@ -49,6 +52,13 @@ export function fetchPaginatedKnowledgeMetrics(
   })
 }
 
+export function fetchTrendingArticles(limit = 3, signal?: AbortSignal): Promise<TrendingArticlesResponse> {
+  return apiClient.get(API_ENDPOINTS.knowledgeTrending, TrendingArticlesResponseSchema, {
+    signal,
+    params: { limit },
+  })
+}
+
 export function recordArticleView({ slug, category }: ArticleReactionPayload): Promise<ArticleMeta> {
   return apiClient.post(API_ENDPOINTS.knowledgeArticleView, ArticleMetaSchema, { category }, { pathParams: { slug } })
 }
@@ -78,12 +88,24 @@ export function paginatedKnowledgeMetricsQueryOptions(params: UsePaginatedKnowle
   })
 }
 
+export function trendingArticlesQueryOptions(limit = 3) {
+  return queryOptions({
+    queryKey: [...KNOWLEDGE_TRENDING_QUERY_KEY, limit] as const,
+    queryFn: ({ signal }) => fetchTrendingArticles(limit, signal),
+    staleTime: 60_000,
+  })
+}
+
 export function useKnowledgeMetrics(enabled = true) {
   return useQuery(knowledgeMetricsQueryOptions(enabled))
 }
 
 export function usePaginatedKnowledgeMetrics(params: UsePaginatedKnowledgeMetricsParams) {
   return useQuery(paginatedKnowledgeMetricsQueryOptions(params))
+}
+
+export function useTrendingArticles(limit = 3) {
+  return useQuery(trendingArticlesQueryOptions(limit))
 }
 
 export function useIncrementViewMutation() {
