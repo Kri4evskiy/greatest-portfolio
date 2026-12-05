@@ -19,6 +19,7 @@ tldr:
 Вместо привязки компонентов к конкретным палитрам Tailwind (`slate-*`, `emerald-*`, `amber-*`) вся цветовая система вынесена в семантические CSS-переменные в формате `H S% L%` (совместимом как с нативным `color-mix()` для модификаторов прозрачности в Tailwind v4, так и с SVG-атрибутами `hsl(var(--chart-1))`):
 
 - **Иерархия поверхностей:** `--background`, `--surface-subtle`, `--surface-elevated`, `--card`, `--popover`.
+- **Фирменный акцент (`UI v2`):** `--brand-accent` / `--brand-accent-foreground` (WCAG AA ≥ 4.5:1 во всех 6 пресетах — тёплая терракота в `Warm Paper`, инженерный кобальт в `Graphite`, глубокий бордо в `Sepia`).
 - **Семантические статусы:** `--success`, `--warning`, `--info`, `--destructive` (с парными `*-foreground`).
 - **Визуализация и код:** `--chart-1..4` для SVG/D3-диаграмм и `--code-bg`, `--code-header`, `--code-border` для блоков кода.
 
@@ -98,7 +99,7 @@ tldr:
 
 ## 3. Zero-CLS шрифты, `@container` queries и осознанные компромиссы
 
-- **Локальные Zero-CLS веб-шрифты:** `LocaleRootLayout` подключает `Inter` и `JetBrains_Mono` (`subsets: ['latin', 'cyrillic']`, `display: 'swap'`) через `next/font/google` и связывает `--font-inter` / `--font-jetbrains-mono` с `--font-sans` и `--font-mono` в `@theme inline`. Next.js скачивает `.woff2` на этапе `next build` и раздаёт их как собственную статику `'self'` (`0` внешних запросов в рантайме, `0` CLS), что позволяет сузить CSP `font-src` до `'self' data:`.
+- **Локальные Zero-CLS веб-шрифты:** `LocaleRootLayout` подключает `Inter`, `JetBrains_Mono` и акцентный Editorial Serif `Lora` (`italic 400/500`, `subsets: ['latin', 'cyrillic']`, `display: 'swap'`) через `next/font/google` и связывает `--font-inter`, `--font-jetbrains-mono` и `--font-lora` с `--font-sans`, `--font-mono` и `--font-serif` в `@theme inline`. Next.js скачивает `.woff2` на этапе `next build` и раздаёт их как собственную статику `'self'` (`0` внешних запросов в рантайме, `0` CLS), что позволяет сузить CSP `font-src` до `'self' data:`.
 - **Точечные Container Queries (`@container`):** базовый `Card` из `@repo/ui` включает `@container`, поэтому карточки Базы Знаний (`@xs:flex-row`, `@sm:text-lg`) и сетка MDX `<ArticleImageGrid />` (`@md:grid-cols-2`) адаптируются к ширине своей реальной колонки (в том числе зажатой между сайдбаром и TOC), а не ширине окна браузера.
 - **Осознанные компромиссы (Trade-offs):**
   - **Radix Dialog + `@starting-style` вместо нативного `<dialog>`:** `Radix UI Dialog` (на который переведён и `CommandPaletteModal`) даёт надёжный focus-trap, `aria-modal` и scroll-lock во всех браузерах, а нативные CSS-переходы входа реализованы поверх него через `@starting-style`.
@@ -108,7 +109,7 @@ tldr:
 
 ## 4. Адаптивные представления плотных данных и 100% покрытие Storybook
 
-В компонентах с высокой плотностью информации вместо горизонтального сжимания таблиц на узких экранах (`360px`) применяется смена паттерна отображения, а каждый примитив из `packages/ui/src/components/*` (`Button`, `Dialog`, `Popover`, `Tabs`, `ToggleGroup`, `Tooltip` и др.) задокументирован в **Storybook 10** (100% покрытие):
+В компонентах с высокой плотностью информации вместо горизонтального сжимания таблиц на узких экранах (`360px`) применяется смена паттерна отображения, а каждый примитив из `packages/ui/src/components/*` (14/14 примитивов, включая `Button` с `variant="accent"`, `EditorialSectionHeader`, `HairlineList`, `Tabs` с `variant="underline"`, `Dialog`, `Popover`, `ToggleGroup` и `Tooltip`) задокументирован в **Storybook 10** (100% покрытие):
 
 | Компонент | Смартфоны (`< md`) | Планшеты и десктоп (`>= md`) |
 | :--- | :--- | :--- |

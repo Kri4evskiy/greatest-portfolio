@@ -19,6 +19,7 @@ tldr:
 Instead of coupling components to raw Tailwind palette classes (`slate-*`, `emerald-*`, `amber-*`), the entire color system is defined as semantic HSL CSS variables (supporting alpha modifiers via native `color-mix()` in Tailwind v4 as well as SVG attributes like `hsl(var(--chart-1))`):
 
 - **Surface Hierarchy:** `--background`, `--surface-subtle`, `--surface-elevated`, `--card`, `--popover`.
+- **Brand Accent (`UI v2`):** `--brand-accent` / `--brand-accent-foreground` (WCAG AA ≥ 4.5:1 across all 6 presets — warm terracotta in `Warm Paper`, engineering cobalt in `Graphite`, deep burgundy in `Sepia`).
 - **Semantic Statuses:** `--success`, `--warning`, `--info`, `--destructive` (paired with `*-foreground`).
 - **Visualization & Code:** `--chart-1..4` for SVG/D3 diagrams and `--code-bg`, `--code-header`, `--code-border` for code blocks.
 
@@ -98,7 +99,7 @@ Both `apps/web/package.json` and `packages/ui/package.json` pin `"browserslist":
 
 ## 3. Zero-CLS Typography, `@container` Queries & Conscious Trade-offs
 
-- **Self-Hosted Zero-CLS Web Fonts:** `LocaleRootLayout` loads `Inter` and `JetBrains_Mono` (`latin` + `cyrillic` subsets, `display: 'swap'`) via `next/font/google`, exporting `--font-inter` and `--font-jetbrains-mono` mapped to `--font-sans` and `--font-mono` in `@theme inline`. Next.js downloads and bundles `.woff2` assets statically under `'self'` at build time (`0` external requests at runtime, `0` CLS), allowing CSP `font-src` to stay locked down to `'self' data:`.
+- **Self-Hosted Zero-CLS Web Fonts:** `LocaleRootLayout` loads `Inter`, `JetBrains_Mono`, and the editorial italic serif `Lora` (`italic 400/500`, `latin` + `cyrillic` subsets, `display: 'swap'`) via `next/font/google`, mapping `--font-inter`, `--font-jetbrains-mono`, and `--font-lora` to `--font-sans`, `--font-mono`, and `--font-serif` in `@theme inline`. Next.js downloads and bundles `.woff2` assets statically under `'self'` at build time (`0` external requests at runtime, `0` CLS), allowing CSP `font-src` to stay locked down to `'self' data:`.
 - **Targeted Container Queries (`@container`):** `@repo/ui` `Card` declares `@container` so Knowledge Base article cards (`@xs:flex-row`, `@sm:text-lg`) and MDX `<ArticleImageGrid />` (`@md:grid-cols-2`) adapt to the width of their actual column—whether displayed full-width or squeezed between the sidebar and TOC.
 - **Conscious Modern Web Platform Trade-offs:**
   - **Radix Dialog + `@starting-style` vs raw `<dialog>`:** Keeping `@radix-ui/react-dialog` (and migrating `CommandPaletteModal` onto it) guarantees battle-tested focus trapping, `aria-modal`, and cross-browser scroll-locking, while layering modern CSS `@starting-style` transitions cleanly on top.
@@ -108,7 +109,7 @@ Both `apps/web/package.json` and `packages/ui/package.json` pin `"browserslist":
 
 ## 4. Responsive Data Views & 100% Storybook Coverage
 
-For information-dense components, rather than squeezing wide tables onto `360px` screens, the UI switches representation patterns by breakpoint, while every primitive in `packages/ui/src/components/*` (such as `Button`, `Dialog`, `Popover`, `Tabs`, `ToggleGroup`, `Tooltip`, etc.) ships with isolated `*.stories.tsx` documentation in **Storybook 10** (100% coverage):
+For information-dense components, rather than squeezing wide tables onto `360px` screens, the UI switches representation patterns by breakpoint, while every primitive in `packages/ui/src/components/*` (14/14 primitives including `Button` with `variant="accent"`, `EditorialSectionHeader`, `HairlineList`, `Tabs` with `variant="underline"`, `Dialog`, `Popover`, `ToggleGroup`, and `Tooltip`) ships with isolated `*.stories.tsx` documentation in **Storybook 10** (100% coverage):
 
 | Component | Smartphones (`< md`) | Tablets & Desktop (`>= md`) |
 | :--- | :--- | :--- |
