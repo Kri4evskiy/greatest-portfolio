@@ -136,8 +136,8 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel 
       case EXPLORATION_STEPS.SYSTEM_STATUS:
         openProtectedTarget(APP_ROUTES.systemStatus, 'bento_step_system_status')
         break
-      case EXPLORATION_STEPS.GUEST_PASS_AUTH:
-        openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_step_guest_pass')
+      case EXPLORATION_STEPS.ACCOUNT_AUTH:
+        openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_step_account_auth')
         break
     }
   }

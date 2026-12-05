@@ -2,20 +2,29 @@ import { describe, expect, it } from 'vitest'
 import {
   ANALYTICS_EVENTS,
   ArticleReactionInputSchema,
+  AUTH_TOKEN_TYPES,
   CLIENT_ANALYTICS_EVENTS,
   DEFAULT_DEV_JWT_SECRET,
   DEFAULT_LOCALE,
+  EXPLORATION_MILESTONES,
+  EXPLORATION_STEPS,
+  ForgotPasswordSchema,
   GuestPassFormSchema,
   getKnowledgeCategoryLabel,
   getTechRadarItems,
   JwtSessionPayloadSchema,
+  KB_ACCOUNT_REFRESH_TTL_SECONDS,
   KB_COOKIE_MAX_AGE_MS,
   KnowledgeSearchPayloadSchema,
   LOCALE_METADATA,
+  LoginSchema,
+  OnboardingSyncInputSchema,
   PaginatedArticleMetricsQuerySchema,
   PaginatedArticleMetricsResponseSchema,
   PaginatedSystemEventsResponseSchema,
   POSTHOG_WEBHOOK_MATCHED_EVENTS,
+  RegisterSchema,
+  ResetPasswordSchema,
   resolveJwtSecret,
   SERVER_ANALYTICS_EVENTS,
   SessionProfileSchema,
@@ -24,6 +33,7 @@ import {
   SystemEventsQuerySchema,
   TechRadarItemSchema,
   TelemetryAdminDiagnosticsSchema,
+  VerifyEmailSchema,
 } from '../index.js'
 
 const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000'
@@ -302,5 +312,76 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     for (const webhookEvent of POSTHOG_WEBHOOK_MATCHED_EVENTS) {
       expect(allValues).toContain(webhookEvent)
     }
+  })
+
+  it('validates Full Auth schemas (Register, Login, VerifyEmail token & OTP, Forgot/Reset, OnboardingSync, sub+sid JWT)', () => {
+    expect(KB_ACCOUNT_REFRESH_TTL_SECONDS).toBe(60 * 60 * 24 * 7)
+    expect(AUTH_TOKEN_TYPES.EMAIL_VERIFICATION).toBe('EMAIL_VERIFICATION')
+    expect(AUTH_TOKEN_TYPES.PASSWORD_RESET).toBe('PASSWORD_RESET')
+    expect(EXPLORATION_MILESTONES).toContain(EXPLORATION_STEPS.ACCOUNT_AUTH)
+
+    const registeredMinimal = RegisterSchema.parse({
+      email: '  DEV@Example.COM ',
+      password: 'Password123',
+      locale: 'en',
+    })
+    expect(registeredMinimal.firstName).toBeUndefined()
+    expect(registeredMinimal.lastName).toBeUndefined()
+    expect(registeredMinimal.email).toBe('dev@example.com')
+
+    const registeredWithName = RegisterSchema.parse({
+      firstName: '  Stanislav  ',
+      lastName: '   ',
+      email: 'dev2@example.com',
+      password: 'Password123',
+    })
+    expect(registeredWithName.firstName).toBe('Stanislav')
+    expect(registeredWithName.lastName).toBeUndefined()
+
+    expect(
+      RegisterSchema.safeParse({
+        email: 'dev@example.com',
+        password: 'onlyletters',
+      }).success,
+    ).toBe(false)
+
+    expect(SERVER_ANALYTICS_EVENTS.emailVerificationResent).toBe('email_verification_resent')
+    expect(SERVER_ANALYTICS_EVENTS.userLoggedOut).toBe('user_logged_out')
+    expect(SERVER_ANALYTICS_EVENTS.onboardingCompleted).toBe('onboarding_completed')
+
+    expect(
+      LoginSchema.parse({
+        email: '  USER@Example.com ',
+        password: 'Password123',
+      }).email,
+    ).toBe('user@example.com')
+
+    expect(VerifyEmailSchema.safeParse({ token: 'a'.repeat(32) }).success).toBe(true)
+    expect(VerifyEmailSchema.safeParse({ email: 'DEV@Example.com', code: '123456' }).success).toBe(true)
+    expect(VerifyEmailSchema.safeParse({ email: 'dev@example.com', code: '12ab56' }).success).toBe(false)
+
+    expect(ForgotPasswordSchema.parse({ email: '  Test@Example.com ' }).email).toBe('test@example.com')
+    expect(ResetPasswordSchema.safeParse({ token: 'b'.repeat(32), newPassword: 'NewPassword9' }).success).toBe(true)
+    expect(ResetPasswordSchema.safeParse({ token: 'short', newPassword: 'NewPassword9' }).success).toBe(false)
+
+    expect(
+      OnboardingSyncInputSchema.parse({
+        startedAt: VALID_ISO,
+        steps: [{ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: VALID_ISO }],
+      }).source,
+    ).toBe('web')
+
+    // JWT carries sub (userId) + sid (sessionId) and never requires email
+    expect(
+      JwtSessionPayloadSchema.safeParse({
+        jti: VALID_UUID,
+        sub: VALID_UUID,
+        sid: VALID_UUID,
+        displayName: 'Stanislav Krychevskyi',
+        role: 'ADMIN',
+        iat: 1_765_000_000,
+        expiresAt: VALID_ISO,
+      }).success,
+    ).toBe(true)
   })
 })

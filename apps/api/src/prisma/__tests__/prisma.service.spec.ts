@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto'
+import { AUTH_TOKEN_TYPES, EXPLORATION_MILESTONES, EXPLORATION_STEPS } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import { INITIAL_ARTICLE_SEEDS } from '../../migrations/scripts/seed-data.js'
-import { MAX_MEMORY_SESSIONS, PrismaService } from '../prisma.service.js'
+import {
+  formatUserDisplayName,
+  MAX_MEMORY_SESSIONS,
+  MAX_OTP_ATTEMPTS,
+  PrismaService,
+  toSessionProfile,
+} from '../prisma.service.js'
 
 describe('PrismaService (In-Memory fallback parity)', () => {
   it('seeds all INITIAL_ARTICLE_SEEDS and paginates with offset, category filter, and sortBy parity', async () => {
@@ -161,5 +168,118 @@ describe('PrismaService (In-Memory fallback parity)', () => {
 
     const stats = prisma.getMemoryStoreStats()
     expect(stats.sessions).toBe(MAX_MEMORY_SESSIONS)
+  })
+
+  it('supports User, AuthSession rotation/revocation, server-clamped onboarding steps, and single-use AuthToken lockout', async () => {
+    const prisma = new PrismaService()
+
+    const user = await prisma.createUser({
+      email: '  Owner@Example.COM ',
+      passwordHash: 'scrypt$16384$8$1$salt$hash',
+      role: 'ADMIN',
+    })
+    expect(user.email).toBe('owner@example.com')
+    expect(user.firstName).toBeNull()
+    expect(user.lastName).toBeNull()
+    expect(user.emailVerifiedAt).toBeNull()
+
+    // Display name fallbacks (never empty, never leaks domain, no leading whitespace)
+    expect(formatUserDisplayName({ firstName: 'Stanislav', lastName: 'Krychevskyi', email: 'a@b.com' })).toBe(
+      'Stanislav Krychevskyi',
+    )
+    expect(formatUserDisplayName({ firstName: null, lastName: '  Krychevskyi ', email: 'a@b.com' })).toBe('Krychevskyi')
+    expect(formatUserDisplayName({ firstName: null, lastName: null, email: 'owner@example.com' })).toBe('owner')
+    expect(
+      formatUserDisplayName({
+        firstName: null,
+        lastName: null,
+        email: `${'a'.repeat(55)}@example.com`,
+      }),
+    ).toHaveLength(40)
+    expect(formatUserDisplayName({ firstName: '  ', lastName: '', email: '@example.com' })).toBe('Member')
+
+    const foundByEmail = await prisma.findUserByEmail('OWNER@example.com')
+    expect(foundByEmail?.id).toBe(user.id)
+
+    const verified = await prisma.markUserEmailVerified(user.id)
+    expect(verified?.emailVerifiedAt).not.toBeNull()
+
+    // Multi-device AuthSession rotation & global revocation
+    const sessionA = await prisma.createAuthSession({
+      userId: user.id,
+      refreshTokenHash: 'hash-a1',
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+    const sessionB = await prisma.createAuthSession({
+      userId: user.id,
+      refreshTokenHash: 'hash-b1',
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+
+    expect(await prisma.rotateAuthSessionRefreshHash(sessionA.id, 'hash-a1', 'hash-a2')).toBe(true)
+    expect(await prisma.rotateAuthSessionRefreshHash(sessionA.id, 'hash-a1', 'hash-a3')).toBe(false)
+
+    const adminStatsBefore = await prisma.getAdminDatabaseStats()
+    expect(adminStatsBefore.usersCount).toBe(1)
+    expect(adminStatsBefore.activeSessionsCount).toBe(2)
+
+    const revokedIds = await prisma.revokeAllUserSessions(user.id)
+    expect(revokedIds.sort()).toEqual([sessionA.id, sessionB.id].sort())
+    expect((await prisma.getAdminDatabaseStats()).activeSessionsCount).toBe(0)
+
+    // Onboarding sync: clamps forged far-past & far-future timestamps and computes onboardingCompletedAt strictly server-side
+    const ancientIso = '2020-01-01T00:00:00.000Z'
+    const farFutureIso = '2099-01-01T00:00:00.000Z'
+    const partial = await prisma.syncUserOnboardingSteps(user.id, {
+      startedAt: ancientIso,
+      source: 'pre_signup_merge',
+      steps: [{ stepKey: EXPLORATION_STEPS.CMD_K, completedAt: farFutureIso }],
+    })
+    expect(partial.completedAt).toBeNull()
+    expect(Date.parse(partial.startedAt ?? '')).toBeGreaterThan(Date.now() - 31 * 24 * 60 * 60 * 1000)
+    expect(Date.parse(partial.steps[EXPLORATION_STEPS.CMD_K] ?? '')).toBeLessThanOrEqual(Date.now() + 6 * 60 * 1000)
+
+    // Completing all 6 milestones stamps onboardingCompletedAt on server
+    const allCompleted = await prisma.syncUserOnboardingSteps(user.id, {
+      source: 'web',
+      steps: EXPLORATION_MILESTONES.map((stepKey) => ({ stepKey })),
+    })
+    expect(allCompleted.completedAt).not.toBeNull()
+    expect((await prisma.findUserById(user.id))?.onboardingCompletedAt).not.toBeNull()
+
+    // AuthToken: issuing a new token invalidates prior active token; >= 5 failed attempts auto-invalidates
+    const firstToken = await prisma.createAuthToken({
+      userId: user.id,
+      type: AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+      tokenHash: 'tok-hash-1',
+      codeHash: 'code-hash-1',
+      expiresAt: new Date(Date.now() + 15 * 60_000),
+    })
+    const secondToken = await prisma.createAuthToken({
+      userId: user.id,
+      type: AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+      tokenHash: 'tok-hash-2',
+      codeHash: 'code-hash-2',
+      expiresAt: new Date(Date.now() + 15 * 60_000),
+    })
+    expect(await prisma.findValidAuthTokenByHash(firstToken.tokenHash, AUTH_TOKEN_TYPES.EMAIL_VERIFICATION)).toBeNull()
+    expect(
+      (await prisma.findValidAuthTokenByHash(secondToken.tokenHash, AUTH_TOKEN_TYPES.EMAIL_VERIFICATION))?.id,
+    ).toBe(secondToken.id)
+
+    for (let attempt = 1; attempt < MAX_OTP_ATTEMPTS; attempt += 1) {
+      const res = await prisma.incrementAuthTokenAttempts(secondToken.id)
+      expect(res.invalidated).toBe(false)
+    }
+    const lockedOut = await prisma.incrementAuthTokenAttempts(secondToken.id)
+    expect(lockedOut).toEqual({ attempts: MAX_OTP_ATTEMPTS, invalidated: true })
+    expect(await prisma.consumeAuthToken(secondToken.id)).toBe(false)
+
+    // Public DTO mapper strictly strips passwordHash
+    const profileDto = toSessionProfile(user, sessionA, allCompleted)
+    expect('passwordHash' in profileDto).toBe(false)
+    expect(profileDto.displayName).toBe('owner')
+    expect(profileDto.email).toBe('owner@example.com')
+    expect(profileDto.onboardingCompletedAt).not.toBeNull()
   })
 })

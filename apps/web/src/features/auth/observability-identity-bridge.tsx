@@ -40,7 +40,7 @@ export function ObservabilityIdentityBridge(): null {
   const { data: profile } = useVisitorProfile()
   const lastSignatureRef = useRef<string | null>(null)
 
-  useTrackExploration(EXPLORATION_STEPS.GUEST_PASS_AUTH, Boolean(profile?.id && profile.role !== 'GUEST'))
+  useTrackExploration(EXPLORATION_STEPS.ACCOUNT_AUTH, Boolean(profile?.id && profile.role !== 'GUEST'))
 
   useEffect(() => {
     if (!profile) {

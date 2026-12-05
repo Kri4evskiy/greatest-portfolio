@@ -9,19 +9,76 @@ datasource db {
   provider = "postgresql"
 }
 
-model VisitorSession {
+model User {
+  id                    String               @id @default(uuid())
+  email                 String               @unique
+  passwordHash          String
+  firstName             String?
+  lastName              String?
+  role                  String               @default("USER")
+
+  // Verification & security
+  emailVerifiedAt       DateTime?
+  passwordChangedAt     DateTime?
+  lastLoginAt           DateTime?
+
+  // Onboarding & activation metrics (Time-to-Sign-Up / Time-to-Activate)
+  firstSeenAt           DateTime?
+  onboardingVersion     Int                  @default(1)
+  onboardingCompletedAt DateTime?
+
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  sessions              AuthSession[]
+  onboardingSteps       UserOnboardingStep[]
+  authTokens            AuthToken[]
+
+  @@index([lastLoginAt])
+  @@index([createdAt])
+}
+
+model AuthSession {
   id               String    @id @default(uuid())
-  displayName      String
-  visitorType      String
-  role             String    @default("USER")
-  userAgent        String?
+  userId           String
   refreshTokenHash String?
+  userAgent        String?
   revokedAt        DateTime?
   createdAt        DateTime  @default(now())
   expiresAt        DateTime
 
-  @@index([role])
-  @@index([createdAt])
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model UserOnboardingStep {
+  userId      String
+  stepKey     String
+  completedAt DateTime @default(now())
+  source      String   @default("web")
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, stepKey])
+  @@index([stepKey, completedAt])
+}
+
+model AuthToken {
+  id         String    @id @default(uuid())
+  userId     String
+  type       String
+  tokenHash  String    @unique
+  codeHash   String?
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, consumedAt])
 }
 
 model ArticleMetrics {

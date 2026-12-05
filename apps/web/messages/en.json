@@ -120,7 +120,7 @@
         "tech_radar_adr": "16 ADRs",
         "cv_view": "CV & PDF",
         "system_status": "Live Status",
-        "guest_pass_auth": "Guest Pass"
+        "account_auth": "Account"
       },
       "nextSteps": {
         "cmd_k": "Press ⌘K to search notes & ADRs",
@@ -128,7 +128,7 @@
         "tech_radar_adr": "Inspect an ADR in Tech Radar",
         "cv_view": "Open the PDF & ATS CV showcase",
         "system_status": "Inspect live API, Redis & SSE",
-        "guest_pass_auth": "Unlock the workspace via 1-Click Pass"
+        "account_auth": "Sign in to unlock the full workspace"
       }
     },
     "closing": {

@@ -267,9 +267,14 @@ export class FinopsService {
         tone: dbStats.mode === 'postgresql' ? 'success' : 'warning',
       },
       {
-        label: 'Visitor Sessions',
-        value: String(dbStats.sessionsCount),
-        hint: 'VisitorSession rows',
+        label: 'Registered Users',
+        value: String(dbStats.usersCount),
+        hint: 'User accounts',
+      },
+      {
+        label: 'Active Auth Sessions',
+        value: String(dbStats.activeSessionsCount),
+        hint: 'Unrevoked AuthSession rows',
       },
       {
         label: 'Article Metrics',

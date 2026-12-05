@@ -1,6 +1,7 @@
 import {
   createEmptyExplorationProgress,
   EXPLORATION_MILESTONES,
+  EXPLORATION_STEPS,
   type ExplorationMilestone,
   ExplorationMilestoneSchema,
   type ExplorationProgress,
@@ -69,6 +70,14 @@ export function mergeExplorationProgress(
   }
 }
 
+function normalizeLegacyMilestone(value: unknown): ExplorationMilestone | null {
+  if (value === 'guest_pass_auth') {
+    return EXPLORATION_STEPS.ACCOUNT_AUTH
+  }
+  const parsed = ExplorationMilestoneSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+
 export function readExplorationProgressFromSession(): ExplorationProgress {
   if (typeof window === 'undefined') {
     return createEmptyExplorationProgress()
@@ -82,6 +91,26 @@ export function readExplorationProgressFromSession(): ExplorationProgress {
       if (validated.success) {
         return validated.data
       }
+      // Migrate v2 records persisted under the previous `guest_pass_auth` step key
+      if (typeof parsed === 'object' && parsed !== null && 'steps' in parsed) {
+        const record = parsed as { startedAt?: unknown; completedAt?: unknown; steps?: Record<string, unknown> }
+        if (record.steps && typeof record.steps === 'object' && 'guest_pass_auth' in record.steps) {
+          const migratedSteps: Record<string, unknown> = {
+            ...record.steps,
+            [EXPLORATION_STEPS.ACCOUNT_AUTH]: record.steps.guest_pass_auth ?? null,
+          }
+          delete migratedSteps.guest_pass_auth
+          const migrated = ExplorationProgressSchema.safeParse({
+            startedAt: record.startedAt ?? null,
+            completedAt: record.completedAt ?? null,
+            steps: migratedSteps,
+          })
+          if (migrated.success) {
+            persistExplorationProgressToSession(migrated.data)
+            return migrated.data
+          }
+        }
+      }
     }
 
     // Graceful one-time migration from legacy v1 string[] storage format
@@ -92,8 +121,9 @@ export function readExplorationProgressFromSession(): ExplorationProgress {
         const nowIso = new Date().toISOString()
         let migrated = createEmptyExplorationProgress()
         for (const entry of parsed) {
-          if (isExplorationMilestone(entry)) {
-            migrated = markExplorationStep(migrated, entry, nowIso)
+          const normalized = normalizeLegacyMilestone(entry)
+          if (normalized) {
+            migrated = markExplorationStep(migrated, normalized, nowIso)
           }
         }
         persistExplorationProgressToSession(migrated)

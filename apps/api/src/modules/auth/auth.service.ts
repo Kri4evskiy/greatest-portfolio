@@ -513,7 +513,7 @@ export class AuthService {
       return {
         id: parsed.data.sub,
         displayName: parsed.data.displayName,
-        visitorType: parsed.data.visitorType,
+        visitorType: parsed.data.visitorType ?? null,
         role: parsed.data.role,
         expiresAt: parsed.data.expiresAt,
       }

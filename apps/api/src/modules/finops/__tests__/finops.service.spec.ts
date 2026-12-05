@@ -60,6 +60,8 @@ function createMocks() {
     getAdminDatabaseStats: vi.fn(async () => ({
       mode: 'postgresql' as const,
       databaseSizeBytes: 8_388_608,
+      usersCount: 4,
+      activeSessionsCount: 12,
       sessionsCount: 12,
       articleMetricsCount: 38,
       systemEventsCount: 140,

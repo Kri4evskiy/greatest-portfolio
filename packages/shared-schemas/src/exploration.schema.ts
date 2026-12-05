@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * Single Source of Truth for interactive onboarding / exploration milestones
- * shared across `apps/web` (Zustand + sessionStorage) and `apps/api` (future User / Onboarding persistence).
+ * shared across `apps/web` (Zustand + sessionStorage) and `apps/api` (`UserOnboardingStep`).
  *
  * Always reference `EXPLORATION_STEPS.<KEY>` instead of raw string literals.
  */
@@ -12,7 +12,7 @@ export const EXPLORATION_STEPS = {
   TECH_RADAR_ADR: 'tech_radar_adr',
   CV_VIEW: 'cv_view',
   SYSTEM_STATUS: 'system_status',
-  GUEST_PASS_AUTH: 'guest_pass_auth',
+  ACCOUNT_AUTH: 'account_auth',
 } as const
 
 export const EXPLORATION_MILESTONES = [
@@ -21,7 +21,7 @@ export const EXPLORATION_MILESTONES = [
   EXPLORATION_STEPS.TECH_RADAR_ADR,
   EXPLORATION_STEPS.CV_VIEW,
   EXPLORATION_STEPS.SYSTEM_STATUS,
-  EXPLORATION_STEPS.GUEST_PASS_AUTH,
+  EXPLORATION_STEPS.ACCOUNT_AUTH,
 ] as const
 
 export const ExplorationMilestoneSchema = z.enum(EXPLORATION_MILESTONES)
@@ -29,9 +29,9 @@ export type ExplorationMilestone = z.infer<typeof ExplorationMilestoneSchema>
 
 /**
  * Per-step completion timestamps (ISO-8601 UTC string when completed, `null` when pending).
- * Using nullable timestamps instead of bare booleans lets both the UI and future Prisma persistence
+ * Using nullable timestamps instead of bare booleans lets both the UI and Prisma persistence
  * derive completion status (`Boolean(steps[step])`), render chronological visit timelines, and compute
- * activation metrics (Time-to-First-Action, Time-to-Auth, Time-to-Complete).
+ * activation metrics (Time-to-First-Action, Time-to-Sign-Up, Time-to-Complete).
  */
 export const ExplorationStepsRecordSchema = z.object({
   [EXPLORATION_STEPS.CMD_K]: z.iso.datetime().nullable(),
@@ -39,7 +39,7 @@ export const ExplorationStepsRecordSchema = z.object({
   [EXPLORATION_STEPS.TECH_RADAR_ADR]: z.iso.datetime().nullable(),
   [EXPLORATION_STEPS.CV_VIEW]: z.iso.datetime().nullable(),
   [EXPLORATION_STEPS.SYSTEM_STATUS]: z.iso.datetime().nullable(),
-  [EXPLORATION_STEPS.GUEST_PASS_AUTH]: z.iso.datetime().nullable(),
+  [EXPLORATION_STEPS.ACCOUNT_AUTH]: z.iso.datetime().nullable(),
 })
 
 export type ExplorationStepsRecord = z.infer<typeof ExplorationStepsRecordSchema>
@@ -56,6 +56,28 @@ export const ExplorationProgressSchema = z.object({
 
 export type ExplorationProgress = z.infer<typeof ExplorationProgressSchema>
 
+export const OnboardingStepSourceEnum = z.enum(['web', 'pre_signup_merge'])
+export type OnboardingStepSource = z.infer<typeof OnboardingStepSourceEnum>
+
+/**
+ * Client -> API payload for syncing anonymous pre-signup or incremental onboarding steps.
+ * Server strictly clamps timestamps to `[now - 30d, now + 5m]` and computes `onboardingCompletedAt` itself.
+ */
+export const OnboardingSyncInputSchema = z.object({
+  startedAt: z.iso.datetime().nullable().optional(),
+  source: OnboardingStepSourceEnum.optional().default('web'),
+  steps: z
+    .array(
+      z.object({
+        stepKey: ExplorationMilestoneSchema,
+        completedAt: z.iso.datetime().optional(),
+      }),
+    )
+    .max(EXPLORATION_MILESTONES.length),
+})
+
+export type OnboardingSyncInput = z.infer<typeof OnboardingSyncInputSchema>
+
 export function createEmptyExplorationSteps(): ExplorationStepsRecord {
   return {
     [EXPLORATION_STEPS.CMD_K]: null,
@@ -63,7 +85,7 @@ export function createEmptyExplorationSteps(): ExplorationStepsRecord {
     [EXPLORATION_STEPS.TECH_RADAR_ADR]: null,
     [EXPLORATION_STEPS.CV_VIEW]: null,
     [EXPLORATION_STEPS.SYSTEM_STATUS]: null,
-    [EXPLORATION_STEPS.GUEST_PASS_AUTH]: null,
+    [EXPLORATION_STEPS.ACCOUNT_AUTH]: null,
   }
 }
 

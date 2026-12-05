@@ -10,17 +10,30 @@
 
 ## 2. Модели `schema.prisma`
 
-### `VisitorSession` (Выданные гостевые доступы и роли)
+### `User` (Единая модель аккаунтов `USER` и `ADMIN`)
 
 - `id`: `String @id @default(uuid())`
-- `displayName`: `String`
-- `visitorType`: `String` (`TEAM_LEAD`, `RECRUITER`, `DEVELOPER`, `FOUNDER`, `OTHER`)
-- `role`: `String @default("USER")` (`USER`, `ADMIN`)
-- `userAgent`: `String?`
-- `refreshTokenHash`: `String?` (`SHA-256` хэш активного opaque refresh-токена; индекса нет — поиск всегда идёт по Primary Key `id`)
-- `revokedAt`: `DateTime?` (момент явного отзыва сессии при `logout` или Refresh Reuse Detection)
-- `createdAt`: `DateTime @default(now())`
-- `expiresAt`: `DateTime`
+- `email`: `String @unique` (строго `trim().toLowerCase()`)
+- `passwordHash`: `String` (`scrypt$16384$8$1$<salt>$<hash>` через асинхронный `node:crypto.scrypt` с `maxmem = 32 MB`)
+- `firstName`: `String?` (опционально — при регистрации достаточно `email` + `password`), `lastName`: `String?`, `role`: `String @default("USER")` (`USER` | `ADMIN`)
+- `emailVerifiedAt`: `DateTime?`, `passwordChangedAt`: `DateTime?`, `lastLoginAt`: `DateTime?` (`@@index([lastLoginAt])` под очистку неактивных `USER` > 6 мес; без `@@index([role])`)
+- `firstSeenAt`: `DateTime?`, `onboardingVersion`: `Int @default(1)`, `onboardingCompletedAt`: `DateTime?` (строго серверный расчёт)
+- `createdAt`: `DateTime @default(now())`, `updatedAt`: `DateTime @updatedAt` (`@@index([createdAt])`)
+
+### `AuthSession` (Мульти-устройства и ротация `7d` Refresh-токенов)
+
+- `id`: `String @id @default(uuid())`, `userId`: `String` (`FK -> User`, `onDelete: Cascade`, `@@index([userId])`)
+- `refreshTokenHash`: `String?` (`SHA-256`), `userAgent`: `String?`, `revokedAt`: `DateTime?`, `createdAt`: `DateTime @default(now())`, `expiresAt`: `DateTime` (`@@index([expiresAt])`)
+
+### `UserOnboardingStep` (Шаги онбординга из `EXPLORATION_STEPS`)
+
+- `userId`: `String`, `stepKey`: `String` (`ExplorationMilestoneSchema`), `completedAt`: `DateTime @default(now())`, `source`: `String @default("web")`
+- `@@id([userId, stepKey])`, `@@index([stepKey, completedAt])`
+
+### `AuthToken` (Одноразовые токены `EMAIL_VERIFICATION` и `PASSWORD_RESET`)
+
+- `id`: `String @id @default(uuid())`, `userId`: `String`, `type`: `String`, `tokenHash`: `String @unique` (`SHA-256`), `codeHash`: `String?` (`HMAC-SHA256` для 6-значного OTP), `attempts`: `Int @default(0)` (авто-инвалидация при `>= 5`), `expiresAt`: `DateTime`, `consumedAt`: `DateTime?`, `createdAt`: `DateTime @default(now())`
+- `@@index([userId, type, consumedAt])`
 
 ### `ArticleMetrics` (Метрики и реакции для каждой MDX-статьи)
 
