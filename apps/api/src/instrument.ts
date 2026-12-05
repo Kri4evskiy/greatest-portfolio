@@ -1,6 +1,6 @@
 import type { ErrorEvent } from '@sentry/nestjs'
 import * as Sentry from '@sentry/nestjs'
-import { redactEmbeddedUrlCredentials } from './common/utils/log-sanitizer.util.js'
+import { redactSensitiveErrorText } from './common/utils/log-sanitizer.util.js'
 import { appConfig } from './config/app.config.js'
 
 const SENSITIVE_HEADERS = new Set([
@@ -16,27 +16,34 @@ const SENSITIVE_BODY_KEYS = new Set([
   'passcode',
   'password',
   'token',
+  'apikey',
   'refreshtoken',
   'refreshtokenhash',
   'secret',
   'redisurl',
   'databaseurl',
+  'upstashapikey',
+  'neonapikey',
+  'renderapikey',
+  'vercelapitoken',
+  'sentryfinopstoken',
+  'posthogpersonalapikey',
 ])
 
 /**
- * Scrubs sensitive authentication headers, cookies, request payload keys, and embedded
- * connection-string credentials (REDIS_URL / DATABASE_URL) before any event leaves
+ * Scrubs sensitive authentication headers, cookies, request payload keys, Bearer/Basic tokens,
+ * and embedded connection-string credentials (REDIS_URL / DATABASE_URL) before any event leaves
  * the NestJS process for Sentry.
  */
 export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
   if (typeof event.message === 'string') {
-    event.message = redactEmbeddedUrlCredentials(event.message)
+    event.message = redactSensitiveErrorText(event.message)
   }
 
   if (event.exception?.values) {
     for (const exceptionValue of event.exception.values) {
       if (typeof exceptionValue.value === 'string') {
-        exceptionValue.value = redactEmbeddedUrlCredentials(exceptionValue.value)
+        exceptionValue.value = redactSensitiveErrorText(exceptionValue.value)
       }
     }
   }
@@ -44,7 +51,7 @@ export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
   if (event.breadcrumbs) {
     for (const breadcrumb of event.breadcrumbs) {
       if (typeof breadcrumb.message === 'string') {
-        breadcrumb.message = redactEmbeddedUrlCredentials(breadcrumb.message)
+        breadcrumb.message = redactSensitiveErrorText(breadcrumb.message)
       }
     }
   }
@@ -66,14 +73,14 @@ export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
         if (SENSITIVE_BODY_KEYS.has(key.toLowerCase())) {
           sanitizedData[key] = '[Filtered]'
         } else if (typeof value === 'string') {
-          sanitizedData[key] = redactEmbeddedUrlCredentials(value)
+          sanitizedData[key] = redactSensitiveErrorText(value)
         } else {
           sanitizedData[key] = value
         }
       }
       event.request.data = sanitizedData
     } else if (typeof event.request.data === 'string') {
-      event.request.data = redactEmbeddedUrlCredentials(event.request.data)
+      event.request.data = redactSensitiveErrorText(event.request.data)
     }
   }
 

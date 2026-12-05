@@ -18,6 +18,42 @@ export interface RedisLeaderboardEntry {
   score: number
 }
 
+export interface RedisServerInfoMetrics {
+  dbSize: number
+  usedMemoryHuman: string
+  usedMemoryBytes: number | null
+  keyspaceHits: number
+  keyspaceMisses: number
+  hitRatioPercent: number | null
+  totalCommandsProcessed: number | null
+}
+
+function parseRedisInfoMap(raw: string): Record<string, string> {
+  const map: Record<string, string> = {}
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue
+    }
+    const separatorIdx = trimmed.indexOf(':')
+    if (separatorIdx <= 0) {
+      continue
+    }
+    const key = trimmed.slice(0, separatorIdx).trim()
+    const value = trimmed.slice(separatorIdx + 1).trim()
+    map[key] = value
+  }
+  return map
+}
+
+function parseOptionalInt(value: string | undefined): number | null {
+  if (!value) {
+    return null
+  }
+  const parsed = Number.parseInt(value, 10)
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null
+}
+
 /**
  * Adds symmetric random jitter (default ±10%) to a base TTL to prevent synchronized
  * Cache Stampede / Thundering Herd expirations under concurrent traffic.
@@ -343,6 +379,44 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     } catch (error: unknown) {
       this.logThrottledError(`Redis ZREVRANGE failed for key "${key}"`, error)
       return null
+    }
+  }
+
+  /**
+   * Collects lightweight server statistics (`DBSIZE` + single combined `INFO`)
+   * strictly on-demand for the ADMIN-only FinOps Control Plane (never polled in background).
+   * Uses `Promise.allSettled` and a single `INFO` call to cut Upstash command usage (2 vs 3)
+   * and avoid falsely reporting Redis as disconnected when one command is restricted.
+   */
+  async getServerInfoMetrics(): Promise<RedisServerInfoMetrics | null> {
+    const client = this.getClient()
+    if (!client) {
+      return null
+    }
+
+    const [dbSizeResult, infoResult] = await Promise.allSettled([client.dbsize(), client.info()])
+
+    if (dbSizeResult.status === 'rejected' && infoResult.status === 'rejected') {
+      this.logThrottledError('Redis INFO/DBSIZE inspection failed', infoResult.reason ?? dbSizeResult.reason)
+      return null
+    }
+
+    const infoMap = infoResult.status === 'fulfilled' ? parseRedisInfoMap(infoResult.value) : {}
+    const dbSize = dbSizeResult.status === 'fulfilled' && Number.isFinite(dbSizeResult.value) ? dbSizeResult.value : 0
+
+    const keyspaceHits = parseOptionalInt(infoMap.keyspace_hits) ?? 0
+    const keyspaceMisses = parseOptionalInt(infoMap.keyspace_misses) ?? 0
+    const totalLookups = keyspaceHits + keyspaceMisses
+    const hitRatioPercent = totalLookups > 0 ? Math.round((keyspaceHits / totalLookups) * 1000) / 10 : null
+
+    return {
+      dbSize,
+      usedMemoryHuman: infoMap.used_memory_human ?? 'n/a',
+      usedMemoryBytes: parseOptionalInt(infoMap.used_memory),
+      keyspaceHits,
+      keyspaceMisses,
+      hitRatioPercent,
+      totalCommandsProcessed: parseOptionalInt(infoMap.total_commands_processed),
     }
   }
 

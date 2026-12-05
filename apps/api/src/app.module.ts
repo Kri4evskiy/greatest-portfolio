@@ -15,6 +15,7 @@ import { LoggingMiddleware } from './common/middleware/logging.middleware.js'
 import { ObservabilityModule } from './common/observability/observability.module.js'
 import { appConfig } from './config/app.config.js'
 import { AuthModule } from './modules/auth/auth.module.js'
+import { FinopsModule } from './modules/finops/finops.module.js'
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js'
 import { TelemetryModule } from './modules/telemetry/telemetry.module.js'
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js'
@@ -67,6 +68,7 @@ const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | und
     PrismaModule,
     TelemetryModule,
     AuthModule,
+    FinopsModule,
     KnowledgeModule,
     WebhooksModule,
   ],

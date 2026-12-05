@@ -1,4 +1,4 @@
-import type { PaginatedArticleMetricsQuery } from '@repo/shared-schemas'
+import type { AdminFinopsProvider, PaginatedArticleMetricsQuery } from '@repo/shared-schemas'
 
 /**
  * Root Redis namespace separating all keys belonging to this application when sharing
@@ -28,4 +28,7 @@ export const REDIS_KEYS = {
   authRefreshActive: (sessionId: string): string => `auth:rt:${sessionId}`,
   authRefreshUsed: (sessionId: string, tokenHash: string): string => `auth:rt:used:${sessionId}:${tokenHash}`,
   authSessionRevoked: (sessionId: string): string => `auth:revoked:${sessionId}`,
+
+  finopsTabSnapshot: (provider: AdminFinopsProvider): string => `admin:finops:tab:${provider}`,
+  finopsRefreshCooldown: (provider: AdminFinopsProvider): string => `admin:finops:refresh-lock:${provider}`,
 } as const

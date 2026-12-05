@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import {
+  AdminFinopsTabResponseSchema,
   ArticleMetaSchema,
   KB_ACCESS_COOKIE_NAME,
   KB_HAS_REFRESH_COOKIE_NAME,
@@ -68,6 +69,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
       .send({ category: 'typescript' })
       .expect(403)
     await request(httpServer).get('/api/telemetry/admin-diagnostics').expect(403)
+    await request(httpServer).get('/api/admin/finops/redis').expect(403)
 
     // 3. CSRF guards reject urlencoded cross-site forms (415) and disallowed Origins (403)
     await request(httpServer)
@@ -138,6 +140,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     expect(ArticleMetaSchema.parse(helpfulSecondRes.body).helpfulCount).toBe(helpfulFirst.helpfulCount)
 
     await request(httpServer).get('/api/telemetry/admin-diagnostics').set('Cookie', cookiePair).expect(403)
+    await request(httpServer).get('/api/admin/finops/redis').set('Cookie', cookiePair).expect(403)
 
     // 7. ADMIN session accesses /api/telemetry/admin-diagnostics cleanly
     const adminPassRes = await request(httpServer)
@@ -162,6 +165,16 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
       .set('Cookie', adminCookiePair)
       .expect(200)
     expect(TelemetryAdminDiagnosticsSchema.parse(diagnosticsRes.body).maxSseStreamsPerIp).toBe(2)
+
+    const finopsPostgresRes = await request(httpServer)
+      .get('/api/admin/finops/postgres')
+      .set('Cookie', adminCookiePair)
+      .expect(200)
+    const finopsPostgres = AdminFinopsTabResponseSchema.parse(finopsPostgresRes.body)
+    expect(finopsPostgres.provider).toBe('postgres')
+    expect(finopsPostgres.metrics.some((metric) => metric.label === 'Persistence Engine')).toBe(true)
+
+    await request(httpServer).get('/api/admin/finops/unsupported-cloud').set('Cookie', adminCookiePair).expect(400)
 
     // 8. Public offset-paginated leaderboard returns Page 2 cleanly & rejects offset > 500
     const page2Res = await request(httpServer).get('/api/knowledge/metrics/paginated?limit=5&offset=5').expect(200)

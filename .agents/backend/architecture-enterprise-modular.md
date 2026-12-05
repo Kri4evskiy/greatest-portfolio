@@ -63,6 +63,14 @@ apps/api/
         │   ├── auth.service.ts
         │   └── auth.module.ts
         │
+        ├── finops/                 # Admin Cloud FinOps Control Plane (ADMIN-only, 15m Redis cache, 60s cooldown, 3s timeout, 0 idle polling)
+        │   ├── __tests__/          # finops.service.spec.ts
+        │   ├── cloud-finops-providers.service.ts
+        │   ├── finops.controller.ts
+        │   ├── finops.module.ts
+        │   ├── finops.service.ts
+        │   └── finops.types.ts
+        │
         ├── knowledge/              # Модуль Базы Знаний и метрик (allowlist + helpful dedup)
         │   ├── dto/                # knowledge.dto.ts (реэкспорт из @repo/shared-schemas)
         │   ├── knowledge.controller.ts

@@ -87,7 +87,37 @@ const AppEnvSchema = z.object({
   TELEGRAM_ERRORS_THREAD_ID: OptionalPositiveIntSchema,
   TELEGRAM_VISITORS_THREAD_ID: OptionalPositiveIntSchema,
   TELEGRAM_ALERTS_THREAD_ID: OptionalPositiveIntSchema,
+  // Optional Read-Only Cloud FinOps credentials (strictly ADMIN-only, 15m Redis cache, 0 idle polling)
+  UPSTASH_EMAIL: z.string().trim().optional(),
+  UPSTASH_API_KEY: z.string().trim().optional(),
+  UPSTASH_DB_ID: z.string().trim().optional(),
+  NEON_API_KEY: z.string().trim().optional(),
+  NEON_PROJECT_ID: z.string().trim().optional(),
+  RENDER_API_KEY: z.string().trim().optional(),
+  RENDER_SERVICE_ID: z.string().trim().optional(),
+  VERCEL_API_TOKEN: z.string().trim().optional(),
+  VERCEL_PROJECT_ID: z.string().trim().optional(),
+  SENTRY_FINOPS_TOKEN: z.string().trim().optional(),
+  SENTRY_ORG: z.string().trim().optional(),
+  POSTHOG_PERSONAL_API_KEY: z.string().trim().optional(),
+  POSTHOG_PROJECT_ID: z.string().trim().optional(),
 })
+
+export interface FinopsCloudConfig {
+  upstashEmail: string | undefined
+  upstashApiKey: string | undefined
+  upstashDbId: string | undefined
+  neonApiKey: string | undefined
+  neonProjectId: string | undefined
+  renderApiKey: string | undefined
+  renderServiceId: string | undefined
+  vercelApiToken: string | undefined
+  vercelProjectId: string | undefined
+  sentryFinopsToken: string | undefined
+  sentryOrg: string
+  posthogPersonalApiKey: string | undefined
+  posthogProjectId: string | undefined
+}
 
 export interface TelegramTopicThreads {
   errors: number | undefined
@@ -118,6 +148,7 @@ export interface AppConfig {
   telegramBotToken: string | undefined
   telegramAdminChatId: string | undefined
   telegramThreads: TelegramTopicThreads
+  finops: FinopsCloudConfig
   integrations: SystemIntegrations
 }
 
@@ -218,6 +249,21 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       errors: data.TELEGRAM_ERRORS_THREAD_ID,
       visitors: data.TELEGRAM_VISITORS_THREAD_ID,
       alerts: data.TELEGRAM_ALERTS_THREAD_ID,
+    },
+    finops: {
+      upstashEmail: data.UPSTASH_EMAIL || undefined,
+      upstashApiKey: data.UPSTASH_API_KEY || undefined,
+      upstashDbId: data.UPSTASH_DB_ID || undefined,
+      neonApiKey: data.NEON_API_KEY || undefined,
+      neonProjectId: data.NEON_PROJECT_ID || undefined,
+      renderApiKey: data.RENDER_API_KEY || undefined,
+      renderServiceId: data.RENDER_SERVICE_ID || undefined,
+      vercelApiToken: data.VERCEL_API_TOKEN || undefined,
+      vercelProjectId: data.VERCEL_PROJECT_ID || undefined,
+      sentryFinopsToken: data.SENTRY_FINOPS_TOKEN || undefined,
+      sentryOrg: data.SENTRY_ORG || 'kri4evskiy',
+      posthogPersonalApiKey: data.POSTHOG_PERSONAL_API_KEY || undefined,
+      posthogProjectId: data.POSTHOG_PROJECT_ID || undefined,
     },
     integrations: {
       redisCache: Boolean(redisUrl),

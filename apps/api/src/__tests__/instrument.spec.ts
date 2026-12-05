@@ -23,6 +23,8 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
           adminPasscode: 'super-admin-passcode',
           refreshToken: 'raw-refresh-token',
           refreshTokenHash: 'sha256-hash',
+          sentryFinopsToken: 'sntrys_secret_readonly_token',
+          posthogPersonalApiKey: 'phx_secret_query_token',
           name: 'Alex',
         },
       },
@@ -43,11 +45,13 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
       adminPasscode: '[Filtered]',
       refreshToken: '[Filtered]',
       refreshTokenHash: '[Filtered]',
+      sentryFinopsToken: '[Filtered]',
+      posthogPersonalApiKey: '[Filtered]',
       name: 'Alex',
     })
   })
 
-  it('redacts embedded REDIS_URL and DATABASE_URL credentials in messages, exceptions, and breadcrumbs', () => {
+  it('redacts embedded REDIS_URL/DATABASE_URL credentials and Bearer/Basic tokens in messages, exceptions, and breadcrumbs', () => {
     const event: ErrorEvent = {
       type: undefined,
       message: 'Failed connecting to rediss://default:upstash-secret-token@eu1-demo.upstash.io:6379',
@@ -63,6 +67,9 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
       breadcrumbs: [
         {
           message: 'ioredis reconnecting rediss://default:another-secret@eu1-demo.upstash.io:6379/0',
+        },
+        {
+          message: 'Upstream header Authorization: Bearer sntrys_super_secret_token and Basic dXNlcjpwYXNzMTIz',
         },
       ],
       request: {
@@ -80,6 +87,9 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
     )
     expect(sanitized.breadcrumbs?.[0]?.message).toBe(
       'ioredis reconnecting rediss://[Filtered]@eu1-demo.upstash.io:6379/0',
+    )
+    expect(sanitized.breadcrumbs?.[1]?.message).toBe(
+      'Upstream header Authorization: Bearer [Filtered] and Basic [Filtered]',
     )
     expect(sanitized.request?.data).toEqual({
       note: 'debug rediss://[Filtered]@eu1-demo.upstash.io:6379',

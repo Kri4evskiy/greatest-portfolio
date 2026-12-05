@@ -23,6 +23,14 @@ import { databaseConfig, extractPostgresSchema } from '../config/database.config
 import { type Prisma, PrismaClient } from '../generated/prisma/client.js'
 import { INITIAL_ARTICLE_SEEDS } from '../migrations/scripts/seed-data.js'
 
+export interface AdminDatabaseStats {
+  mode: 'postgresql' | 'in-memory-fallback'
+  databaseSizeBytes: number | null
+  sessionsCount: number
+  articleMetricsCount: number
+  systemEventsCount: number
+}
+
 export interface StoredVisitorSession {
   id: string
   displayName: string
@@ -184,6 +192,50 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       sessions: this.memorySessions.size,
       metrics: this.memoryMetrics.size,
       events: this.memoryEvents.length,
+    }
+  }
+
+  async getAdminDatabaseStats(): Promise<AdminDatabaseStats> {
+    if (this.dbConnected && this.client) {
+      try {
+        const [sizeRows, sessionsCount, articleMetricsCount, systemEventsCount] = await Promise.all([
+          this.client.$queryRaw<Array<{ size_bytes: bigint | number | string | null }>>`
+              SELECT pg_database_size(current_database()) AS size_bytes
+            `.catch(() => [] as Array<{ size_bytes: bigint | number | string | null }>),
+          this.client.visitorSession.count(),
+          this.client.articleMetrics.count(),
+          this.client.systemEventLog.count(),
+        ])
+
+        const rawSize = sizeRows[0]?.size_bytes
+        const parsedSize =
+          typeof rawSize === 'bigint'
+            ? Number(rawSize)
+            : typeof rawSize === 'number'
+              ? rawSize
+              : typeof rawSize === 'string'
+                ? Number.parseInt(rawSize, 10)
+                : null
+
+        return {
+          mode: 'postgresql',
+          databaseSizeBytes: parsedSize !== null && Number.isFinite(parsedSize) ? parsedSize : null,
+          sessionsCount,
+          articleMetricsCount,
+          systemEventsCount,
+        }
+      } catch (err) {
+        this.logger.warn(`Prisma getAdminDatabaseStats fallback: ${String(err)}`)
+      }
+    }
+
+    const fallback = this.getMemoryStoreStats()
+    return {
+      mode: 'in-memory-fallback',
+      databaseSizeBytes: null,
+      sessionsCount: fallback.sessions,
+      articleMetricsCount: fallback.metrics,
+      systemEventsCount: fallback.events,
     }
   }
 

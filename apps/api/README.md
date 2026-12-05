@@ -68,6 +68,14 @@ apps/api/
         │   ├── auth.controller.ts
         │   ├── auth.service.ts
         │   └── auth.module.ts
+        ├── finops/                 # Admin Cloud FinOps Control Plane (ADMIN-only, 15m Redis cache, 60s refresh cooldown, 3s timeout, 0 idle polling)
+        │   ├── dto/                # finops.dto.ts (реэкспорт схем/типов из @repo/shared-schemas)
+        │   ├── __tests__/          # finops.service.spec.ts
+        │   ├── cloud-finops-providers.service.ts
+        │   ├── finops.controller.ts
+        │   ├── finops.module.ts
+        │   ├── finops.service.ts
+        │   └── finops.types.ts
         ├── knowledge/              # Метрики и реакции статей Базы Знаний (slug allowlist + helpful dedup)
         │   ├── dto/                # Реэкспорт схем/типов из @repo/shared-schemas
         │   ├── knowledge.controller.ts
@@ -177,6 +185,7 @@ apps/api/
 | `GET /api/telemetry/events`            | Public (`60/min`)                                              | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                                              |
 | `GET /api/telemetry/stats`             | Public (`60/min`, Redis Cache-Aside `15s ± 10%`)               | Статистика из TCP-микросервиса `apps/telemetry-ms` (сброс кэша при `publishEvent`)                               |
 | `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                              | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                                          |
+| `GET /api/admin/finops/:provider`      | `@Roles('ADMIN')`, `20/min`, 15m Redis cache, 60s refresh lock | On-demand Cloud FinOps метрики (`redis`, `postgres`, `render`, `vercel`, `sentry`, `posthog`), 0 idle polling    |
 | `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`                  | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram                           |
 | `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`                           | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                                             |
 
