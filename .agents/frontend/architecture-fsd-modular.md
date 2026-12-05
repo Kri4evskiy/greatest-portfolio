@@ -65,8 +65,9 @@ apps/web/
     │
     ├── widgets/                # [Слой 2: Composite UI Blocks]
     │   │                       # Крупные композиционные блоки, собирающие несколько сущностей
-    │   ├── header/             # WorkfolioHeader, LanguageSwitcher, ThemeToggle
-    │   ├── footer/             # WorkfolioFooter (кликабельный FooterSseStatus ➔ /system-status)
+    │   ├── header/             # WorkfolioHeader (3-зонный), ContactPopover, MobileNavSheet, LanguageSwitcher, ThemeToggle
+    │   ├── hero-bento/         # LiveSystemBentoCard (API/Redis/SSE, ⌘K, Trending ZSET, Explored X/6)
+    │   ├── footer/             # WorkfolioFooter Colophon (PaletteSwatches + кликабельный FooterSseStatus ➔ /system-status)
     │   └── section-nav/        # PageSectionNavigator
     │
     ├── features/               # [Слой 3: User Scenarios & Interactions]
@@ -77,9 +78,9 @@ apps/web/
     │   │                       # + __tests__/filter-command-entries.test.ts
     │   ├── telemetry-stream/   # FooterSseStatus, useTelemetryStream (ref-counted singleton SSE),
     │   │                       # queries/use-system-observability, lib/system-status-helpers,
-    │   │                       # ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,live-event-log-card,knowledge-leaderboard-card},
+    │   │                       # ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,admin-finops-control-plane,live-event-log-card,knowledge-leaderboard-card},
     │   │                       # ui/table/{observability-data-table,knowledge-leaderboard-columns,live-event-log-columns}
-    │   │                       # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx} (RTL + MSW v3)
+    │   │                       # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx,admin-finops-control-plane.test.tsx} (RTL + MSW v3)
     │   └── kb-sandboxes/       # Интерактивные песочницы в статьях (next/dynamic, точечный D3, MCP)
     │
     ├── entities/               # [Слой 4: Business Data Representation]
@@ -91,7 +92,7 @@ apps/web/
     │   │                       # queries/use-knowledge-metrics (metrics, paginated metrics, mutations)
     │   ├── knowledge-content/  # mdx-fs-loader (primitive React.cache), mdx-ast-parser (remark/rehype HAST), mdx-search-index,
     │   │                       # link-sanitizer, shiki-highlighter (FIFO), mdx-types
-    │   ├── workfolio-profile/  # author-profile.ts, cv-file.ts (React.cache), CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
+    │   ├── workfolio-profile/  # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
     │   └── engineering-roadmap/# engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}
     │
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
@@ -99,10 +100,10 @@ apps/web/
         ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/* + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/              # Браузерные DOM/ScrollSpy UI-хуки (use-section-navigation.ts) + read-only auth cache subscriber (use-cached-auth.ts)
         ├── i18n/               # app-routes.ts (Hybrid KB policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
-        ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, analytics.ts, palette.ts
+        ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, analytics.ts, palette.ts
         ├── providers/          # ThemeProvider, PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist + __tests__/query-provider.test.tsx)
-        ├── store/              # Zustand (use-ui-store: actions + атомарные use* хуки + uiStore + __tests__/use-ui-store.test.ts)
-        └── ui/                 # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon для lucide-react v1)
+        ├── store/              # Zustand: use-ui-store (+ __tests__), use-exploration-store (Explored X/6 + __tests__)
+        └── ui/                 # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email)
 ```
 
 ### Золотое правило зависимостей FSD-Modular:

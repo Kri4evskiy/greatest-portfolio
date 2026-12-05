@@ -53,8 +53,9 @@ apps/web/
     │       └── knowledge-base/           # Гибридная База Знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false & <Suspense>)
     │
     ├── widgets/                          # [Слой 2: Composite UI Blocks]
-    │   ├── header/                       # WorkfolioHeader, LanguageSwitcher, ThemeToggle (2D Mode × Palette)
-    │   ├── footer/                       # WorkfolioFooter (кликабельный SSE LIVE бейдж ➔ /system-status)
+    │   ├── header/                       # WorkfolioHeader (3-зонная навигация + Lab Soon), ContactPopover (Copy Email), MobileNavSheet, LanguageSwitcher, ThemeToggle (2D Mode × Palette)
+    │   ├── hero-bento/                   # LiveSystemBentoCard (API/Redis/SSE статус, ⌘K, Trending Articles ZSET, двери Under the Hood, Explored X/6)
+    │   ├── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
     │   └── section-nav/                  # PageSectionNavigator (плавающий outline / мобильная pill-кнопка)
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
@@ -63,13 +64,13 @@ apps/web/
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx
     │   │                                 # + __tests__/filter-command-entries.test.ts
     │   ├── telemetry-stream/             # FooterSseStatus + use-telemetry-stream.ts (single ref-counted EventSource + backoff) + queries/use-system-observability.ts
-    │   │                                 # + lib/system-status-helpers.ts + ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,live-event-log-card,knowledge-leaderboard-card}.tsx
+    │   │                                 # + lib/system-status-helpers.ts + ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,admin-finops-control-plane,live-event-log-card,knowledge-leaderboard-card}.tsx
     │   │                                 # + ui/table/{observability-data-table,knowledge-leaderboard-columns,live-event-log-columns}.tsx
-    │   │                                 # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx} (RTL + MSW v3)
+    │   │                                 # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx,admin-finops-control-plane.test.tsx} (RTL + MSW v3)
     │   └── kb-sandboxes/ui/              # Ленивые клиентские острова (mdx-client-widgets.tsx через next/dynamic, точечный D3, MCP)
     │
     ├── entities/                         # [Слой 4: Business Data Representation]
-    │   ├── workfolio-profile/            # author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
+    │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
     │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}.tsx
     │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer)
     │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer, AccessCallout, TOC на IntersectionObserver, knowledge-skeletons),
@@ -81,10 +82,10 @@ apps/web/
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/                        # DOM/ScrollSpy-хуки (use-section-navigation.ts) и read-only auth cache subscriber (use-cached-auth.ts на skipToken)
         ├── i18n/                         # app-routes.ts (Hybrid KB access + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
-        ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), seo.ts, palette.ts, analytics.ts
+        ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
-        ├── store/                        # useUIStore (Zustand — модалки, фильтры, папки сайдбара, palette + __tests__/use-ui-store.test.ts)
-        └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon для lucide-react v1)
+        ├── store/                        # useUIStore (+ __tests__/use-ui-store.test.ts), useExplorationStore (Explored X/6 в sessionStorage + __tests__/use-exploration-store.test.ts)
+        └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email)
 ```
 
 ### Почему нет плоских папок `components/`, `hooks/`, `lib/` и как разделены хуки
