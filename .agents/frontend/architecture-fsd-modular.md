@@ -54,21 +54,21 @@ apps/web/
     ├── [locale]/
     │   ├── layout.tsx          # Провайдеры (нарезанный NextIntlClientProvider), Header, Footer, lazy Modals, metadataBase
     │   ├── opengraph-image.tsx # Локализованная OpenGraph карточка 1200×630 (Obsidian Editorial Dark + Inter TTF)
-    │   ├── page.tsx            # Главная: сборка Hero, Experience, Roadmap (+ scoped NextIntlClientProvider)
+    │   ├── page.tsx            # Главная: Hero + Bento Card, Core Stack, Experience, Closing CTA (+ scoped NextIntlClientProvider)
+    │   ├── architecture/page.tsx # Публичная витрина: Case Studies, Tech Radar (16 ADR) и Engineering Backlog
     │   ├── error.tsx           # Локализованный Error Boundary внутри LocaleRootLayout
     │   ├── not-found.tsx       # Локализованный 404 RSC внутри LocaleRootLayout
     │   ├── [...rest]/page.tsx  # Catch-all неизвестных маршрутов ➔ notFound()
     │   ├── cv/page.tsx         # Страница резюме (Server Island CvDocumentShowcase + CvViewTabs)
-    │   ├── system-status/      # System Observability & Live API Inspector (page.tsx + loading.tsx)
-    │   └── knowledge-base/     # Роуты базы знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false)
+    │   ├── system-status/      # System Observability & Live API Inspector (page.tsx + loading.tsx, Edge JWT)
+    │   └── knowledge-base/     # Защищённые роуты базы знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false, Edge JWT)
     └── search-index/[locale]/  # API route статического индекса
     │
     ├── widgets/                # [Слой 2: Composite UI Blocks]
     │   │                       # Крупные композиционные блоки, собирающие несколько сущностей
-    │   ├── header/             # WorkfolioHeader (3-зонный), ContactPopover, MobileNavSheet, LanguageSwitcher, ThemeToggle
-    │   ├── hero-bento/         # LiveSystemBentoCard (API/Redis/SSE, ⌘K, Trending ZSET, Explored X/6)
-    │   ├── footer/             # WorkfolioFooter Colophon (PaletteSwatches + кликабельный FooterSseStatus ➔ /system-status)
-    │   └── section-nav/        # PageSectionNavigator
+    │   ├── header/             # WorkfolioHeader (Overview ▾ Profile/Architecture + Lab Soon), ContactPopover, MobileNavSheet, LanguageSwitcher, ThemeToggle
+    │   ├── hero-bento/         # LiveSystemBentoCard (API/Redis/SSE, Engineering Workspace CTA, Trending ZSET, 6-step Exploration Grid)
+    │   └── footer/             # WorkfolioFooter Colophon (PaletteSwatches + кликабельный FooterSseStatus ➔ /system-status)
     │
     ├── features/               # [Слой 3: User Scenarios & Interactions]
     │   │                       # Интерактивные фичи с действиями пользователя
@@ -98,8 +98,8 @@ apps/web/
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
         │                       # Фундамент, не знающий о специфике бизнес-фичей
         ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/* + posthog/posthog.config.ts (+ __tests__)
-        ├── hooks/              # Браузерные DOM/ScrollSpy UI-хуки (use-section-navigation.ts), read-only auth subscriber (use-cached-auth.ts) и use-track-exploration.ts
-        ├── i18n/               # app-routes.ts (Hybrid KB policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
+        ├── hooks/              # Read-only auth subscriber (use-cached-auth.ts) и декларативный use-track-exploration.ts
+        ├── i18n/               # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
         ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, analytics.ts, palette.ts
         ├── providers/          # ThemeProvider, PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist + __tests__/query-provider.test.tsx)
         ├── store/              # Zustand: use-ui-store (+ __tests__), use-exploration-store (Explored X/6 + __tests__)

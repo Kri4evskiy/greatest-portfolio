@@ -14,7 +14,6 @@ import { ArrowUpRight, KeyRound, Lock, LogOut, Menu, Send } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { AUTHOR_CONTACTS } from '@/entities/workfolio-profile/author-contacts'
-import { useSectionNavigation, type WorkfolioSectionId } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, isRouteActive } from '@/shared/i18n/app-routes'
 import { Link, usePathname } from '@/shared/i18n/navigation'
 import { GithubIcon, LinkedinIcon } from '@/shared/ui/brand-icons'
@@ -29,17 +28,6 @@ interface MobileNavSheetProps {
   onLogout: () => void
 }
 
-const OVERVIEW_SECTIONS: ReadonlyArray<{
-  id: WorkfolioSectionId
-  labelKey: 'about' | 'projects' | 'experience' | 'techRadar' | 'roadmap'
-}> = [
-  { id: 'about', labelKey: 'about' },
-  { id: 'projects', labelKey: 'projects' },
-  { id: 'experience', labelKey: 'experience' },
-  { id: 'tech-radar', labelKey: 'techRadar' },
-  { id: 'roadmap', labelKey: 'roadmap' },
-]
-
 export function MobileNavSheet({
   isUnlocked,
   currentRole,
@@ -50,14 +38,19 @@ export function MobileNavSheet({
 }: MobileNavSheetProps) {
   const t = useTranslations('Header')
   const pathname = usePathname()
-  const { scrollToSection } = useSectionNavigation()
   const [open, setOpen] = useState(false)
 
   const navItems = [
     {
       href: APP_ROUTES.home,
-      label: t('routes.overview'),
+      label: t('routes.overviewProfileTitle'),
       active: isRouteActive(pathname, APP_ROUTES.home),
+      protectedRoute: false,
+    },
+    {
+      href: APP_ROUTES.architecture,
+      label: t('routes.overviewArchitectureTitle'),
+      active: isRouteActive(pathname, APP_ROUTES.architecture),
       protectedRoute: false,
     },
     {
@@ -154,28 +147,6 @@ export function MobileNavSheet({
             </span>
           </div>
         </nav>
-
-        {/* Overview quick section jumps */}
-        <div className="space-y-2 border-t border-border/60 pt-3">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('routes.overviewMenuTitle')}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {OVERVIEW_SECTIONS.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => {
-                  setOpen(false)
-                  scrollToSection(section.id)
-                }}
-                className="rounded-md border border-border/70 bg-surface-subtle/70 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand-accent/50 hover:text-foreground"
-              >
-                {t(`nav.${section.labelKey}`)}
-              </button>
-            ))}
-          </div>
-        </div>
 
         {/* Session bar */}
         <div className="border-t border-border/60 pt-3">

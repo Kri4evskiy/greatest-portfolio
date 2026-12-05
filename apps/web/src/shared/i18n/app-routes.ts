@@ -1,5 +1,6 @@
 export const APP_ROUTES = {
   home: '/',
+  architecture: '/architecture',
   cv: '/cv',
   systemStatus: '/system-status',
   knowledgeBase: '/knowledge-base',
@@ -20,7 +21,7 @@ export type AppStaticRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES]
 
 /**
  * Strict Edge Auth Gate:
- * - Public & SEO-indexed routes: `/` (Workfolio Overview) and `/cv` (PDF + ATS Resume).
+ * - Public & SEO-indexed routes: `/` (Workfolio Profile), `/architecture` (Case Studies, 16 ADRs & Backlog), and `/cv` (PDF + ATS Resume).
  * - Protected behind Edge Web Crypto HS256 JWT + Silent Refresh: ALL `/knowledge-base*`
  *   (including `/knowledge-base` hub and `/knowledge-base/this-project/**`) and `/system-status*`.
  */

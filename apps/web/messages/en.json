@@ -13,8 +13,11 @@
     },
     "routes": {
       "overview": "Overview",
-      "overviewMenuTitle": "Workfolio sections",
-      "overviewBackHome": "Go to Overview",
+      "overviewMenuTitle": "Workfolio",
+      "overviewProfileTitle": "Profile & Experience",
+      "overviewProfileHint": "Hero, Core Stack & Commercial Timeline",
+      "overviewArchitectureTitle": "Architecture & ADRs",
+      "overviewArchitectureHint": "Case Studies, 16-Tech Radar & Backlog",
       "knowledgeBase": "Knowledge Base",
       "knowledgeBaseCompact": "Knowledge",
       "cv": "CV",
@@ -83,7 +86,7 @@
     "ctaCvPdf": "View & Download CV (PDF)",
     "ctaTechRadar": "16-Technology Matrix (ADR)",
     "ctaRoadmap": "Tech Debt & Ideas Log",
-    "capabilitiesIndex": "01 / CAPABILITIES",
+    "capabilitiesIndex": "CAPABILITIES",
     "capabilitiesTitle": "Core engineering stack",
     "capabilitiesSubtitle": "Production TypeScript ecosystem from browser rendering pipelines to distributed caching and CI quality gates.",
     "bento": {
@@ -128,6 +131,15 @@
         "guest_pass_auth": "Unlock the workspace via 1-Click Pass"
       }
     },
+    "closing": {
+      "eyebrow": "NEXT STEP",
+      "title": "Explore the engineering depth behind this CV",
+      "description": "Browse live architecture case studies, 16 ADRs, and the engineering backlog openly — or issue a 1-Click Guest Pass to unlock the Knowledge Base and Live System Status.",
+      "unlockCta": "Unlock Engineering Workspace",
+      "openKbCta": "Open Knowledge Base",
+      "architectureCta": "Architecture & 16 ADRs",
+      "cvCta": "View CV (PDF)"
+    },
     "calloutTitle": "How this live monorepo complements my CV",
     "pillar1Title": "1. 1-Click Zero-Trust RBAC",
     "pillar1Desc": "Clicking Base of Knowledge opens a RHF + Zod micro-form, issues an HttpOnly JWT cookie, and streams a live event over SSE.",
@@ -137,7 +149,7 @@
     "pillar3Desc": "Includes 16 interactive ADRs plus an open Engineering Backlog & Trade-offs board explaining what was built vs deferred."
   },
   "Projects": {
-    "indexLabel": "02 / SELECTED ARCHITECTURE",
+    "indexLabel": "SELECTED ARCHITECTURE",
     "flagshipBadge": "Flagship Monorepo",
     "title": "Live Monorepo Architecture Case Studies",
     "subtitle": "Interactive modules built directly inside this repository, linked to in-depth MDX notes and D3.js simulations.",
@@ -172,7 +184,7 @@
     }
   },
   "Experience": {
-    "indexLabel": "03 / EXPERIENCE",
+    "indexLabel": "EXPERIENCE",
     "title": "Commercial Experience (5+ Years)",
     "subtitle": "Production track record across high-load e-commerce (50k+ DAU), visual workflow SaaS, and RWA tokenization.",
     "projectsLabel": "Projects",
@@ -183,7 +195,7 @@
     "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot & structured LLM workflows"
   },
   "TechRadar": {
-    "indexLabel": "04 / TECH RADAR",
+    "indexLabel": "TECH RADAR",
     "title": "Tech Radar Database (16 Architecture Decision Records)",
     "subtitle": "Interactive tech-stack database powered by TanStack Table. Click \"Why / Where / How\" on any row to inspect its ADR.",
     "shownCount": "Showing: {filtered} of {total}",
@@ -294,7 +306,7 @@
     "cmdGuestUnlockBanner": "This Project is open. Unlock all domain notes in 1 click:"
   },
   "Roadmap": {
-    "indexLabel": "05 / ENGINEERING BACKLOG",
+    "indexLabel": "ENGINEERING BACKLOG",
     "title": "Engineering Backlog, Tech Debt & Trade-offs",
     "subtitle": "Living registry of upcoming upgrades, known tech debt, product ideas, and explicit engineering arguments on why certain features are prioritized or deferred.",
     "filterAll": "All Items",
@@ -495,5 +507,13 @@
         "posthog": "PostHog EU"
       }
     }
+  },
+  "ArchitecturePage": {
+    "metaTitle": "Architecture, 16 ADRs & Engineering Backlog — Stanislav Krychevskyi",
+    "metaDescription": "Live Monorepo Architecture Case Studies, interactive 16-Technology Radar (ADRs), and transparent Engineering Backlog with engineering trade-offs.",
+    "backToOverview": "Back to Profile",
+    "eyebrow": "ARCHITECTURE & DECISIONS",
+    "title": "Monorepo Architecture, 16 ADRs & Backlog",
+    "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to unlock its full MDX deep-dive via 1-Click Guest Pass."
   }
 }

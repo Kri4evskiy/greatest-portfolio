@@ -17,7 +17,6 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { useLogoutMutation, useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { prefetchKnowledgeSearchIndex } from '@/features/search/search-index-client'
-import { useSectionNavigation, type WorkfolioSectionId } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, type AppStaticRoute, isProtectedRoutePath, isRouteActive } from '@/shared/i18n/app-routes'
 import { Link, usePathname, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -28,18 +27,6 @@ import { MobileNavSheet } from './mobile-nav-sheet'
 import { ThemeToggle } from './theme-toggle'
 
 const AUTHOR_INITIALS = 'SK'
-
-const OVERVIEW_SECTIONS: ReadonlyArray<{
-  index: string
-  id: WorkfolioSectionId
-  labelKey: 'about' | 'projects' | 'experience' | 'techRadar' | 'roadmap'
-}> = [
-  { index: '01', id: 'about', labelKey: 'about' },
-  { index: '02', id: 'projects', labelKey: 'projects' },
-  { index: '03', id: 'experience', labelKey: 'experience' },
-  { index: '04', id: 'tech-radar', labelKey: 'techRadar' },
-  { index: '05', id: 'roadmap', labelKey: 'roadmap' },
-]
 
 interface PrimaryNavItem {
   href: AppStaticRoute
@@ -58,7 +45,6 @@ export function WorkfolioHeader() {
 
   const pathname = usePathname()
   const router = useRouter()
-  const { scrollToSection, scrollToTop } = useSectionNavigation()
   const { data: profile, isPending: isProfilePending } = useVisitorProfile()
   const isRestoring = useIsRestoring()
   const isSessionChecking = isRestoring || (isProfilePending && profile === undefined)
@@ -69,7 +55,29 @@ export function WorkfolioHeader() {
   const currentRole = profile?.role ?? 'GUEST'
   const isUnlocked = currentRole === 'USER' || currentRole === 'ADMIN'
   const isHomeActive = isRouteActive(pathname, APP_ROUTES.home)
+  const isArchitectureActive = isRouteActive(pathname, APP_ROUTES.architecture)
+  const isOverviewActive = isHomeActive || isArchitectureActive
   const isInsideProtectedRoute = isProtectedRoutePath(pathname)
+
+  const overviewRoutes: ReadonlyArray<{
+    href: AppStaticRoute
+    title: string
+    hint: string
+    active: boolean
+  }> = [
+    {
+      href: APP_ROUTES.home,
+      title: t('routes.overviewProfileTitle'),
+      hint: t('routes.overviewProfileHint'),
+      active: isHomeActive,
+    },
+    {
+      href: APP_ROUTES.architecture,
+      title: t('routes.overviewArchitectureTitle'),
+      hint: t('routes.overviewArchitectureHint'),
+      active: isArchitectureActive,
+    },
+  ]
 
   const primaryNavItems: readonly PrimaryNavItem[] = [
     {
@@ -119,7 +127,7 @@ export function WorkfolioHeader() {
             onClick={(e) => {
               if (pathname === APP_ROUTES.home) {
                 e.preventDefault()
-                scrollToTop()
+                window.scrollTo({ top: 0, behavior: 'smooth' })
               }
             }}
             className="group flex min-w-0 items-center gap-1.5 text-foreground transition-opacity hover:opacity-85 sm:gap-2"
@@ -136,14 +144,14 @@ export function WorkfolioHeader() {
 
         {/* Center Zone: Clean Borderless Editorial Navigation (lg+) */}
         <nav aria-label="Primary" className="hidden h-full items-center gap-1 lg:flex xl:gap-2">
-          {/* Overview Dropdown (Home Sections Jump Menu) */}
+          {/* Overview Dropdown: Real Next.js Routes (Profile `/` + Architecture & ADRs `/architecture`) */}
           <Popover open={overviewOpen} onOpenChange={setOverviewOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
                 aria-expanded={overviewOpen}
                 className={`relative flex h-full items-center gap-1 px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40 xl:px-3 xl:text-[13px] ${
-                  isHomeActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+                  isOverviewActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <span>{t('routes.overview')}</span>
@@ -151,7 +159,7 @@ export function WorkfolioHeader() {
                   aria-hidden="true"
                   className={`h-3 w-3 opacity-65 transition-transform duration-150 ${overviewOpen ? 'rotate-180' : ''}`}
                 />
-                {isHomeActive ? (
+                {isOverviewActive ? (
                   <span
                     aria-hidden="true"
                     className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-brand-accent"
@@ -159,40 +167,36 @@ export function WorkfolioHeader() {
                 ) : null}
               </button>
             </PopoverTrigger>
-            <PopoverContent align="start" sideOffset={6} className="w-60 p-2">
+            <PopoverContent align="start" sideOffset={6} className="w-72 p-2">
               <p className="px-2 pb-1.5 pt-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 {t('routes.overviewMenuTitle')}
               </p>
-              <div className="space-y-0.5">
-                {OVERVIEW_SECTIONS.map((section) => (
-                  <button
-                    key={section.id}
-                    type="button"
-                    onClick={() => {
-                      setOverviewOpen(false)
-                      scrollToSection(section.id)
-                    }}
-                    className="group flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-xs text-foreground/90 transition-colors hover:bg-surface-subtle hover:text-foreground"
+              <div className="space-y-1">
+                {overviewRoutes.map((route) => (
+                  <Link
+                    key={route.href}
+                    href={route.href}
+                    aria-current={route.active ? 'page' : undefined}
+                    onClick={() => setOverviewOpen(false)}
+                    className={`group flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors ${
+                      route.active
+                        ? 'bg-surface-subtle text-foreground'
+                        : 'text-foreground/90 hover:bg-surface-subtle/80 hover:text-foreground'
+                    }`}
                   >
-                    <span className="font-mono text-[10px] text-muted-foreground group-hover:text-brand-accent">
-                      {section.index}
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full transition-colors ${
+                        route.active ? 'bg-brand-accent' : 'bg-border group-hover:bg-brand-accent/70'
+                      }`}
+                    />
+                    <span className="min-w-0 space-y-0.5">
+                      <span className="block text-xs font-medium leading-snug">{route.title}</span>
+                      <span className="block text-[11px] leading-snug text-muted-foreground">{route.hint}</span>
                     </span>
-                    <span className="truncate">{t(`nav.${section.labelKey}`)}</span>
-                  </button>
+                  </Link>
                 ))}
               </div>
-              {!isHomeActive ? (
-                <div className="mt-1.5 border-t border-border/60 pt-1.5">
-                  <Link
-                    href={APP_ROUTES.home}
-                    onClick={() => setOverviewOpen(false)}
-                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-brand-accent"
-                  >
-                    <span>{t('routes.overviewBackHome')}</span>
-                    <span aria-hidden="true">↗</span>
-                  </Link>
-                </div>
-              ) : null}
             </PopoverContent>
           </Popover>
 

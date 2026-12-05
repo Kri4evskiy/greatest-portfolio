@@ -6,7 +6,6 @@ import { Hash, Loader2, Lock, Search, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
-import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -31,7 +30,6 @@ interface CommandPaletteModalProps {
 export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
   const t = useTranslations('KnowledgeBase')
   const router = useRouter()
-  const { scrollToSection } = useSectionNavigation()
   const { data: profile } = useVisitorProfile()
 
   const isOpen = useIsCommandPaletteOpen()
@@ -166,8 +164,8 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
         else if (entry.actionType === 'system-status') {
           if (isUnlocked) router.push(APP_ROUTES.systemStatus)
           else openGuestPassModal(APP_ROUTES.systemStatus)
-        } else if (entry.actionType === 'tech-radar') scrollToSection('tech-radar')
-        else if (entry.actionType === 'roadmap') scrollToSection('roadmap')
+        } else if (entry.actionType === 'tech-radar') router.push(`${APP_ROUTES.architecture}#tech-radar`)
+        else if (entry.actionType === 'roadmap') router.push(`${APP_ROUTES.architecture}#roadmap`)
         else if (entry.actionType === 'kb-overview') {
           if (isUnlocked) router.push(APP_ROUTES.knowledgeBase)
           else openGuestPassModal(APP_ROUTES.knowledgeBase)
@@ -189,7 +187,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
         openGuestPassModal(baseArticlePath)
       }
     },
-    [closePalette, isUnlocked, openGuestPassModal, query, router, scrollToSection],
+    [closePalette, isUnlocked, openGuestPassModal, query, router],
   )
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {

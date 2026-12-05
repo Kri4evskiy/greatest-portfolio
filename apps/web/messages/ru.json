@@ -13,8 +13,11 @@
     },
     "routes": {
       "overview": "Обзор",
-      "overviewMenuTitle": "Разделы портфолио",
-      "overviewBackHome": "На главную",
+      "overviewMenuTitle": "Workfolio",
+      "overviewProfileTitle": "Профиль и опыт",
+      "overviewProfileHint": "Hero, ключевой стек и коммерческий опыт",
+      "overviewArchitectureTitle": "Архитектура и ADR",
+      "overviewArchitectureHint": "Кейсы, Tech Radar (16 ADR) и бэклог",
       "knowledgeBase": "База знаний",
       "knowledgeBaseCompact": "База",
       "cv": "CV",
@@ -83,7 +86,7 @@
     "ctaCvPdf": "Открыть и скачать CV (PDF)",
     "ctaTechRadar": "Матрица 16 технологий (ADR)",
     "ctaRoadmap": "Tech Debt, Идеи и Компромиссы",
-    "capabilitiesIndex": "01 / КОМПЕТЕНЦИИ",
+    "capabilitiesIndex": "КОМПЕТЕНЦИИ",
     "capabilitiesTitle": "Ключевой инженерный стек",
     "capabilitiesSubtitle": "Production TypeScript-экосистема: от конвейера рендера браузера до распределённого кэширования и CI-гейтов.",
     "bento": {
@@ -128,6 +131,15 @@
         "guest_pass_auth": "Откройте платформу за 1 клик"
       }
     },
+    "closing": {
+      "eyebrow": "ДАЛЕЕ",
+      "title": "Загляните в инженерную глубину этого портфолио",
+      "description": "Изучите архитектурные кейсы, 16 ADR и открытый инженерный бэклог без регистрации — или выпустите 1-Click Guest Pass для доступа к Базе знаний и живой телеметрии.",
+      "unlockCta": "Открыть инженерную платформу",
+      "openKbCta": "Открыть Базу знаний",
+      "architectureCta": "Архитектура и 16 ADR",
+      "cvCta": "Открыть CV (PDF)"
+    },
     "calloutTitle": "Как этот живой монорепозиторий дополняет моё резюме",
     "pillar1Title": "1. 1-Click Zero-Trust RBAC",
     "pillar1Desc": "Клик по Base of Knowledge открывает микро-форму на RHF + Zod, выписывает HttpOnly JWT куку и пушит событие в SSE.",
@@ -137,7 +149,7 @@
     "pillar3Desc": "Содержит 16 интерактивных ADR и открытую доску Tech Debt и отложенных идей с аргументацией За и Против."
   },
   "Projects": {
-    "indexLabel": "02 / ИЗБРАННАЯ АРХИТЕКТУРА",
+    "indexLabel": "ИЗБРАННАЯ АРХИТЕКТУРА",
     "flagshipBadge": "Флагманский монорепо",
     "title": "Живые архитектурные кейсы этого монорепозитория",
     "subtitle": "Интерактивные модули, реализованные прямо в этом проекте с переходом к подробным MDX-конспектам и D3.js симуляциям.",
@@ -172,7 +184,7 @@
     }
   },
   "Experience": {
-    "indexLabel": "03 / ОПЫТ",
+    "indexLabel": "ОПЫТ",
     "title": "Коммерческий опыт (5+ лет)",
     "subtitle": "Продакшен-опыт в высоконагруженном e-commerce (50k+ DAU), визуальных SaaS-конструкторах и токенизации активов (RWA).",
     "projectsLabel": "Проекты",
@@ -183,7 +195,7 @@
     "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot и структурированные LLM-воркфлоу"
   },
   "TechRadar": {
-    "indexLabel": "04 / TECH RADAR",
+    "indexLabel": "TECH RADAR",
     "title": "Tech Radar Database (16 Architecture Decision Records)",
     "subtitle": "Интерактивная база данных стека на движке TanStack Table. Нажмите «Почему / Где / Как» на любой строке для просмотра ADR.",
     "shownCount": "Показано: {filtered} из {total}",
@@ -294,7 +306,7 @@
     "cmdGuestUnlockBanner": "This Project открыт. Остальные разделы — в 1 клик:"
   },
   "Roadmap": {
-    "indexLabel": "05 / ИНЖЕНЕРНЫЙ БЭКЛОГ",
+    "indexLabel": "ИНЖЕНЕРНЫЙ БЭКЛОГ",
     "title": "Инженерный бэклог, Tech Debt и архитектурные компромиссы",
     "subtitle": "Живой реестр следующих улучшений, технического долга, продуктовых идей и аргументов — почему одни задачи в приоритете, а другие осознанно отложены.",
     "filterAll": "Все пункты",
@@ -495,5 +507,13 @@
         "posthog": "PostHog EU"
       }
     }
+  },
+  "ArchitecturePage": {
+    "metaTitle": "Архитектура, 16 ADR и инженерный бэклог — Станислав Кричевский",
+    "metaDescription": "Живые архитектурные кейсы монорепозитория, интерактивный Tech Radar (16 ADR) и прозрачный инженерный бэклог с техническими компромиссами.",
+    "backToOverview": "Назад к профилю",
+    "eyebrow": "АРХИТЕКТУРА И РЕШЕНИЯ",
+    "title": "Архитектура системы, 16 ADR и бэклог",
+    "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы открыть полную MDX-статью через 1-Click Guest Pass."
   }
 }

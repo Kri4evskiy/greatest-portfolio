@@ -13,7 +13,6 @@ import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
 import { useTrendingArticles } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
-import { useSectionNavigation } from '@/shared/hooks/use-section-navigation'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -40,7 +39,6 @@ interface LiveSystemBentoCardProps {
 export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel }: LiveSystemBentoCardProps) {
   const t = useTranslations('Hero.bento')
   const router = useRouter()
-  const { scrollToSection } = useSectionNavigation()
   const { openCommandPalette, openGuestPassModal } = useUIActions()
   const { data: profile } = useVisitorProfile()
   const { data: capabilities, isError: isCapabilitiesError } = useSystemCapabilities()
@@ -130,7 +128,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel 
         openProtectedTarget(`${APP_ROUTES.knowledgeBase}/this-project`, 'bento_step_this_project')
         break
       case EXPLORATION_STEPS.TECH_RADAR_ADR:
-        scrollToSection('tech-radar')
+        router.push(`${APP_ROUTES.architecture}#tech-radar`)
         break
       case EXPLORATION_STEPS.CV_VIEW:
         router.push(APP_ROUTES.cv)

@@ -1,9 +1,12 @@
 'use client'
 
 import { Badge, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
-import { Activity, ArrowUpRight, Radio, Server } from 'lucide-react'
+import { Activity, ArrowUpRight, Lock, Radio, Server } from 'lucide-react'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { useUIActions } from '@/shared/store/use-ui-store'
 import { useTelemetryStream } from './use-telemetry-stream'
 
 interface FooterSseStatusProps {
@@ -13,10 +16,19 @@ interface FooterSseStatusProps {
 
 export function FooterSseStatus({ waitingLabel, inspectLabel = 'Inspect Live API' }: FooterSseStatusProps) {
   const { sseConnected, latestEvent } = useTelemetryStream()
+  const { isUnlocked } = useCachedAuth()
+  const { openGuestPassModal } = useUIActions()
 
   return (
     <Link
       href={APP_ROUTES.systemStatus}
+      onClick={(event) => {
+        if (!isUnlocked) {
+          event.preventDefault()
+          trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'footer_sse_status' })
+          openGuestPassModal(APP_ROUTES.systemStatus)
+        }
+      }}
       aria-label={`${sseConnected ? 'SSE LIVE' : 'SSE STANDBY'} — ${inspectLabel}`}
       className="group flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border/80 bg-background px-3 py-2 shadow-xs transition-colors hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex-nowrap sm:gap-3 sm:px-3.5"
     >
@@ -50,6 +62,7 @@ export function FooterSseStatus({ waitingLabel, inspectLabel = 'Inspect Live API
         variant="outline"
         className="ml-auto shrink-0 border-primary/30 bg-primary/5 font-mono text-[10px] text-primary transition-colors group-hover:border-primary group-hover:bg-primary/10"
       >
+        {!isUnlocked ? <Lock aria-hidden="true" className="h-2.5 w-2.5" /> : null}
         <span>{inspectLabel}</span>
         <ArrowUpRight className="h-3 w-3" />
       </Badge>

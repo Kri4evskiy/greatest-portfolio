@@ -44,19 +44,19 @@ apps/web/
     │   └── [locale]/
     │       ├── layout.tsx                # Корневой layout: next/font, Zero-FOUC palette <script>, metadataBase, нарезанный NextIntlClientProvider
     │       ├── opengraph-image.tsx       # Локализованная (EN/UA/RU + Inter TTF) карточка-превью 1200×630 (Obsidian Editorial Dark, next/og)
-    │       ├── page.tsx                  # Главная страница Workfolio (RSC + scoped NextIntlClientProvider)
+    │       ├── page.tsx                  # Главная страница Workfolio: Hero + Live Bento Card, Core Stack, Experience, Closing CTA (RSC)
+    │       ├── architecture/page.tsx     # Публичный роут Architecture & ADRs: Live Case Studies, 16 ADR Tech Radar, Engineering Backlog
     │       ├── error.tsx                 # Локализованный Error Boundary внутри LocaleRootLayout ('use client')
     │       ├── not-found.tsx             # Локализованная 404 страница внутри LocaleRootLayout (чистый RSC)
     │       ├── [...rest]/page.tsx        # Catch-all роут неизвестных путей внутри локали ➔ notFound()
     │       ├── cv/page.tsx               # Страница резюме (Server Island CvDocumentShowcase + CvViewTabs)
-    │       ├── system-status/            # System Observability & API Inspector (page.tsx + loading.tsx)
-    │       └── knowledge-base/           # Гибридная База Знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false & <Suspense>)
+    │       ├── system-status/            # System Observability & API Inspector (page.tsx + loading.tsx, Edge JWT)
+    │       └── knowledge-base/           # Защищённая База Знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false & <Suspense>, Edge JWT)
     │
     ├── widgets/                          # [Слой 2: Composite UI Blocks]
-    │   ├── header/                       # WorkfolioHeader (3-зонная навигация + Lab Soon), ContactPopover (Copy Email), MobileNavSheet, LanguageSwitcher, ThemeToggle (2D Mode × Palette)
-    │   ├── hero-bento/                   # LiveSystemBentoCard (API/Redis/SSE статус, ⌘K, Trending Articles ZSET, двери Under the Hood, Explored X/6)
-    │   ├── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
-    │   └── section-nav/                  # PageSectionNavigator (плавающий outline / мобильная pill-кнопка)
+    │   ├── header/                       # WorkfolioHeader (Overview ▾ Profile/Architecture + Lab Soon), ContactPopover, MobileNavSheet, LanguageSwitcher, ThemeToggle
+    │   ├── hero-bento/                   # LiveSystemBentoCard (API/Redis/SSE, Engineering Workspace CTA, Trending ZSET, 6-step Exploration Grid)
+    │   └── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
     │   ├── auth/                         # GuestPassModalLoader (next/dynamic) + GuestPassModal + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/auth-cross-tab-sync.ts + queries/use-visitor-profile.ts
@@ -80,8 +80,8 @@ apps/web/
     │
     └── shared/                           # [Слой 5: Infrastructure & Common Tools]
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
-        ├── hooks/                        # DOM/ScrollSpy-хуки (use-section-navigation.ts), read-only auth cache subscriber (use-cached-auth.ts на skipToken) и декларативный use-track-exploration.ts
-        ├── i18n/                         # app-routes.ts (Hybrid KB access + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
+        ├── hooks/                        # Read-only auth cache subscriber (use-cached-auth.ts на skipToken) и декларативный use-track-exploration.ts
+        ├── i18n/                         # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
         ├── store/                        # useUIStore (+ __tests__/use-ui-store.test.ts), useExplorationStore (Explored X/6 в sessionStorage + __tests__/use-exploration-store.test.ts)
@@ -93,7 +93,7 @@ apps/web/
 1. **Изоляция по доменам и направлениям зависимостей:** плоские папки `src/components/` и `src/lib/` скрывают связи между доменами и быстро превращаются в «свалку» с циклическими импортами. В `FSD-Modular` каждый модуль лежит в своём слое и публикует чёткую границу ответственности.
 2. **Серверные `queries/` vs браузерные `shared/hooks/`:**
    - **Серверные хуки (`TanStack Query`)** привязаны к конкретному бизнес-домену и API-контракту, поэтому живут строго внутри доменных подпапок `queries/`: `features/auth/queries/use-visitor-profile.ts` и `entities/knowledge-article/queries/use-knowledge-metrics.ts`.
-   - **Браузерные DOM-хуки** (не знающие о серверном кэше) вынесены в `shared/hooks/use-section-navigation.ts` (`IntersectionObserver` ScrollSpy без scroll-tick layout thrashing и программный `#hash`-скролл).
+   - **Клиентские хуки** (не делающие прямых сетевых вызовов) вынесены в `shared/hooks/`: `use-cached-auth.ts` (read-only подписка на кэш сессии) и `use-track-exploration.ts` (декларативная фиксация шагов онбординга).
 
 ---
 
@@ -175,18 +175,19 @@ apps/web/
 
 ### Основные маршруты (`apps/web/src/app`)
 
-| Маршрут                              | Тип рендеринга                | Назначение                                                                              |
-| :----------------------------------- | :---------------------------- | :-------------------------------------------------------------------------------------- |
-| `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio CV: Hero, Case Studies, Experience, Tech Radar, Roadmap      |
-| `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим    |
-| `/[locale]/system-status`            | `SSG` + Client Inspector      | Инспектор API: матрица `/api/capabilities`, Cursor-лог событий (`SSE`) и Offset-рейтинг |
-| `/[locale]/knowledge-base`           | `SSG` + Edge JWT              | Обзорный каталог Базы Знаний с фильтром по категориям, форматам и `#тегам`              |
-| `/[locale]/knowledge-base/[...slug]` | `SSG` + Edge JWT              | Универсальный catch-all роут: хабы тем, вкладки подтем и статьи с `TOC` и метриками     |
-| `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout     |
-| `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)   |
-| `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 16 ADR и каталога статей для AI-агентов      |
-| `/monitoring`                        | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)  |
-| `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                |
+| Маршрут                              | Тип рендеринга                | Назначение                                                                                      |
+| :----------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------------- |
+| `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero + Bento Card, Core Stack, Experience, Closing CTA              |
+| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с Guest Pass), Tech Radar (16 ADR), Backlog   |
+| `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим            |
+| `/[locale]/system-status`            | `SSG` + Edge JWT              | Инспектор API: матрица `/api/capabilities`, Cursor-лог событий (`SSE`), Offset-рейтинг и FinOps |
+| `/[locale]/knowledge-base`           | `SSG` + Edge JWT              | Обзорный каталог Базы Знаний с фильтром по категориям, форматам и `#тегам`                      |
+| `/[locale]/knowledge-base/[...slug]` | `SSG` + Edge JWT              | Универсальный catch-all роут: хабы тем, вкладки подтем и статьи с `TOC` и метриками             |
+| `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout             |
+| `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)           |
+| `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 16 ADR и каталога статей для AI-агентов              |
+| `/monitoring`                        | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)          |
+| `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                        |
 
 ### Команды разработки
 

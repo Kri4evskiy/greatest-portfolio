@@ -19,6 +19,7 @@ describe('normalizeAuthRedirectPath (Open Redirect & i18n prefix guard)', () => 
     expect(normalizeAuthRedirectPath('/\\evil.example/knowledge-base')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('javascript:alert(1)')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/')).toBe(APP_ROUTES.knowledgeBase)
+    expect(normalizeAuthRedirectPath('/architecture')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/cv')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/knowledge-base-evil')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/system-status-evil')).toBe(APP_ROUTES.knowledgeBase)
@@ -54,10 +55,13 @@ describe('route helpers', () => {
     expect(isAuthRedirectTarget(null)).toBe(false)
   })
 
-  it('enforces Strict Edge Auth boundaries (public / & /cv vs protected /knowledge-base** & /system-status)', () => {
+  it('enforces Strict Edge Auth boundaries (public /, /architecture & /cv vs protected /knowledge-base** & /system-status)', () => {
     expect(isProtectedRoutePath('/')).toBe(false)
     expect(isProtectedRoutePath('/ua')).toBe(false)
     expect(isProtectedRoutePath('/ru')).toBe(false)
+    expect(isProtectedRoutePath('/architecture')).toBe(false)
+    expect(isProtectedRoutePath('/ua/architecture')).toBe(false)
+    expect(isProtectedRoutePath('/ru/architecture/')).toBe(false)
     expect(isProtectedRoutePath('/cv')).toBe(false)
     expect(isProtectedRoutePath('/ua/cv')).toBe(false)
     expect(isProtectedRoutePath('/ru/cv/')).toBe(false)

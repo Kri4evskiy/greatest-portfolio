@@ -1,7 +1,7 @@
 'use client'
 
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@repo/ui'
-import { ArrowUpRight, ChevronDown, Lock } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, KeyRound, Lock } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { APP_ROUTES, isProtectedRoutePath } from '@/shared/i18n/app-routes'
@@ -176,5 +176,78 @@ export function EarlierRolesDisclosure({ showLabel, hideLabel, children }: Earli
         {children}
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+interface WorkfolioClosingCtaProps {
+  eyebrow: string
+  title: string
+  description: string
+  unlockCta: string
+  openKbCta: string
+  architectureCta: string
+  cvCta: string
+}
+
+export function WorkfolioClosingCta({
+  eyebrow,
+  title,
+  description,
+  unlockCta,
+  openKbCta,
+  architectureCta,
+  cvCta,
+}: WorkfolioClosingCtaProps) {
+  const router = useRouter()
+  const { isUnlocked } = useCachedAuth()
+  const { openGuestPassModal } = useUIActions()
+
+  const handleWorkspaceClick = () => {
+    if (isUnlocked) {
+      router.push(APP_ROUTES.knowledgeBase)
+      return
+    }
+    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'home_closing_cta' })
+    openGuestPassModal(APP_ROUTES.knowledgeBase)
+  }
+
+  return (
+    <section className="rounded-2xl border border-border/75 bg-surface-subtle/60 p-6 sm:p-8">
+      <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="max-w-2xl space-y-2">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-accent">{eyebrow}</p>
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl">{title}</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+        </div>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <Button
+            type="button"
+            variant="accent"
+            size="lg"
+            onClick={handleWorkspaceClick}
+            className="group w-full justify-center gap-2 sm:w-auto"
+          >
+            {!isUnlocked ? <KeyRound className="h-4 w-4 shrink-0" /> : null}
+            <span>{isUnlocked ? openKbCta : unlockCta}</span>
+            <ArrowUpRight className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </Button>
+
+          <Button asChild variant="outline" size="lg" className="group w-full justify-center gap-2 sm:w-auto">
+            <Link href={APP_ROUTES.architecture}>
+              <span>{architectureCta}</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
+            </Link>
+          </Button>
+
+          <Button asChild variant="ghost" size="lg" className="group w-full justify-center gap-1.5 sm:w-auto">
+            <Link href={APP_ROUTES.cv}>
+              <span>{cvCta}</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </section>
   )
 }

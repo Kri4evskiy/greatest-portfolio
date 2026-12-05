@@ -1,20 +1,13 @@
-import { DEFAULT_LOCALE, getTechRadarItems, SupportedLocaleEnum } from '@repo/shared-schemas'
+import { DEFAULT_LOCALE, SupportedLocaleEnum } from '@repo/shared-schemas'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
-import { getLocalizedRoadmapItems } from '@/entities/engineering-roadmap/engineering-roadmap'
-import { EngineeringRoadmapBoard } from '@/entities/engineering-roadmap/engineering-roadmap-board'
-import { TechRadarTable } from '@/entities/engineering-roadmap/tech-radar-table'
 import { getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
-import {
-  WorkfolioExperienceSection,
-  WorkfolioHeroSection,
-  WorkfolioProjectsSection,
-} from '@/entities/workfolio-profile/workfolio-sections'
+import { WorkfolioClosingCta } from '@/entities/workfolio-profile/workfolio-client-islands'
+import { WorkfolioExperienceSection, WorkfolioHeroSection } from '@/entities/workfolio-profile/workfolio-sections'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildProfilePageJsonLd } from '@/shared/lib/seo'
 import { type BentoArticleProjection, LiveSystemBentoCard } from '@/widgets/hero-bento/live-system-bento-card'
-import { PageSectionNavigator } from '@/widgets/section-nav/page-section-navigator'
 
 const DEFAULT_TRENDING_SLUGS: readonly string[] = [
   'this-project--knowledge-engine--server-mdx-ast-dual-theme-shiki',
@@ -26,16 +19,15 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
   const { locale } = await params
   const parsed = SupportedLocaleEnum.safeParse(locale)
   const resolvedLocale = parsed.success ? parsed.data : DEFAULT_LOCALE
-  const [tMeta, tHeader, messages] = await Promise.all([
+  const [tMeta, tHeader, tHero, messages] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: 'Metadata' }),
     getTranslations({ locale: resolvedLocale, namespace: 'Header' }),
+    getTranslations({ locale: resolvedLocale, namespace: 'Hero' }),
     getMessages({ locale: resolvedLocale }),
   ])
-  const homeClientMessages = pickIntlMessages(messages, ['Hero', 'TechRadar', 'Roadmap'])
+  const homeClientMessages = pickIntlMessages(messages, ['Hero'])
 
   // Project only lightweight metadata on the server so inactive locale dictionaries and MDX AST never enter client JS
-  const techRadarItems = getTechRadarItems(resolvedLocale)
-  const roadmapItems = getLocalizedRoadmapItems(resolvedLocale)
   const frontmatters = getAllKnowledgeFrontmatters(resolvedLocale)
 
   const articleMap: Record<string, BentoArticleProjection> = {}
@@ -85,7 +77,7 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Server-serialized JSON-LD escaped against < script injection */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: profileJsonLd }} />
       <NextIntlClientProvider locale={resolvedLocale} messages={homeClientMessages}>
-        <div className="mx-auto max-w-6xl space-y-20 px-4 py-8 sm:space-y-28 sm:px-6 sm:py-12 xl:pr-24 min-[1440px]:pr-6">
+        <div className="mx-auto max-w-6xl space-y-20 px-4 py-8 sm:space-y-24 sm:px-6 sm:py-12">
           <WorkfolioHeroSection
             locale={resolvedLocale}
             bentoSlot={
@@ -97,13 +89,18 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
               />
             }
           />
-          <WorkfolioProjectsSection locale={resolvedLocale} />
           <WorkfolioExperienceSection locale={resolvedLocale} />
-          <TechRadarTable items={techRadarItems} />
-          <EngineeringRoadmapBoard items={roadmapItems} />
+          <WorkfolioClosingCta
+            eyebrow={tHero('closing.eyebrow')}
+            title={tHero('closing.title')}
+            description={tHero('closing.description')}
+            unlockCta={tHero('closing.unlockCta')}
+            openKbCta={tHero('closing.openKbCta')}
+            architectureCta={tHero('closing.architectureCta')}
+            cvCta={tHero('closing.cvCta')}
+          />
         </div>
       </NextIntlClientProvider>
-      <PageSectionNavigator />
     </>
   )
 }

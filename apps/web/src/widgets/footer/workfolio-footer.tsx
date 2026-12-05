@@ -13,7 +13,7 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
 
   return (
     <footer className="mt-20 border-t border-border/60 bg-surface-subtle/60 sm:mt-28">
-      <div className="mx-auto max-w-[84rem] space-y-6 px-4 pb-20 pt-10 sm:px-6 xl:pb-10">
+      <div className="mx-auto max-w-[84rem] space-y-6 px-4 py-10 sm:px-6">
         {/* Top Row: Editorial Identity & Clean Contact Strip */}
         <div className="flex flex-col justify-between gap-5 border-b border-border/60 pb-6 md:flex-row md:items-end">
           <div className="space-y-1.5">
@@ -31,6 +31,13 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <Link
+              href={APP_ROUTES.architecture}
+              className="group inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-brand-accent"
+            >
+              <span>Architecture</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+            </Link>
             <Link
               href={APP_ROUTES.cv}
               className="group inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-brand-accent"

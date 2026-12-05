@@ -208,7 +208,7 @@ export function CvDiscoverabilityLinks({ notesLabel, statusLabel, radarLabel }: 
       </button>
 
       <Link
-        href="/#tech-radar"
+        href={`${APP_ROUTES.architecture}#tech-radar`}
         className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
       >
         <span>{radarLabel}</span>

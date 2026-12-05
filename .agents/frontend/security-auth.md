@@ -4,7 +4,7 @@
 
 ## 1. Защита роутов на уровне Next.js Edge Proxy (`src/proxy.ts`)
 
-- Edge Proxy (`src/proxy.ts`) перехватывает все запросы к `/knowledge-base`, `/knowledge-base/:path*`, `/system-status` и `/system-status/:path*` (`isProtectedRoutePath`). Публичными и SEO-индексируемыми (`sitemap.ts`) остаются строго `/` и `/cv`.
+- Edge Proxy (`src/proxy.ts`) перехватывает все запросы к `/knowledge-base`, `/knowledge-base/:path*`, `/system-status` и `/system-status/:path*` (`isProtectedRoutePath`). Публичными и SEO-индексируемыми (`sitemap.ts`) остаются строго `/`, `/architecture` и `/cv`.
 - **Правило `matcher` в `src/proxy.ts`:** регулярное выражение `matcher: ['/((?!api|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\..*).*)']` исключает статические файлы с точкой (`.*\\..*`: `/robots.txt`, `/sitemap.xml`) и специальные File-Based Metadata роуты Next.js 16 без расширения в URL (`icon`, `apple-icon`, `opengraph-image`). При добавлении любого нового мета-файла в `src/app/` (например, `manifest.ts`) его путь **обязательно** нужно добавить в `matcher`, иначе `next-intl` перехватит его как локаль.
 - Проверяет наличие и структуру короткоживущей куки `kb_access_token` (`15m` `HttpOnly` HS256 JWT, выписанный бэкендом `apps/api`).
 - Если куки нет или `15m` access-токен истёк:
