@@ -1,10 +1,11 @@
-import { API_ENDPOINTS } from '@repo/shared-schemas'
+import { API_ENDPOINTS, ROLES, type SessionProfile } from '@repo/shared-schemas'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import * as analytics from '@/shared/lib/analytics'
 import { apiClient, isCancelledRequestError } from '@/shared/lib/api-client'
 import { makeQueryClient, QueryProvider, shouldPersistQueryToIndexedDb } from '../query-provider'
@@ -33,6 +34,24 @@ function QueryProbe({ endpoint }: { endpoint: typeof API_ENDPOINTS.health }) {
   return (
     <div data-status={query.status} data-fetch-status={query.fetchStatus}>
       {query.error ? query.error.message : 'ok'}
+    </div>
+  )
+}
+
+function RootAuthProbe({ fetchProfile }: { fetchProfile: () => Promise<SessionProfile> }) {
+  useQuery<SessionProfile>({
+    queryKey: ['auth', 'me'],
+    queryFn: fetchProfile,
+    staleTime: 1000 * 60 * 10,
+  })
+  return null
+}
+
+function CachedAuthConsumer() {
+  const { profile, isUnlocked } = useCachedAuth()
+  return (
+    <div data-testid="cached-auth" data-unlocked={String(isUnlocked)}>
+      {profile?.role ?? 'PENDING'}
     </div>
   )
 }
@@ -180,5 +199,62 @@ describe('QueryProvider / makeQueryClient error & retry policy', () => {
     expect(authQuery && shouldPersistQueryToIndexedDb(authQuery)).toBe(false)
     expect(telemetryQuery && shouldPersistQueryToIndexedDb(telemetryQuery)).toBe(false)
     expect(capabilitiesQuery && shouldPersistQueryToIndexedDb(capabilitiesQuery)).toBe(false)
+  })
+
+  it('keeps ["auth", "me"] queryFn intact across invalidateQueries when useCachedAuth is mounted', async () => {
+    const captureSpy = vi.spyOn(analytics, 'captureClientException').mockImplementation(() => undefined)
+    let fetchCount = 0
+
+    const guestProfile: SessionProfile = {
+      id: null,
+      displayName: null,
+      firstName: null,
+      lastName: null,
+      email: null,
+      emailVerifiedAt: null,
+      onboardingCompletedAt: null,
+      role: ROLES.GUEST,
+      expiresAt: null,
+    }
+    const verifiedProfile: SessionProfile = {
+      id: 'user-verified-1',
+      displayName: 'Alex',
+      firstName: 'Alex',
+      lastName: null,
+      email: 'alex@example.com',
+      emailVerifiedAt: '2026-12-06T18:00:00.000Z',
+      onboardingCompletedAt: null,
+      role: ROLES.USER,
+      expiresAt: '2026-12-06T18:15:00.000Z',
+    }
+
+    const fetchProfile = async (): Promise<SessionProfile> => {
+      fetchCount += 1
+      return fetchCount === 1 ? guestProfile : verifiedProfile
+    }
+
+    const client = makeQueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <RootAuthProbe fetchProfile={fetchProfile} />
+        <CachedAuthConsumer />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cached-auth')).toHaveTextContent(ROLES.GUEST)
+    })
+    expect(screen.getByTestId('cached-auth')).toHaveAttribute('data-unlocked', 'false')
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['auth', 'me'] })
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cached-auth')).toHaveTextContent(ROLES.USER)
+    })
+    expect(screen.getByTestId('cached-auth')).toHaveAttribute('data-unlocked', 'true')
+    expect(fetchCount).toBe(2)
+    expect(captureSpy).not.toHaveBeenCalled()
   })
 })
