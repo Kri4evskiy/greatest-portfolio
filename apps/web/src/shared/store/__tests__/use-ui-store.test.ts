@@ -7,7 +7,7 @@ describe('use-ui-store (SSR safety, modals, KB folders & 2D palette)', () => {
     window.localStorage.clear()
     window.sessionStorage.clear()
     delete document.documentElement.dataset.palette
-    uiStore.getState().actions.closeGuestPassModal()
+    uiStore.getState().actions.closeAuthModal()
     uiStore.getState().actions.collapseAllKbFolders()
     uiStore.getState().actions.setPalette('default')
   })
@@ -51,15 +51,16 @@ describe('use-ui-store (SSR safety, modals, KB folders & 2D palette)', () => {
     expect(document.documentElement.dataset.palette).toBeUndefined()
   })
 
-  it('manages GuestPassModal state and Knowledge Base folder tree persistence', () => {
+  it('manages AuthModal state (including initial tab) and Knowledge Base folder tree persistence', () => {
     const actions = uiStore.getState().actions
 
-    actions.openGuestPassModal('/knowledge-base/nestjs')
-    expect(uiStore.getState().isGuestPassModalOpen).toBe(true)
+    actions.openAuthModal('/knowledge-base/nestjs', 'signup')
+    expect(uiStore.getState().isAuthModalOpen).toBe(true)
+    expect(uiStore.getState().authModalInitialTab).toBe('signup')
     expect(uiStore.getState().pendingRedirectPath).toBe('/knowledge-base/nestjs')
 
-    actions.closeGuestPassModal()
-    expect(uiStore.getState().isGuestPassModalOpen).toBe(false)
+    actions.closeAuthModal()
+    expect(uiStore.getState().isAuthModalOpen).toBe(false)
     expect(uiStore.getState().pendingRedirectPath).toBeNull()
 
     actions.toggleKbFolder('this-project')

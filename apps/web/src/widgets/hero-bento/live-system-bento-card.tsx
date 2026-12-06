@@ -39,7 +39,7 @@ interface LiveSystemBentoCardProps {
 export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel }: LiveSystemBentoCardProps) {
   const t = useTranslations('Hero.bento')
   const router = useRouter()
-  const { openCommandPalette, openGuestPassModal } = useUIActions()
+  const { openCommandPalette, openAuthModal } = useUIActions()
   const { data: profile } = useVisitorProfile()
   const { data: capabilities, isError: isCapabilitiesError } = useSystemCapabilities()
   const { data: trendingResponse } = useTrendingArticles(3)
@@ -75,8 +75,8 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel 
       router.push(href)
       return
     }
-    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source })
-    openGuestPassModal(href)
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source })
+    openAuthModal(href)
   }
 
   // Merge live Redis ZSET trending slugs with server-projected titles/paths (Zero-CLS fallback to featured notes)

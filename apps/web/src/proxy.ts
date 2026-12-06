@@ -26,8 +26,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       const hasRefreshMarker = request.cookies.get(KB_HAS_REFRESH_COOKIE_NAME)?.value === KB_HAS_REFRESH_COOKIE_VALUE
 
       // Gold-Standard Silent Refresh Bounce:
-      // If the short-lived 15m access cookie expired while the 24h refresh session is still alive,
-      // route through a silent client refresh handshake instead of interrupting with GuestPassModal.
+      // If the short-lived 15m access cookie expired while the 7d refresh session is still alive,
+      // route through a silent client refresh handshake instead of interrupting with AuthModal.
       redirectUrl.searchParams.set(
         hasRefreshMarker ? AUTH_REDIRECT_QUERY_PARAMS.refresh : AUTH_REDIRECT_QUERY_PARAMS.unlock,
         AUTH_REDIRECT_TARGETS.access,

@@ -17,7 +17,7 @@ interface FooterSseStatusProps {
 export function FooterSseStatus({ waitingLabel, inspectLabel = 'Inspect Live API' }: FooterSseStatusProps) {
   const { sseConnected, latestEvent } = useTelemetryStream()
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   return (
     <Link
@@ -25,8 +25,8 @@ export function FooterSseStatus({ waitingLabel, inspectLabel = 'Inspect Live API
       onClick={(event) => {
         if (!isUnlocked) {
           event.preventDefault()
-          trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'footer_sse_status' })
-          openGuestPassModal(APP_ROUTES.systemStatus)
+          trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'footer_sse_status' })
+          openAuthModal(APP_ROUTES.systemStatus)
         }
       }}
       aria-label={`${sseConnected ? 'SSE LIVE' : 'SSE STANDBY'} — ${inspectLabel}`}

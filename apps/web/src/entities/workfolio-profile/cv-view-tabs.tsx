@@ -173,15 +173,15 @@ interface CvDiscoverabilityLinksProps {
 export function CvDiscoverabilityLinks({ notesLabel, statusLabel, radarLabel }: CvDiscoverabilityLinksProps) {
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   const handleProtectedNavigate = (targetHref: string, source: string) => {
     if (isUnlocked) {
       router.push(targetHref)
       return
     }
-    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source })
-    openGuestPassModal(targetHref)
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source })
+    openAuthModal(targetHref)
   }
 
   return (

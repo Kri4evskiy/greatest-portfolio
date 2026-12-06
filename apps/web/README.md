@@ -50,6 +50,7 @@ apps/web/
     │       ├── not-found.tsx             # Локализованная 404 страница внутри LocaleRootLayout (чистый RSC)
     │       ├── [...rest]/page.tsx        # Catch-all роут неизвестных путей внутри локали ➔ notFound()
     │       ├── cv/page.tsx               # Страница резюме (Server Island CvDocumentShowcase + CvViewTabs)
+    │       ├── auth/                     # Публичные noindex-страницы подтверждения email (verify-email/page.tsx) и сброса пароля (reset-password/page.tsx)
     │       ├── system-status/            # System Observability & API Inspector (page.tsx + loading.tsx, Edge JWT)
     │       └── knowledge-base/           # Защищённая База Знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false & <Suspense>, Edge JWT)
     │
@@ -59,7 +60,7 @@ apps/web/
     │   └── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
-    │   ├── auth/                         # GuestPassModalLoader (next/dynamic) + GuestPassModal + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/auth-cross-tab-sync.ts + queries/use-visitor-profile.ts
+    │   ├── auth/                         # AuthModalLoader (next/dynamic) + AuthModal (Sign In/Sign Up/Verify OTP/Forgot + Privacy Notice) + ui/{verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,onboarding-sync}.ts + queries/use-visitor-profile.ts
     │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod)
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx
     │   │                                 # + __tests__/filter-command-entries.test.ts

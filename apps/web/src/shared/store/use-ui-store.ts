@@ -48,8 +48,11 @@ function persistExpandedFoldersToSession(folders: Record<string, boolean>): void
   }
 }
 
+export type AuthModalInitialTab = 'signin' | 'signup'
+
 export interface UIState {
-  isGuestPassModalOpen: boolean
+  isAuthModalOpen: boolean
+  authModalInitialTab: AuthModalInitialTab
   pendingRedirectPath: string | null
   isCommandPaletteOpen: boolean
   commandPaletteInitialQuery: string
@@ -63,8 +66,8 @@ export interface UIState {
 }
 
 export interface UIActions {
-  openGuestPassModal: (redirectPath?: string | null) => void
-  closeGuestPassModal: () => void
+  openAuthModal: (redirectPath?: string | null, initialTab?: AuthModalInitialTab) => void
+  closeAuthModal: () => void
   openCommandPalette: (initialQuery?: string) => void
   closeCommandPalette: () => void
   openAdrInspector: (item: TechRadarItem) => void
@@ -87,7 +90,8 @@ export type UIStore = UIState & {
 const DEFAULT_EXPANDED_FOLDERS: Record<string, boolean> = {}
 
 const initialState: UIState = {
-  isGuestPassModalOpen: false,
+  isAuthModalOpen: false,
+  authModalInitialTab: 'signin',
   pendingRedirectPath: null,
   isCommandPaletteOpen: false,
   commandPaletteInitialQuery: '',
@@ -104,14 +108,15 @@ const initialState: UIState = {
 const useUIStoreBase = create<UIStore>((set) => ({
   ...initialState,
   actions: {
-    openGuestPassModal: (redirectPath = null) =>
+    openAuthModal: (redirectPath = null, initialTab = 'signin') =>
       set({
-        isGuestPassModalOpen: true,
+        isAuthModalOpen: true,
+        authModalInitialTab: initialTab,
         pendingRedirectPath: redirectPath ?? null,
       }),
-    closeGuestPassModal: () =>
+    closeAuthModal: () =>
       set({
-        isGuestPassModalOpen: false,
+        isAuthModalOpen: false,
         pendingRedirectPath: null,
       }),
     openCommandPalette: (initialQuery = '') =>
@@ -223,7 +228,8 @@ export const uiStore: Pick<StoreApi<UIStore>, 'getState' | 'subscribe'> = {
 }
 
 export const useUIActions = () => useUIStoreBase((s) => s.actions)
-export const useIsGuestPassModalOpen = () => useUIStoreBase((s) => s.isGuestPassModalOpen)
+export const useIsAuthModalOpen = () => useUIStoreBase((s) => s.isAuthModalOpen)
+export const useAuthModalInitialTab = () => useUIStoreBase((s) => s.authModalInitialTab)
 export const usePendingRedirectPath = () => useUIStoreBase((s) => s.pendingRedirectPath)
 export const useIsCommandPaletteOpen = () => useUIStoreBase((s) => s.isCommandPaletteOpen)
 export const useCommandPaletteInitialQuery = () => useUIStoreBase((s) => s.commandPaletteInitialQuery)

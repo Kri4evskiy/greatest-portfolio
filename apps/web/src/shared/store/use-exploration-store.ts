@@ -18,6 +18,7 @@ export interface ExplorationState {
 
 export interface ExplorationActions {
   hydrateFromSession: () => void
+  hydrateFromServer: (serverProgress: ExplorationProgress) => void
   markExplored: (milestone: ExplorationMilestone) => void
 }
 
@@ -41,6 +42,16 @@ const useExplorationStoreBase = create<ExplorationStore>((set) => ({
         }
         const restored = readExplorationProgressFromSession()
         const merged = mergeExplorationProgress(restored, state.progress)
+        persistExplorationProgressToSession(merged)
+        return {
+          progress: merged,
+          hasHydrated: true,
+        }
+      }),
+    hydrateFromServer: (serverProgress) =>
+      set((state) => {
+        const localBase = state.hasHydrated ? state.progress : readExplorationProgressFromSession()
+        const merged = mergeExplorationProgress(serverProgress, localBase)
         persistExplorationProgressToSession(merged)
         return {
           progress: merged,

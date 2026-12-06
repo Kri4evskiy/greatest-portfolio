@@ -24,7 +24,7 @@ interface MobileNavSheetProps {
   currentRole: string
   displayName?: string | undefined
   isLoggingOut: boolean
-  onOpenGuestPass: (targetPath?: string) => void
+  onOpenAuthModal: (targetPath?: string) => void
   onLogout: () => void
 }
 
@@ -33,7 +33,7 @@ export function MobileNavSheet({
   currentRole,
   displayName,
   isLoggingOut,
-  onOpenGuestPass,
+  onOpenAuthModal,
   onLogout,
 }: MobileNavSheetProps) {
   const t = useTranslations('Header')
@@ -108,7 +108,7 @@ export function MobileNavSheet({
                   setOpen(false)
                   if (isLocked) {
                     event.preventDefault()
-                    onOpenGuestPass(item.href)
+                    onOpenAuthModal(item.href)
                   }
                 }}
                 aria-current={item.active ? 'page' : undefined}
@@ -188,7 +188,7 @@ export function MobileNavSheet({
               size="sm"
               onClick={() => {
                 setOpen(false)
-                onOpenGuestPass(APP_ROUTES.knowledgeBase)
+                onOpenAuthModal(APP_ROUTES.knowledgeBase)
               }}
               className="w-full justify-center gap-2 font-mono text-xs"
             >

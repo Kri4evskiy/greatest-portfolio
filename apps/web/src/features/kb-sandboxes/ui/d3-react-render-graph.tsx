@@ -36,8 +36,8 @@ const COMPONENT_TREE: RenderTreeNode = {
       renderCostMs19: 0.4,
       children: [
         {
-          id: 'guest-pass-btn',
-          label: '<GuestPassTrigger />',
+          id: 'auth-modal-btn',
+          label: '<AuthModalTrigger />',
           react18Status: 'rerendered',
           react19Status: 'auto-memoized',
           renderCostMs18: 2.8,

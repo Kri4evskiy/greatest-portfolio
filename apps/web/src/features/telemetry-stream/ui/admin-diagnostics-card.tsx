@@ -34,7 +34,7 @@ function formatUptime(seconds: number): string {
 export function AdminDiagnosticsCard() {
   const t = useTranslations('SystemStatusPage')
   const { profile } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   const isAdmin = profile?.role === 'ADMIN'
   const { data: diagnostics, isLoading, isFetching, isError, refetch } = useAdminDiagnostics(isAdmin)
@@ -104,7 +104,7 @@ export function AdminDiagnosticsCard() {
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => openGuestPassModal(APP_ROUTES.systemStatus)}
+                onClick={() => openAuthModal(APP_ROUTES.systemStatus)}
                 className="gap-1.5 font-mono text-xs"
               >
                 <KeyRound className="h-3.5 w-3.5" />

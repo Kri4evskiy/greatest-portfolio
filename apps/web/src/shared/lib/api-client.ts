@@ -10,8 +10,12 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 16_000
 
 const SKIP_AUTH_REFRESH_PATHS = new Set<string>([
   API_ENDPOINTS.authRefresh,
-  API_ENDPOINTS.authGuestPass,
+  API_ENDPOINTS.authRegister,
   API_ENDPOINTS.authLogin,
+  API_ENDPOINTS.authVerifyEmail,
+  API_ENDPOINTS.authResendVerification,
+  API_ENDPOINTS.authForgotPassword,
+  API_ENDPOINTS.authResetPassword,
   API_ENDPOINTS.authLogout,
 ])
 
@@ -22,12 +26,14 @@ interface RetryableAxiosRequestConfig extends AxiosRequestConfig {
 export class ApiClientError extends Error {
   readonly status: number
   readonly requestId: string | undefined
+  readonly code: string | undefined
 
-  constructor(message: string, status: number, requestId?: string) {
+  constructor(message: string, status: number, requestId?: string, code?: string) {
     super(message)
     this.name = 'ApiClientError'
     this.status = status
     this.requestId = requestId
+    this.code = code
   }
 }
 
@@ -98,6 +104,14 @@ function extractNestErrorMessage(data: unknown, status: number): string {
   return `API request failed (${status})`
 }
 
+function extractNestErrorCode(data: unknown): string | undefined {
+  if (typeof data === 'object' && data !== null && 'code' in data) {
+    const rawCode = (data as { code?: unknown }).code
+    return typeof rawCode === 'string' && rawCode.trim().length > 0 ? rawCode.trim() : undefined
+  }
+  return undefined
+}
+
 function extractHeaderValue(headers: unknown, headerName: string): string | undefined {
   if (!headers || typeof headers !== 'object') {
     return undefined
@@ -148,8 +162,9 @@ axiosInstance.interceptors.response.use(
       }
 
       const message = extractNestErrorMessage(error.response.data, status)
+      const code = extractNestErrorCode(error.response.data)
       const requestId = extractHeaderValue(error.response.headers, 'x-request-id')
-      return Promise.reject(new ApiClientError(message, status, requestId))
+      return Promise.reject(new ApiClientError(message, status, requestId, code))
     }
 
     if (axios.isAxiosError(error)) {

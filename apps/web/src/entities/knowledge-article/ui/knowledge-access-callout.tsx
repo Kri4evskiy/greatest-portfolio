@@ -10,13 +10,13 @@ import { useUIActions } from '@/shared/store/use-ui-store'
 /**
  * Adaptive status banner on `/knowledge-base`:
  * - Guests see a clear explanation of the Hybrid KB boundary (`This Project` public,
- *   domain notes gated) with an in-place 1-Click Guest Pass trigger.
+ *   domain notes gated) with an in-place Auth modal trigger.
  * - Authenticated visitors see the verified Edge Proxy + IndexedDB callout.
  */
 export function KnowledgeAccessCallout() {
   const t = useTranslations('KnowledgeBase')
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   if (isUnlocked) {
     return (
@@ -33,7 +33,7 @@ export function KnowledgeAccessCallout() {
         <Button
           type="button"
           size="sm"
-          onClick={() => openGuestPassModal(APP_ROUTES.knowledgeBase)}
+          onClick={() => openAuthModal(APP_ROUTES.knowledgeBase)}
           className="h-8 shrink-0 gap-1.5 font-mono text-xs"
         >
           <Lock className="h-3.5 w-3.5" />

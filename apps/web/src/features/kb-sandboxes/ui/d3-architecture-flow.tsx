@@ -39,9 +39,9 @@ const ARCH_NODES: readonly ArchNode[] = [
     x: 80,
     y: 120,
     description: {
-      en: 'Client core: React Hook Form + Zod validate Guest Pass input, while TanStack Query v5 persists allowlisted KB metrics to IndexedDB (idb-keyval, 24h TTL).',
-      uk: 'Клієнтське ядро: React Hook Form + Zod валідують форму Guest Pass, а TanStack Query v5 зберігає allowlist метрик БЗ в IndexedDB (idb-keyval, TTL 24h).',
-      ru: 'Клиентское ядро: React Hook Form + Zod валидируют форму Guest Pass, а TanStack Query v5 сохраняет allowlist метрик БЗ в IndexedDB (idb-keyval, TTL 24h).',
+      en: 'Client core: React Hook Form + Zod validate Auth forms, while TanStack Query v5 persists allowlisted KB metrics to IndexedDB (idb-keyval, 24h TTL).',
+      uk: 'Клієнтське ядро: React Hook Form + Zod валідують форми Auth, а TanStack Query v5 зберігає allowlist метрик БЗ в IndexedDB (idb-keyval, TTL 24h).',
+      ru: 'Клиентское ядро: React Hook Form + Zod валидируют формы Auth, а TanStack Query v5 сохраняет allowlist метрик БЗ в IndexedDB (idb-keyval, TTL 24h).',
     },
   },
   DEFAULT_ARCH_NODE,

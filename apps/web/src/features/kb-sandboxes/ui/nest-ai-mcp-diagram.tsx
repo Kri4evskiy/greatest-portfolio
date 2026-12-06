@@ -151,9 +151,9 @@ const AI_NODES: readonly DiagramNode[] = [
     step: '01',
     label: 'Controller + Cookie',
     sub: {
-      en: 'HttpOnly Guest Pass',
-      uk: 'HttpOnly Guest Pass',
-      ru: 'HttpOnly Guest Pass',
+      en: 'HttpOnly JWT Cookie',
+      uk: 'HttpOnly JWT Cookie',
+      ru: 'HttpOnly JWT Cookie',
     },
     x: 85,
     y: 120,

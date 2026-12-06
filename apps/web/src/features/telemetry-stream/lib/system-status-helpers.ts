@@ -93,7 +93,7 @@ export function buildArchitectureNodes(
       capabilityGated: !capabilities.integrations.telegramBotAuth,
       badgeVariant: capabilities.integrations.telegramBotAuth ? 'success' : 'outline',
       statusKind: capabilities.integrations.telegramBotAuth ? 'online' : 'gated',
-      metaValue: capabilities.integrations.telegramBotAuth ? 'Bot Webhook / Poll' : '1-Click Guest Pass',
+      metaValue: capabilities.integrations.telegramBotAuth ? 'Bot Webhook / Poll' : 'Email + JWT Auth',
     },
   ]
 }
@@ -122,7 +122,6 @@ export function formatSystemTimestamp(iso: string, locale: SupportedLocale): str
 
 export function getTelemetryEventBadgeVariant(type: TelemetryEventType): 'info' | 'success' | 'core' | 'outline' {
   switch (type) {
-    case 'GUEST_PASS_ISSUED':
     case 'USER_AUTHENTICATED':
       return 'info'
     case 'ARTICLE_VIEWED':

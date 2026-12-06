@@ -2,6 +2,8 @@ export const APP_ROUTES = {
   home: '/',
   architecture: '/architecture',
   cv: '/cv',
+  authVerifyEmail: '/auth/verify-email',
+  authResetPassword: '/auth/reset-password',
   systemStatus: '/system-status',
   knowledgeBase: '/knowledge-base',
 } as const

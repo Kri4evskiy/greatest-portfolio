@@ -20,7 +20,7 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
   const t = useTranslations('KnowledgeBase')
   const pathname = usePathname()
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   const { data: metricsList, isPending: isMetricsPending } = useKnowledgeMetrics(true)
   const { mutate: recordArticleView } = useIncrementViewMutation()
@@ -45,7 +45,7 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
 
   const handleHelpfulClick = () => {
     if (!isUnlocked) {
-      openGuestPassModal(pathname)
+      openAuthModal(pathname)
       return
     }
     recordArticleHelpful({ slug, category })

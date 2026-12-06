@@ -1,7 +1,6 @@
 export const API_ENDPOINTS = {
   health: '/api/health',
   capabilities: '/api/capabilities',
-  authGuestPass: '/api/auth/guest-pass',
   authRegister: '/api/auth/register',
   authLogin: '/api/auth/login',
   authVerifyEmail: '/api/auth/verify-email',

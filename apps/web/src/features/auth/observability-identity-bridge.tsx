@@ -1,17 +1,19 @@
 'use client'
 
-import { EXPLORATION_STEPS } from '@repo/shared-schemas'
+import { EXPLORATION_MILESTONES, EXPLORATION_STEPS, type ExplorationMilestone } from '@repo/shared-schemas'
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
 import { useEffect, useRef } from 'react'
 import { isWebPosthogEnabled } from '@/shared/config/posthog/posthog.config'
 import { isWebSentryEnabled } from '@/shared/config/sentry/sentry.config'
 import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
-import { useVisitorProfile } from './queries/use-visitor-profile'
+import { useExplorationActions, useExplorationProgress } from '@/shared/store/use-exploration-store'
+import { buildOnboardingSyncPayload, getUnsyncedMilestones } from './lib/onboarding-sync'
+import { useSyncOnboardingMutation, useVisitorProfile } from './queries/use-visitor-profile'
 
 /**
  * Detects whether PostHog still holds a persisted `identify()` state from a previous session
- * (for example, after our 1-day HttpOnly `kb_access_token` cookie expires across tabs/days).
+ * (for example, after an auth cookie expires across tabs/days).
  * For truly anonymous guests, `distinct_id === $device_id`, so this returns `false` and
  * preserves pre-login history stitching until the visitor signs in.
  */
@@ -28,20 +30,85 @@ function hasPersistedPosthogIdentity(): boolean {
 }
 
 /**
- * Synchronizes the authenticated SessionProfile (`useVisitorProfile`) with both PostHog and Sentry:
- * - On authenticated USER / ADMIN session: identifies the user by UUID (`profile.id`) so browser
- *   clicks, Session Replays, Sentry errors, and backend `posthog-node` events merge into one profile,
- *   deduplicating identical profile refetches (`refetchOnWindowFocus`).
- * - On explicit logout (`USER/ADMIN -> GUEST`) OR expired 1-day cookie on a fresh tab: resets PostHog
- *   and clears Sentry user + role/visitorType tags so the next visitor never inherits prior context.
- * - Never calls `posthog.reset()` on a truly anonymous GUEST visit, keeping pre-login history intact.
+ * Synchronizes the authenticated SessionProfile (`useVisitorProfile`) with PostHog, Sentry,
+ * and multi-device onboarding progress (`POST /api/users/me/onboarding/sync`):
+ * - Identifies authenticated USER/ADMIN by stable UUID (`profile.id`) without leaking `email` PII.
+ * - Hydrates server-owned onboarding progress (`server ∪ local`) into `useExplorationStore`.
+ * - Incrementally syncs strictly new local milestones to PostgreSQL (0 redundant Neon writes).
+ * - Resets PostHog/Sentry on logout or expired sessions while keeping anonymous pre-login history intact.
  */
 export function ObservabilityIdentityBridge(): null {
   const { data: profile } = useVisitorProfile()
+  const localProgress = useExplorationProgress()
+  const { hydrateFromServer } = useExplorationActions()
+  const { mutate: syncOnboarding } = useSyncOnboardingMutation()
+
   const lastSignatureRef = useRef<string | null>(null)
+  const syncedUserIdRef = useRef<string | null>(null)
+  const syncedMilestonesRef = useRef<Set<ExplorationMilestone>>(new Set())
+  const syncInFlightRef = useRef(false)
 
-  useTrackExploration(EXPLORATION_STEPS.ACCOUNT_AUTH, Boolean(profile?.id && profile.role !== 'GUEST'))
+  const isAuthenticated = Boolean(profile?.id && profile.role !== 'GUEST')
+  useTrackExploration(EXPLORATION_STEPS.ACCOUNT_AUTH, isAuthenticated)
 
+  // 1. Hydrate server onboarding progress whenever `GET /api/auth/me` returns an onboarding snapshot
+  useEffect(() => {
+    if (!profile?.id || profile.role === 'GUEST') {
+      syncedUserIdRef.current = null
+      syncedMilestonesRef.current = new Set()
+      return
+    }
+
+    if (syncedUserIdRef.current !== profile.id) {
+      syncedUserIdRef.current = profile.id
+      syncedMilestonesRef.current = new Set()
+    }
+
+    if (profile.onboarding) {
+      hydrateFromServer(profile.onboarding)
+      for (const stepKey of EXPLORATION_MILESTONES) {
+        if (profile.onboarding.steps[stepKey] !== null) {
+          syncedMilestonesRef.current.add(stepKey)
+        }
+      }
+    }
+  }, [hydrateFromServer, profile])
+
+  // 2. Push ONLY newly completed local milestones to the backend (avoids redundant Neon writes)
+  useEffect(() => {
+    if (!isAuthenticated || !profile?.id || syncInFlightRef.current) {
+      return
+    }
+
+    const unsynced = getUnsyncedMilestones(localProgress, syncedMilestonesRef.current)
+    if (unsynced.length === 0) {
+      return
+    }
+
+    const payload = buildOnboardingSyncPayload(localProgress, 'web', unsynced)
+    if (!payload) {
+      return
+    }
+
+    syncInFlightRef.current = true
+    for (const stepKey of unsynced) {
+      syncedMilestonesRef.current.add(stepKey)
+    }
+
+    syncOnboarding(payload, {
+      onError: () => {
+        // Allow retry on the next step change if the network request failed
+        for (const stepKey of unsynced) {
+          syncedMilestonesRef.current.delete(stepKey)
+        }
+      },
+      onSettled: () => {
+        syncInFlightRef.current = false
+      },
+    })
+  }, [isAuthenticated, localProgress, profile?.id, syncOnboarding])
+
+  // 3. Synchronize PostHog & Sentry identity (strictly UUID + short displayName, never raw email PII)
   useEffect(() => {
     if (!profile) {
       return
@@ -55,8 +122,7 @@ export function ObservabilityIdentityBridge(): null {
 
       if (isWebPosthogEnabled()) {
         posthog.identify(profile.id, {
-          name: profile.displayName ?? 'Visitor',
-          visitorType: profile.visitorType ?? 'OTHER',
+          name: profile.displayName ?? 'Member',
           role: profile.role,
         })
       }

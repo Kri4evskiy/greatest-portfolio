@@ -17,15 +17,15 @@ interface HeroActionRowProps {
 export function HeroActionRow({ ctaPrimary, ctaSecondary }: HeroActionRowProps) {
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   const handlePrimaryClick = () => {
     if (isUnlocked) {
       router.push(APP_ROUTES.knowledgeBase)
       return
     }
-    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'hero_primary_cta' })
-    openGuestPassModal(APP_ROUTES.knowledgeBase)
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'hero_primary_cta' })
+    openAuthModal(APP_ROUTES.knowledgeBase)
   }
 
   return (
@@ -69,7 +69,7 @@ export function CaseStudyReadButton({
 }: CaseStudyReadButtonProps) {
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   const targetUrl = `/knowledge-base/${category}/${slug}`
   const isAccessible = isUnlocked || !isProtectedRoutePath(targetUrl)
@@ -79,8 +79,8 @@ export function CaseStudyReadButton({
       router.push(targetUrl)
       return
     }
-    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: `case_study_${slug}` })
-    openGuestPassModal(targetUrl)
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: `case_study_${slug}` })
+    openAuthModal(targetUrl)
   }
 
   return (
@@ -110,7 +110,7 @@ interface CaseStudyArchiveRowProps {
 export function CaseStudyArchiveRow({ category, slug, title, subtitle, metrics, tags }: CaseStudyArchiveRowProps) {
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   const targetUrl = `/knowledge-base/${category}/${slug}`
   const isAccessible = isUnlocked || !isProtectedRoutePath(targetUrl)
@@ -120,8 +120,8 @@ export function CaseStudyArchiveRow({ category, slug, title, subtitle, metrics, 
       router.push(targetUrl)
       return
     }
-    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: `case_study_${slug}` })
-    openGuestPassModal(targetUrl)
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: `case_study_${slug}` })
+    openAuthModal(targetUrl)
   }
 
   return (
@@ -200,15 +200,15 @@ export function WorkfolioClosingCta({
 }: WorkfolioClosingCtaProps) {
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
-  const { openGuestPassModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
 
   const handleWorkspaceClick = () => {
     if (isUnlocked) {
       router.push(APP_ROUTES.knowledgeBase)
       return
     }
-    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'home_closing_cta' })
-    openGuestPassModal(APP_ROUTES.knowledgeBase)
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'home_closing_cta' })
+    openAuthModal(APP_ROUTES.knowledgeBase)
   }
 
   return (

@@ -5,10 +5,6 @@
  * - Keeps PostHog HTTP Webhook matchers (`POSTHOG_WEBHOOK_MATCHED_EVENTS`) disjoint from direct Telegram `#alerts`.
  */
 export const CLIENT_ANALYTICS_EVENTS = {
-  /** @deprecated Transitional Guest Pass event — removed in Batch D when GuestPassModal is deleted. */
-  guestPassModalOpened: 'guest_pass_modal_opened',
-  /** @deprecated Transitional Guest Pass event — removed in Batch D when GuestPassModal is deleted. */
-  guestPassUnlocked: 'guest_pass_unlocked',
   authModalOpened: 'auth_modal_opened',
   authSignUpSubmitted: 'auth_sign_up_submitted',
   authLoginSubmitted: 'auth_login_submitted',

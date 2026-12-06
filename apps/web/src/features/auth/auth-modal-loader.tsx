@@ -8,26 +8,26 @@ import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget, normalizeAuthRedirect
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
-import { useIsGuestPassModalOpen, useUIActions } from '@/shared/store/use-ui-store'
+import { useIsAuthModalOpen, useUIActions } from '@/shared/store/use-ui-store'
 import { broadcastAuthSessionChange } from './lib/auth-cross-tab-sync'
 import { VISITOR_PROFILE_QUERY_KEY } from './queries/use-visitor-profile'
 
-const LazyGuestPassModal = dynamic(() => import('./guest-pass-modal').then((m) => m.GuestPassModal), {
+const LazyAuthModal = dynamic(() => import('./auth-modal').then((m) => m.AuthModal), {
   ssr: false,
 })
 
 /**
  * Lightweight always-mounted trigger shell that handles:
- * 1. `?refresh=knowledge-base` Edge Proxy bounces (silently rotates the 15m access cookie via
- *    POST /api/auth/refresh and returns straight to the protected article without popping a modal).
- * 2. `?unlock=knowledge-base` redirects (lazily downloads `GuestPassModal` on demand).
+ * 1. `?refresh=access` Edge Proxy bounces (silently rotates the 15m access cookie via
+ *    POST /api/auth/refresh and returns straight to the protected route without interrupting).
+ * 2. `?unlock=access` redirects (lazily downloads `AuthModal` on demand).
  */
-export function GuestPassModalLoader() {
+export function AuthModalLoader() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const isOpen = useIsGuestPassModalOpen()
-  const { openGuestPassModal: openModal } = useUIActions()
+  const isOpen = useIsAuthModalOpen()
+  const { openAuthModal } = useUIActions()
   const [hasLoaded, setHasLoaded] = useState(false)
   const handledUnlockQueryRef = useRef<string | null>(null)
   const completedRefreshQueryRef = useRef<string | null>(null)
@@ -61,9 +61,9 @@ export function GuestPassModalLoader() {
           return
         }
 
-        // Refresh failed (24h session expired or revoked) -> graceful fallback to GuestPassModal
-        openModal(safeRedirect)
-        trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'silent_refresh_fallback' })
+        // Refresh failed (7d session expired or revoked) -> graceful fallback to AuthModal
+        openAuthModal(safeRedirect, 'signin')
+        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'silent_refresh_fallback' })
       })
 
       return () => {
@@ -78,13 +78,13 @@ export function GuestPassModalLoader() {
         return undefined
       }
       handledUnlockQueryRef.current = querySignature
-      openModal(normalizeAuthRedirectPath(redirectParam))
-      trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: 'middleware_redirect' })
+      openAuthModal(normalizeAuthRedirectPath(redirectParam), 'signin')
+      trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'middleware_redirect' })
     } else {
       handledUnlockQueryRef.current = null
     }
     return undefined
-  }, [searchParams, openModal, queryClient, router])
+  }, [searchParams, openAuthModal, queryClient, router])
 
   useEffect(() => {
     if (isOpen && !hasLoaded) {
@@ -96,5 +96,5 @@ export function GuestPassModalLoader() {
     return null
   }
 
-  return <LazyGuestPassModal />
+  return <LazyAuthModal />
 }

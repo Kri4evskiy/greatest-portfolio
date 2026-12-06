@@ -120,18 +120,6 @@ export const AuthActionMessageResponseSchema = z.object({
 
 export type AuthActionMessageResponse = z.infer<typeof AuthActionMessageResponseSchema>
 
-/**
- * Legacy Guest Pass input schema — kept strictly for transitional compilation during Batches A–C
- * and removed completely once Batch D replaces GuestPassModal with AuthModal.
- */
-export const GuestPassFormSchema = z.object({
-  displayName: z.string().trim().min(2, 'Введите имя или никнейм (минимум 2 символа)').max(50, 'Максимум 50 символов'),
-  visitorType: VisitorRoleTypeEnum,
-  adminPasscode: z.string().trim().max(100).optional(),
-})
-
-export type GuestPassFormInput = z.infer<typeof GuestPassFormSchema>
-
 export const SessionProfileSchema = z.object({
   id: z.uuid().nullable(),
   displayName: z.string().nullable(),

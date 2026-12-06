@@ -9,7 +9,6 @@ import {
   EXPLORATION_MILESTONES,
   EXPLORATION_STEPS,
   ForgotPasswordSchema,
-  GuestPassFormSchema,
   getKnowledgeCategoryLabel,
   getTechRadarItems,
   JwtSessionPayloadSchema,
@@ -152,12 +151,12 @@ describe('SystemEventsQuerySchema & PaginatedSystemEventsResponseSchema', () => 
       SystemEventsQuerySchema.parse({
         limit: '8',
         cursor: VALID_UUID,
-        eventType: 'GUEST_PASS_ISSUED',
+        eventType: 'USER_AUTHENTICATED',
       }),
     ).toEqual({
       limit: 8,
       cursor: VALID_UUID,
-      eventType: 'GUEST_PASS_ISSUED',
+      eventType: 'USER_AUTHENTICATED',
     })
   })
 
@@ -190,21 +189,7 @@ describe('SystemEventsQuerySchema & PaginatedSystemEventsResponseSchema', () => 
 })
 
 describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
-  it('trims GuestPassFormSchema fields and validates SessionProfileSchema', () => {
-    expect(
-      GuestPassFormSchema.parse({
-        displayName: '  Alex • Team Lead  ',
-        visitorType: 'TEAM_LEAD',
-        adminPasscode: '  secret  ',
-      }),
-    ).toEqual({
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
-      adminPasscode: 'secret',
-    })
-
-    expect(GuestPassFormSchema.safeParse({ displayName: 'A', visitorType: 'TEAM_LEAD' }).success).toBe(false)
-
+  it('validates SessionProfileSchema for GUEST sessions', () => {
     expect(
       SessionProfileSchema.parse({
         id: null,

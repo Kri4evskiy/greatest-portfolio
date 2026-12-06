@@ -34,7 +34,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
 
   const isOpen = useIsCommandPaletteOpen()
   const initialQuery = useCommandPaletteInitialQuery()
-  const { closeCommandPalette: closePalette, openGuestPassModal } = useUIActions()
+  const { closeCommandPalette: closePalette, openAuthModal } = useUIActions()
 
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -163,12 +163,12 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
         else if (entry.actionType === 'cv-pdf') router.push(APP_ROUTES.cv)
         else if (entry.actionType === 'system-status') {
           if (isUnlocked) router.push(APP_ROUTES.systemStatus)
-          else openGuestPassModal(APP_ROUTES.systemStatus)
+          else openAuthModal(APP_ROUTES.systemStatus)
         } else if (entry.actionType === 'tech-radar') router.push(`${APP_ROUTES.architecture}#tech-radar`)
         else if (entry.actionType === 'roadmap') router.push(`${APP_ROUTES.architecture}#roadmap`)
         else if (entry.actionType === 'kb-overview') {
           if (isUnlocked) router.push(APP_ROUTES.knowledgeBase)
-          else openGuestPassModal(APP_ROUTES.knowledgeBase)
+          else openAuthModal(APP_ROUTES.knowledgeBase)
         }
         return
       }
@@ -184,10 +184,10 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
       if (isUnlocked || !isProtectedRoutePath(baseArticlePath)) {
         router.push(targetHref)
       } else {
-        openGuestPassModal(baseArticlePath)
+        openAuthModal(baseArticlePath)
       }
     },
-    [closePalette, isUnlocked, openGuestPassModal, query, router],
+    [closePalette, isUnlocked, openAuthModal, query, router],
   )
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -293,7 +293,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
           </div>
         ) : null}
 
-        {/* Guest 1-Click Unlock Banner */}
+        {/* Auth Unlock Banner */}
         {!isUnlocked ? (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-warning/25 bg-warning/5 px-3.5 py-2 sm:px-4">
             <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -306,7 +306,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
               size="sm"
               onClick={() => {
                 closePalette()
-                openGuestPassModal(APP_ROUTES.knowledgeBase)
+                openAuthModal(APP_ROUTES.knowledgeBase)
               }}
               className="h-6 shrink-0 gap-1 border-warning/40 bg-background px-2 font-mono text-[10px] text-warning hover:bg-warning/10 hover:text-warning"
             >

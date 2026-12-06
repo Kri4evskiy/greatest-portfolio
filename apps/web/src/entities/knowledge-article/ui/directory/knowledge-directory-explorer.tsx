@@ -27,7 +27,7 @@ interface KnowledgeDirectoryExplorerProps {
 export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: KnowledgeDirectoryExplorerProps) {
   const t = useTranslations('KnowledgeBase')
   const searchParams = useSearchParams()
-  const { openCommandPalette, openGuestPassModal } = useUIActions()
+  const { openCommandPalette, openAuthModal } = useUIActions()
   const { isUnlocked } = useCachedAuth()
 
   const urlTag = searchParams.get('tag')?.trim().toLowerCase() ?? null
@@ -94,7 +94,7 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
                   article={article}
                   locale={locale}
                   isUnlocked={isUnlocked}
-                  onRequestUnlock={openGuestPassModal}
+                  onRequestUnlock={openAuthModal}
                 />
               ))}
             </div>
@@ -116,7 +116,7 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
                 isExpanded={expandedTopics[topic.pathKey] ?? false}
                 showProtectedDivider={showProtectedDivider}
                 onToggleExpand={() => toggleTopicExpanded(topic.pathKey)}
-                onRequestUnlock={openGuestPassModal}
+                onRequestUnlock={openAuthModal}
               />
             )
           })}

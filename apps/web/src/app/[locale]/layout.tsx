@@ -8,7 +8,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { type ReactNode, Suspense } from 'react'
 import { AuthCrossTabSyncBridge } from '@/features/auth/auth-cross-tab-sync-bridge'
-import { GuestPassModalLoader } from '@/features/auth/guest-pass-modal-loader'
+import { AuthModalLoader } from '@/features/auth/auth-modal-loader'
 import { ObservabilityIdentityBridge } from '@/features/auth/observability-identity-bridge'
 import { CommandPaletteLoader } from '@/features/search/command-palette-loader'
 import { resolvePublicSiteUrl } from '@/shared/config/env'
@@ -112,7 +112,7 @@ export default async function LocaleRootLayout({
   }
 
   const messages = await getMessages()
-  const rootClientMessages = pickIntlMessages(messages, ['Header', 'GuestPassModal', 'KnowledgeBase', 'ErrorPage'])
+  const rootClientMessages = pickIntlMessages(messages, ['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage'])
 
   return (
     <html
@@ -139,7 +139,7 @@ export default async function LocaleRootLayout({
                   <div className="flex min-h-screen flex-col">
                     <WorkfolioHeader />
                     <Suspense fallback={null}>
-                      <GuestPassModalLoader />
+                      <AuthModalLoader />
                     </Suspense>
                     <CommandPaletteLoader locale={parsed.data} />
                     <main className="flex-1">{children}</main>

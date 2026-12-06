@@ -2,13 +2,24 @@
 
 import {
   API_ENDPOINTS,
-  type GuestPassFormInput,
+  type AuthActionMessageResponse,
+  AuthActionMessageResponseSchema,
+  type ExplorationProgress,
+  ExplorationProgressSchema,
+  type ForgotPasswordInput,
+  type LoginInput,
+  type OnboardingSyncInput,
+  type RegisterInput,
+  type ResendVerificationInput,
+  type ResetPasswordInput,
   ROLES,
   type SessionProfile,
   SessionProfileSchema,
+  type VerifyEmailInput,
 } from '@repo/shared-schemas'
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiClientError, apiClient } from '@/shared/lib/api-client'
+import { explorationStore } from '@/shared/store/use-exploration-store'
 import { broadcastAuthSessionChange } from '../lib/auth-cross-tab-sync'
 
 export const VISITOR_PROFILE_QUERY_KEY = ['auth', 'me'] as const
@@ -16,9 +27,23 @@ export const VISITOR_PROFILE_QUERY_KEY = ['auth', 'me'] as const
 const FALLBACK_GUEST_PROFILE: SessionProfile = {
   id: null,
   displayName: null,
+  firstName: null,
+  lastName: null,
+  email: null,
+  emailVerifiedAt: null,
+  onboardingCompletedAt: null,
   visitorType: null,
   role: ROLES.GUEST,
   expiresAt: null,
+}
+
+function applyAuthenticatedProfile(queryClient: QueryClient, profile: SessionProfile): void {
+  queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, profile)
+  if (profile.onboarding) {
+    explorationStore.getState().actions.hydrateFromServer(profile.onboarding)
+  }
+  void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
+  broadcastAuthSessionChange()
 }
 
 export async function fetchVisitorProfile(signal?: AbortSignal): Promise<SessionProfile> {
@@ -38,8 +63,28 @@ export async function fetchVisitorProfile(signal?: AbortSignal): Promise<Session
   }
 }
 
-export function issueGuestPass(input: GuestPassFormInput): Promise<SessionProfile> {
-  return apiClient.post(API_ENDPOINTS.authGuestPass, SessionProfileSchema, input)
+export function registerAccount(input: RegisterInput): Promise<AuthActionMessageResponse> {
+  return apiClient.post(API_ENDPOINTS.authRegister, AuthActionMessageResponseSchema, input)
+}
+
+export function loginWithPassword(input: LoginInput): Promise<SessionProfile> {
+  return apiClient.post(API_ENDPOINTS.authLogin, SessionProfileSchema, input)
+}
+
+export function verifyEmailAccount(input: VerifyEmailInput): Promise<SessionProfile> {
+  return apiClient.post(API_ENDPOINTS.authVerifyEmail, SessionProfileSchema, input)
+}
+
+export function resendVerificationEmail(input: ResendVerificationInput): Promise<AuthActionMessageResponse> {
+  return apiClient.post(API_ENDPOINTS.authResendVerification, AuthActionMessageResponseSchema, input)
+}
+
+export function requestPasswordReset(input: ForgotPasswordInput): Promise<AuthActionMessageResponse> {
+  return apiClient.post(API_ENDPOINTS.authForgotPassword, AuthActionMessageResponseSchema, input)
+}
+
+export function resetAccountPassword(input: ResetPasswordInput): Promise<AuthActionMessageResponse> {
+  return apiClient.post(API_ENDPOINTS.authResetPassword, AuthActionMessageResponseSchema, input)
 }
 
 export async function logoutVisitorSession(): Promise<SessionProfile> {
@@ -48,6 +93,14 @@ export async function logoutVisitorSession(): Promise<SessionProfile> {
   } catch {
     return FALLBACK_GUEST_PROFILE
   }
+}
+
+export function logoutAllUserSessions(): Promise<AuthActionMessageResponse> {
+  return apiClient.post(API_ENDPOINTS.authLogoutAll, AuthActionMessageResponseSchema)
+}
+
+export function syncOnboardingProgress(input: OnboardingSyncInput): Promise<ExplorationProgress> {
+  return apiClient.post(API_ENDPOINTS.userOnboardingSync, ExplorationProgressSchema, input)
 }
 
 export function visitorProfileQueryOptions() {
@@ -62,14 +115,53 @@ export function useVisitorProfile() {
   return useQuery(visitorProfileQueryOptions())
 }
 
-export function useIssueGuestPassMutation() {
+export function useRegisterMutation() {
+  return useMutation({
+    mutationFn: registerAccount,
+  })
+}
+
+export function useLoginMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: issueGuestPass,
+    mutationFn: loginWithPassword,
     onSuccess: (profile) => {
-      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, profile)
-      void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
+      applyAuthenticatedProfile(queryClient, profile)
+    },
+  })
+}
+
+export function useVerifyEmailMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: verifyEmailAccount,
+    onSuccess: (profile) => {
+      applyAuthenticatedProfile(queryClient, profile)
+    },
+  })
+}
+
+export function useResendVerificationMutation() {
+  return useMutation({
+    mutationFn: resendVerificationEmail,
+  })
+}
+
+export function useForgotPasswordMutation() {
+  return useMutation({
+    mutationFn: requestPasswordReset,
+  })
+}
+
+export function useResetPasswordMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: resetAccountPassword,
+    onSuccess: () => {
+      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, FALLBACK_GUEST_PROFILE)
       broadcastAuthSessionChange()
     },
   })
@@ -84,6 +176,28 @@ export function useLogoutMutation() {
       queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, profile)
       void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
       broadcastAuthSessionChange()
+    },
+  })
+}
+
+export function useLogoutAllMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: logoutAllUserSessions,
+    onSuccess: () => {
+      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, FALLBACK_GUEST_PROFILE)
+      void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
+      broadcastAuthSessionChange()
+    },
+  })
+}
+
+export function useSyncOnboardingMutation() {
+  return useMutation({
+    mutationFn: syncOnboardingProgress,
+    onSuccess: (progress) => {
+      explorationStore.getState().actions.hydrateFromServer(progress)
     },
   })
 }

@@ -40,14 +40,14 @@
       "openAria": "Открыть меню навигации",
       "title": "Навигация",
       "sessionLabel": "Активная сессия",
-      "unlockAccess": "1-Click Guest Pass",
+      "unlockAccess": "Вход / Регистрация",
       "signOut": "Выйти"
     },
     "knowledgeBase": "Base of Knowledge",
     "knowledgeBaseShort": "База",
-    "protectedBadge": "Защищено • 1-Клик",
+    "protectedBadge": "Защищено · JWT",
     "logoutTitle": "Выйти из сессии ({name})",
-    "guestBanner": "Гостевой режим. Выпустите 1-Click Guest Pass для полного доступа.",
+    "guestBanner": "Гостевой режим. Войдите в аккаунт для полного доступа.",
     "languageLabel": "Язык",
     "themeToggle": "Оформление: тема и палитра",
     "appearance": {
@@ -82,7 +82,7 @@
     "ctaPrimary": "Изучить архитектуру",
     "ctaSecondary": "Открыть CV (PDF)",
     "ctaUnlocked": "Открыть Инженерную Базу Знаний",
-    "ctaLocked": "Разблокировать Базу Знаний (1-Click Guest Pass)",
+    "ctaLocked": "Войти и открыть Базу Знаний",
     "ctaCvPdf": "Открыть и скачать CV (PDF)",
     "ctaTechRadar": "Матрица 16 технологий (ADR)",
     "ctaRoadmap": "Tech Debt, Идеи и Компромиссы",
@@ -95,7 +95,7 @@
       "statusOffline": "SSG-оболочка · Offline-First",
       "inspectStatus": "Инспектор",
       "platformHeading": "Инженерная платформа",
-      "platformBadgeLocked": "1-Клик · Edge JWT",
+      "platformBadgeLocked": "Защищено · Edge JWT",
       "platformBadgeUnlocked": "Открыто · {role}",
       "trendingHeading": "Популярные заметки",
       "trendingRedisBadge": "Redis ZSET",
@@ -108,8 +108,8 @@
       "doorStatusMeta": "SSE-стрим, Capabilities, Redis и Postgres",
       "doorLabTitle": "Interactive Lab · XYFlow и Redis",
       "doorLabMeta": "Запланировано на следующий этап",
-      "unlockCta": "Открыть через 1-Click Guest Pass",
-      "unlockHint": "Мгновенный HttpOnly JWT · Без пароля",
+      "unlockCta": "Войти и открыть доступ",
+      "unlockHint": "Подтверждение email · HttpOnly JWT · Без спама",
       "openWorkspaceCta": "Открыть Базу знаний",
       "progressLabel": "Исследовано {done} / {total} живых систем",
       "progressAllDone": "Все 6 живых систем исследованы",
@@ -134,15 +134,15 @@
     "closing": {
       "eyebrow": "ДАЛЕЕ",
       "title": "Загляните в инженерную глубину этого портфолио",
-      "description": "Изучите архитектурные кейсы, 16 ADR и открытый инженерный бэклог без регистрации — или выпустите 1-Click Guest Pass для доступа к Базе знаний и живой телеметрии.",
+      "description": "Изучите архитектурные кейсы, 16 ADR и открытый инженерный бэклог без регистрации — или войдите в аккаунт для доступа к Базе знаний и живой телеметрии.",
       "unlockCta": "Открыть инженерную платформу",
       "openKbCta": "Открыть Базу знаний",
       "architectureCta": "Архитектура и 16 ADR",
       "cvCta": "Открыть CV (PDF)"
     },
     "calloutTitle": "Как этот живой монорепозиторий дополняет моё резюме",
-    "pillar1Title": "1. 1-Click Zero-Trust RBAC",
-    "pillar1Desc": "Клик по Base of Knowledge открывает микро-форму на RHF + Zod, выписывает HttpOnly JWT куку и пушит событие в SSE.",
+    "pillar1Title": "1. Zero-Trust Edge JWT и RBAC",
+    "pillar1Desc": "Верифицированные аккаунты на async scrypt, 15m HttpOnly JWT, 7d rotating refresh-токенах и Edge Web Crypto проверке.",
     "pillar2Title": "2. 3-уровневый MDX + Cmd+K",
     "pillar2Desc": "Мультислаг База Знаний (Тема -> Подтемы -> Статьи) с 0 КБ JS подсветкой Shiki, #тегами и мгновенным поиском Cmd+K.",
     "pillar3Title": "3. Прозрачные компромиссы",
@@ -154,7 +154,7 @@
     "title": "Живые архитектурные кейсы этого монорепозитория",
     "subtitle": "Интерактивные модули, реализованные прямо в этом проекте с переходом к подробным MDX-конспектам и D3.js симуляциям.",
     "readUnlocked": "Читать инженерный разбор в Базе Знаний",
-    "readLocked": "🔒 Разблокировать и открыть статью (1 клик)",
+    "readLocked": "🔒 Войти и открыть статью",
     "items": {
       "this-project-engine": {
         "title": "Эта платформа: 3-уровневый движок MDX, серверный Shiki и поиск Cmd+K",
@@ -213,22 +213,102 @@
     "whereHeading": "2. ГДЕ ПРИМЕНЕНО В МОНОРЕПОЗИТОРИИ (WHERE)",
     "howHeading": "3. КАК РЕАЛИЗОВАНО (HOW)"
   },
-  "GuestPassModal": {
-    "title": "Гостевой пропуск в Базу Знаний (1-Click Guest Pass)",
-    "description": "Раздел инженерных разборов и D3.js-симуляций защищен на уровне Next.js Edge Proxy и JwtRolesGuard.",
-    "calloutTitle": "Живое архитектурное демо без паролей и спама",
-    "calloutBody": "Выбери пресет в 1 клик или укажи свое имя — это демонстрация связки React Hook Form + Zod + NestJS JWT HttpOnly Cookie + RBAC + SSE Telemetry.",
-    "presetsLabel": "Быстрый вход в 1 клик (мгновенная выдача куки и редирект):",
-    "nameLabel": "Имя или никнейм гостя",
-    "namePlaceholder": "Например: Alex (Team Lead)",
-    "roleLabel": "Ваша роль в команде",
-    "hideAdmin": "Скрыть поле Admin Passcode",
-    "showAdmin": "Я владелец портфолио (Admin Passcode → роль ADMIN)",
-    "adminPlaceholder": "Введите секретный ключ администратора (опционально)",
-    "adminHint": "Демо-ключ для проверяющего тимлида:",
-    "errorFallback": "Ошибка соединения с API",
-    "submittingBtn": "Выпускаем JWT пропуск...",
-    "submitBtn": "Разблокировать Базу Знаний"
+  "AuthModal": {
+    "modeSwitchAria": "Режим авторизации",
+    "tabs": {
+      "signIn": "Вход",
+      "signUp": "Регистрация"
+    },
+    "signInTitle": "Вход в Workfolio",
+    "signInSubtitle": "Откройте доступ к Инженерной Базе Знаний и живой телеметрии системы.",
+    "signUpTitle": "Создать аккаунт",
+    "signUpSubtitle": "Быстрое подтверждение email открывает Базу Знаний и синхронизирует прогресс.",
+    "verifyTitle": "Подтвердите email",
+    "verifySubtitle": "Введите 6-значный код, отправленный на {email}, или перейдите по ссылке из письма.",
+    "forgotTitle": "Восстановление пароля",
+    "forgotSubtitle": "Укажите ваш email — мы отправим одноразовую ссылку для смены пароля.",
+    "backToSignIn": "Назад ко входу",
+    "forgotLink": "Забыли пароль?",
+    "orContinueWith": "или продолжить через",
+    "privacyNotice": {
+      "title": "Минимум данных · Без спама",
+      "onlyEmail": "Мы не собираем никаких лишних данных — нужен только ваш email.",
+      "zeroSpam": "Никаких рассылок и маркетинга — приходят только письма безопасности (подтверждение регистрации и сброс пароля).",
+      "minimalCookies": "Никаких рекламных или сторонних трекинговых cookies — только технические HttpOnly cookies для JWT-сессии."
+    },
+    "fields": {
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "password": "Пароль",
+      "passwordPlaceholder": "Введите пароль",
+      "newPasswordPlaceholder": "Придумайте пароль",
+      "passwordHint": "Минимум 8 символов, хотя бы одна буква и одна цифра.",
+      "confirmPassword": "Подтвердите пароль",
+      "confirmPasswordPlaceholder": "Повторите пароль",
+      "showPassword": "Показать пароль",
+      "hidePassword": "Скрыть пароль",
+      "otpCode": "6-значный код подтверждения"
+    },
+    "actions": {
+      "signIn": "Войти",
+      "signingIn": "Выполняется вход...",
+      "createAccount": "Создать аккаунт",
+      "creatingAccount": "Создаём аккаунт...",
+      "verifyEmail": "Подтвердить и войти",
+      "verifying": "Проверяем код...",
+      "resendCode": "Отправить код ещё раз",
+      "resendCooldown": "Повторно через {seconds}с",
+      "sendResetLink": "Отправить ссылку",
+      "sendingReset": "Отправляем ссылку..."
+    },
+    "verifyHint": "Проверьте входящие (и папку «Спам»). Код и ссылка действуют 15 минут.",
+    "didNotReceiveCode": "Не получили код?",
+    "forgotSentNotice": "Если аккаунт с таким email существует, на него отправлена одноразовая ссылка для сброса пароля. Проверьте почту.",
+    "localDev": {
+      "title": "Локальный Dev / Demo режим",
+      "hint": "Для локальной проверки предзасеяны верифицированные аккаунты (в проде отключены). Для новых регистраций 6-значный OTP печатается в терминале apps/api.",
+      "fillUser": "Подставить Demo User",
+      "fillAdmin": "Подставить Local Admin"
+    },
+    "errors": {
+      "confirmRequired": "Подтвердите пароль",
+      "passwordMismatch": "Пароли не совпадают",
+      "fallback": "Не удалось выполнить запрос. Попробуйте ещё раз."
+    }
+  },
+  "AuthPages": {
+    "verifyEmail": {
+      "verifyingTitle": "Подтверждаем ваш email...",
+      "verifyingSubtitle": "Проверяем одноразовую ссылку и активируем сессию.",
+      "successTitle": "Email подтверждён",
+      "successSubtitle": "Аккаунт активирован. Перенаправляем в Базу Знаний...",
+      "errorTitle": "Ссылка недействительна или истекла",
+      "errorSubtitle": "Запросите новый код подтверждения или войдите повторно.",
+      "openSignIn": "Открыть вход",
+      "backHome": "На главную"
+    },
+    "resetPassword": {
+      "title": "Задайте новый пароль",
+      "subtitle": "После смены пароля все активные сессии на других устройствах будут немедленно завершены.",
+      "newPasswordLabel": "Новый пароль",
+      "newPasswordPlaceholder": "Введите новый пароль",
+      "passwordHint": "Минимум 8 символов, хотя бы одна буква и одна цифра.",
+      "confirmPasswordLabel": "Подтвердите новый пароль",
+      "confirmPasswordPlaceholder": "Повторите новый пароль",
+      "confirmRequired": "Подтвердите новый пароль",
+      "passwordMismatch": "Пароли не совпадают",
+      "showPassword": "Показать пароль",
+      "hidePassword": "Скрыть пароль",
+      "submit": "Обновить пароль",
+      "submitting": "Обновляем пароль...",
+      "errorFallback": "Не удалось сбросить пароль. Возможно, ссылка уже истекла.",
+      "successTitle": "Пароль обновлён",
+      "successSubtitle": "Все предыдущие сессии отозваны. Теперь вы можете войти с новым паролем.",
+      "signInNow": "Войти сейчас",
+      "invalidTitle": "Ссылка для сброса отсутствует или недействительна",
+      "invalidSubtitle": "Эта ссылка устарела или уже была использована. Запросите новую в окне входа.",
+      "backHome": "На главную"
+    }
   },
   "KnowledgeBase": {
     "protectedBadge": "🔓 Protected Engineering Knowledge Base",
@@ -236,8 +316,8 @@
     "description": "Все статьи ниже скомпилированы статически на этапе сборки (SSG из apps/web/content/*.mdx), содержат интерактивные симуляции на D3.js и кэшируют пользовательские метрики в браузерной БД IndexedDB через TanStack Query v5.",
     "calloutTitle": "Доступ подтвержден (Next.js Edge Proxy + NestJS JWT HttpOnly Cookie)",
     "calloutBody": "Вы успешно прошли проверку куки kb_access_token. Откройте вкладку Application → IndexedDB в Chrome DevTools, чтобы увидеть клиентский кэш greatest-portfolio-query-cache.",
-    "guestCalloutTitle": "Гибридный доступ: раздел This Project открыт, остальные — в 1 клик",
-    "guestCalloutBody": "Архитектурные разборы этого проекта (This Project) доступны без входа. Получите 1-Click Guest Pass, чтобы открыть конспекты по React, NestJS, TypeScript и AI.",
+    "guestCalloutTitle": "Защищённый раздел: войдите в аккаунт для доступа ко всем конспектам",
+    "guestCalloutBody": "Войдите под подтверждённым аккаунтом, чтобы открыть инженерные разборы по React, NestJS, TypeScript и архитектуре.",
     "openArticleCta": "Читать конспект",
     "howToAddTitle": "Как добавлять вложенные разделы, подпункты и статьи:",
     "howToAddBody": "Создавайте подпапки любой глубины внутри apps/web/content/[category]/[subtopic]/... и добавляйте файлы .en.mdx, .uk.mdx или .ru.mdx. Рекурсивный SSG-сканер автоматически построит дерево в сайдбаре, хлебные крошки и статические маршруты.",
@@ -297,13 +377,13 @@
     "cmdHintNavigate": "↑↓ выбор",
     "cmdHintOpen": "↵ открыть",
     "cmdHintClose": "esc закрыть",
-    "cmdLockedBadge": "Доступ в 1 клик",
-    "lockedSectionDivider": "Закрытые разделы • Вход в 1 клик",
-    "lockedSectionTooltip": "Войдите в 1 клик (Guest Pass), чтобы открыть этот раздел",
-    "unlockInPlaceCta": "Открыть (1 клик)",
+    "cmdLockedBadge": "Вход",
+    "lockedSectionDivider": "Закрытые разделы · Вход",
+    "lockedSectionTooltip": "Войдите в аккаунт, чтобы открыть этот раздел",
+    "unlockInPlaceCta": "Войти",
     "cmdPublicArticlesHeading": "Публичные статьи (This Project)",
     "cmdHintUnlock": "↵ войти и открыть",
-    "cmdGuestUnlockBanner": "This Project открыт. Остальные разделы — в 1 клик:"
+    "cmdGuestUnlockBanner": "Войдите в аккаунт, чтобы открыть все разделы Базы Знаний:"
   },
   "Roadmap": {
     "indexLabel": "ИНЖЕНЕРНЫЙ БЭКЛОГ",
@@ -434,7 +514,7 @@
       },
       "telegram-auth": {
         "title": "Telegram Bot Auth",
-        "desc": "Подтверждение доступа через Deep Link бота (откат на 1-Click Guest Pass)."
+        "desc": "Подтверждение доступа через Deep Link бота в дополнение к Email + Password JWT-авторизации."
       }
     },
     "module2Title": "Журнал событий (Cursor-пагинация + SSE)",
@@ -443,7 +523,7 @@
     "filterAllEvents": "Все события",
     "loadedEventsCount": "Показано: {count}",
     "eventsFetchError": "Не удалось загрузить события из /api/telemetry/events.",
-    "eventsEmptyState": "Системных событий пока нет. Выдайте 1-Click Guest Pass или откройте статью Базы Знаний, чтобы увидеть поток в реальном времени.",
+    "eventsEmptyState": "Системных событий пока нет. Войдите в аккаунт или откройте статью Базы Знаний, чтобы увидеть поток в реальном времени.",
     "colEventType": "Тип события",
     "colEventMessage": "Сообщение",
     "colEventContext": "Контекст",
@@ -472,7 +552,7 @@
     "adminCardTitle": "Admin-Only диагностика и Ops-панель",
     "adminCardSubtitle": "Закрытые операционные метрики и прямые ссылки в Sentry/PostHog.",
     "adminLockedBadge": "Только для ADMIN",
-    "adminLockedHint": "Войдите через Guest Pass с ключом владельца, чтобы открыть слоты SSE и ссылки на дашборды.",
+    "adminLockedHint": "Войдите под аккаунтом ADMIN, чтобы открыть слоты SSE, Cloud FinOps и ссылки на дашборды.",
     "adminUnlockBtn": "Открыть режим ADMIN",
     "adminFetchError": "Не удалось загрузить диагностику из /api/telemetry/admin-diagnostics.",
     "adminSseSlotsLabel": "Слоты SSE",
@@ -514,6 +594,6 @@
     "backToOverview": "Назад к профилю",
     "eyebrow": "АРХИТЕКТУРА И РЕШЕНИЯ",
     "title": "Архитектура системы, 16 ADR и бэклог",
-    "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы открыть полную MDX-статью через 1-Click Guest Pass."
+    "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы войти и открыть полную MDX-статью."
   }
 }

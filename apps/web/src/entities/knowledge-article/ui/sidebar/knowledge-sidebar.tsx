@@ -24,7 +24,7 @@ export function KnowledgeSidebar({
   const parsedLocale = SupportedLocaleEnum.safeParse(rawLocale)
   const locale = parsedLocale.success ? parsedLocale.data : DEFAULT_LOCALE
   const pathname = usePathname()
-  const { openCommandPalette, openGuestPassModal } = useUIActions()
+  const { openCommandPalette, openAuthModal } = useUIActions()
   const { isUnlocked } = useCachedAuth()
   const [isMobileOpen, setIsMobileOpen] = useState(false)
 
@@ -75,7 +75,7 @@ export function KnowledgeSidebar({
             onSelectLeaf={() => setIsMobileOpen(false)}
             onRequestUnlock={(href) => {
               setIsMobileOpen(false)
-              openGuestPassModal(href)
+              openAuthModal(href)
             }}
           />
         </CollapsibleContent>
@@ -96,7 +96,7 @@ export function KnowledgeSidebar({
           onToggleAll={toggleAllFolders}
           onOpenSearch={() => openCommandPalette('')}
           onSelectLeaf={() => setIsMobileOpen(false)}
-          onRequestUnlock={openGuestPassModal}
+          onRequestUnlock={openAuthModal}
         />
       </div>
     </aside>

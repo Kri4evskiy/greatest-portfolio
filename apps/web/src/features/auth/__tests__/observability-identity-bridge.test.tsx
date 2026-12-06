@@ -1,17 +1,26 @@
-import type { SessionProfile } from '@repo/shared-schemas'
+import { EXPLORATION_STEPS, type SessionProfile } from '@repo/shared-schemas'
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { identifyMock, resetMock, getDistinctIdMock, getPropertyMock, setUserMock, setTagMock, useVisitorProfileMock } =
-  vi.hoisted(() => ({
-    identifyMock: vi.fn(),
-    resetMock: vi.fn(),
-    getDistinctIdMock: vi.fn<() => string>(() => 'anon-device-1'),
-    getPropertyMock: vi.fn<(key: string) => unknown>(() => 'anon-device-1'),
-    setUserMock: vi.fn(),
-    setTagMock: vi.fn(),
-    useVisitorProfileMock: vi.fn<() => { data: SessionProfile | undefined }>(),
-  }))
+const {
+  identifyMock,
+  resetMock,
+  getDistinctIdMock,
+  getPropertyMock,
+  setUserMock,
+  setTagMock,
+  useVisitorProfileMock,
+  syncOnboardingMutateMock,
+} = vi.hoisted(() => ({
+  identifyMock: vi.fn(),
+  resetMock: vi.fn(),
+  getDistinctIdMock: vi.fn<() => string>(() => 'anon-device-1'),
+  getPropertyMock: vi.fn<(key: string) => unknown>(() => 'anon-device-1'),
+  setUserMock: vi.fn(),
+  setTagMock: vi.fn(),
+  useVisitorProfileMock: vi.fn<() => { data: SessionProfile | undefined }>(),
+  syncOnboardingMutateMock: vi.fn(),
+}))
 
 vi.mock('posthog-js', () => ({
   default: {
@@ -29,6 +38,9 @@ vi.mock('@sentry/nextjs', () => ({
 
 vi.mock('../queries/use-visitor-profile', () => ({
   useVisitorProfile: useVisitorProfileMock,
+  useSyncOnboardingMutation: () => ({
+    mutate: syncOnboardingMutateMock,
+  }),
 }))
 
 import { ObservabilityIdentityBridge } from '../observability-identity-bridge'
@@ -43,21 +55,24 @@ const GUEST_PROFILE: SessionProfile = {
 
 const USER_PROFILE: SessionProfile = {
   id: '550e8400-e29b-41d4-a716-446655440000',
-  displayName: 'Alex • Team Lead',
-  visitorType: 'TEAM_LEAD',
+  displayName: 'alex',
+  email: 'alex@example.com',
+  emailVerifiedAt: '2026-12-03T00:00:00.000Z',
+  visitorType: null,
   role: 'USER',
-  expiresAt: '2026-12-03T00:00:00.000Z',
+  expiresAt: '2026-12-10T00:00:00.000Z',
 }
 
-describe('ObservabilityIdentityBridge (PostHog identify/reset, dedup, expired 1d cookie & Sentry tags)', () => {
+describe('ObservabilityIdentityBridge (PostHog identify/reset, no email PII, Sentry tags & onboarding sync)', () => {
   afterEach(() => {
     vi.clearAllMocks()
     vi.unstubAllEnvs()
+    window.sessionStorage.clear()
     getDistinctIdMock.mockReturnValue('anon-device-1')
     getPropertyMock.mockReturnValue('anon-device-1')
   })
 
-  it('preserves anonymous GUEST session, deduplicates identical profile refetches, and clears Sentry tags on logout', () => {
+  it('preserves anonymous GUEST session, identifies without email PII, syncs new onboarding milestones, and resets on logout', () => {
     vi.stubEnv('NODE_ENV', 'production')
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_prod_key')
     vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'https://public@o1.ingest.de.sentry.io/1')
@@ -69,44 +84,49 @@ describe('ObservabilityIdentityBridge (PostHog identify/reset, dedup, expired 1d
     expect(resetMock).not.toHaveBeenCalled()
     expect(setUserMock).not.toHaveBeenCalled()
 
-    // Login -> identify & setUser
+    // Login -> identify & setUser strictly without email PII
     useVisitorProfileMock.mockReturnValue({ data: USER_PROFILE })
     rerender(<ObservabilityIdentityBridge />)
 
     expect(identifyMock).toHaveBeenCalledTimes(1)
     expect(identifyMock).toHaveBeenCalledWith(USER_PROFILE.id, {
-      name: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+      name: 'alex',
       role: 'USER',
     })
     expect(setUserMock).toHaveBeenCalledWith({
       id: USER_PROFILE.id,
-      username: 'Alex • Team Lead',
+      username: 'alex',
     })
     expect(setTagMock).toHaveBeenCalledWith('role', 'USER')
-    expect(setTagMock).toHaveBeenCalledWith('visitorType', 'TEAM_LEAD')
+
+    // Incremental onboarding sync emits ACCOUNT_AUTH milestone to server
+    expect(syncOnboardingMutateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: 'web',
+        steps: expect.arrayContaining([expect.objectContaining({ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH })]),
+      }),
+      expect.any(Object),
+    )
 
     // Refetch with identical profile values -> must NOT re-fire identify()
     useVisitorProfileMock.mockReturnValue({ data: { ...USER_PROFILE } })
     rerender(<ObservabilityIdentityBridge />)
     expect(identifyMock).toHaveBeenCalledTimes(1)
 
-    // Explicit logout -> reset PostHog & clear Sentry user + role/visitorType tags
+    // Explicit logout -> reset PostHog & clear Sentry user + role tag
     useVisitorProfileMock.mockReturnValue({ data: GUEST_PROFILE })
     rerender(<ObservabilityIdentityBridge />)
 
     expect(resetMock).toHaveBeenCalledTimes(1)
     expect(setUserMock).toHaveBeenCalledWith(null)
     expect(setTagMock).toHaveBeenCalledWith('role', 'GUEST')
-    expect(setTagMock).toHaveBeenCalledWith('visitorType', undefined)
   })
 
-  it('resets stale persisted PostHog identity on a fresh tab after the 1-day auth cookie expires', () => {
+  it('resets stale persisted PostHog identity on a fresh tab after the auth cookie expires', () => {
     vi.stubEnv('NODE_ENV', 'production')
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_prod_key')
     vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'https://public@o1.ingest.de.sentry.io/1')
 
-    // Simulate expired 1d cookie: backend returns GUEST, but PostHog still holds yesterday's identified UUID
     getDistinctIdMock.mockReturnValue('550e8400-e29b-41d4-a716-446655440000')
     getPropertyMock.mockReturnValue('anon-device-1')
     useVisitorProfileMock.mockReturnValue({ data: GUEST_PROFILE })

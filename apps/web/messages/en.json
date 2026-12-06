@@ -40,14 +40,14 @@
       "openAria": "Open navigation menu",
       "title": "Navigation",
       "sessionLabel": "Active session",
-      "unlockAccess": "1-Click Guest Pass",
+      "unlockAccess": "Sign In / Sign Up",
       "signOut": "Sign out"
     },
     "knowledgeBase": "Base of Knowledge",
     "knowledgeBaseShort": "KB",
-    "protectedBadge": "Protected • 1-Click",
+    "protectedBadge": "Protected · JWT",
     "logoutTitle": "Sign out of session ({name})",
-    "guestBanner": "Guest mode. Issue a 1-Click Guest Pass for full access.",
+    "guestBanner": "Guest mode. Sign in to unlock the full workspace.",
     "languageLabel": "Language",
     "themeToggle": "Appearance: theme & palette",
     "appearance": {
@@ -82,7 +82,7 @@
     "ctaPrimary": "Explore Architecture",
     "ctaSecondary": "View CV (PDF)",
     "ctaUnlocked": "Open Engineering Knowledge Base",
-    "ctaLocked": "Unlock Knowledge Base (1-Click Guest Pass)",
+    "ctaLocked": "Sign in to unlock Knowledge Base",
     "ctaCvPdf": "View & Download CV (PDF)",
     "ctaTechRadar": "16-Technology Matrix (ADR)",
     "ctaRoadmap": "Tech Debt & Ideas Log",
@@ -95,7 +95,7 @@
       "statusOffline": "Static SSG Shell · Offline-First",
       "inspectStatus": "Inspect",
       "platformHeading": "Engineering Workspace",
-      "platformBadgeLocked": "1-Click · Edge JWT",
+      "platformBadgeLocked": "Protected · Edge JWT",
       "platformBadgeUnlocked": "Unlocked · {role}",
       "trendingHeading": "Trending Notes",
       "trendingRedisBadge": "Redis ZSET",
@@ -108,8 +108,8 @@
       "doorStatusMeta": "SSE stream, Capabilities, Redis & Postgres",
       "doorLabTitle": "Interactive Lab · XYFlow & Redis",
       "doorLabMeta": "Scheduled next milestone",
-      "unlockCta": "Unlock via 1-Click Guest Pass",
-      "unlockHint": "Instant HttpOnly JWT · No password required",
+      "unlockCta": "Sign in to unlock",
+      "unlockHint": "Email verification · HttpOnly JWT · Zero spam",
       "openWorkspaceCta": "Open Knowledge Base",
       "progressLabel": "Explored {done} / {total} live systems",
       "progressAllDone": "All 6 live systems explored",
@@ -134,15 +134,15 @@
     "closing": {
       "eyebrow": "NEXT STEP",
       "title": "Explore the engineering depth behind this CV",
-      "description": "Browse live architecture case studies, 16 ADRs, and the engineering backlog openly — or issue a 1-Click Guest Pass to unlock the Knowledge Base and Live System Status.",
+      "description": "Browse live architecture case studies, 16 ADRs, and the engineering backlog openly — or sign in to unlock the Knowledge Base and Live System Status.",
       "unlockCta": "Unlock Engineering Workspace",
       "openKbCta": "Open Knowledge Base",
       "architectureCta": "Architecture & 16 ADRs",
       "cvCta": "View CV (PDF)"
     },
     "calloutTitle": "How this live monorepo complements my CV",
-    "pillar1Title": "1. 1-Click Zero-Trust RBAC",
-    "pillar1Desc": "Clicking Base of Knowledge opens a RHF + Zod micro-form, issues an HttpOnly JWT cookie, and streams a live event over SSE.",
+    "pillar1Title": "1. Zero-Trust Edge JWT & RBAC",
+    "pillar1Desc": "Email-verified accounts backed by async scrypt, 15m HttpOnly JWTs, 7d rotating refresh tokens, and Edge Web Crypto verification.",
     "pillar2Title": "2. 3-Tier MDX + Cmd+K",
     "pillar2Desc": "Multi-slug Knowledge Base (Topic -> Subtopic -> Notes) with 0 KB JS Shiki highlighting, #tags, and instant Cmd+K search.",
     "pillar3Title": "3. Transparent Trade-offs",
@@ -154,7 +154,7 @@
     "title": "Live Monorepo Architecture Case Studies",
     "subtitle": "Interactive modules built directly inside this repository, linked to in-depth MDX notes and D3.js simulations.",
     "readUnlocked": "Read engineering deep-dive in Knowledge Base",
-    "readLocked": "🔒 Unlock & open article (1-Click)",
+    "readLocked": "🔒 Sign in to open article",
     "items": {
       "this-project-engine": {
         "title": "This Platform: 3-Tier Multi-Slug MDX Engine, Server Shiki & Cmd+K Search",
@@ -213,22 +213,102 @@
     "whereHeading": "2. WHERE IT IS USED IN MONOREPO (WHERE)",
     "howHeading": "3. HOW IT IS IMPLEMENTED (HOW)"
   },
-  "GuestPassModal": {
-    "title": "Knowledge Base Guest Pass (1-Click Guest Pass)",
-    "description": "Engineering deep-dives and D3.js simulations are protected by Next.js Edge Proxy and NestJS JwtRolesGuard.",
-    "calloutTitle": "Live architectural demo without passwords or spam",
-    "calloutBody": "Pick a 1-click preset or enter your name — this demonstrates React Hook Form + Zod + NestJS JWT HttpOnly Cookie + RBAC + SSE Telemetry.",
-    "presetsLabel": "Instant 1-click access (immediate cookie issuance & redirect):",
-    "nameLabel": "Guest Name or Handle",
-    "namePlaceholder": "e.g., Alex (Team Lead)",
-    "roleLabel": "Your Role in the Team",
-    "hideAdmin": "Hide Admin Passcode field",
-    "showAdmin": "I am the portfolio owner (Admin Passcode → ADMIN role)",
-    "adminPlaceholder": "Enter secret administrator passcode (optional)",
-    "adminHint": "Demo passcode for reviewing Tech Leads:",
-    "errorFallback": "Failed to connect to API",
-    "submittingBtn": "Issuing JWT pass...",
-    "submitBtn": "Unlock Knowledge Base"
+  "AuthModal": {
+    "modeSwitchAria": "Authentication mode",
+    "tabs": {
+      "signIn": "Sign In",
+      "signUp": "Sign Up"
+    },
+    "signInTitle": "Sign in to Workfolio",
+    "signInSubtitle": "Access the Engineering Knowledge Base and live system telemetry.",
+    "signUpTitle": "Create your account",
+    "signUpSubtitle": "Quick email verification unlocks the Knowledge Base and syncs your progress.",
+    "verifyTitle": "Verify your email",
+    "verifySubtitle": "Enter the 6-digit code sent to {email} or open the confirmation link in your inbox.",
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter your email and we will send a single-use password reset link.",
+    "backToSignIn": "Back to Sign In",
+    "forgotLink": "Forgot password?",
+    "orContinueWith": "or continue with",
+    "privacyNotice": {
+      "title": "Privacy-first · Zero spam",
+      "onlyEmail": "We only ask for your email — no name, phone, or profile tracking.",
+      "zeroSpam": "Zero newsletters or marketing emails — only verification and password reset security emails.",
+      "minimalCookies": "No advertising or third-party tracking cookies — only strictly technical HttpOnly cookies for your JWT session."
+    },
+    "fields": {
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "password": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "newPasswordPlaceholder": "Create a password",
+      "passwordHint": "At least 8 characters with a letter and a number.",
+      "confirmPassword": "Confirm password",
+      "confirmPasswordPlaceholder": "Repeat your password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "otpCode": "6-digit verification code"
+    },
+    "actions": {
+      "signIn": "Sign In",
+      "signingIn": "Signing in...",
+      "createAccount": "Create Account",
+      "creatingAccount": "Creating account...",
+      "verifyEmail": "Verify & Sign In",
+      "verifying": "Verifying...",
+      "resendCode": "Resend code",
+      "resendCooldown": "Resend in {seconds}s",
+      "sendResetLink": "Send reset link",
+      "sendingReset": "Sending link..."
+    },
+    "verifyHint": "Check your inbox (and spam folder). The code and link remain valid for 15 minutes.",
+    "didNotReceiveCode": "Didn't receive a code?",
+    "forgotSentNotice": "If an account exists for that email address, a single-use password reset link has been sent. Please check your inbox.",
+    "localDev": {
+      "title": "Local Dev / Demo Mode",
+      "hint": "Verified local accounts are pre-seeded for testing (disabled in production). New sign-ups print their 6-digit OTP in the apps/api terminal.",
+      "fillUser": "Fill Demo User",
+      "fillAdmin": "Fill Local Admin"
+    },
+    "errors": {
+      "confirmRequired": "Please confirm your password",
+      "passwordMismatch": "Passwords do not match",
+      "fallback": "Unable to complete request. Please try again."
+    }
+  },
+  "AuthPages": {
+    "verifyEmail": {
+      "verifyingTitle": "Verifying your email...",
+      "verifyingSubtitle": "Validating your single-use confirmation link and activating your session.",
+      "successTitle": "Email verified",
+      "successSubtitle": "Your account is active. Redirecting to the Knowledge Base...",
+      "errorTitle": "Verification link expired or invalid",
+      "errorSubtitle": "Request a new verification code or sign in again.",
+      "openSignIn": "Open Sign In",
+      "backHome": "Back to Home"
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "subtitle": "After updating your password, all existing sessions across devices will be signed out.",
+      "newPasswordLabel": "New password",
+      "newPasswordPlaceholder": "Enter a new password",
+      "passwordHint": "At least 8 characters with a letter and a number.",
+      "confirmPasswordLabel": "Confirm new password",
+      "confirmPasswordPlaceholder": "Repeat your new password",
+      "confirmRequired": "Please confirm your new password",
+      "passwordMismatch": "Passwords do not match",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "submit": "Update password",
+      "submitting": "Updating password...",
+      "errorFallback": "Failed to reset password. The link may have expired.",
+      "successTitle": "Password updated",
+      "successSubtitle": "All previous sessions have been revoked. You can now sign in with your new password.",
+      "signInNow": "Sign In now",
+      "invalidTitle": "Reset link missing or invalid",
+      "invalidSubtitle": "This link has expired or already been used. Request a fresh password reset link from Sign In.",
+      "backHome": "Back to Home"
+    }
   },
   "KnowledgeBase": {
     "protectedBadge": "🔓 Protected Engineering Knowledge Base",
@@ -236,8 +316,8 @@
     "description": "All articles below are statically compiled at build time (SSG from apps/web/content/*.mdx), feature interactive D3.js simulations, and persist engagement metrics in IndexedDB via TanStack Query v5.",
     "calloutTitle": "Access Verified (Next.js Edge Proxy + NestJS JWT HttpOnly Cookie)",
     "calloutBody": "You passed the kb_access_token cookie check. Open Application → IndexedDB in Chrome DevTools to inspect the greatest-portfolio-query-cache.",
-    "guestCalloutTitle": "Hybrid Access: This Project is public, domain notes unlock in 1 click",
-    "guestCalloutBody": "Architecture deep-dives in This Project are open without login. Sign in with a 1-Click Guest Pass to unlock React, NestJS, TypeScript, and AI engineering notes.",
+    "guestCalloutTitle": "Protected Workspace: Sign in to unlock all engineering notes",
+    "guestCalloutBody": "Sign in with your verified account to access React, NestJS, TypeScript, and architecture deep-dives.",
     "openArticleCta": "Open article",
     "howToAddTitle": "How to add nested sections, subtopics, and articles:",
     "howToAddBody": "Create any nested folder hierarchy inside apps/web/content/[category]/[subtopic]/... and drop .en.mdx, .uk.mdx, or .ru.mdx files at any depth. The recursive SSG scanner automatically builds the sidebar tree, breadcrumbs, and static routes.",
@@ -297,13 +377,13 @@
     "cmdHintNavigate": "↑↓ navigate",
     "cmdHintOpen": "↵ open",
     "cmdHintClose": "esc close",
-    "cmdLockedBadge": "1-Click Unlock",
-    "lockedSectionDivider": "Protected Notes • 1-Click Pass",
-    "lockedSectionTooltip": "Sign in with a 1-Click Guest Pass to unlock this section",
-    "unlockInPlaceCta": "Unlock (1-Click)",
+    "cmdLockedBadge": "Sign In",
+    "lockedSectionDivider": "Protected Notes · Sign In",
+    "lockedSectionTooltip": "Sign in to unlock this section",
+    "unlockInPlaceCta": "Sign In",
     "cmdPublicArticlesHeading": "Public Notes (This Project)",
-    "cmdHintUnlock": "↵ unlock & open",
-    "cmdGuestUnlockBanner": "This Project is open. Unlock all domain notes in 1 click:"
+    "cmdHintUnlock": "↵ sign in & open",
+    "cmdGuestUnlockBanner": "Sign in to unlock all Knowledge Base notes:"
   },
   "Roadmap": {
     "indexLabel": "ENGINEERING BACKLOG",
@@ -434,7 +514,7 @@
       },
       "telegram-auth": {
         "title": "Telegram Bot Auth",
-        "desc": "Deep-link nonce verification via Telegram Bot API (falls back to 1-Click Guest Pass)."
+        "desc": "Deep-link nonce verification via Telegram Bot API alongside Email + Password JWT auth."
       }
     },
     "module2Title": "Live Event Log (Cursor Pagination + SSE)",
@@ -443,7 +523,7 @@
     "filterAllEvents": "All Events",
     "loadedEventsCount": "Shown: {count}",
     "eventsFetchError": "Failed to load telemetry events from /api/telemetry/events.",
-    "eventsEmptyState": "No telemetry events recorded yet. Issue a 1-Click Guest Pass or view a Knowledge Base article to emit live events.",
+    "eventsEmptyState": "No telemetry events recorded yet. Sign in or view a Knowledge Base article to emit live events.",
     "colEventType": "Event Type",
     "colEventMessage": "Message",
     "colEventContext": "Context",
@@ -472,7 +552,7 @@
     "adminCardTitle": "Admin-Only Diagnostics & Ops Control",
     "adminCardSubtitle": "Protected operational metrics and direct Sentry/PostHog links.",
     "adminLockedBadge": "Admin-Only Diagnostics",
-    "adminLockedHint": "Sign in via Guest Pass with the owner passcode to inspect live SSE slot capacity and observability links.",
+    "adminLockedHint": "Sign in with an ADMIN account to inspect live SSE slot capacity, Cloud FinOps, and observability links.",
     "adminUnlockBtn": "Unlock Admin Mode",
     "adminFetchError": "Failed to load admin diagnostics from /api/telemetry/admin-diagnostics.",
     "adminSseSlotsLabel": "Active SSE Slots",
@@ -514,6 +594,6 @@
     "backToOverview": "Back to Profile",
     "eyebrow": "ARCHITECTURE & DECISIONS",
     "title": "Monorepo Architecture, 16 ADRs & Backlog",
-    "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to unlock its full MDX deep-dive via 1-Click Guest Pass."
+    "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to sign in and read its full MDX deep-dive."
   }
 }

@@ -104,9 +104,9 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
     summary: 'Формы без лишних ререндеров и единая сквозная схема валидации клиент + сервер.',
     adrWhy:
       'React Hook Form работает на неуправляемых инпутах через ref без ререндера всей формы на каждое нажатие клавиши, а Zod дает вывод TS-типов из одной схемы.',
-    adrWhere: 'Микро-форма Guest Pass в хедере, фильтры и валидация DTO в NestJS.',
+    adrWhere: 'Модальное окно Auth (вход/регистрация/сброс пароля), фильтры и валидация DTO в NestJS.',
     adrHow:
-      'GuestPassFormSchema в packages/shared-schemas подключена на фронте через @hookform/resolvers/zod и на бэке через ZodValidationPipe.',
+      'Auth-схемы (RegisterSchema, LoginSchema, ResetPasswordSchema) в packages/shared-schemas подключены на фронте через @hookform/resolvers/zod и на бэке через ZodValidationPipe.',
   },
   {
     id: 'tailwind-shadcn-storybook',
@@ -333,9 +333,9 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     summary: 'Zero-rerender forms with a single end-to-end validation schema across client and server.',
     adrWhy:
       'React Hook Form uses uncontrolled inputs via refs to avoid full-form re-renders on keystrokes, while Zod infers static TypeScript types from a single runtime schema.',
-    adrWhere: '1-Click Guest Pass modal in the header, filters, and DTO validation in NestJS.',
+    adrWhere: 'Auth modal (sign in / sign up / password reset), filters, and DTO validation in NestJS.',
     adrHow:
-      'GuestPassFormSchema in packages/shared-schemas is wired on the frontend via @hookform/resolvers/zod and on the backend via ZodValidationPipe.',
+      'Auth schemas (RegisterSchema, LoginSchema, ResetPasswordSchema) in packages/shared-schemas are wired on the frontend via @hookform/resolvers/zod and on the backend via ZodValidationPipe.',
   },
   {
     id: 'tailwind-shadcn-storybook',
@@ -562,9 +562,9 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
     summary: 'Форми без зайвих ререндерів та єдина наскрізна схема валідації клієнт + сервер.',
     adrWhy:
       'React Hook Form працює на некерованих інпутах через ref без ререндеру всієї форми на кожне натискання клавіші, а Zod дає виведення TS-типів з однієї схеми.',
-    adrWhere: 'Мікро-форма Guest Pass у хедері, фільтри та валідація DTO в NestJS.',
+    adrWhere: 'Модальне вікно Auth (вхід/реєстрація/скидання пароля), фільтри та валідація DTO в NestJS.',
     adrHow:
-      'GuestPassFormSchema у packages/shared-schemas підключена на фронті через @hookform/resolvers/zod і на беку через ZodValidationPipe.',
+      'Auth-схеми (RegisterSchema, LoginSchema, ResetPasswordSchema) у packages/shared-schemas підключені на фронті через @hookform/resolvers/zod і на беку через ZodValidationPipe.',
   },
   {
     id: 'tailwind-shadcn-storybook',

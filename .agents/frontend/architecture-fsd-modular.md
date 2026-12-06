@@ -60,6 +60,7 @@ apps/web/
     │   ├── not-found.tsx       # Локализованный 404 RSC внутри LocaleRootLayout
     │   ├── [...rest]/page.tsx  # Catch-all неизвестных маршрутов ➔ notFound()
     │   ├── cv/page.tsx         # Страница резюме (Server Island CvDocumentShowcase + CvViewTabs)
+    │   ├── auth/               # Публичные noindex-страницы verify-email/page.tsx и reset-password/page.tsx (replaceState scrubbing)
     │   ├── system-status/      # System Observability & Live API Inspector (page.tsx + loading.tsx, Edge JWT)
     │   └── knowledge-base/     # Защищённые роуты базы знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false, Edge JWT)
     └── search-index/[locale]/  # API route статического индекса
@@ -72,7 +73,7 @@ apps/web/
     │
     ├── features/               # [Слой 3: User Scenarios & Interactions]
     │   │                       # Интерактивные фичи с действиями пользователя
-    │   ├── auth/               # GuestPassModalLoader (next/dynamic) + GuestPassModal + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/auth-cross-tab-sync.ts + queries/use-visitor-profile
+    │   ├── auth/               # AuthModalLoader (next/dynamic) + AuthModal + ui/{verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,onboarding-sync}.ts + queries/use-visitor-profile
     │   ├── search/             # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod),
     │   │                       # lib/filter-command-entries.ts (MiniSearch), ui/{command-palette-modal,command-palette-item},
     │   │                       # + __tests__/filter-command-entries.test.ts

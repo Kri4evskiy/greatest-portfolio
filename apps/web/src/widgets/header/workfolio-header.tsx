@@ -49,7 +49,7 @@ export function WorkfolioHeader() {
   const isRestoring = useIsRestoring()
   const isSessionChecking = isRestoring || (isProfilePending && profile === undefined)
   const { mutateAsync: logoutSession, isPending: isLoggingOut } = useLogoutMutation()
-  const { openCommandPalette, openGuestPassModal } = useUIActions()
+  const { openCommandPalette, openAuthModal } = useUIActions()
   const [overviewOpen, setOverviewOpen] = useState(false)
 
   const currentRole = profile?.role ?? 'GUEST'
@@ -113,8 +113,8 @@ export function WorkfolioHeader() {
       return
     }
     event.preventDefault()
-    trackEvent(CLIENT_ANALYTICS_EVENTS.guestPassModalOpened, { source: `header_${href.slice(1)}` })
-    openGuestPassModal(href)
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: `header_${href.slice(1)}` })
+    openAuthModal(href)
   }
 
   return (
@@ -340,7 +340,7 @@ export function WorkfolioHeader() {
             currentRole={currentRole}
             displayName={profile?.displayName ?? undefined}
             isLoggingOut={isLoggingOut}
-            onOpenGuestPass={(targetPath) => openGuestPassModal(targetPath ?? APP_ROUTES.knowledgeBase)}
+            onOpenAuthModal={(targetPath) => openAuthModal(targetPath ?? APP_ROUTES.knowledgeBase)}
             onLogout={handleLogout}
           />
         </div>
