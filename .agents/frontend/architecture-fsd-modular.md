@@ -67,7 +67,7 @@ apps/web/
     │
     ├── widgets/                # [Слой 2: Composite UI Blocks]
     │   │                       # Крупные композиционные блоки, собирающие несколько сущностей
-    │   ├── header/             # WorkfolioHeader (Overview ▾ Profile/Architecture + Lab Soon), ContactPopover, MobileNavSheet, LanguageSwitcher, ThemeToggle
+    │   ├── header/             # WorkfolioHeader, header-nav-config.ts, HeaderDesktopNav, header-session-menu.tsx (HeaderSessionPopover/MobileSessionSection), MobileNavSheet, ContactPopover, LanguageSwitcher, ThemeToggle
     │   ├── hero-bento/         # LiveSystemBentoCard (API/Redis/SSE, Engineering Workspace CTA, Trending ZSET, 6-step Exploration Grid)
     │   └── footer/             # WorkfolioFooter Colophon (PaletteSwatches + кликабельный FooterSseStatus ➔ /system-status)
     │

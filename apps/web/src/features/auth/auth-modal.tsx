@@ -144,7 +144,6 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
       weak: t('fields.passwordStrength.weak'),
       medium: t('fields.passwordStrength.medium'),
       strong: t('fields.passwordStrength.strong'),
-      minLengthHint: t('fields.passwordHint'),
     }),
     [t],
   )

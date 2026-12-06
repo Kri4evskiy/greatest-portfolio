@@ -55,7 +55,7 @@ apps/web/
     │       └── knowledge-base/           # Защищённая База Знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false & <Suspense>, Edge JWT)
     │
     ├── widgets/                          # [Слой 2: Composite UI Blocks]
-    │   ├── header/                       # WorkfolioHeader (Overview ▾ Profile/Architecture + Lab Soon), ContactPopover, MobileNavSheet, LanguageSwitcher, ThemeToggle
+    │   ├── header/                       # WorkfolioHeader + header-nav-config.ts + HeaderDesktopNav + HeaderSessionPopover/MobileSessionSection (header-session-menu.tsx) + MobileNavSheet + ContactPopover + LanguageSwitcher + ThemeToggle
     │   ├── hero-bento/                   # LiveSystemBentoCard (API/Redis/SSE, Engineering Workspace CTA, Trending ZSET, 6-step Exploration Grid)
     │   └── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
     │

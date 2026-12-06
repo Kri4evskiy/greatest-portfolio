@@ -70,7 +70,6 @@ export function ResetPasswordClient() {
       weak: t('passwordStrength.weak'),
       medium: t('passwordStrength.medium'),
       strong: t('passwordStrength.strong'),
-      minLengthHint: t('passwordHint'),
     }),
     [t],
   )

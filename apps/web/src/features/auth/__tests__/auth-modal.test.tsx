@@ -115,13 +115,30 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     expect(screen.getByTestId('auth-privacy-notice')).toBeTruthy()
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('reader@example.com')
 
-    // Weak 5-char password shows red/weak meter without blocking submission
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: '12345' } })
-    expect(screen.getByTestId('password-strength-meter')).toHaveAttribute('data-strength', 'weak')
+    // Always rendered on Sign Up (zero layout shift): 4 muted bars with empty label before typing
+    const meter = screen.getByTestId('password-strength-meter')
+    expect(meter).toHaveAttribute('data-strength', 'empty')
+    expect(meter).toHaveAttribute('data-score', '0')
 
-    // Strong password upgrades indicator to strong
+    // 1/4 red (Weak) for simple 5-char numeric password without blocking submission
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: '12345' } })
+    expect(meter).toHaveAttribute('data-strength', 'weak')
+    expect(meter).toHaveAttribute('data-score', '1')
+
+    // 2/4 red (Weak) for 5+ chars with 2 classes
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'abc12' } })
+    expect(meter).toHaveAttribute('data-strength', 'weak')
+    expect(meter).toHaveAttribute('data-score', '2')
+
+    // 3/4 yellow (Medium) for 8+ chars with 2 classes
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'hello123' } })
+    expect(meter).toHaveAttribute('data-strength', 'medium')
+    expect(meter).toHaveAttribute('data-score', '3')
+
+    // 4/4 green (Strong)
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass99!' } })
-    expect(screen.getByTestId('password-strength-meter')).toHaveAttribute('data-strength', 'strong')
+    expect(meter).toHaveAttribute('data-strength', 'strong')
+    expect(meter).toHaveAttribute('data-score', '4')
 
     // Mismatched confirm password is rejected client-side
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Different123' } })
