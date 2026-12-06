@@ -111,9 +111,10 @@ apps/api/
 1. **`common/`** — переиспользуемые сквозные механизмы NestJS (гарды, пайпы, фильтры, интерцепторы, middleware, общие декораторы, DTO и `utils`), не привязанные к конкретному бизнес-домену.
    - **Правило изоляции внутри `common/`:** соседние инфраструктурные папки (`filters/`, `middleware/`, `interceptors/`, `guards/`, `pipes/`) **НЕ должны импортировать друг друга напрямую**. Любые общие типы запроса (например, `RequestWithCorrelationId`), константы заголовков (`REQUEST_ID_HEADER`) и чистые функции-валидаторы выносятся в `common/utils/*` (`request-id.util.ts`).
 2. **`config/`** — единая точка чтения и Zod-валидации `process.env` при старте процесса. Прямое чтение `process.env` внутри сервисов и модулей запрещено.
-3. **`migrations/`** — скрипты сидирования и версионирования данных БД (`pnpm --filter @repo/api prisma:seed`).
-4. **`modules/<domain>/`** — изолированные доменные модули. Доменные гарды, декораторы и DTO живут внутри своего модуля (`modules/auth/guards/`, `modules/auth/decorators/`, `modules/auth/dto/`).
-5. **Правило `Graceful Shutdown` для потоков и сокетов:** любой сервис, создающий бесконечные RxJS-потоки (`@Sse`, `interval`, `Subject`) или внешние пулы/TCP-клиенты, обязан реализовывать `OnModuleDestroy` и завершать потоки через `takeUntil(this.shutdown$)`, чтобы при `SIGTERM` контейнер останавливался за `< 200 мс`.
+3. **`migrations/`** — скрипты сидирования и версионирования данных БД (`pnpm --filter @repo/api prisma:seed`, `seed:admin`).
+4. **Инфраструктурные `@Global()` адаптеры (`prisma/`, `redis/`, `mail/`, будущий `storage/`):** технические клиенты и адаптеры к внешним сервисам (БД, кэш/брокер, HTTPS-почта, S3) **без собственных HTTP-контроллеров и бизнес-правил** — подключаются в `AppModule` через `ConfigurableModuleBuilder` (`forRoot`) и инжектятся в любой доменный модуль.
+5. **`modules/<domain>/`** — изолированные бизнес-домены со своими HTTP/SSE-контроллерами, бизнес-логикой, гардами, декораторами и DTO (`modules/auth/*`, `modules/knowledge/*`, `modules/telemetry/*`, `modules/finops/*`, `modules/webhooks/*`).
+6. **Правило `Graceful Shutdown` для потоков и сокетов:** любой сервис, создающий бесконечные RxJS-потоки (`@Sse`, `interval`, `Subject`) или внешние пулы/TCP-клиенты, обязан реализовывать `OnModuleDestroy` и завершать потоки через `takeUntil(this.shutdown$)`, чтобы при `SIGTERM` контейнер останавливался за `< 200 мс`.
 
 ---
 

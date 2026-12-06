@@ -84,6 +84,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     this.events = new SystemEventsRepository(getActiveClient)
   }
 
+  // ============================================================================
+  // Connection Lifecycle & Cross-Domain Stats
+  // ============================================================================
+
   async onModuleInit(): Promise<void> {
     if (!databaseConfig.isConfigured || !databaseConfig.databaseUrl) {
       this.logger.warn('DATABASE_URL not set — using resilient in-memory store with Prisma schema contract')
@@ -225,7 +229,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ============================================================================
-  // Thin Facade Delegates -> Domain Repositories (`auth`, `knowledge`, `events`)
+  // Auth Domain Delegates (`this.auth`: Users, AuthSessions, Onboarding, AuthTokens)
   // ============================================================================
 
   seedDevDemoAccountsIfAllowed(options?: { nodeEnv?: string; isDemoMode?: boolean }): Promise<boolean> {
@@ -329,6 +333,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.auth.consumeAuthToken(tokenId)
   }
 
+  // ============================================================================
+  // Knowledge Domain Delegates (`this.knowledge`: ArticleMetrics)
+  // ============================================================================
+
   getAllArticleMetrics(): Promise<ArticleMeta[]> {
     return this.knowledge.getAllArticleMetrics()
   }
@@ -348,6 +356,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   incrementArticleHelpful(slug: string, category: KnowledgeCategory): Promise<ArticleMeta> {
     return this.knowledge.incrementArticleHelpful(slug, category)
   }
+
+  // ============================================================================
+  // System Events Domain Delegates (`this.events`: SystemEventLog)
+  // ============================================================================
 
   logSystemEvent(eventType: string, payload: Record<string, unknown>): Promise<void> {
     return this.events.logSystemEvent(eventType, payload)
