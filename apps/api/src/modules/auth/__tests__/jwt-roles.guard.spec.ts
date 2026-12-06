@@ -60,7 +60,6 @@ describe('JwtRolesGuard (RBAC enforcement & @Public bypass)', () => {
     const guestProfile: SessionProfile = {
       id: null,
       displayName: null,
-      visitorType: null,
       role: 'GUEST',
       expiresAt: null,
     }
@@ -78,8 +77,7 @@ describe('JwtRolesGuard (RBAC enforcement & @Public bypass)', () => {
   it('throws ForbiddenException when resolved role does not satisfy @Roles requirement', async () => {
     const userProfile: SessionProfile = {
       id: '550e8400-e29b-41d4-a716-446655440000',
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+      displayName: 'Demo User',
       role: 'USER',
       expiresAt: '2026-11-30T09:00:00.000Z',
     }
@@ -93,8 +91,7 @@ describe('JwtRolesGuard (RBAC enforcement & @Public bypass)', () => {
   it('grants access and attaches resolved sessionProfile onto request when role matches', async () => {
     const userProfile: SessionProfile = {
       id: '550e8400-e29b-41d4-a716-446655440000',
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+      displayName: 'Demo User',
       role: 'USER',
       expiresAt: '2026-11-30T09:00:00.000Z',
     }
@@ -109,7 +106,6 @@ describe('JwtRolesGuard (RBAC enforcement & @Public bypass)', () => {
     const guestProfile: SessionProfile = {
       id: null,
       displayName: null,
-      visitorType: null,
       role: ROLES.GUEST,
       expiresAt: null,
     }

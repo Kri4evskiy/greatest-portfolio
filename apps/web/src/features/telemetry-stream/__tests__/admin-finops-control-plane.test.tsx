@@ -50,8 +50,7 @@ describe('AdminFinopsControlPlane (ADMIN-only Zero Idle Polling)', () => {
 
     const { container } = renderControlPlane({
       id: '550e8400-e29b-41d4-a716-446655440000',
-      displayName: 'Recruiter Guest',
-      visitorType: 'RECRUITER',
+      displayName: 'Demo User',
       role: 'USER',
       expiresAt: '2026-12-06T00:00:00.000Z',
     })
@@ -94,8 +93,7 @@ describe('AdminFinopsControlPlane (ADMIN-only Zero Idle Polling)', () => {
 
     renderControlPlane({
       id: '550e8400-e29b-41d4-a716-446655440000',
-      displayName: 'Stanislav • Owner',
-      visitorType: 'FOUNDER',
+      displayName: 'Stanislav Krychevskyi',
       role: 'ADMIN',
       expiresAt: '2026-12-06T00:00:00.000Z',
     })

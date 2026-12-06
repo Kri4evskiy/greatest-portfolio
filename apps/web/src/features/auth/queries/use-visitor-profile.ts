@@ -32,7 +32,6 @@ const FALLBACK_GUEST_PROFILE: SessionProfile = {
   email: null,
   emailVerifiedAt: null,
   onboardingCompletedAt: null,
-  visitorType: null,
   role: ROLES.GUEST,
   expiresAt: null,
 }

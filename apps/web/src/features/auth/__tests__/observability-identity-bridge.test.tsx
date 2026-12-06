@@ -48,17 +48,15 @@ import { ObservabilityIdentityBridge } from '../observability-identity-bridge'
 const GUEST_PROFILE: SessionProfile = {
   id: null,
   displayName: null,
-  visitorType: null,
   role: 'GUEST',
   expiresAt: null,
 }
 
 const USER_PROFILE: SessionProfile = {
   id: '550e8400-e29b-41d4-a716-446655440000',
-  displayName: 'alex',
-  email: 'alex@example.com',
+  displayName: 'reader',
+  email: 'reader@example.com',
   emailVerifiedAt: '2026-12-03T00:00:00.000Z',
-  visitorType: null,
   role: 'USER',
   expiresAt: '2026-12-10T00:00:00.000Z',
 }
@@ -90,12 +88,12 @@ describe('ObservabilityIdentityBridge (PostHog identify/reset, no email PII, Sen
 
     expect(identifyMock).toHaveBeenCalledTimes(1)
     expect(identifyMock).toHaveBeenCalledWith(USER_PROFILE.id, {
-      name: 'alex',
+      name: 'reader',
       role: 'USER',
     })
     expect(setUserMock).toHaveBeenCalledWith({
       id: USER_PROFILE.id,
-      username: 'alex',
+      username: 'reader',
     })
     expect(setTagMock).toHaveBeenCalledWith('role', 'USER')
 

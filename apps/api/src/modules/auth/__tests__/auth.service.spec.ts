@@ -71,7 +71,6 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
       id: null,
       displayName: null,
       email: null,
-      visitorType: null,
       role: 'GUEST',
       expiresAt: null,
     })

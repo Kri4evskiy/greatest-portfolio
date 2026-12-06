@@ -27,8 +27,7 @@ const SAMPLE_METRICS: ArticleMeta[] = [
 
 const SAMPLE_ACTOR: SessionProfile = {
   id: '550e8400-e29b-41d4-a716-446655440000',
-  displayName: 'Alex • Team Lead',
-  visitorType: 'TEAM_LEAD',
+  displayName: 'Demo User',
   role: ROLES.USER,
   expiresAt: '2026-12-05T12:00:00.000Z',
 }

@@ -39,7 +39,6 @@ function createMockHost(options: {
   sessionProfile?: {
     id: string
     displayName: string
-    visitorType: 'TEAM_LEAD' | 'RECRUITER' | 'DEVELOPER' | 'FOUNDER' | 'OTHER'
     role: 'GUEST' | 'USER' | 'ADMIN'
     expiresAt: string
   }
@@ -96,8 +95,7 @@ describe('SentryExceptionFilter (5xx-only quota guard & SSE safety)', () => {
       requestId: 'req-500-abc',
       sessionProfile: {
         id: '550e8400-e29b-41d4-a716-446655440000',
-        displayName: 'Stanislav • Owner',
-        visitorType: 'FOUNDER',
+        displayName: 'Stanislav Krychevskyi',
         role: 'ADMIN',
         expiresAt: '2026-12-03T00:00:00.000Z',
       },
@@ -109,10 +107,9 @@ describe('SentryExceptionFilter (5xx-only quota guard & SSE safety)', () => {
     expect(setTagMock).toHaveBeenCalledWith('requestId', 'req-500-abc')
     expect(setTagMock).toHaveBeenCalledWith('http.status_code', '500')
     expect(setTagMock).toHaveBeenCalledWith('role', 'ADMIN')
-    expect(setTagMock).toHaveBeenCalledWith('visitorType', 'FOUNDER')
     expect(setUserMock).toHaveBeenCalledWith({
       id: '550e8400-e29b-41d4-a716-446655440000',
-      username: 'Stanislav • Owner',
+      username: 'Stanislav Krychevskyi',
     })
     expect(setExtraMock).toHaveBeenCalledWith('path', '/api/knowledge/metrics')
     expect(statusFn).toHaveBeenCalledWith(500)

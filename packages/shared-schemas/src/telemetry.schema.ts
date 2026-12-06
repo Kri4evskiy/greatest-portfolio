@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CursorPaginationQuerySchema, createCursorPaginatedResponseSchema } from './pagination.schema.js'
-import { VisitorRoleTypeEnum } from './roles.schema.js'
+import { RoleEnum } from './roles.schema.js'
 
 export const TelemetryEventTypeEnum = z.enum([
   'USER_AUTHENTICATED',
@@ -15,7 +15,7 @@ export const TelemetryEventSchema = z.object({
   type: TelemetryEventTypeEnum,
   message: z.string().min(1),
   actorName: z.string().optional(),
-  actorRole: VisitorRoleTypeEnum.optional(),
+  actorRole: RoleEnum.optional(),
   slug: z.string().optional(),
   timestamp: z.iso.datetime(),
 })
@@ -25,7 +25,7 @@ export const SystemEventLogItemSchema = z.object({
   id: z.uuid(),
   type: TelemetryEventTypeEnum,
   message: z.string().min(1),
-  actorRole: VisitorRoleTypeEnum.optional(),
+  actorRole: RoleEnum.optional(),
   slug: z.string().optional(),
   createdAt: z.iso.datetime(),
 })

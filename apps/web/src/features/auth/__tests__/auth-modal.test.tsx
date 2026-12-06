@@ -104,9 +104,13 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
   it('shows Privacy Notice strictly on Sign Up, renders live password strength meter, and accepts 5+ char passwords', async () => {
     renderWithProviders(<AuthModal />)
 
-    // Privacy notice is hidden on Sign In; local dev box is hidden in production
+    // Privacy notice is hidden on Sign In; local dev box is hidden in production; Coming Soon OAuth buttons are rendered disabled
     expect(screen.queryByTestId('auth-privacy-notice')).toBeNull()
     expect(screen.queryByTestId('auth-local-demo-box')).toBeNull()
+    expect(screen.getByTestId('auth-social-section')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Google' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'GitHub' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Telegram' })).toHaveProperty('disabled', true)
 
     // Type email on Sign In -> switches to Sign Up and carries email over
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.com' } })

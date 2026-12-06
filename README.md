@@ -127,7 +127,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 
 ## 🔑 Local Dev / Demo Accounts & Testing RBAC (for Team Leads / Recruiters)
 
-Public routes (`/`, `/architecture`, `/cv`) open immediately with zero auth friction, while the entire **Engineering Knowledge Base** (`/knowledge-base**`) and **System Observability Inspector** (`/system-status`) are strictly guarded behind **Full Production Auth v2** (`Email + Password` with async `scrypt`, strict email verification via 6-digit OTP / magic link, `15m` HS256 `HttpOnly` Access JWT + `7d` rotating Refresh Token, and Edge Proxy Silent Refresh).
+Public routes (`/`, `/architecture`, `/cv`) open immediately with zero auth friction, while the entire **Engineering Knowledge Base** (`/knowledge-base**`) and **System Observability Inspector** (`/system-status`) are strictly guarded behind **Production JWT Authentication** (`Email + Password` with async `scrypt`, strict email verification via 6-digit OTP / magic link, `15m` HS256 `HttpOnly` Access JWT + `7d` rotating Refresh Token, and Edge Proxy Silent Refresh).
 
 When running locally (`pnpm run dev` or `docker compose up --build -d` with `WORKFOLIO_DEMO_MODE=true`), the backend automatically seeds two pre-verified accounts (both in PostgreSQL and In-Memory fallback) so reviewers can test all RBAC tiers immediately without setting up an email provider:
 

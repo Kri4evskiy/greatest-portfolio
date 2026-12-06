@@ -65,8 +65,7 @@ describe('AdminDiagnosticsCard (Admin-Only UI Guard & data-ph-no-capture)', () =
 
     renderCardWithProfile({
       id: '550e8400-e29b-41d4-a716-446655440000',
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+      displayName: 'Demo User',
       role: 'USER',
       expiresAt: '2026-12-03T00:00:00.000Z',
     })
@@ -98,8 +97,7 @@ describe('AdminDiagnosticsCard (Admin-Only UI Guard & data-ph-no-capture)', () =
 
     renderCardWithProfile({
       id: '550e8400-e29b-41d4-a716-446655440000',
-      displayName: 'Stanislav • Owner',
-      visitorType: 'FOUNDER',
+      displayName: 'Stanislav Krychevskyi',
       role: 'ADMIN',
       expiresAt: '2026-12-03T00:00:00.000Z',
     })
@@ -138,7 +136,6 @@ describe('AdminDiagnosticsCard (Admin-Only UI Guard & data-ph-no-capture)', () =
       {
         id: '550e8400-e29b-41d4-a716-446655440000',
         displayName: 'Local Admin',
-        visitorType: 'FOUNDER',
         role: 'ADMIN',
         expiresAt: '2026-12-03T00:00:00.000Z',
       },

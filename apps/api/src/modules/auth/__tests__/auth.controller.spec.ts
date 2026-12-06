@@ -29,14 +29,12 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
       email: 'reader@example.com',
       emailVerifiedAt: '2026-12-06T09:00:00.000Z',
       onboardingCompletedAt: null,
-      visitorType: null,
       role: 'USER',
       expiresAt: '2026-12-13T09:00:00.000Z',
     }
     const guestProfile: SessionProfile = {
       id: null,
       displayName: null,
-      visitorType: null,
       role: 'GUEST',
       expiresAt: null,
     }

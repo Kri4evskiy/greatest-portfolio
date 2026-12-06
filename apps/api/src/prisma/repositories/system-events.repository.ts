@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { Logger } from '@nestjs/common'
 import {
   type PaginatedSystemEventsResponse,
+  RoleEnum,
   type SystemEventLogItem,
   type SystemEventsQuery,
   TelemetryEventTypeEnum,
-  VisitorRoleTypeEnum,
 } from '@repo/shared-schemas'
 import { isValidUuid } from '../../common/utils/uuid.util.js'
 import type { Prisma } from '../../generated/prisma/client.js'
@@ -31,7 +31,7 @@ function toPublicSystemEventItem(
 
   const message =
     typeof record?.message === 'string' && record.message.trim().length > 0 ? record.message : parsedType.data
-  const parsedRole = VisitorRoleTypeEnum.safeParse(record?.actorRole)
+  const parsedRole = RoleEnum.safeParse(record?.actorRole)
   const actorRole = parsedRole.success ? parsedRole.data : undefined
   const slug = typeof record?.slug === 'string' && record.slug.trim().length > 0 ? record.slug : undefined
 

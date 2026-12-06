@@ -104,7 +104,7 @@ apps/web/
         ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, analytics.ts, palette.ts
         ├── providers/          # ThemeProvider, PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist + __tests__/query-provider.test.tsx)
         ├── store/              # Zustand: use-ui-store (+ __tests__), use-exploration-store (Explored X/6 + __tests__)
-        └── ui/                 # brand-icons.tsx (локальные SVG GithubIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email)
+        └── ui/                 # brand-icons.tsx (локальные SVG GithubIcon / GoogleIcon / TelegramIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email)
 ```
 
 ### Золотое правило зависимостей FSD-Modular:

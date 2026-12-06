@@ -115,7 +115,6 @@ export function toSessionProfile(
     emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
     onboardingCompletedAt: user.onboardingCompletedAt ? user.onboardingCompletedAt.toISOString() : null,
     ...(onboarding ? { onboarding } : {}),
-    visitorType: null,
     role: user.role,
     expiresAt: session.expiresAt.toISOString(),
   }

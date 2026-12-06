@@ -13,6 +13,7 @@ import {
 import { ClientProxy } from '@nestjs/microservices'
 import {
   type PaginatedSystemEventsResponse,
+  type Role,
   type SystemEventsQuery,
   type TelemetryAdminDiagnostics,
   TelemetryAdminDiagnosticsSchema,
@@ -20,7 +21,6 @@ import {
   TelemetryEventSchema,
   type TelemetryEventType,
   type TelemetryStatsResponse,
-  type VisitorRoleType,
 } from '@repo/shared-schemas'
 import {
   finalize,
@@ -82,7 +82,7 @@ export class TelemetryService implements OnModuleDestroy {
   async publishEvent(input: {
     type: TelemetryEventType
     message: string
-    actorRole?: VisitorRoleType | undefined
+    actorRole?: Role | undefined
     slug?: string | undefined
   }): Promise<TelemetryEvent> {
     const rawEvent: TelemetryEvent = TelemetryEventSchema.parse({

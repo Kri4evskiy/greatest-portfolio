@@ -54,9 +54,6 @@ export class SentryExceptionFilter implements ExceptionFilter {
             ...(request.sessionProfile.displayName ? { username: request.sessionProfile.displayName } : {}),
           })
           scope.setTag('role', request.sessionProfile.role)
-          if (request.sessionProfile.visitorType) {
-            scope.setTag('visitorType', request.sessionProfile.visitorType)
-          }
         }
 
         Sentry.captureException(exception)

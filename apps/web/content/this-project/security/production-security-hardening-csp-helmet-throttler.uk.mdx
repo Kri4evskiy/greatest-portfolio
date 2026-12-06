@@ -1,7 +1,7 @@
 ---
-title: "Комплексний Security Hardening: Auth v2, Ізоляція Dev/Prod, Next.js CSP, CsrfOriginMiddleware, Helmet та Fail-Closed Edge Web Crypto"
-sidebarLabel: "Security Hardening та Auth v2"
-summary: "Практичний аналіз продакшен-захисту монорепозиторію: Auth v2 (scrypt, 6-значний OTP, 15m Access + 7d Rotating Refresh, Zero-SQL відкликання та HTTPS MailModule), сувора ізоляція Dev/Demo від Production, звужений CSP/CORP, Strict Edge Web Crypto JWT, Helmet JSON CSP, CsrfOriginMiddleware та Lua Redis Throttler."
+title: "Комплексний Security Hardening: JWT-аутентифікація, Ізоляція Dev/Prod, Next.js CSP, CsrfOriginMiddleware, Helmet та Fail-Closed Edge Web Crypto"
+sidebarLabel: "Security Hardening та Auth"
+summary: "Практичний аналіз продакшен-захисту монорепозиторію: аутентифікація (scrypt, 6-значний OTP, 15m Access + 7d Rotating Refresh, Zero-SQL відкликання та HTTPS MailModule), сувора ізоляція Dev/Demo від Production, звужений CSP/CORP, Strict Edge Web Crypto JWT, Helmet JSON CSP, CsrfOriginMiddleware та Lua Redis Throttler."
 category: "this-project"
 format: "deep-dive"
 tags: ["security", "auth", "csp", "csrf", "helmet", "throttler", "rate-limiting", "nextjs", "nestjs"]
@@ -9,7 +9,7 @@ readingTime: "12 хв"
 publishedAt: "2026-11-24"
 order: 1
 tldr:
-  - "**Full Auth v2 (`Email + Password`):** асинхронний `crypto.scrypt` + `timingSafeEqual`, сувора верифікація email (6-значний OTP або одноразове посилання, `maxAttempts: 5`, `replaceState` scrubbing), `15m` `HS256` Access JWT (`sub` + `sid`, 0 `email` PII) + `7d` rotating `kb_refresh_token` (`Path=/api/auth`) та Zero-SQL глобальне відкликання через Redis `auth:user:revoked_before:<userId>`."
+  - "**Аутентифікація (`Email + Password`):** асинхронний `crypto.scrypt` + `timingSafeEqual`, сувора верифікація email (6-значний OTP або одноразове посилання, `maxAttempts: 5`, `replaceState` scrubbing), `15m` `HS256` Access JWT (`sub` + `sid`, 0 `email` PII) + `7d` rotating `kb_refresh_token` (`Path=/api/auth`) та Zero-SQL глобальне відкликання через Redis `auth:user:revoked_before:<userId>`."
   - "**Ізоляція Local Dev/Demo vs. Cloud Production:** авто-сід `demo@workfolio.dev` / `admin@workfolio.dev`, quick-fill в `AuthModal` і консольний `[DEV MAIL]` працюють суворо при `NODE_ENV=development` або `WORKFOLIO_DEMO_MODE=true`; у продакшені вони вимкнені на рівні коду, `ADMIN` створюється через CLI `seed:admin`, а `MailModule` надсилає листи суворо по HTTPS `443` (Brevo / Resend) із тихим no-op без витоку OTP у логи."
   - "**Strict Edge Auth Gate (`apps/web/src/proxy.ts`):** публічними залишаються суворо `/`, `/architecture`, `/cv` та `noindex` `/auth/*`; усі `/knowledge-base*` і `/system-status*` закриті fail-closed Web Crypto `HS256` JWT + Silent Refresh Bounce за маркером `kb_has_refresh=1`."
   - "**API & HTTP Hardening:** A+ `CSP` / `COOP` / `CORP: same-origin` / `HSTS` у Next.js, Helmet JSON CSP + JSON-only парсер `100kb` + `CsrfOriginMiddleware` (`415`/`403`) + Lua `RedisThrottlerStorage` (`60/хв` база, `3–15/хв` на auth-ручки, `5/хв` і `2/IP` на SSE) + Defense-in-Depth scrubbing у Sentry `beforeSend`."
@@ -28,7 +28,7 @@ tldr:
     │
     ├── (3) API Gateway Hardening (NestJS): JSON-only парсер 100kb + суворий Helmet CSP + CsrfOriginMiddleware
     │
-    ├── (4) Auth v2 та Zero-SQL Revocation: scrypt + 6-digit OTP + 15m Access / 7d Rotating Refresh + Redis denylist
+    ├── (4) Auth та Zero-SQL Revocation: scrypt + 6-digit OTP + 15m Access / 7d Rotating Refresh + Redis denylist
     │
     ├── (5) Rate Limiting та Ізоляція середовищ: Lua Redis Throttler (60/хв база, 3-15/хв auth) + Dev/Prod split
     │
@@ -116,7 +116,7 @@ export const config = {
 
 ---
 
-## 4. Full Auth v2: `scrypt`, сувора верифікація, `15m`/`7d` Rotation та Zero-SQL Revocation
+## 4. Аутентифікація: `scrypt`, сувора верифікація, `15m`/`7d` Rotation та Zero-SQL Revocation
 
 Бекенд-авторизація (`apps/api/src/modules/auth/*` + `apps/api/src/prisma/repositories/auth.repository.ts`) повністю переведена на бойову модель акаунтів у PostgreSQL (`User`, `AuthSession`, `AuthToken`, `UserOnboardingStep`):
 
@@ -167,7 +167,7 @@ export const config = {
 `AppModule` підключає `ThrottlerModule.forRootAsync` із нашим нативним ESM **`RedisThrottlerStorage`** (атомарний Lua-скрипт `INCR + PEXPIRE + blockDuration` поверх `ioredis` з обов’язковим TLS `rediss://` у продакшені та миттєвим In-Memory fallback):
 
 - **Глобальний ліміт:** `60 req/min` на IP (`GET /api/health` має `@SkipThrottle()` і робить `0 SQL / 0 Redis`).
-- **Точкові ліміти Auth v2:** `register` (`5/min`), `login` (`5/min`), `verify-email` (`10/min`), `resend-verification` (`3/min` + `60s` per-email cooldown), `forgot-password` (`3/min`), `reset-password` (`5/min`), `refresh` (`15/min`).
+- **Точкові ліміти Auth:** `register` (`5/min`), `login` (`5/min`), `verify-email` (`10/min`), `resend-verification` (`3/min` + `60s` per-email cooldown), `forgot-password` (`3/min`), `reset-password` (`5/min`), `refresh` (`15/min`).
 - **Обмежений SSE:** `GET /api/telemetry/stream` тримає `5 handshakes/min` на IP, `@SkipTimeout()`, квоти `2/IP`, `50` глобально, max TTL `3 хв` і `res.once('close')` teardown.
 
 ---

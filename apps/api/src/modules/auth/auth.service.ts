@@ -376,7 +376,6 @@ export class AuthService {
       email: null,
       emailVerifiedAt: null,
       onboardingCompletedAt: null,
-      visitorType: null,
       role: ROLES.GUEST,
       expiresAt: null,
     }
@@ -924,7 +923,6 @@ export class AuthService {
       return {
         id: userId,
         displayName: parsed.data.displayName,
-        visitorType: parsed.data.visitorType ?? null,
         role: parsed.data.role,
         expiresAt: parsed.data.expiresAt,
       }

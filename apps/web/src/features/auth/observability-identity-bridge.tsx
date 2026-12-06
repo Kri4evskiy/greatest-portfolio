@@ -115,7 +115,7 @@ export function ObservabilityIdentityBridge(): null {
     }
 
     if (profile.id && profile.role !== 'GUEST') {
-      const nextSignature = `${profile.id}:${profile.role}:${profile.displayName ?? ''}:${profile.visitorType ?? ''}`
+      const nextSignature = `${profile.id}:${profile.role}:${profile.displayName ?? ''}`
       if (lastSignatureRef.current === nextSignature) {
         return
       }
@@ -133,7 +133,6 @@ export function ObservabilityIdentityBridge(): null {
           ...(profile.displayName ? { username: profile.displayName } : {}),
         })
         Sentry.setTag('role', profile.role)
-        Sentry.setTag('visitorType', profile.visitorType ?? undefined)
       }
 
       lastSignatureRef.current = nextSignature
@@ -152,7 +151,6 @@ export function ObservabilityIdentityBridge(): null {
       if (isWebSentryEnabled()) {
         Sentry.setUser(null)
         Sentry.setTag('role', 'GUEST')
-        Sentry.setTag('visitorType', undefined)
       }
 
       lastSignatureRef.current = null

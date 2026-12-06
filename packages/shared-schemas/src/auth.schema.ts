@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ExplorationProgressSchema, OnboardingSyncInputSchema } from './exploration.schema.js'
 import { SupportedLocaleEnum } from './locale.schema.js'
-import { RoleEnum, VisitorRoleTypeEnum } from './roles.schema.js'
+import { RoleEnum } from './roles.schema.js'
 
 export const KB_ACCESS_COOKIE_NAME = 'kb_access_token'
 export const KB_ACCESS_TOKEN_TTL_SECONDS = 60 * 15 // 15 minutes
@@ -127,7 +127,6 @@ export const SessionProfileSchema = z.object({
   emailVerifiedAt: z.iso.datetime().nullable().optional(),
   onboardingCompletedAt: z.iso.datetime().nullable().optional(),
   onboarding: ExplorationProgressSchema.optional(),
-  visitorType: VisitorRoleTypeEnum.nullable(),
   role: RoleEnum,
   expiresAt: z.iso.datetime().nullable(),
 })
@@ -145,7 +144,6 @@ export const JwtSessionPayloadSchema = z.object({
   sub: z.uuid(),
   sid: z.uuid().optional(),
   displayName: z.string().trim().min(1).max(100),
-  visitorType: VisitorRoleTypeEnum.optional(),
   role: RoleEnum,
   iat: z.number().int().optional(),
   expiresAt: z.iso.datetime(),

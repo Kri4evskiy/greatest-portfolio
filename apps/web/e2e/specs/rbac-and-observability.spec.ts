@@ -6,7 +6,7 @@ const PROTECTED_ARTICLE_PATH = '/knowledge-base/react/compiler/auto-memoization-
 const DEMO_USER_EMAIL = 'demo@workfolio.dev'
 const DEMO_USER_PASSWORD = 'WorkfolioDemo2026!'
 
-test.describe('Full-Stack E2E: Strict Edge Auth Gate, Auth v2 Sign-In + System Observability', () => {
+test.describe('Full-Stack E2E: Strict Edge Auth Gate, JWT Sign-In + System Observability', () => {
   test.describe.configure({ mode: 'serial' })
 
   test('keeps /, /architecture and /cv public, redirects protected routes to AuthModal, issues HttpOnly JWT cookies, and unlocks both', async ({

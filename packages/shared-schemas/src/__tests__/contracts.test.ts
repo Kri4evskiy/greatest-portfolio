@@ -194,7 +194,6 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
       SessionProfileSchema.parse({
         id: null,
         displayName: null,
-        visitorType: null,
         role: 'GUEST',
         expiresAt: null,
       }).role,
@@ -206,8 +205,7 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     expect(
       JwtSessionPayloadSchema.safeParse({
         sub: VALID_UUID,
-        displayName: 'Alex • Team Lead',
-        visitorType: 'TEAM_LEAD',
+        displayName: 'Demo User',
         role: 'USER',
         expiresAt: VALID_ISO,
       }).success,

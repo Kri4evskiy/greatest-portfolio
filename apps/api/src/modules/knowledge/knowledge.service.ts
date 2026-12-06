@@ -4,11 +4,11 @@ import {
   type KnowledgeCategory,
   type PaginatedArticleMetricsQuery,
   type PaginatedArticleMetricsResponse,
+  ROLES,
   SERVER_ANALYTICS_EVENTS,
   type SessionProfile,
   type TrendingArticleEntry,
   type TrendingArticlesResponse,
-  VISITOR_ROLE_LABELS,
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
@@ -25,8 +25,8 @@ const MAX_CACHEABLE_OFFSET = 200
 const TRENDING_VIEW_WEIGHT = 1
 const TRENDING_HELPFUL_WEIGHT = 5
 
-function resolvePublicActorLabel(actor?: SessionProfile | undefined): string {
-  return actor?.visitorType ? VISITOR_ROLE_LABELS[actor.visitorType] : 'Reader'
+function resolvePublicActorLabel(_actor?: SessionProfile | undefined): string {
+  return 'Reader'
 }
 
 export function computeTrendingScore(viewsCount: number, helpfulCount: number): number {
@@ -204,7 +204,7 @@ export class KnowledgeService {
     await this.telemetry.publishEvent({
       type: 'ARTICLE_VIEWED',
       message: `${resolvePublicActorLabel(actor)} opened article "${slug}" (${updated.viewsCount} views)`,
-      actorRole: actor?.visitorType ?? undefined,
+      actorRole: actor?.role === ROLES.USER ? ROLES.USER : undefined,
       slug,
     })
 
@@ -238,7 +238,7 @@ export class KnowledgeService {
     await this.telemetry.publishEvent({
       type: 'ARTICLE_HELPFUL',
       message: `${resolvePublicActorLabel(actor)} marked "${slug}" as Helpful (${updated.helpfulCount} reactions)`,
-      actorRole: actor?.visitorType ?? undefined,
+      actorRole: actor?.role === ROLES.USER ? ROLES.USER : undefined,
       slug,
     })
 
@@ -246,7 +246,7 @@ export class KnowledgeService {
       this.posthog?.captureForUser(actor.id, SERVER_ANALYTICS_EVENTS.articleHelpfulRecorded, {
         slug,
         category,
-        visitorType: actor.visitorType ?? 'OTHER',
+        role: actor.role,
       })
     } else {
       this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.articleHelpfulRecorded, { slug, category })

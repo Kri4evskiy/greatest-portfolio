@@ -4,7 +4,7 @@
 
 This repository implements a multi-tier, zero-trust security architecture designed for high integrity, minimal PII collection, and strict separation between **Local Dev / Demo Mode** and **Cloud Production**:
 
-### 1. Full Production Auth v2 (`Email + Password`, Strict Verification & Multi-Device Sessions)
+### 1. Authentication Architecture (`Email + Password`, Strict Verification & Multi-Device Sessions)
 
 - **Async `scrypt` Password Hashing (`apps/api/src/common/utils/password.util.ts`):** Passwords are hashed with Node.js built-in async `crypto.scrypt` (`N=16384`, `r=8`, `p=1`, `keylen=64`) and a random 16-byte salt (`scrypt$16384$8$1$<salt>$<hash>`), verified in constant time via `crypto.timingSafeEqual`. `ADMIN_SECRET_PASSCODE` has been completely removed — `ADMIN` accounts are real DB-backed `User` records (`role: ADMIN`).
 - **Strict Email Verification & Single-Use Tokens (`AuthToken`):** New registrations create an unverified account (`emailVerifiedAt: null`) and issue **zero cookies** until verified via either a 6-digit numeric OTP or a 32-byte single-use magic link (`SHA-256` hashed in DB, `15m` TTL, **max 5 failed attempts** before forced invalidation). Verification and reset URLs immediately scrub `?token=` from browser history via `window.history.replaceState({}, '', window.location.pathname)` and carry `robots: { index: false, follow: false }` plus `data-ph-no-capture="true"`.
