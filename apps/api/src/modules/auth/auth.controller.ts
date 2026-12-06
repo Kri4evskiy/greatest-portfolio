@@ -56,61 +56,30 @@ const ResetPasswordPipe = new ZodValidationPipe(ResetPasswordSchema)
 export class AuthController {
   constructor(@Inject(AuthService) private readonly authService: AuthService) {}
 
-  private isSecureCookieEnabled(): boolean {
-    return appConfig.isProduction && !appConfig.isDemoMode
+  private buildCookieOptions(path: string, maxAge?: number | undefined) {
+    return {
+      httpOnly: true,
+      secure: appConfig.isProduction && !appConfig.isDemoMode,
+      sameSite: 'lax' as const,
+      path,
+      ...(maxAge !== undefined ? { maxAge } : {}),
+    }
   }
 
   private setAuthCookies(res: Response, accessToken: string, refreshToken: string, sessionMaxAgeMs: number): void {
-    const secure = this.isSecureCookieEnabled()
-
-    res.cookie(KB_ACCESS_COOKIE_NAME, accessToken, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: Math.min(KB_ACCESS_COOKIE_MAX_AGE_MS, sessionMaxAgeMs),
-    })
-
-    res.cookie(KB_REFRESH_COOKIE_NAME, refreshToken, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: KB_REFRESH_COOKIE_PATH,
-      maxAge: sessionMaxAgeMs,
-    })
-
-    res.cookie(KB_HAS_REFRESH_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_VALUE, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: sessionMaxAgeMs,
-    })
+    res.cookie(
+      KB_ACCESS_COOKIE_NAME,
+      accessToken,
+      this.buildCookieOptions('/', Math.min(KB_ACCESS_COOKIE_MAX_AGE_MS, sessionMaxAgeMs)),
+    )
+    res.cookie(KB_REFRESH_COOKIE_NAME, refreshToken, this.buildCookieOptions(KB_REFRESH_COOKIE_PATH, sessionMaxAgeMs))
+    res.cookie(KB_HAS_REFRESH_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_VALUE, this.buildCookieOptions('/', sessionMaxAgeMs))
   }
 
   private clearAuthCookies(res: Response): void {
-    const secure = this.isSecureCookieEnabled()
-
-    res.clearCookie(KB_ACCESS_COOKIE_NAME, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-    })
-
-    res.clearCookie(KB_REFRESH_COOKIE_NAME, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: KB_REFRESH_COOKIE_PATH,
-    })
-
-    res.clearCookie(KB_HAS_REFRESH_COOKIE_NAME, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-    })
+    res.clearCookie(KB_ACCESS_COOKIE_NAME, this.buildCookieOptions('/'))
+    res.clearCookie(KB_REFRESH_COOKIE_NAME, this.buildCookieOptions(KB_REFRESH_COOKIE_PATH))
+    res.clearCookie(KB_HAS_REFRESH_COOKIE_NAME, this.buildCookieOptions('/'))
   }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })

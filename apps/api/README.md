@@ -55,11 +55,16 @@ apps/api/
     │   ├── mail.service.ts         # Zero-dep fetch (Brevo / Resend), dev console preview, silent prod no-op без утечки OTP/токенов
     │   └── mail-templates.ts       # Адаптивные HTML + text шаблоны (EN/RU/UK) для верификации email и сброса пароля
     │
-    ├── prisma/                     # Доступ к данным (@Global() PrismaModule)
-    │   ├── __tests__/              # prisma.service.spec.ts (тесты In-Memory fallback, User/AuthSession/Onboarding/AuthToken)
+    ├── prisma/                     # Доступ к данным (@Global() PrismaModule + доменные репозитории)
+    │   ├── __tests__/              # prisma.service.spec.ts (lifecycle + фасад getAdminDatabaseStats)
+    │   ├── repositories/           # Изолированные доменные репозитории с 100% Postgres + In-Memory паритетом
+    │   │   ├── __tests__/          # auth.repository.spec.ts, knowledge-metrics.repository.spec.ts, system-events.repository.spec.ts
+    │   │   ├── auth.repository.ts  # User, AuthSession, UserOnboardingStep, AuthToken + dev/demo auto-seed
+    │   │   ├── knowledge-metrics.repository.ts # ArticleMetrics, пагинация и счётчики просмотров/лайков
+    │   │   └── system-events.repository.ts     # SystemEventLog (cap 200) и курсорная пагинация
     │   ├── prisma.module.ts
-    │   ├── prisma.types.ts         # Типы доменных моделей, formatUserDisplayName(), DTO-маппер toSessionProfile() без passwordHash
-    │   └── prisma.service.ts       # Композиция PrismaClient + @prisma/adapter-pg + bounded In-Memory fallback (cap 200) без DATABASE_URL
+    │   ├── prisma.types.ts         # Типы доменных моделей, formatUserDisplayName(), toSessionProfile() без passwordHash
+    │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + тонкий фасад над repositories/*
     │
     ├── redis/                      # Распределённый кэш, Rate Limiting и сессии (@Global() ConfigurableModuleBuilder)
     │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth)
@@ -75,6 +80,7 @@ apps/api/
         │   ├── decorators/         # @Roles(...)
         │   ├── dto/                # Реэкспорт схем/типов из @repo/shared-schemas
         │   ├── guards/             # JwtRolesGuard
+        │   ├── auth-crypto.util.ts # Чистые крипто/токен хелперы (SHA-256, HMAC-SHA256 OTP, Lua refresh script, localized URL)
         │   ├── auth.controller.ts
         │   ├── auth.service.ts
         │   ├── auth.module.ts

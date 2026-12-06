@@ -6,6 +6,12 @@ import type {
   Role,
   SessionProfile,
 } from '@repo/shared-schemas'
+import type { PrismaClient } from '../generated/prisma/client.js'
+
+/**
+ * Returns the active connected `PrismaClient`, or `null` when operating in In-Memory fallback mode.
+ */
+export type PrismaClientAccessor = () => PrismaClient | null
 
 export const MAX_OTP_ATTEMPTS = 5
 export const ONBOARDING_CLAMP_PAST_MS = 30 * 24 * 60 * 60 * 1000 // 30 days

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { ForbiddenException, Inject, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import {
@@ -20,7 +20,6 @@ import {
   KB_REFRESH_COOKIE_MAX_AGE_MS,
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
-  LOCALE_METADATA,
   type LoginInput,
   type OnboardingSyncInput,
   type RegisterInput,
@@ -49,6 +48,17 @@ import {
 import { RedisService } from '../../redis/redis.service.js'
 import { REDIS_KEYS } from '../../redis/redis-keys.js'
 import { TelemetryService } from '../telemetry/telemetry.service.js'
+import {
+  buildLocalizedAuthUrl,
+  generateOpaqueRefreshTokenPair,
+  generateSixDigitOtp,
+  generateUrlTokenPair,
+  hmacOtpHex,
+  parseOpaqueRefreshToken,
+  ROTATE_REFRESH_TOKEN_LUA_SCRIPT,
+  sha256Hex,
+  timingSafeHexEqual,
+} from './auth-crypto.util.js'
 
 export {
   type JwtSessionPayload,
@@ -62,6 +72,7 @@ export {
   KB_REFRESH_COOKIE_MAX_AGE_MS,
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
+  ROTATE_REFRESH_TOKEN_LUA_SCRIPT,
 }
 
 const MAX_LOCAL_REVOKED_SESSIONS = 2_000
@@ -76,52 +87,6 @@ const NEUTRAL_VERIFICATION_MESSAGE =
 const NEUTRAL_PASSWORD_RESET_MESSAGE =
   'If an account exists for that email address, a password reset link has been sent.'
 
-/**
- * Atomic Refresh Token Rotation + Reuse Detection Lua script.
- *
- * KEYS[1] = active refresh hash key (`auth:rt:<sid>`)
- * KEYS[2] = previously-used hash key (`auth:rt:used:<sid>:<presentedHash>`)
- * KEYS[3] = revoked session marker (`auth:revoked:<sid>`)
- * ARGV[1] = presentedHash (SHA-256 hex)
- * ARGV[2] = nextHash (SHA-256 hex)
- * ARGV[3] = remainingSessionTtlSeconds
- * ARGV[4] = accessTtlSeconds (900)
- *
- * Returns: 'OK' | 'REUSE' | 'REVOKED' | 'MISSING' | 'MISMATCH'
- */
-export const ROTATE_REFRESH_TOKEN_LUA_SCRIPT = `
-local activeKey = KEYS[1]
-local usedKey = KEYS[2]
-local revokedKey = KEYS[3]
-local presentedHash = ARGV[1]
-local nextHash = ARGV[2]
-local sessionTtl = tonumber(ARGV[3])
-local accessTtl = tonumber(ARGV[4])
-
-if redis.call('EXISTS', revokedKey) == 1 then
-  return 'REVOKED'
-end
-
-if redis.call('EXISTS', usedKey) == 1 then
-  redis.call('DEL', activeKey)
-  redis.call('SET', revokedKey, '1', 'EX', accessTtl)
-  return 'REUSE'
-end
-
-local currentHash = redis.call('GET', activeKey)
-if not currentHash then
-  return 'MISSING'
-end
-
-if currentHash ~= presentedHash then
-  return 'MISMATCH'
-end
-
-redis.call('SET', activeKey, nextHash, 'EX', sessionTtl)
-redis.call('SET', usedKey, '1', 'EX', sessionTtl)
-return 'OK'
-`.trim()
-
 export interface IssuedAuthSession {
   profile: SessionProfile
   accessToken: string
@@ -132,63 +97,6 @@ export interface IssuedAuthSession {
 export interface ExtractedTokenSessionContext {
   sessionId?: string | undefined
   userId?: string | undefined
-}
-
-function sha256Hex(value: string): string {
-  return createHash('sha256').update(value).digest('hex')
-}
-
-function hmacOtpHex(userId: string, otpCode: string): string {
-  return createHmac('sha256', appConfig.jwtSecret).update(`${userId}:${otpCode}`).digest('hex')
-}
-
-function timingSafeHexEqual(candidateHex: string, expectedHex: string): boolean {
-  if (candidateHex.length !== expectedHex.length || candidateHex.length === 0) {
-    return false
-  }
-  const a = Buffer.from(candidateHex, 'hex')
-  const b = Buffer.from(expectedHex, 'hex')
-  return a.length === b.length && a.length > 0 && timingSafeEqual(a, b)
-}
-
-function generateSixDigitOtp(): string {
-  return randomInt(0, 1_000_000).toString().padStart(6, '0')
-}
-
-function generateUrlTokenPair(): { rawToken: string; tokenHash: string } {
-  const rawToken = randomBytes(32).toString('base64url')
-  return {
-    rawToken,
-    tokenHash: sha256Hex(rawToken),
-  }
-}
-
-function buildLocalizedAuthUrl(
-  path: '/auth/verify-email' | '/auth/reset-password',
-  rawToken: string,
-  locale: SupportedLocale,
-): string {
-  const prefix = LOCALE_METADATA[locale].urlPrefix
-  return `${appConfig.publicWebOrigin}${prefix}${path}?token=${encodeURIComponent(rawToken)}`
-}
-
-function parseOpaqueRefreshToken(token: string | undefined): { sessionId: string; tokenHash: string } | null {
-  if (!token) {
-    return null
-  }
-  const dotIndex = token.indexOf('.')
-  if (dotIndex <= 0 || dotIndex === token.length - 1) {
-    return null
-  }
-  const sessionId = token.slice(0, dotIndex)
-  const secretPart = token.slice(dotIndex + 1)
-  if (!isValidUuid(sessionId) || secretPart.length < 24 || secretPart.length > 128) {
-    return null
-  }
-  return {
-    sessionId,
-    tokenHash: sha256Hex(token),
-  }
 }
 
 @Injectable()
@@ -208,15 +116,6 @@ export class AuthService {
     @Optional() @Inject(TelegramNotifierService) private readonly telegram?: TelegramNotifierService,
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
-
-  private generateRefreshTokenPair(sessionId: string): { refreshToken: string; refreshTokenHash: string } {
-    const secret = randomBytes(32).toString('base64url')
-    const refreshToken = `${sessionId}.${secret}`
-    return {
-      refreshToken,
-      refreshTokenHash: sha256Hex(refreshToken),
-    }
-  }
 
   private async signAccessToken(user: StoredUser, session: StoredAuthSession): Promise<string> {
     // Strictly omit `email` from JWT payload so PII never travels inside cookie JWTs
@@ -373,18 +272,22 @@ export class AuthService {
     return false
   }
 
-  private async issueVerificationTokenAndSendEmail(user: StoredUser, locale: SupportedLocale): Promise<void> {
+  /**
+   * Issues a single-use verification token (URL token + 6-digit OTP) and sends the email unless
+   * a fresh active token was issued within `EMAIL_RESEND_COOLDOWN_MS`. Returns `true` if sent.
+   */
+  private async issueVerificationTokenAndSendEmail(user: StoredUser, locale: SupportedLocale): Promise<boolean> {
     const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(
       user.id,
       AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
     )
     if (latestActive && Date.now() - latestActive.createdAt.getTime() < EMAIL_RESEND_COOLDOWN_MS) {
-      return
+      return false
     }
 
     const { rawToken, tokenHash } = generateUrlTokenPair()
     const otpCode = generateSixDigitOtp()
-    const codeHash = hmacOtpHex(user.id, otpCode)
+    const codeHash = hmacOtpHex(appConfig.jwtSecret, user.id, otpCode)
     const expiresAt = new Date(Date.now() + AUTH_TOKEN_TTL_MS)
 
     await this.prisma.createAuthToken({
@@ -395,7 +298,7 @@ export class AuthService {
       expiresAt,
     })
 
-    const verifyUrl = buildLocalizedAuthUrl('/auth/verify-email', rawToken, locale)
+    const verifyUrl = buildLocalizedAuthUrl(appConfig.publicWebOrigin, '/auth/verify-email', rawToken, locale)
     await this.mail?.sendVerificationEmail({
       to: user.email,
       locale,
@@ -404,6 +307,7 @@ export class AuthService {
       verifyUrl,
       expiresMinutes: Math.round(AUTH_TOKEN_TTL_MS / 60_000),
     })
+    return true
   }
 
   private async createVerifiedSession(
@@ -412,7 +316,7 @@ export class AuthService {
     onboardingOverride?: ExplorationProgress | undefined,
   ): Promise<IssuedAuthSession> {
     const sessionId = randomUUID()
-    const { refreshToken, refreshTokenHash } = this.generateRefreshTokenPair(sessionId)
+    const { refreshToken, refreshTokenHash } = generateOpaqueRefreshTokenPair(sessionId)
     const expiresAt = new Date(Date.now() + KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS)
     const loginAt = new Date()
 
@@ -576,7 +480,7 @@ export class AuthService {
         throw new UnauthorizedException('Invalid or expired verification code')
       }
 
-      const expectedCodeHash = hmacOtpHex(candidateUser.id, input.code)
+      const expectedCodeHash = hmacOtpHex(appConfig.jwtSecret, candidateUser.id, input.code)
       if (!timingSafeHexEqual(expectedCodeHash, tokenRecord.codeHash)) {
         await this.prisma.incrementAuthTokenAttempts(tokenRecord.id)
         throw new UnauthorizedException('Invalid or expired verification code')
@@ -641,12 +545,8 @@ export class AuthService {
     const user = await this.prisma.findUserByEmail(input.email)
 
     if (user && user.emailVerifiedAt === null) {
-      const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(
-        user.id,
-        AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
-      )
-      if (!latestActive || Date.now() - latestActive.createdAt.getTime() >= EMAIL_RESEND_COOLDOWN_MS) {
-        await this.issueVerificationTokenAndSendEmail(user, locale)
+      const sent = await this.issueVerificationTokenAndSendEmail(user, locale)
+      if (sent) {
         this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.emailVerificationResent, { locale })
       }
     }
@@ -752,7 +652,7 @@ export class AuthService {
           expiresAt,
         })
 
-        const resetUrl = buildLocalizedAuthUrl('/auth/reset-password', rawToken, locale)
+        const resetUrl = buildLocalizedAuthUrl(appConfig.publicWebOrigin, '/auth/reset-password', rawToken, locale)
         await this.mail?.sendPasswordResetEmail({
           to: user.email,
           locale,
@@ -828,7 +728,7 @@ export class AuthService {
 
     const remainingMs = session.expiresAt.getTime() - Date.now()
     const remainingTtlSec = Math.max(1, Math.ceil(remainingMs / 1_000))
-    const { refreshToken: nextRefreshToken, refreshTokenHash: nextHash } = this.generateRefreshTokenPair(sessionId)
+    const { refreshToken: nextRefreshToken, refreshTokenHash: nextHash } = generateOpaqueRefreshTokenPair(sessionId)
 
     let rotatedInRedis = false
     if (this.redis?.isReady()) {

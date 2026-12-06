@@ -47,11 +47,12 @@ apps/api/
     │   ├── mail.service.ts
     │   └── mail-templates.ts
     │
-    ├── prisma/                     # Слой доступа к данным (Database Persistence)
-    │   ├── __tests__/              # prisma.service.spec.ts (In-Memory fallback, User/AuthSession/Onboarding/AuthToken)
+    ├── prisma/                     # Слой доступа к данным (Database Persistence + доменные репозитории)
+    │   ├── __tests__/              # prisma.service.spec.ts (lifecycle & facade)
+    │   ├── repositories/           # auth.repository.ts, knowledge-metrics.repository.ts, system-events.repository.ts (+ __tests__/*)
     │   ├── prisma.module.ts
     │   ├── prisma.types.ts
-    │   └── prisma.service.ts
+    │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + тонкий фасад над repositories/*
     │
     ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, единый redis-keys.ts, Lua ThrottlerStorage)
     │   ├── redis-keys.ts
@@ -68,6 +69,7 @@ apps/api/
         │   ├── guards/             # jwt-roles.guard.ts
         │   ├── decorators/         # roles.decorator.ts (@Roles)
         │   ├── dto/                # auth.dto.ts (реэкспорт из @repo/shared-schemas)
+        │   ├── auth-crypto.util.ts # Чистые крипто/токен хелперы (SHA-256, HMAC-SHA256 OTP, Lua refresh script)
         │   ├── auth.controller.ts
         │   ├── auth.service.ts
         │   ├── auth.module.ts
