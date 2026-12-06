@@ -616,14 +616,6 @@ export class AuthService {
 
     if (freshUser.role === ROLES.ADMIN) {
       this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.adminLoginSucceeded, {})
-      void this.telegram?.sendNotification({
-        topic: 'alerts',
-        html: [
-          '🛡️ <b>Admin Session Activated</b>',
-          `Actor: <b>${escapeTelegramHtml(formatUserDisplayName(freshUser))}</b>`,
-          'Auth: <code>Email + Password (scrypt)</code>',
-        ].join('\n'),
-      })
     }
 
     return issued

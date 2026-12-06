@@ -240,7 +240,7 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
       SERVER_ANALYTICS_EVENTS.adminLoginSucceeded,
       {},
     )
-    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ topic: 'alerts' }))
+    expect(sendNotification).not.toHaveBeenCalled()
 
     // Forgot password sends localized reset URL; unknown emails get identical neutral response
     await authService.forgotPassword({ email: 'unknown@example.com' })

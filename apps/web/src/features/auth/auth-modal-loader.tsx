@@ -4,8 +4,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget, normalizeAuthRedirectPath } from '@/shared/i18n/app-routes'
-import { useRouter } from '@/shared/i18n/navigation'
+import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
 import { useIsAuthModalOpen, useUIActions } from '@/shared/store/use-ui-store'
@@ -20,14 +21,17 @@ const LazyAuthModal = dynamic(() => import('./auth-modal').then((m) => m.AuthMod
  * Lightweight always-mounted trigger shell that handles:
  * 1. `?refresh=access` Edge Proxy bounces (silently rotates the 15m access cookie via
  *    POST /api/auth/refresh and returns straight to the protected route without interrupting).
- * 2. `?unlock=access` redirects (lazily downloads `AuthModal` on demand).
+ * 2. `?unlock=access` redirects (lazily downloads `AuthModal` on demand, or cleans up
+ *    stale unlock query params automatically if the session is already authenticated).
  */
 export function AuthModalLoader() {
   const searchParams = useSearchParams()
+  const pathname = usePathname()
   const router = useRouter()
   const queryClient = useQueryClient()
   const isOpen = useIsAuthModalOpen()
-  const { openAuthModal } = useUIActions()
+  const { isUnlocked } = useCachedAuth()
+  const { openAuthModal, closeAuthModal } = useUIActions()
   const [hasLoaded, setHasLoaded] = useState(false)
   const handledUnlockQueryRef = useRef<string | null>(null)
   const completedRefreshQueryRef = useRef<string | null>(null)
@@ -74,6 +78,18 @@ export function AuthModalLoader() {
     completedRefreshQueryRef.current = null
 
     if (isAuthRedirectTarget(unlockParam)) {
+      // Never re-open AuthModal if the user is already authenticated (e.g. verified in another tab)
+      if (isUnlocked) {
+        handledUnlockQueryRef.current = querySignature
+        closeAuthModal()
+        const nextParams = new URLSearchParams(searchParams.toString())
+        nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.unlock)
+        nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.redirect)
+        const queryString = nextParams.toString()
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
+        return undefined
+      }
+
       if (handledUnlockQueryRef.current === querySignature) {
         return undefined
       }
@@ -84,7 +100,7 @@ export function AuthModalLoader() {
       handledUnlockQueryRef.current = null
     }
     return undefined
-  }, [searchParams, openAuthModal, queryClient, router])
+  }, [searchParams, pathname, isUnlocked, openAuthModal, closeAuthModal, queryClient, router])
 
   useEffect(() => {
     if (isOpen && !hasLoaded) {

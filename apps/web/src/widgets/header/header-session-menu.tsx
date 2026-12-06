@@ -77,7 +77,7 @@ export function HeaderSessionPopover({ currentRole, displayName, isLoggingOut, o
               size="sm"
               disabled={isLoggingOut}
               onClick={onLogout}
-              className="h-8 w-full justify-start gap-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="h-8 w-full justify-start gap-2 px-2 text-xs font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>{t('menu.signOut')}</span>
@@ -147,7 +147,7 @@ export function MobileSessionSection({
             onDismissSheet()
             onLogout()
           }}
-          className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+          className="h-7 gap-1 px-2 text-xs font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span>{t('menu.signOut')}</span>

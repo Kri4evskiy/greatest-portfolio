@@ -18,6 +18,7 @@ import {
   type VerifyEmailInput,
 } from '@repo/shared-schemas'
 import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { z } from 'zod'
 import { ApiClientError, apiClient } from '@/shared/lib/api-client'
 import { explorationStore } from '@/shared/store/use-exploration-store'
 import { broadcastAuthSessionChange } from '../lib/auth-cross-tab-sync'
@@ -86,11 +87,11 @@ export function resetAccountPassword(input: ResetPasswordInput): Promise<AuthAct
   return apiClient.post(API_ENDPOINTS.authResetPassword, AuthActionMessageResponseSchema, input)
 }
 
-export async function logoutVisitorSession(): Promise<SessionProfile> {
+export async function logoutVisitorSession(): Promise<void> {
   try {
-    return await apiClient.post(API_ENDPOINTS.authLogout, SessionProfileSchema)
+    await apiClient.post(API_ENDPOINTS.authLogout, z.unknown())
   } catch {
-    return FALLBACK_GUEST_PROFILE
+    // Even if the network request fails, proceed with local guest reset
   }
 }
 
@@ -180,12 +181,12 @@ export function useLogoutMutation() {
 
   return useMutation({
     mutationFn: async (_options?: LogoutMutationOptions) => logoutVisitorSession(),
-    onSuccess: (profile, options) => {
+    onSuccess: (_data, options) => {
       broadcastAuthSessionChange()
       if (options?.skipCacheUpdate) {
         return
       }
-      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, profile)
+      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, FALLBACK_GUEST_PROFILE)
       void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
     },
   })

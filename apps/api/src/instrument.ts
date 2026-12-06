@@ -13,10 +13,12 @@ const SENSITIVE_HEADERS = new Set([
 ])
 
 const SENSITIVE_BODY_KEYS = new Set([
+  'email',
   'adminpasscode',
   'passcode',
   'password',
   'newpassword',
+  'confirmpassword',
   'currentpassword',
   'otpcode',
   'code',

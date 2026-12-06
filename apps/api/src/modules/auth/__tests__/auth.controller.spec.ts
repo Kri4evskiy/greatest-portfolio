@@ -95,7 +95,9 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
       sessionProfile: expectedProfile,
     } as unknown as RequestWithSession
 
+    const setHeaderSpy = vi.fn()
     const mockRes = {
+      setHeader: setHeaderSpy,
       cookie: cookieSpy,
       clearCookie: clearCookieSpy,
     } as unknown as Response
@@ -144,9 +146,9 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
     })
     expect(synced.steps.cmd_k).toBeTruthy()
 
-    // Logout single session
+    // Logout single session (204 No Content — empty body)
     const loggedOut = await authController.logout(mockReq as unknown as Request, mockRes)
-    expect(loggedOut).toEqual(guestProfile)
+    expect(loggedOut).toBeUndefined()
     expect(revokeSession).toHaveBeenCalledWith(sessionId, userId)
     expect(clearCookieSpy).toHaveBeenCalledWith(KB_ACCESS_COOKIE_NAME, {
       httpOnly: true,

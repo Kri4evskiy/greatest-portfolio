@@ -17,6 +17,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import {
   APP_ROUTES,
   AUTH_REDIRECT_QUERY_PARAMS,
@@ -84,7 +85,11 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   const initialTab = useAuthModalInitialTab()
   const pendingRedirectPath = usePendingRedirectPath()
   const { openAuthModal, closeAuthModal } = useUIActions()
+  const { isUnlocked } = useCachedAuth()
   const { data: capabilities } = useSystemCapabilities()
+  const isUnlockedRef = useRef(isUnlocked)
+  isUnlockedRef.current = isUnlocked
+  const wasUnlockedOnOpenRef = useRef(false)
 
   const [view, setView] = useState<AuthModalView>(initialTab)
   const [pendingEmail, setPendingEmail] = useState('')
@@ -139,6 +144,14 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   })
 
   const signUpPasswordValue = useWatch({ control: signUpForm.control, name: 'password' }) ?? ''
+  const signUpConfirmPasswordValue = useWatch({ control: signUpForm.control, name: 'confirmPassword' }) ?? ''
+  const signUpPasswordsMatchValid =
+    signUpPasswordValue.length >= 5 &&
+    signUpConfirmPasswordValue.length >= 5 &&
+    signUpPasswordValue === signUpConfirmPasswordValue
+  const matchedPasswordRingClass = signUpPasswordsMatchValid
+    ? 'border-success focus-visible:border-success focus-visible:ring-success/30'
+    : ''
 
   const passwordStrengthLabels = useMemo(
     () => ({
@@ -152,6 +165,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   // Sync active tab when the modal opens with an explicit initial tab
   useEffect(() => {
     if (isOpen) {
+      wasUnlockedOnOpenRef.current = isUnlockedRef.current
       setView(initialTab)
       setForgotSent(false)
     }
@@ -209,6 +223,15 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     clearUnlockSearchParams()
   }, [clearUnlockSearchParams, closeAuthModal, resetAllFormsAndVisibility, resetAllMutationErrors])
 
+  // Cross-tab auto-close: if a guest opened AuthModal (e.g. waiting on Verify Email)
+  // and completed verification or sign-in in another tab, close this modal automatically.
+  useEffect(() => {
+    if (!isOpen || wasUnlockedOnOpenRef.current || !isUnlocked) {
+      return
+    }
+    handleCloseModal()
+  }, [handleCloseModal, isOpen, isUnlocked])
+
   const completeAuthRedirect = useCallback(() => {
     const stayOnSystemStatus = pendingRedirectPath === APP_ROUTES.systemStatus && pathname === APP_ROUTES.systemStatus
     const redirectTarget = stayOnSystemStatus ? null : normalizeAuthRedirectPath(pendingRedirectPath)
@@ -216,11 +239,27 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     resetAllMutationErrors()
     resetAllFormsAndVisibility()
     closeAuthModal()
+
     if (redirectTarget) {
-      router.push(redirectTarget)
+      const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
+      // Full document navigation guarantees the browser sends the fresh HttpOnly cookie
+      // straight to Edge Proxy, bypassing any stale client Router Cache 307 redirect.
+      window.location.assign(`${localePrefix}${redirectTarget}`)
+      return
     }
+
+    clearUnlockSearchParams()
     router.refresh()
-  }, [closeAuthModal, pathname, pendingRedirectPath, resetAllFormsAndVisibility, resetAllMutationErrors, router])
+  }, [
+    clearUnlockSearchParams,
+    closeAuthModal,
+    locale,
+    pathname,
+    pendingRedirectPath,
+    resetAllFormsAndVisibility,
+    resetAllMutationErrors,
+    router,
+  ])
 
   const switchView = (nextView: AuthModalView) => {
     // Carry over typed email across tabs while the modal stays open,
@@ -372,19 +411,19 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
         data-ph-no-capture="true"
         className="max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto scrollbar-gutter-stable p-5 sm:max-w-[440px] sm:p-6"
       >
-        <DialogHeader className="space-y-1.5 text-left">
+        <DialogHeader className="items-center space-y-1 px-6 text-center">
           {!isPrimaryView ? (
             <button
               type="button"
               onClick={() => switchView('signin')}
-              className="mb-1 inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="mb-1 inline-flex w-fit items-center gap-1.5 self-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {t('backToSignIn')}
             </button>
           ) : null}
 
-          <DialogTitle className="text-lg font-semibold tracking-tight">
+          <DialogTitle className="text-lg font-semibold leading-snug tracking-tight">
             {view === 'signin'
               ? t('signInTitle')
               : view === 'signup'
@@ -393,7 +432,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
                   ? t('verifyTitle')
                   : t('forgotTitle')}
           </DialogTitle>
-          <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+          <DialogDescription className="text-xs leading-snug text-muted-foreground">
             {view === 'signin'
               ? t('signInSubtitle')
               : view === 'signup'
@@ -603,7 +642,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
                   autoComplete="new-password"
                   disabled={isBusy}
                   placeholder={t('fields.newPasswordPlaceholder')}
-                  className="pr-9"
+                  className={`pr-9 transition-colors ${matchedPasswordRingClass}`}
                   {...signUpForm.register('password')}
                 />
                 <button
@@ -632,7 +671,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
                   autoComplete="new-password"
                   disabled={isBusy}
                   placeholder={t('fields.confirmPasswordPlaceholder')}
-                  className="pr-9"
+                  className={`pr-9 transition-colors ${matchedPasswordRingClass}`}
                   {...signUpForm.register('confirmPassword')}
                 />
                 <button

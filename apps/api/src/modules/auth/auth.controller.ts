@@ -67,6 +67,7 @@ export class AuthController {
   }
 
   private setAuthCookies(res: Response, accessToken: string, refreshToken: string, sessionMaxAgeMs: number): void {
+    res.setHeader('Cache-Control', 'no-store, private')
     res.cookie(
       KB_ACCESS_COOKIE_NAME,
       accessToken,
@@ -77,6 +78,7 @@ export class AuthController {
   }
 
   private clearAuthCookies(res: Response): void {
+    res.setHeader('Cache-Control', 'no-store, private')
     res.clearCookie(KB_ACCESS_COOKIE_NAME, this.buildCookieOptions('/'))
     res.clearCookie(KB_REFRESH_COOKIE_NAME, this.buildCookieOptions(KB_REFRESH_COOKIE_PATH))
     res.clearCookie(KB_HAS_REFRESH_COOKIE_NAME, this.buildCookieOptions('/'))
@@ -168,7 +170,8 @@ export class AuthController {
   }
 
   @Get('me')
-  async getMe(@Req() req: Request): Promise<SessionProfile> {
+  async getMe(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SessionProfile> {
+    res.setHeader('Cache-Control', 'no-store, private')
     const token = extractCookieString(req, KB_ACCESS_COOKIE_NAME)
     const profile = await this.authService.getCurrentSessionProfile(token)
 
@@ -185,15 +188,14 @@ export class AuthController {
   }
 
   @Post('logout')
-  @HttpCode(HttpStatus.OK)
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SessionProfile> {
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     const accessToken = extractCookieString(req, KB_ACCESS_COOKIE_NAME)
     const refreshToken = extractCookieString(req, KB_REFRESH_COOKIE_NAME)
     const { sessionId, userId } = this.authService.extractSessionContextFromTokens(accessToken, refreshToken)
 
     await this.authService.revokeSession(sessionId, userId)
     this.clearAuthCookies(res)
-    return this.authService.getGuestProfile()
   }
 
   @UseGuards(JwtRolesGuard)

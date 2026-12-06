@@ -163,10 +163,14 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     })
     expect(registerMutateAsyncMock).not.toHaveBeenCalled()
 
-    // Submit with a simple 5-char password -> registers & transitions cleanly to Verify Email OTP screen
+    // Submit with a simple 5-char password -> matching valid passwords highlight both inputs in green
     registerMutateAsyncMock.mockResolvedValueOnce({ ok: true, requiresEmailVerification: true, message: 'Sent' })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: '12345' } })
-    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: '12345' } })
+    const passwordInput = screen.getByLabelText('Password')
+    const confirmInput = screen.getByLabelText('Confirm password')
+    fireEvent.change(passwordInput, { target: { value: '12345' } })
+    fireEvent.change(confirmInput, { target: { value: '12345' } })
+    expect(passwordInput.className).toContain('border-success')
+    expect(confirmInput.className).toContain('border-success')
     fireEvent.click(screen.getByTestId('auth-signup-submit'))
 
     await waitFor(() => {

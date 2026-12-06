@@ -1,9 +1,10 @@
 'use client'
 
+import { DEFAULT_LOCALE, SupportedLocaleEnum } from '@repo/shared-schemas'
 import { Button } from '@repo/ui'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
@@ -14,6 +15,8 @@ type VerifyPageStatus = 'verifying' | 'success' | 'invalid'
 
 export function VerifyEmailClient() {
   const t = useTranslations('AuthPages.verifyEmail')
+  const rawLocale = useLocale()
+  const locale = SupportedLocaleEnum.safeParse(rawLocale).data ?? DEFAULT_LOCALE
   const searchParams = useSearchParams()
   const router = useRouter()
   const { openAuthModal } = useUIActions()
@@ -39,18 +42,22 @@ export function VerifyEmailClient() {
       return
     }
 
+    const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
+    const targetPath = `${localePrefix}${APP_ROUTES.knowledgeBase}`
+
     void verifyEmail({ token })
       .then(() => {
         setStatus('success')
+        // Use full document navigation so the browser sends the freshly minted HttpOnly cookie
+        // straight to Edge Proxy, bypassing any stale client-side Router Cache 307 redirect.
         window.setTimeout(() => {
-          router.replace(APP_ROUTES.knowledgeBase)
-          router.refresh()
-        }, 1200)
+          window.location.replace(targetPath)
+        }, 900)
       })
       .catch(() => {
         setStatus('invalid')
       })
-  }, [router, searchParams, verifyEmail])
+  }, [locale, searchParams, verifyEmail])
 
   return (
     <div

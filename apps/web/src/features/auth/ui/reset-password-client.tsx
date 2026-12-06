@@ -65,6 +65,12 @@ export function ResetPasswordClient() {
   })
 
   const newPasswordValue = useWatch({ control: form.control, name: 'newPassword' }) ?? ''
+  const confirmPasswordValue = useWatch({ control: form.control, name: 'confirmPassword' }) ?? ''
+  const passwordsMatchValid =
+    newPasswordValue.length >= 5 && confirmPasswordValue.length >= 5 && newPasswordValue === confirmPasswordValue
+  const matchedPasswordRingClass = passwordsMatchValid
+    ? 'border-success focus-visible:border-success focus-visible:ring-success/30'
+    : ''
   const passwordStrengthLabels = useMemo(
     () => ({
       weak: t('passwordStrength.weak'),
@@ -145,7 +151,7 @@ export function ResetPasswordClient() {
                     autoComplete="new-password"
                     disabled={resetMutation.isPending}
                     placeholder={t('newPasswordPlaceholder')}
-                    className="pr-9"
+                    className={`pr-9 transition-colors ${matchedPasswordRingClass}`}
                     {...form.register('newPassword')}
                   />
                   <button
@@ -174,7 +180,7 @@ export function ResetPasswordClient() {
                     autoComplete="new-password"
                     disabled={resetMutation.isPending}
                     placeholder={t('confirmPasswordPlaceholder')}
-                    className="pr-9"
+                    className={`pr-9 transition-colors ${matchedPasswordRingClass}`}
                     {...form.register('confirmPassword')}
                   />
                   <button
