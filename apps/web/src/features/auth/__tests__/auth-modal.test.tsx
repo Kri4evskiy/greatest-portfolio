@@ -118,27 +118,37 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     // Always rendered on Sign Up (zero layout shift): 4 muted bars with empty label before typing
     const meter = screen.getByTestId('password-strength-meter')
     expect(meter).toHaveAttribute('data-strength', 'empty')
-    expect(meter).toHaveAttribute('data-score', '0')
+    expect(meter).toHaveAttribute('data-filled-bars', '0')
 
-    // 1/4 red (Weak) for simple 5-char numeric password without blocking submission
+    // 1/4 red (Weak): 1 criterion (only digits, < 8 chars)
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: '12345' } })
     expect(meter).toHaveAttribute('data-strength', 'weak')
-    expect(meter).toHaveAttribute('data-score', '1')
+    expect(meter).toHaveAttribute('data-filled-bars', '1')
 
-    // 2/4 red (Weak) for 5+ chars with 2 classes
+    // 2/4 red (Weak): 2 criteria (`a-z` + `0-9`, < 8 chars)
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'abc12' } })
     expect(meter).toHaveAttribute('data-strength', 'weak')
-    expect(meter).toHaveAttribute('data-score', '2')
+    expect(meter).toHaveAttribute('data-filled-bars', '2')
 
-    // 3/4 yellow (Medium) for 8+ chars with 2 classes
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'hello123' } })
+    // 2/4 orange (Medium): 3 criteria (`a-z` + `A-Z` + `0-9`, < 8 chars)
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Abc12' } })
     expect(meter).toHaveAttribute('data-strength', 'medium')
-    expect(meter).toHaveAttribute('data-score', '3')
+    expect(meter).toHaveAttribute('data-filled-bars', '2')
 
-    // 4/4 green (Strong)
+    // Anti-repetition guard: `1AaAaAaAaAaA` has no special char & only 3 unique chars -> stays Weak
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: '1AaAaAaAaAaA' } })
+    expect(meter).toHaveAttribute('data-strength', 'weak')
+    expect(meter).toHaveAttribute('data-filled-bars', '2')
+
+    // 3/4 orange (Medium): 4 criteria (`len >= 8` + `a-z` + `A-Z` + `0-9`, no special char)
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123' } })
+    expect(meter).toHaveAttribute('data-strength', 'medium')
+    expect(meter).toHaveAttribute('data-filled-bars', '3')
+
+    // 4/4 green (Strong): all 5 criteria (`len >= 8` + `a-z` + `A-Z` + `0-9` + special char)
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass99!' } })
     expect(meter).toHaveAttribute('data-strength', 'strong')
-    expect(meter).toHaveAttribute('data-score', '4')
+    expect(meter).toHaveAttribute('data-filled-bars', '4')
 
     // Mismatched confirm password is rejected client-side
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Different123' } })
