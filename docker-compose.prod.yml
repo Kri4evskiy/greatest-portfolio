@@ -6,8 +6,8 @@
 #
 # Key Differences from Local Reviewer Demo (docker-compose.yml):
 #   1. WORKFOLIO_DEMO_MODE is NOT enabled (strict fail-fast validation in NestJS).
-#   2. Mandatory non-default secrets (JWT_SECRET >= 32 chars, ADMIN_SECRET_PASSCODE,
-#      POSTGRES_PASSWORD) are enforced at Compose parse time via ${VAR:?error}.
+#   2. Mandatory non-default secrets (JWT_SECRET >= 32 chars, POSTGRES_PASSWORD,
+#      REDIS_PASSWORD) are enforced at Compose parse time via ${VAR:?error}.
 #   3. PostgreSQL does NOT expose port 5432 to the host machine — it is 100% isolated
 #      inside 'backend-network' (or override DATABASE_URL to point to Neon.tech TLS).
 # ==============================================================================
@@ -125,7 +125,9 @@ services:
       DIRECT_URL: ${DIRECT_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workfolio_db}?schema=public}
       REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (>=32 chars, non-default) in environment or .env.prod}
-      ADMIN_SECRET_PASSCODE: ${ADMIN_SECRET_PASSCODE:?Set non-default ADMIN_SECRET_PASSCODE (>=16 chars) in environment or .env.prod}
+      MAIL_FROM: ${MAIL_FROM:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
       TELEMETRY_MS_HOST: telemetry-ms
       TELEMETRY_MS_PORT: 4001
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN (e.g. https://your-domain.com) in environment or .env.prod}

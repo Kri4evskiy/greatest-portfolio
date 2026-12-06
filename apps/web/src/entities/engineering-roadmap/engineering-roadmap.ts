@@ -325,14 +325,14 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     priority: 'P2',
     effort: 'M',
     title: {
-      en: 'Next-Gen Auth & Telegram Bot Onboarding for Knowledge Base Access',
-      uk: 'Повноцінна БД-авторизація та доступ до Бази Знань через Telegram-бота',
-      ru: 'Полноценная БД-авторизация и доступ в Базу Знаний через Telegram-бота',
+      en: 'Social OAuth 2.0 (Google / GitHub) & Telegram Bot Passwordless Deep Link Auth',
+      uk: 'Social OAuth 2.0 (Google / GitHub) та безпарольний вхід через Telegram-бота',
+      ru: 'Social OAuth 2.0 (Google / GitHub) и беспарольный вход через Telegram-бота',
     },
     summary: {
-      en: 'Replace the open 1-click guest stub with PostgreSQL-backed hashed invite/nonce tokens (SHA-256 / Argon2id) paired with a lightweight Telegram Bot Deep Link flow (/start <nonce>) sending instant access confirmation to users.',
-      uk: 'Замінити відкриту 1-клік заглушку на БД-авторизацію з хешованими токенами (SHA-256 / Argon2id) та простим Telegram-ботом через Deep Link (/start <nonce>), що надсилає підтвердження доступу користувачу.',
-      ru: 'Заменить открытую 1-click заглушку на БД-авторизацию с хэшированными токенами (SHA-256 / Argon2id) и простым Telegram-ботом через Deep Link (/start <nonce>), который отправляет пользователю подтверждение доступа.',
+      en: 'Extend our Email + Password JWT auth (scrypt + strict OTP verification) with PKCE Social OAuth (Google / GitHub) and a Telegram Bot Deep Link flow (/start <nonce>) sending instant SSE tab unlock.',
+      uk: 'Розширити нашу Email + Password JWT-авторизацію (scrypt + сувора OTP-верифікація) через PKCE Social OAuth (Google / GitHub) та Telegram-бота з Deep Link (/start <nonce>) для миттєвого входу через SSE.',
+      ru: 'Расширить нашу Email + Password JWT-авторизацию (scrypt + строгая OTP-верификация) через PKCE Social OAuth (Google / GitHub) и Telegram-бота с Deep Link (/start <nonce>) для мгновенного входа через SSE.',
     },
     rationale: {
       en: 'Hands-on backend security & Bot API milestone: teaches cryptographic token hashing, anti-spam Deep Link handshakes (since Telegram bots cannot initiate messages by phone number), authenticated webhooks, and real-time SSE tab unlock.',
@@ -475,19 +475,19 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     priority: 'P3',
     effort: 'L',
     title: {
-      en: 'Live @nestjs/ai Agent ("Ask My CV / Second Brain" behind Guest Pass) vs Static Cmd+K',
-      uk: 'Живий агент на @nestjs/ai («Запитай моє CV» під захистом Guest Pass) проти Cmd+K',
-      ru: 'Живой агент на @nestjs/ai («Спроси моё CV» под защитой Guest Pass) против Cmd+K',
+      en: 'Live @nestjs/ai Agent ("Ask My CV / Second Brain" behind JWT Auth) vs Static Cmd+K',
+      uk: 'Живий агент на @nestjs/ai («Запитай моє CV» під захистом JWT Auth) проти Cmd+K',
+      ru: 'Живой агент на @nestjs/ai («Спроси моё CV» под защитой JWT Auth) против Cmd+K',
     },
     summary: {
-      en: 'Conversational LLM assistant built on @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, model fallbacks) gated behind our HttpOnly Guest Pass cookie.',
-      uk: 'Діалоговий LLM-асистент на базі @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, фолбеки моделей) під захистом нашої HttpOnly куки Guest Pass.',
-      ru: 'Диалоговый LLM-ассистент на базе @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, фолбэки моделей) под защитой нашей HttpOnly куки Guest Pass.',
+      en: 'Conversational LLM assistant built on @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, model fallbacks) gated behind our HttpOnly JWT auth cookie.',
+      uk: 'Діалоговий LLM-асистент на базі @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, фолбеки моделей) під захистом нашої HttpOnly JWT-куки.',
+      ru: 'Диалоговый LLM-ассистент на базе @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, фолбэки моделей) под защитой нашей HttpOnly JWT-куки.',
     },
     rationale: {
       en: 'Consciously deferred because paid LLM inference is unnecessary right now: static Cmd+K searches titles, #tags, and h2/h3 anchors in < 5ms for $0/month. If revisited later, @nestjs/ai + JwtRolesGuard + maxOutputTokens is our chosen blueprint.',
-      uk: 'Свідомо відкладено, бо платна генерація зараз не потрібна: статичний Cmd+K шукає по статтях і заголовках h2/h3 за < 5 мс і $0/міс. Якщо повернемося пізніше — базою стане саме @nestjs/ai + Guest Pass + maxOutputTokens.',
-      ru: 'Осознанно отложено, так как агент платный и сейчас избыточен: статический индекс Cmd+K ищет по конспектам и секциям h2/h3 быстрее 5 мс за $0/мес. Если решим добавить позже — архитектура ляжет на @nestjs/ai + Guest Pass + maxOutputTokens.',
+      uk: 'Свідомо відкладено, бо платна генерація зараз не потрібна: статичний Cmd+K шукає по статтях і заголовках h2/h3 за < 5 мс і $0/міс. Якщо повернемося пізніше — базою стане саме @nestjs/ai + JwtRolesGuard + maxOutputTokens.',
+      ru: 'Осознанно отложено, так как агент платный и сейчас избыточен: статический индекс Cmd+K ищет по конспектам и секциям h2/h3 быстрее 5 мс за $0/мес. Если решим добавить позже — архитектура ляжет на @nestjs/ai + JwtRolesGuard + maxOutputTokens.',
     },
     pros: {
       en: [

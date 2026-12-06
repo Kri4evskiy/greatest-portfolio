@@ -1,9 +1,9 @@
 import { test as base, expect } from '@playwright/test'
-import { GuestPassPage } from '../pages/guest-pass.page'
+import { AuthModalPage } from '../pages/auth-modal.page'
 import { SystemStatusPage } from '../pages/system-status.page'
 
 interface AppFixtures {
-  guestPassPage: GuestPassPage
+  authModalPage: AuthModalPage
   systemStatusPage: SystemStatusPage
 }
 
@@ -36,8 +36,8 @@ export const test = base.extend<AppFixtures>({
     expect(serverErrors, `Unexpected 5xx responses: ${serverErrors.join(' | ')}`).toEqual([])
   },
 
-  guestPassPage: async ({ page }, use) => {
-    await use(new GuestPassPage(page))
+  authModalPage: async ({ page }, use) => {
+    await use(new AuthModalPage(page))
   },
 
   systemStatusPage: async ({ page }, use) => {

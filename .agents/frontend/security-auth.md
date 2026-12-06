@@ -1,30 +1,36 @@
-# 🔐 Фронтенд Security: Edge Proxy, RBAC UI и Микро-форма для Team Lead (`apps/web`)
+# 🔐 Фронтенд Security: Edge Proxy, Privacy-First `AuthModal` и Zero-Flicker Auth UX (`apps/web`)
 
-Этот документ описывает защиту клиентских и серверных маршрутов в `apps/web` и UX получения гостевого доступа.
+Этот документ описывает защиту маршрутов в `apps/web`, работу `AuthModal`, выделенных `/auth/*` страниц и строгую изоляцию локального Dev/Demo режима от продакшена.
 
 ## 1. Защита роутов на уровне Next.js Edge Proxy (`src/proxy.ts`)
 
-- Edge Proxy (`src/proxy.ts`) перехватывает все запросы к `/knowledge-base`, `/knowledge-base/:path*`, `/system-status` и `/system-status/:path*` (`isProtectedRoutePath`). Публичными и SEO-индексируемыми (`sitemap.ts`) остаются строго `/`, `/architecture` и `/cv`.
-- **Правило `matcher` в `src/proxy.ts`:** регулярное выражение `matcher: ['/((?!api|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\..*).*)']` исключает статические файлы с точкой (`.*\\..*`: `/robots.txt`, `/sitemap.xml`) и специальные File-Based Metadata роуты Next.js 16 без расширения в URL (`icon`, `apple-icon`, `opengraph-image`). При добавлении любого нового мета-файла в `src/app/` (например, `manifest.ts`) его путь **обязательно** нужно добавить в `matcher`, иначе `next-intl` перехватит его как локаль.
-- Проверяет наличие и структуру короткоживущей куки `kb_access_token` (`15m` `HttpOnly` HS256 JWT, выписанный бэкендом `apps/api`).
-- Если куки нет или `15m` access-токен истёк:
-  - **Gold-Standard Silent Refresh Bounce (если присутствует маркер `kb_has_refresh=1`):** делает редирект на `/?refresh=access&redirect=/knowledge-base/...` (или `/system-status`), где `GuestPassModalLoader` тихо вызывает `refreshSessionSingleFlight()` (`POST /api/auth/refresh`), обновляет `15m` куку и бесшовно возвращает пользователя на целевую страницу без открытия модалки (при провале refresh спустя `24h` или отзыве — открывает `GuestPassModal`).
-  - **Для нового гостя (без `kb_has_refresh`):** делает безопасный редирект на `/?unlock=access&redirect=/knowledge-base/...` (или `/system-status`), автоматически открывая приветственную микро-модалку получения доступа.
-- **Проактивное обновление и Single-Flight `401` (`api-client.ts` + `AuthCrossTabSyncBridge`):**
-  - В `apps/web/src/shared/lib/api-client.ts` работает single-flight `401` interceptor поверх `navigator.locks` + временной метки `last_refreshed_at` (5s coalescing across tabs — исключает ложный Refresh Token Reuse при одновременном пробуждении нескольких вкладок).
-  - `AuthCrossTabSyncBridge` проактивно обновляет `15m` access-токен каждые `12m` (и при возврате на спящую вкладку спустя `>= 10m`).
+- Edge Proxy (`apps/web/src/proxy.ts`) перехватывает все запросы к `/knowledge-base*` и `/system-status*` (`isProtectedRoutePath`). Публичными остаются строго `/`, `/architecture`, `/cv` (SEO-индексируемые) и `/auth/verify-email`, `/auth/reset-password` (публичные, но с `robots: { index: false, follow: false }`).
+- **Правило `matcher` в `src/proxy.ts`:** явно исключает API/прокси/метаданные без расширения (`api`, `monitoring`, `sentry-tunnel`, `ingest`, `search-index`, `icon`, `apple-icon`, `*opengraph-image*`) и allowlist расширений статических файлов (вместо `.*\\..*`, чтобы слаги статей с точками не обходили Edge Auth).
+- Проверяет криптоподпись `kb_access_token` (`15m` `HttpOnly` HS256 JWT) нативно через **Web Crypto API** (`shared/lib/edge-jwt.ts`), валидируя `alg`, `sub`, `sid`, `role`, `exp`, `nbf`. В `production` без `WORKFOLIO_DEMO_MODE=true` `resolveEdgeJwtSecretStrict()` работает **fail-closed**.
+- Если `kb_access_token` отсутствует или истёк:
+  - **Gold-Standard Silent Refresh Bounce (есть `kb_has_refresh=1`):** редирект на `/?refresh=access&redirect=...`, где `AuthModalLoader` тихо вызывает `refreshSessionSingleFlight()` (`POST /api/auth/refresh`), обновляет `15m` куку и бесшовно возвращает пользователя на целевой URL без открытия модалки.
+  - **Новый гость (без `kb_has_refresh`):** редирект на `/?unlock=access&redirect=...`, открывающий ленивую модалку `AuthModal`.
+- **Single-Flight `401` и Межвкладочная Синхронизация (`api-client.ts` + `auth-refresh-coordinator.ts` + `AuthCrossTabSyncBridge`):**
+  - Очередь single-flight `401` поверх `navigator.locks` + 5s `last_refreshed_at` coalescing исключает ложный Refresh Token Reuse при пробуждении нескольких вкладок.
+  - Проактивный refresh `15m` access-токена каждые `12m` (и при возврате на вкладку спустя `>= 10m`).
 
-## 2. UX Микро-формы «Guest Pass в 1 клик» для Рекрутера / Team Lead
+## 2. Privacy-First `AuthModal` и Dedicated Auth Pages (`features/auth/`)
 
-Мы не заставляем занятого тимлида придумывать пароли или подтверждать email. Микро-форма в хедере решает две задачи: защищает роут и демонстрирует инженерную связку в действии:
+- **Минималистичная модалка (`features/auth/auth-modal.tsx`, `data-ph-no-capture="true"`):**
+  - Сегментированный переключатель **Sign In / Sign Up**, экраны **Verify Email** (6-значный monospace OTP + 60s resend cooldown) и **Forgot Password**.
+  - **Privacy & Zero-Spam Notice** отображается строго на вкладке **Sign Up** (только email, ноль маркетинговых писем, строго технические `HttpOnly` JWT cookies).
+  - **Zero-CLS 4-сегментный `PasswordStrengthMeter`** (`features/auth/ui/password-strength-meter.tsx`): оценивает 5 критериев (длина `>= 8`, `a-z`, `A-Z`, `0-9`, спецсимвол) + анти-повтор (`1AaAaAaAaAaA`), не блокирует отправку (минимум `5` символов по `PasswordSchema`), всегда рендерит 4 плашки + фиксированную строку статуса `h-4` без скачков вёрстки.
+  - **Enterprise Form Reset:** при переключении вкладок внутри открытой модалки `email` переносится, а пароли очищаются; при закрытии модалки полностью сбрасываются все формы, ошибки и флаги `showPassword`.
+  - **Extension Slot:** проп `socialAuthSlot` зарезервирован под будущий OAuth (Google / GitHub) без переделки верстки.
+- **Выделенные `noindex`-маршруты (`/auth/verify-email`, `/auth/reset-password`):**
+  - Немедленно вычищают `?token=` из адресной строки через `window.history.replaceState({}, '', window.location.pathname)` до отправки запроса (защита от утечки в `Referer` и историю браузера).
+  - Оба роута используют `data-ph-no-capture="true"` и единый паттерн `NextIntlClientProvider locale={resolvedLocale}`.
+- **Zero-Flicker Atomic Logout (`workfolio-header.tsx` + `useLogoutMutation`):**
+  - При выходе с защищённой страницы (`/knowledge-base*` или `/system-status*`) `logoutSession({ skipCacheUpdate: true })` отзывает cookies на сервере без перерисовки уходящей страницы в `GUEST`, затем `window.location.replace(localizedHomePath)` загружает главную сразу в чистом `GUEST`-состоянии и сбрасывает in-memory кэши (OWASP Session Termination).
+  - Внутри `/knowledge-base*` нет рудиментарных замков и гостевых callout-ов — доступ полностью гарантируется Edge Proxy.
 
-- В модалке выводится прозрачный инженерный дисклеймер:
-  > _«Введи любое имя и выбери свою роль в 1 клик — это живое демо работы `React Hook Form` + `Zod` (`packages/shared-schemas`) + `NestJS JWT HttpOnly Cookies` + `Next.js Edge Proxy` + `RBAC` + `SSE Telemetry`.»_
-- Поля формы:
-  1. `Имя / Никнейм` (плюс кнопки быстрого заполнения в 1 клик: `Alex (Team Lead)`, `Maria (Tech Recruiter)`, `CTO Guest`).
-  2. `Роль посетителя` (`TEAM_LEAD`, `RECRUITER`, `DEVELOPER`, `FOUNDER`).
-  3. Скрывающийся спойлер `I am the owner (Admin Passcode)` для получения роли `ADMIN`.
-- После успешного `POST /api/auth/guest-pass`:
-  1. Бэкенд выставляет `Set-Cookie: kb_access_token=...; HttpOnly; SameSite=Lax` (`secure: isProduction && !isDemoMode`).
-  2. Инвалидируется запрос `useVisitorProfile()`, вызывается `broadcastAuthSessionChange()` из `features/auth/lib/auth-cross-tab-sync.ts` (синхронизирующий все соседние вкладки через `BroadcastChannel`), и иконка замка в хедере плавно меняется с `🔒` на `🔓`.
-  3. В SSE-стрим улетает событие о выдаче пропуска, а пользователь бесшовно переходит в `/knowledge-base`.
+## 3. Строгая изоляция Local Dev / Demo UI от Production
+
+- Блок быстрого заполнения локальных аккаунтов (`demo@workfolio.dev`, `admin@workfolio.dev`) в `AuthModal` рендерится **исключительно** когда `GET /api/capabilities` возвращает `mode === 'development' || 'demo'` и полностью отсутствует в `production`.
+- В `AdminDiagnosticsCard` (`/system-status`) внешние ссылки на прод-дашборды `Sentry` и `PostHog` показываются **строго в `mode === 'production'`** (в `development` / `demo` скрыты).
+- `ObservabilityIdentityBridge` идентифицирует пользователя в PostHog/Sentry строго по `profile.id` (UUID) и короткому `displayName` — `email` PII никогда не покидает бэкенд.

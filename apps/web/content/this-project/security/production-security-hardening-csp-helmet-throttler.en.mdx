@@ -1,45 +1,47 @@
 ---
-title: "Production Security Hardening: Next.js CSP, CsrfOriginMiddleware, NestJS Helmet, Throttler & Fail-Closed Edge Web Crypto"
-sidebarLabel: "Security Hardening & Headers"
-summary: "A practical deep dive into monorepo production defense: narrowed CSP & CORP in Next.js 16, Hybrid KB Edge Web Crypto JWT with fail-closed secret guards, strict NestJS Helmet JSON CSP, CsrfOriginMiddleware (+ future upload patterns), and shared Throttler buckets."
+title: "Production Security Hardening: Auth v2, Dev/Prod Isolation, Next.js CSP, CsrfOriginMiddleware, Helmet & Fail-Closed Edge Web Crypto"
+sidebarLabel: "Security Hardening & Auth v2"
+summary: "A practical deep dive into monorepo production defense: Auth v2 (async scrypt, 6-digit OTP, 15m Access + 7d Rotating Refresh, Zero-SQL revocation & HTTPS MailModule), strict Dev/Demo vs Production isolation, narrowed CSP/CORP, Strict Edge Web Crypto JWT, Helmet JSON CSP, CsrfOriginMiddleware, and Lua Redis Throttler."
 category: "this-project"
 format: "deep-dive"
-tags: ["security", "csp", "csrf", "helmet", "throttler", "rate-limiting", "nextjs", "nestjs"]
-readingTime: "10 min"
+tags: ["security", "auth", "csp", "csrf", "helmet", "throttler", "rate-limiting", "nextjs", "nestjs"]
+readingTime: "12 min"
 publishedAt: "2026-11-24"
 order: 1
 tldr:
-  - "`apps/web/config/security-headers.config.ts` enforces A+ headers: narrowed production `connect-src` (zero blanket `https:` exfiltration), `Cross-Origin-Resource-Policy: same-origin`, `COOP: same-origin`, HSTS (`63072000s`), `nosniff`, and `frame-ancestors 'none'` (scoped `'self'` only on `/cv/:path+`)."
-  - "`apps/web/src/proxy.ts` enforces Hybrid KB access (public `/knowledge-base` + `/knowledge-base/this-project/**`, fail-closed Edge `HS256` JWT on all other categories) with an explicit static-extension matcher so dotted slugs never bypass auth."
-  - "`apps/api` pairs strict Helmet JSON CSP (`defaultSrc: [\"'none'\"]`), JSON-only `100kb` body parsing (no `urlencoded`), `TRUST_PROXY_HOPS`, `CsrfOriginMiddleware` (`415`/`403`), `1d` HS256-pinned JWTs (`403` on bad `adminPasscode`), and `headersSent` + `sanitizeLogValue` error handling."
-  - "`@nestjs/throttler` applies `60 req/min` globally, a shared `5 req/min` bucket across `/api/auth/guest-pass` + `/api/auth/login`, and `5 req/min` SSE handshake throttling (`@SkipTimeout()` + `2/IP`, `50` global, `3m` max stream TTL + `res.once('close')`)."
+  - "**Full Auth v2 (`Email + Password`):** async `crypto.scrypt` + `timingSafeEqual`, strict email verification (6-digit OTP or single-use magic link, `maxAttempts: 5`, `replaceState` scrubbing), `15m` `HS256` Access JWT (`sub` + `sid`, zero `email` PII) + `7d` rotating `kb_refresh_token` (`Path=/api/auth`), and Zero-SQL global revocation via Redis `auth:user:revoked_before:<userId>`."
+  - "**Strict Local Dev/Demo vs. Cloud Production Isolation:** auto-seeded `demo@workfolio.dev` / `admin@workfolio.dev`, `AuthModal` quick-fill buttons, and console `[DEV MAIL]` run strictly when `NODE_ENV=development` or `WORKFOLIO_DEMO_MODE=true`; in production they are code-disabled, `ADMIN` is provisioned via CLI `seed:admin`, and `MailModule` delivers strictly over HTTPS `443` (Brevo / Resend) with a silent no-op that never leaks OTPs to logs."
+  - "**Strict Edge Auth Gate (`apps/web/src/proxy.ts`):** only `/`, `/architecture`, `/cv`, and `noindex` `/auth/*` stay public; all `/knowledge-base*` and `/system-status*` routes are guarded by fail-closed Web Crypto `HS256` JWT + Silent Refresh Bounce via `kb_has_refresh=1`."
+  - "**API & HTTP Hardening:** A+ `CSP` / `COOP` / `CORP: same-origin` / `HSTS` in Next.js, Helmet JSON CSP + JSON-only `100kb` body parsing + `CsrfOriginMiddleware` (`415`/`403`) + Lua `RedisThrottlerStorage` (`60/min` base, `3–15/min` auth routes, `5/min` & `2/IP` SSE) + Defense-in-Depth Sentry `beforeSend` scrubbing."
 ---
 
 ## 1. Why Modern Full-Stack Applications Need Defense-in-Depth
 
-In a monorepo combining a public Next.js frontend, a NestJS API, an internal TCP microservice, and PostgreSQL, compromising a single layer can cascade across the stack. Our architecture enforces **Defense-in-Depth** across five autonomous boundaries:
+In a monorepo combining a public Next.js frontend, a NestJS API, an internal TCP microservice, Redis, and PostgreSQL, compromising a single layer can cascade across the stack. Our architecture enforces **Defense-in-Depth** across six autonomous boundaries:
 
 ```text
 [ Browser ]
     │
     ├── (1) HTTP Security Headers (Next.js): Narrowed CSP, HSTS, COOP, CORP: same-origin, X-Frame-Options
     │
-    ├── (2) Edge Auth Barrier (proxy.ts + edge-jwt.ts): Hybrid KB policy + Fail-Closed HS256 Web Crypto JWT
+    ├── (2) Strict Edge Auth Gate (proxy.ts + edge-jwt.ts): Fail-Closed HS256 Web Crypto JWT + Silent Refresh
     │
     ├── (3) API Gateway Hardening (NestJS): JSON-only 100kb parser + Strict Helmet CSP + CsrfOriginMiddleware
     │
-    ├── (4) Rate Limiting & RBAC: Shared Throttler (60/min global, 5/min auth & SSE) + HS256 1d JWT + Roles
+    ├── (4) Auth v2 & Zero-SQL Revocation: scrypt + 6-digit OTP + 15m Access / 7d Rotating Refresh + Redis denylist
     │
-    └── (5) Container & Network Isolation (docker-compose.prod.yml): read_only, cap_drop ALL, loopback 127.0.0.1, private TCP :4001
+    ├── (5) Rate Limiting & Environment Isolation: Lua Redis Throttler (60/min base, 3-15/min auth) + Dev/Prod split
+    │
+    └── (6) Container & Network Isolation (docker-compose.prod.yml): read_only, cap_drop ALL, 127.0.0.1, private TCP :4001
 ```
 
-Each tier operates independently: if an attacker bypasses client validation, `CsrfOriginMiddleware`, `ZodValidationPipe`, and `ThrottlerGuard` halt the request on the API; if they attempt to frame the app, `frame-ancestors 'none'` blocks rendering.
+Each layer is self-sufficient: bypassing client validation is stopped by `CsrfOriginMiddleware`, `ZodValidationPipe`, and `ThrottlerGuard` on the API, while cross-origin iframe embedding is blocked by `frame-ancestors 'none'`.
 
 ---
 
 ## 2. HTTP Security Headers in Next.js 16 (`apps/web/config/security-headers.config.ts`)
 
-To keep `apps/web/next.config.ts` concise and respect FSD boundaries, all security headers live in `apps/web/config/security-headers.config.ts`. Because browser Sentry (`/monitoring`) and PostHog EU (`/ingest`) both route through same-origin Next.js tunnels/rewrites, production `connect-src` stays strictly `'self'` (plus optional cross-domain `NEXT_PUBLIC_API_URL` via `parseSafeHttpOrigin`) — zero blanket `https:` exfiltration and zero leaked third-party ingest domains:
+To keep `apps/web/next.config.ts` lean and decoupled from FSD layers, header generation lives in `apps/web/config/security-headers.config.ts`. Because browser Sentry (`/monitoring`) and PostHog EU (`/ingest`) route through same-origin Next.js tunnels, production `connect-src` stays strictly `'self'` (plus an optional validated `NEXT_PUBLIC_API_URL`) without blanket `https:` wildcards:
 
 ```typescript title="apps/web/config/security-headers.config.ts"
 export function buildContentSecurityPolicy(
@@ -52,15 +54,15 @@ export function buildContentSecurityPolicy(
   const safeApiOrigin = parseSafeHttpOrigin(publicApiUrl)
   if (safeApiOrigin) allowedConnectOrigins.add(safeApiOrigin)
 
-  // Sentry (`/monitoring`) & PostHog (`/ingest`) proxy via `'self'`, keeping connect-src minimal
+  // Sentry (`/monitoring`) and PostHog (`/ingest`) tunnel via `'self'`, keeping connect-src minimal
   const extraConnectSrc = allowedConnectOrigins.size > 0 ? ` ${Array.from(allowedConnectOrigins).join(' ')}` : ''
 
-  // In production, internal ports and blanket `https:` are NEVER allowed in connect-src.
+  // Internal ports and blanket `https:` NEVER leak into production connect-src.
   const connectSrc = isProduction
     ? `'self'${extraConnectSrc}`
     : `'self' http://localhost:4000 http://localhost:4001 http://127.0.0.1:4000 http://127.0.0.1:4001 ws: wss:${extraConnectSrc}`
 
-  // In production, 'unsafe-eval' is strictly disabled (MDX compiles to HAST without eval).
+  // `'unsafe-eval'` is stripped in production (MDX compiles to HAST with zero eval).
   const scriptSrc = isProduction ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'"
   const frameAncestors = allowSameOriginFraming ? "'self'" : "'none'"
 
@@ -83,161 +85,114 @@ export function buildContentSecurityPolicy(
 }
 ```
 
-### Key Hardening Directives in `getSecurityHeaders()`
-- **Narrowed Prod `connect-src` & Zero Eval:** Strips localhost ports (`:4000`, `:4001`), removes blanket `https:`, and disables `'unsafe-eval'` in production.
-- **`Cross-Origin-Opener-Policy: same-origin` & `Cross-Origin-Resource-Policy: same-origin`:** Isolates the top-level browsing context and blocks cross-origin reads of frontend assets (XS-Leaks / Spectre defense).
-- **Clickjacking & Scoped `/cv/:path+` PDFs:** `next.config.ts` sets `poweredByHeader: false`, applies `frame-ancestors 'none'` + `X-Frame-Options: DENY` globally on `/(.*)`, and relaxes framing to `'self'` / `SAMEORIGIN` **exclusively** on `/cv/:path+` so SPA `<Link href="/cv">` navigation renders `<object type="application/pdf">` without loosening any other route.
-- **`Strict-Transport-Security` (Prod only), `nosniff`, `Referrer-Policy`, `Permissions-Policy`:** `max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `strict-origin-when-cross-origin`, and `camera=(), microphone=(), geolocation=(), browsing-topics=()`.
+### Core `getSecurityHeaders()` Directives
+- **Narrowed `connect-src` & Zero Eval in Production:** strips `:4000`, `:4001`, `localhost`, blanket `https:`, and `'unsafe-eval'`.
+- **`Cross-Origin-Opener-Policy: same-origin` & `Cross-Origin-Resource-Policy: same-origin`:** isolates browsing contexts and blocks cross-origin resource reads (XS-Leaks & Spectre mitigation).
+- **Clickjacking & Scoped `/cv/:path+` Framing:** `poweredByHeader: false`, global `frame-ancestors 'none'` + `X-Frame-Options: DENY` on `/(.*)`, relaxed to `'self'` / `SAMEORIGIN` **exclusively** on `/cv/:path+` so SPA transitions to `/cv` can embed `<object type="application/pdf">`.
+- **`Strict-Transport-Security` (prod only), `nosniff`, `Referrer-Policy`, `Permissions-Policy`:** `max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `strict-origin-when-cross-origin`, and disabled `camera`, `microphone`, `geolocation`, `browsing-topics`.
 
 ---
 
-## 3. Hybrid KB Access, Explicit Asset Matcher & Fail-Closed Edge JWT (`proxy.ts` & `edge-jwt.ts`)
+## 3. Strict Edge Auth Gate, Explicit `matcher` & Fail-Closed Web Crypto JWT (`proxy.ts` & `edge-jwt.ts`)
 
-In Next.js 16, `apps/web/src/proxy.ts` enforces a **Hybrid Knowledge Base** boundary using `isProtectedKnowledgeBasePath()`:
-- **Public & SEO-indexed:** `/knowledge-base` hub and `/knowledge-base/this-project/**` load directly with zero redirects for crawlers, recruiters, and Team Leads.
-- **Protected by Edge Web Crypto JWT:** all other domain study-note trees (`/knowledge-base/react/**`, etc.) require a valid `kb_access_token` cookie verified via `verifyEdgeJwtHs256()`.
+In Next.js 16, `apps/web/src/proxy.ts` enforces a **Strict Edge Auth Gate** via `isProtectedRoutePath()`:
+- **Public & SEO-Indexed:** strictly `/`, `/architecture`, and `/cv` (plus public `noindex` action routes `/auth/verify-email` and `/auth/reset-password`).
+- **Protected behind Edge Web Crypto JWT:** the **entire** Knowledge Base (`/knowledge-base*`) and `/system-status*` require a valid `HttpOnly` `kb_access_token` cookie verified via `verifyEdgeJwtHs256()`. When the `15m` access token expires while `kb_has_refresh=1` is present, Edge Proxy performs a **Silent Refresh Bounce** (`/?refresh=access&redirect=...`) to renew the session seamlessly without interrupting the user.
 
 ```typescript title="apps/web/src/proxy.ts"
-// Explicitly exclude known static asset extensions instead of blanket `.*\..*`
-// so future Knowledge Base slugs containing dots (e.g. `next.js-16`) never bypass Edge Auth.
+// Explicitly exclude known static extensions and same-origin proxies instead of blanket `.*\..*`
+// so dotted Knowledge Base slugs (e.g. `next.js-16`) never bypass Edge Auth.
 export const config = {
   matcher: [
-    '/((?!api|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
+    '/((?!api|monitoring|sentry-tunnel|ingest|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
   ],
 }
 ```
 
-Inside `apps/web/src/shared/lib/edge-jwt.ts`, `verifyEdgeJwtHs256()` is strictly **fail-closed**:
-1. Enforces `header.alg === 'HS256'`, valid `exp` and optional `nbf`, non-empty `sub`, and `role` in `{'USER', 'ADMIN'}`.
-2. Calls `resolveEdgeJwtSecretStrict()`, which returns `null` in production (outside explicit `WORKFOLIO_DEMO_MODE=true`) if `JWT_SECRET` is missing, shorter than 32 chars, or equals `DEFAULT_DEV_JWT_SECRET` — guaranteeing Edge Auth never falls back to a public dev key.
-3. Caches the imported Web Crypto `CryptoKey` per secret and evicts rejected promises on error so transient isolate failures never poison verification.
+`verifyEdgeJwtHs256()` in `apps/web/src/shared/lib/edge-jwt.ts` is strictly **fail-closed**:
+1. Validates `header.alg === 'HS256'`, `exp`, optional `nbf`, non-empty `sub` + `sid`, and `role` in `{'USER', 'ADMIN'}`.
+2. Calls `resolveEdgeJwtSecretStrict()`, returning `null` in production (outside explicit `WORKFOLIO_DEMO_MODE=true`) if `JWT_SECRET` is missing, `< 32` chars, or equal to `DEFAULT_DEV_JWT_SECRET`.
+3. Caches the imported Web Crypto `CryptoKey` per secret and clears rejected promises so transient failures never poison an Edge isolate.
 
 ---
 
-## 4. API Gateway Hardening (`main.ts`), `15m` Access / `1d` Rotating Refresh JWTs & Safe Error Handling
+## 4. Full Auth v2: `scrypt`, Strict Verification, `15m`/`7d` Rotation & Zero-SQL Revocation
 
-In `apps/api/src/main.ts`, Express runs with `bodyParser: false` and registers **only** a `100kb` JSON parser (removing `urlencoded` completely), configures `trust proxy` from validated `appConfig.trustProxyHops` (`0..5`, default `1`), and applies a **strict Helmet JSON CSP** alongside cross-origin CORP for authorized cross-domain Vercel ➔ Render API fetches:
+Backend authentication (`apps/api/src/modules/auth/*` + `apps/api/src/prisma/repositories/auth.repository.ts`) runs on real PostgreSQL account models (`User`, `AuthSession`, `AuthToken`, `UserOnboardingStep`):
 
-```typescript title="apps/api/src/main.ts"
-async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bodyParser: false,
-  })
-  app.useBodyParser('json', { limit: '100kb' })
-
-  if (appConfig.isProduction && appConfig.trustProxyHops > 0) {
-    app.set('trust proxy', appConfig.trustProxyHops)
-  }
-
-  app.setGlobalPrefix('api')
-  app.use(
-    helmet({
-      crossOriginResourcePolicy: { policy: 'cross-origin' },
-      contentSecurityPolicy: {
-        directives: {
-          defaultSrc: ["'none'"],
-          frameAncestors: ["'none'"],
-        },
-      },
-    }),
-  )
-  app.use(cookieParser())
-  app.useGlobalFilters(new SentryExceptionFilter())
-  app.useGlobalInterceptors(new LoggingInterceptor())
-
-  app.enableCors({
-    origin: appConfig.allowedOrigins,
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    exposedHeaders: ['X-Request-Id'],
-  })
-  app.enableShutdownHooks()
-}
-```
-
-### Auth Hardening & Safe Error Serialization
-- **`15m` Access JWT (`jti` + `HS256`), `1d` Rotating Refresh & Fail-Closed Admin Escalation (`AuthService`):**
-  Access tokens (`kb_access_token`) expire in **15 minutes** with RFC 7519 `jti` and strict `HS256` algorithm pinning, paired with a **1-day** opaque rotating refresh cookie (`kb_refresh_token`, `Path=/api/auth`, stored solely as a `SHA-256` hash with Reuse Detection and instant Redis/DB revocation). If a non-empty `adminPasscode` is supplied, `isPasscodeMatch()` compares SHA-256 digests with `crypto.timingSafeEqual()` and throws **`403 ForbiddenException`** on mismatch — never silently downgrading to `USER`.
-- **`headersSent` Guard & Log Sanitization (`SentryExceptionFilter`):**
-  If a client disconnects mid-stream during an active SSE response, HTTP headers are already flushed; `if (response.headersSent) return` prevents uncaught `ERR_HTTP_HEADERS_SENT` worker crashes. All user-controlled URLs and headers pass through `sanitizeLogValue()` (stripping ANSI escape codes, `\r\n`, and control characters) to prevent Log Forging.
-- **Zero-Eval MDX Sanitization (`apps/web/src/entities/knowledge-content/lib/`):**
-  `mdx-ast-parser.ts` disables `gray-matter`'s legacy `js`/`javascript` eval engines, strips arbitrary raw HTML blocks that are not registered widgets, and `link-sanitizer.ts` (`classifySafeMarkdownLink` / `isSafeMarkdownImageSrc`) blocks `javascript:`, `data:`, and protocol-relative `//` / `/\` links.
+- **Password Hashing (`apps/api/src/common/utils/password.util.ts`):** native async `crypto.scrypt` (`N=16384`, `r=8`, `p=1`, `keylen=64`, random 16-byte salt) + `crypto.timingSafeEqual`. Non-existent emails run a constant-time dummy verification against a pre-hashed secret to prevent timing enumeration. `ADMIN_SECRET_PASSCODE` has been completely removed — `ADMIN` is a real `User` row with `role: ADMIN`.
+- **Strict Email Verification & Single-Use Tokens (`AuthToken`):**
+  - `POST /api/auth/register` creates an unverified user (`emailVerifiedAt: null`) and issues **zero cookies** until verified via a 6-digit OTP or single-use magic link (`SHA-256` hashed in DB, `15m` TTL, **max 5 failed attempts** before forced invalidation).
+  - `/[locale]/auth/verify-email` and `/[locale]/auth/reset-password` immediately strip `?token=` via `window.history.replaceState({}, '', window.location.pathname)`, declare `robots: { index: false, follow: false }`, and set `data-ph-no-capture="true"`.
+- **Zero-PII JWT (`15m`) + Rolling Refresh (`7d`) + Reuse Detection:**
+  - `kb_access_token` (`Path=/`, `15m`) carries `{ jti, sub: user.id, sid: session.id, displayName, role, iat, expiresAt }` and **never includes `email` PII**.
+  - `kb_refresh_token` (`Path=/api/auth`, `7d`) is stored solely as a `SHA-256` hash in Redis and `AuthSession.refreshTokenHash`. Reusing an already rotated token triggers an atomic Lua revocation of the entire session family and fires a `REFRESH_TOKEN_REUSE_DETECTED` Telegram `#alerts` notification.
+- **Zero-SQL Global Session Revocation (`auth:user:revoked_before:<userId>`):**
+  - `POST /api/auth/logout` writes `auth:revoked:<sid>` to Redis (`15m` TTL).
+  - `POST /api/auth/logout-all` and `POST /api/auth/reset-password` write a Unix timestamp to `auth:user:revoked_before:<userId>` (`15m` TTL) and revoke all `AuthSession` rows in PostgreSQL. `JwtRolesGuard` checks `payload.iat` against Redis in memory — immediately invalidating every active `15m` access token across all devices with zero SQL queries per request.
+- **Zero-Flicker Atomic Logout on Frontend:** logging out from a protected route (`workfolio-header.tsx`) revokes server cookies without flipping the departing view to `GUEST`, then executes `window.location.replace(localizedHomePath)` — eliminating UI flicker and wiping in-memory caches (OWASP Session Termination).
 
 ---
 
-## 5. `CsrfOriginMiddleware` & Secure Extension Patterns for Future Media Uploads
+## 5. Strict Environment Isolation: Zero-Setup Local Dev / Demo vs. Cloud Production
 
-Because `SameSite=Lax` cookies alone do not protect every cross-site state-changing vector (e.g., same-site subdomain attacks or simple HTML `<form>` submissions), `AppModule` applies `CsrfOriginMiddleware` across `'{*path}'` for all mutating HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`):
+A core architectural invariant of this monorepo is **zero-friction local evaluation for reviewing engineers with zero compromises in production**. All development helpers are gated behind `nodeEnv === 'development' || isDemoMode`:
 
-1. **JSON-Only Content-Type Gate (`415 Unsupported Media Type`):** Rejects any mutating request carrying a body whose `Content-Type` is not `application/json` — blocking all three CORS "simple request" types (`application/x-www-form-urlencoded`, `text/plain`, `multipart/form-data`) that cross-site HTML `<form>` tags can submit without a CORS preflight.
-2. **Strict `Origin` Allowlist (`403 Forbidden`):** Whenever browsers attach an `Origin` header, it must match `appConfig.allowedOrigins`.
-3. **`Sec-Fetch-Site` Guard (`403 Forbidden`):** Rejects `Sec-Fetch-Site` values other than `same-origin` or `none` unless `Origin` is explicitly allowlisted (preserving legitimate cross-domain Vercel ➔ Render requests when `WEB_ORIGIN` is configured).
-
-### Architectural Extension Patterns for Future Media / File Uploads
-If the platform later adds user avatars, diagram attachments, or media uploads, `CsrfOriginMiddleware` documents two secure extension paths:
-- **Pattern A (Recommended — S3/R2 Presigned URLs):** The browser sends a standard JSON request (`POST /api/storage/presign`) that passes `CsrfOriginMiddleware` unchanged, receives a short-lived signed upload URL, and uploads binary media directly to Cloudflare R2 / MinIO — keeping the NestJS API 100% JSON-only with zero Node.js RAM pressure.
-- **Pattern B (Scoped Multipart Proxy):** If a NestJS route genuinely requires `multipart/form-data`, exempt **only** that explicit path via a narrow allowlist while still enforcing `Origin`, `Sec-Fetch-Site`, and a preflight-triggering custom header (e.g. `X-Requested-With`).
-- **Mandatory Upload XSS Rule:** Never accept or serve inline user-uploaded `.svg` files from the application origin (Stored XSS vector); allow only raster formats (`PNG`, `WebP`, `AVIF`, `JPEG`) verified by magic bytes and served from an isolated CDN/R2 domain or sandboxed CSP.
-
----
-
-## 6. Brute-Force & DoS Defense: `@nestjs/throttler` Shared Buckets & Bounded SSE
-
-`AppModule` configures a global limit of **`60 req/min`** and a custom `generateKey` function so `/api/auth/guest-pass` (`issueGuestPass`) and its `/api/auth/login` (`login`) alias share a **single `5 req/min` bucket** — preventing attackers from doubling brute-force attempts across both endpoints:
-
-```typescript title="apps/api/src/app.module.ts"
-const SHARED_AUTH_THROTTLE_HANDLERS = new Set(['issueGuestPass', 'login'])
-
-ThrottlerModule.forRoot({
-  throttlers: [{ ttl: 60000, limit: 60 }],
-  generateKey: (context, trackerString, throttlerName) => {
-    const className = context.getClass().name
-    const handlerName = context.getHandler().name
-    if (className === 'AuthController' && SHARED_AUTH_THROTTLE_HANDLERS.has(handlerName)) {
-      return `AuthController:issuePass:${trackerString}:${throttlerName}`
-    }
-    return `${className}:${handlerName}:${trackerString}:${throttlerName}`
-  },
-})
-```
-
-### Bounded SSE Instead of `@SkipThrottle()`
-Rather than exempting SSE from rate limiting completely, `TelemetryController.streamEvents()` applies **`@Throttle({ default: { limit: 5, ttl: 60000 } })`** to cap reconnect handshakes at `5/min/IP` while keeping **`@SkipTimeout()`** so `TimeoutInterceptor` never terminates healthy streams. Concurrently, `TelemetryService` caps active connections at **`2/IP`**, **`50` global**, and **`3 minutes` max stream TTL** (`res.once('close')` + `finalize()` release slots deterministically on disconnect, even over pooled keep-alive proxy sockets).
-
-### Distributed Atomic Lua Redis Throttler (with Graceful In-Memory Fallback)
-`AppModule` configures `ThrottlerModule.forRootAsync` with our native ESM **`RedisThrottlerStorage`** (executing an atomic `INCR + PEXPIRE + blockDuration` Lua script over `ioredis` with `rediss://` TLS enforcement in production). When `REDIS_URL` is absent or temporarily unreachable, `RedisThrottlerStorage` seamlessly degrades to a bounded In-Memory bucket so brute-force protection never drops (full architecture in [**Redis in Production**](/knowledge-base/this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation)).
-
----
-
-## 7. Security Checklist, Container Hardening & Conscious Trade-offs
-
-In `docker-compose.prod.yml`, every application container (`web`, `api`, `telemetry-ms`) runs with `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `pids_limit: 256`, host bindings restricted to `127.0.0.1`, mandatory non-default secret checks (`${JWT_SECRET:?...}`), and PostgreSQL + TCP `:4001` isolated inside `backend-network`.
-
-| Threat Vector | Monorepo Defense Implementation | Status |
+| Capability | Local Dev (`NODE_ENV=development`) / Docker Demo (`WORKFOLIO_DEMO_MODE=true`) | Cloud Production (`NODE_ENV=production`, without demo flag) |
 | :--- | :--- | :--- |
-| **XSS Token Exfiltration** | `HttpOnly` cookies + Zero-Eval HAST (`gray-matter` JS engines disabled) + `classifySafeMarkdownLink` | 🛡️ Shielded |
-| **CSRF (Login/Logout/Mutations)** | `SameSite=Lax` + `CsrfOriginMiddleware` (JSON-only `415`, `Origin` + `Sec-Fetch-Site` `403`) + no `urlencoded` parser | 🛡️ Shielded |
-| **Clickjacking & XS-Leaks** | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` (scoped `/cv/:path+`), `COOP: same-origin`, `CORP: same-origin` | 🛡️ Shielded |
-| **Brute-Force & SSE Floods** | Global `60/min`, shared `5/min` auth bucket, `403` on bad `adminPasscode`, SSE `5/min` + `2/IP` / `50` global / `3m` TTL | 🛡️ Shielded |
-| **Log Forging & Stream Crashes** | `resolveCorrelationRequestId` + `sanitizeLogValue` + `SentryExceptionFilter` `response.headersSent` guard | 🛡️ Shielded |
-| **Cross-Service & Container Escape** | Loopback `127.0.0.1:4001` default + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, private `backend-network`) | 🛡️ Shielded |
-
-### Conscious Architectural Trade-offs
-1. **Static `SSG` (`'unsafe-inline'`) vs. Per-Request `CSP Nonce`:**
-   - *Trade-off:* Removing `'unsafe-inline'` from `script-src` requires generating a per-request cryptographic `nonce`, forcing all **199** statically generated routes out of **SSG** into dynamic per-request `SSR` and sacrificing edge CDN caching.
-   - *Mitigation:* No untrusted user HTML is rendered (`.mdx` files are repository-controlled, compiled via Zero-Eval HAST with raw HTML stripped and URLs sanitized), and session JWTs live exclusively in `HttpOnly` cookies.
-2. **Hybrid Public Discovery (`/search-index/[locale]` & `/knowledge-base/this-project/**`) vs. Protected Study Notes:**
-   - *Trade-off:* `proxy.ts` intentionally leaves `/search-index/[locale]`, `/knowledge-base`, and `/knowledge-base/this-project/**` public for SEO and instant recruiter evaluation while keeping all other KB categories gated behind fail-closed Edge `HS256` JWT verification.
-3. **Stateless `15m` Edge Verification + Instant API Revocation (Redis + Rotating Refresh):**
-   - *Trade-off:* `verifyEdgeJwtHs256` verifies signatures and `exp` in `< 0.2 ms` at the Edge with zero DB round-trips, while API routes (`JwtRolesGuard`) verify instant Redis revocation (`auth:revoked:<sid>`, fail-closed for `ADMIN`).
-   - *Mitigation:* Shortening the Edge-checked `kb_access_token` to **`15m`** caps the stateless Edge window, while `kb_refresh_token` (`1d`, `Path=/api/auth`) + `kb_has_refresh=1` silent bounce + proactive `12m` client rotation keep the 24-hour user experience completely seamless.
+| **Pre-Seeded Accounts** (`demo@workfolio.dev`, `admin@workfolio.dev`) | Auto-seeded at startup via `AuthRepository.seedDevDemoAccountsIfAllowed()` (works in both PostgreSQL and In-Memory fallback). | **Strictly disabled** (`0` default accounts or hardcoded passwords). Owner `ADMIN` is provisioned out-of-band via `pnpm --filter @repo/api seed:admin`. |
+| **`AuthModal` Quick-Fill Demo Box** | Rendered only when `GET /api/capabilities` reports `mode === 'development' \| 'demo'`. | **Never rendered** in production UI. |
+| **Transactional Email (`MailModule`, HTTPS `443`)** | Without `BREVO_API_KEY` / `RESEND_API_KEY`, prints the 6-digit OTP and magic link to the local console (`[DEV MAIL]`). | Sends strictly over HTTPS `443` (`fetch` + `5s` timeout, avoiding SMTP blocks on cloud PaaS) via **Brevo** or **Resend**. When unconfigured, degrades to a **silent no-op** that never logs OTPs or reset links to stdout/Sentry. |
+| **External `Sentry` / `PostHog` Links in `AdminDiagnosticsCard`** | Hidden so local demo admins are never redirected to live production dashboards. | Visible strictly to verified `ADMIN` sessions in `production`. |
+| **JWT Secret & Cookie `Secure` Flag** | `resolveJwtSecret()` allows shared dev fallback; `Secure: false` for `http://localhost`. | **Fail-closed** in Edge Proxy & NestJS when `JWT_SECRET` is missing/short; `Secure: true` enforced on all auth cookies. |
 
 ---
 
-## 8. Official Standards & References
+## 6. API Gateway Hardening (`main.ts`), `CsrfOriginMiddleware` & Sentry Scrubbing
+
+In `apps/api/src/main.ts`, Express boots with `bodyParser: false`, mounts **only** a `100kb` JSON body parser (`urlencoded` disabled), configures `trust proxy` via `TRUST_PROXY_HOPS` (`0..5`), and enables **strict Helmet JSON CSP** (`defaultSrc: ["'none'"]`, `frameAncestors: ["'none'"]`).
+
+- **`CsrfOriginMiddleware`:** enforces `Content-Type: application/json` (`415` on `urlencoded`/`multipart`/`text/plain`), validates `Origin` against `allowedOrigins`, and checks `Sec-Fetch-Site` (`403`) on all mutating HTTP verbs.
+- **Defense-in-Depth Secret Scrubbing (`apps/api/src/instrument.ts`):** `Sentry.beforeSend` strips `cookies`, `Cookie`/`Authorization`/`api-key` headers, case-insensitive body keys (`password`, `newPassword`, `confirmPassword`, `passwordHash`, `code`, `otp`, `resetToken`, `verificationToken`, `refreshToken`, `token`, `secret`, `resendapikey`, `brevoapikey`, `redisUrl`, `databaseUrl`), and embedded `scheme://user:pass@host` credentials from exception strings and breadcrumbs.
+- **`headersSent` Safety & Zero-Eval MDX:** `SentryExceptionFilter` guards `if (response.headersSent) return` (protecting SSE streams) and sanitizes logs via `sanitizeLogValue()`; `mdx-ast-parser.ts` disables `gray-matter` JS engines and blocks `javascript:`, `data:`, and protocol-relative `//` URLs.
+
+### Safe Extension Patterns for Future Media Uploads
+- **Pattern A (Recommended — S3/R2 Presigned URLs):** `POST /api/storage/presign` stays pure JSON through `CsrfOriginMiddleware`, while binaries upload directly to Cloudflare R2 / MinIO.
+- **Pattern B (Scoped Multipart Proxy):** exempt only a narrow allowlisted route from JSON-only checks while retaining `Origin`/`Sec-Fetch-Site` enforcement and blocking inline `.svg` uploads against Stored XSS.
+
+---
+
+## 7. Brute-Force & DoS Defense: Lua `RedisThrottlerStorage` & Bounded SSE
+
+`AppModule` wires `ThrottlerModule.forRootAsync` with our native ESM **`RedisThrottlerStorage`** (atomic Lua `INCR + PEXPIRE + blockDuration` over `ioredis`, mandatory TLS `rediss://` in production, instant In-Memory fallback):
+
+- **Global Quota:** `60 req/min` per IP (`GET /api/health` is `@SkipThrottle()` with `0 SQL / 0 Redis`).
+- **Per-Endpoint Auth v2 Limits:** `register` (`5/min`), `login` (`5/min`), `verify-email` (`10/min`), `resend-verification` (`3/min` + `60s` per-email cooldown), `forgot-password` (`3/min`), `reset-password` (`5/min`), `refresh` (`15/min`).
+- **Bounded SSE:** `GET /api/telemetry/stream` enforces `5 handshakes/min` per IP, `@SkipTimeout()`, `2/IP`, `50` global streams, `3m` max TTL, and `res.once('close')` teardown.
+
+---
+
+## 8. Security Checklist, Container Isolation & Conscious Trade-offs
+
+| Threat Vector | Defense Mechanism in Monorepo | Status |
+| :--- | :--- | :--- |
+| **Session Theft via XSS** | `HttpOnly` cookies (`15m` access + `7d` refresh `Path=/api/auth`) + Zero-Eval HAST + `classifySafeMarkdownLink` | 🛡️ Mitigated |
+| **Password / OTP Brute-Force** | `crypto.scrypt` + dummy timing guard + `maxAttempts: 5` on `AuthToken` + Lua Redis `@Throttle` (`3–10/min`) | 🛡️ Mitigated |
+| **Reset / Verification Token Leakage** | `SHA-256` hash in DB + instant `history.replaceState` on `/auth/*` + `noindex` + `data-ph-no-capture` + Sentry scrubbing | 🛡️ Mitigated |
+| **CSRF & Clickjacking** | `SameSite=Lax` + `CsrfOriginMiddleware` (`415`/`403`) + `X-Frame-Options: DENY` + `frame-ancestors 'none'` + `COOP`/`CORP` | 🛡️ Mitigated |
+| **Dev Credential Leakage in Prod** | Strict `nodeEnv === 'development' \|\| isDemoMode` gating in `AuthRepository`, `MailModule`, `AuthModal`, `AdminDiagnosticsCard` | 🛡️ Mitigated |
+| **Container Escape / TCP Exposure** | Loopback `127.0.0.1:4001` default + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`) | 🛡️ Mitigated |
+
+### Conscious Engineering Trade-offs
+1. **Static `SSG` (`'unsafe-inline'`) vs. Dynamic `CSP Nonce`:** removing `'unsafe-inline'` requires per-request nonces, forcing all 243 static routes into dynamic SSR. Compensation: zero UGC (all `.mdx` compiled via Zero-Eval HAST) + JWTs isolated in `HttpOnly` cookies.
+2. **Stateless Edge `15m` Access Verification + Instant Zero-SQL API Revocation:** Edge Proxy validates `HS256` signatures in `< 0.2ms` without DB queries, while API endpoints (`JwtRolesGuard`) enforce `auth:revoked:<sid>` and `auth:user:revoked_before:<userId>` via Redis (fail-closed for `ADMIN`). The short `15m` window paired with `7d` rotating refresh eliminates TTFB penalties without sacrificing instant revocation.
+
+---
+
+## 9. Official References & Standards
 
 - **Next.js Content Security Policy Guide:** [nextjs.org/docs/app/guides/content-security-policy](https://nextjs.org/docs/app/guides/content-security-policy)
-- **OWASP HTTP Headers & CSRF Cheat Sheets:** [cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
+- **OWASP Authentication, HTTP Headers & CSRF Cheat Sheets:** [cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- **Node.js `crypto.scrypt` Documentation:** [nodejs.org/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback](https://nodejs.org/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback)
 - **Mozilla Web Security Guidelines:** [infosec.mozilla.org/guidelines/web_security](https://infosec.mozilla.org/guidelines/web_security)
-- **MDN Content-Security-Policy:** [developer.mozilla.org/en-US/docs/Web/HTTP/CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)
 - **NestJS Rate Limiting (`@nestjs/throttler`) & Helmet:** [docs.nestjs.com/security/rate-limiting](https://docs.nestjs.com/security/rate-limiting) · [docs.nestjs.com/security/helmet](https://docs.nestjs.com/security/helmet)
