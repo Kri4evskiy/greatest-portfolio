@@ -1,45 +1,40 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
-import { JwtModule } from '@nestjs/jwt'
+import { JwtModule, JwtService } from '@nestjs/jwt'
 import { Test } from '@nestjs/testing'
-import { ROLES, SERVER_ANALYTICS_EVENTS } from '@repo/shared-schemas'
+import { EXPLORATION_MILESTONES, EXPLORATION_STEPS, ROLES, SERVER_ANALYTICS_EVENTS } from '@repo/shared-schemas'
 import { describe, expect, it, vi } from 'vitest'
 import { PostHogService } from '../../../common/observability/posthog.service.js'
 import { TelegramNotifierService } from '../../../common/observability/telegram-notifier.service.js'
+import { hashPassword } from '../../../common/utils/password.util.js'
 import { appConfig } from '../../../config/app.config.js'
-import { PrismaService } from '../../../prisma/prisma.service.js'
+import type { SendPasswordResetEmailInput, SendVerificationEmailInput } from '../../../mail/mail.constants.js'
+import { MailService } from '../../../mail/mail.service.js'
+import { MAX_OTP_ATTEMPTS, PrismaService } from '../../../prisma/prisma.service.js'
 import { RedisService } from '../../../redis/redis.service.js'
 import { TelemetryService } from '../../telemetry/telemetry.service.js'
 import { AuthService, ROTATE_REFRESH_TOKEN_LUA_SCRIPT } from '../auth.service.js'
 
-function createTestingModule(overrides?: {
-  createVisitorSession?: ReturnType<typeof vi.fn>
-  findVisitorSessionById?: ReturnType<typeof vi.fn>
-  setVisitorSessionRefreshHash?: ReturnType<typeof vi.fn>
-  rotateVisitorSessionRefreshHash?: ReturnType<typeof vi.fn>
-  revokeVisitorSession?: ReturnType<typeof vi.fn>
-  isDatabaseConnected?: ReturnType<typeof vi.fn>
-  publishEvent?: ReturnType<typeof vi.fn>
+async function createAuthHarness(overrides?: {
+  prisma?: PrismaService | Partial<PrismaService>
+  mail?: Partial<MailService>
   redis?: Partial<RedisService>
   posthog?: Partial<PostHogService>
   telegram?: Partial<TelegramNotifierService>
+  publishEvent?: ReturnType<typeof vi.fn>
 }) {
-  const createVisitorSession =
-    overrides?.createVisitorSession ??
-    vi.fn(async (data: { id?: string; displayName: string; visitorType: string; role: string; expiresAt: Date }) => ({
-      id: data.id ?? '550e8400-e29b-41d4-a716-446655440000',
-      displayName: data.displayName,
-      visitorType: data.visitorType,
-      role: data.role,
-      userAgent: null,
-      refreshTokenHash: null,
-      revokedAt: null,
-      createdAt: new Date(),
-      expiresAt: data.expiresAt,
-    }))
-
+  const prisma = overrides?.prisma ?? new PrismaService()
   const publishEvent = overrides?.publishEvent ?? vi.fn(async () => undefined)
+  const sendVerificationEmail = vi.fn(async (_input: SendVerificationEmailInput) => ({
+    delivered: true,
+    provider: 'console' as const,
+  }))
+  const sendPasswordResetEmail = vi.fn(async (_input: SendPasswordResetEmailInput) => ({
+    delivered: true,
+    provider: 'console' as const,
+  }))
+  const mail = overrides?.mail ?? { sendVerificationEmail, sendPasswordResetEmail }
 
-  return Test.createTestingModule({
+  const moduleRef = await Test.createTestingModule({
     imports: [
       JwtModule.register({
         secret: appConfig.jwtSecret,
@@ -49,40 +44,33 @@ function createTestingModule(overrides?: {
     ],
     providers: [
       AuthService,
-      {
-        provide: PrismaService,
-        useValue: {
-          createVisitorSession,
-          ...(overrides?.findVisitorSessionById ? { findVisitorSessionById: overrides.findVisitorSessionById } : {}),
-          ...(overrides?.setVisitorSessionRefreshHash
-            ? { setVisitorSessionRefreshHash: overrides.setVisitorSessionRefreshHash }
-            : {}),
-          ...(overrides?.rotateVisitorSessionRefreshHash
-            ? { rotateVisitorSessionRefreshHash: overrides.rotateVisitorSessionRefreshHash }
-            : {}),
-          ...(overrides?.revokeVisitorSession ? { revokeVisitorSession: overrides.revokeVisitorSession } : {}),
-          ...(overrides?.isDatabaseConnected ? { isDatabaseConnected: overrides.isDatabaseConnected } : {}),
-        },
-      },
-      {
-        provide: TelemetryService,
-        useValue: { publishEvent },
-      },
+      { provide: PrismaService, useValue: prisma },
+      { provide: TelemetryService, useValue: { publishEvent } },
+      { provide: MailService, useValue: mail },
       ...(overrides?.redis ? [{ provide: RedisService, useValue: overrides.redis }] : []),
       ...(overrides?.posthog ? [{ provide: PostHogService, useValue: overrides.posthog }] : []),
       ...(overrides?.telegram ? [{ provide: TelegramNotifierService, useValue: overrides.telegram }] : []),
     ],
   }).compile()
+
+  return {
+    authService: moduleRef.get(AuthService),
+    jwtService: moduleRef.get(JwtService),
+    prisma,
+    publishEvent,
+    sendVerificationEmail,
+    sendPasswordResetEmail,
+  }
 }
 
-describe('AuthService (NestJS DI + timing-safe passcode + JWT session)', () => {
+describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero-SQL Revocation)', () => {
   it('returns default GUEST profile when no token or invalid token is provided', async () => {
-    const moduleRef = await createTestingModule()
-    const authService = moduleRef.get(AuthService)
+    const { authService } = await createAuthHarness()
 
-    expect(authService.getGuestProfile()).toEqual({
+    expect(authService.getGuestProfile()).toMatchObject({
       id: null,
       displayName: null,
+      email: null,
       visitorType: null,
       role: 'GUEST',
       expiresAt: null,
@@ -95,162 +83,255 @@ describe('AuthService (NestJS DI + timing-safe passcode + JWT session)', () => {
     })
   })
 
-  it('issues USER pass on empty passcode and rejects wrong non-empty adminPasscode with 403 Forbidden', async () => {
-    const createVisitorSession = vi.fn(
-      async (data: { id?: string; displayName: string; visitorType: string; role: string; expiresAt: Date }) => ({
-        id: data.id ?? '550e8400-e29b-41d4-a716-446655440000',
-        displayName: data.displayName,
-        visitorType: data.visitorType,
-        role: data.role,
-        userAgent: null,
-        refreshTokenHash: null,
-        revokedAt: null,
-        createdAt: new Date(),
-        expiresAt: data.expiresAt,
-      }),
-    )
-    const publishEvent = vi.fn(async () => undefined)
-    const moduleRef = await createTestingModule({ createVisitorSession, publishEvent })
-    const authService = moduleRef.get(AuthService)
-
-    // Wrong non-empty admin passcode must fail closed with 403 (no silent downgrade, no DB write)
-    await expect(
-      authService.issueGuestPass({
-        displayName: 'Alex • Team Lead',
-        visitorType: 'TEAM_LEAD',
-        adminPasscode: 'wrong-len',
-      }),
-    ).rejects.toThrow(ForbiddenException)
-    expect(createVisitorSession).not.toHaveBeenCalled()
-
-    // Empty/omitted passcode issues standard USER pass
-    const { profile, accessToken } = await authService.issueGuestPass({
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+  it('registers with neutral response, blocks unverified login (403), verifies via 6-digit OTP, and excludes email from JWT', async () => {
+    const captureForUser = vi.fn()
+    const captureAnonymous = vi.fn()
+    const sendNotification = vi.fn().mockResolvedValue(undefined)
+    const { authService, jwtService, prisma, sendVerificationEmail } = await createAuthHarness({
+      posthog: { captureForUser, captureAnonymous },
+      telegram: { sendNotification },
     })
 
-    expect(profile.role).toBe('USER')
-    expect(accessToken.split('.')).toHaveLength(3)
-    expect(publishEvent).toHaveBeenCalledWith({
-      type: 'GUEST_PASS_ISSUED',
-      message: 'Guest Pass activated (Team Lead / Tech Lead)',
-      actorRole: 'TEAM_LEAD',
-    })
-
-    const resolved = await authService.resolveSessionFromToken(accessToken)
-    expect(resolved).toEqual(profile)
-  })
-
-  it('elevates role to ADMIN via timing-safe SHA-256 comparison when adminPasscode matches', async () => {
-    const moduleRef = await createTestingModule()
-    const authService = moduleRef.get(AuthService)
-
-    const { profile, accessToken } = await authService.issueGuestPass({
-      displayName: 'Stanislav • Owner',
-      visitorType: 'FOUNDER',
-      adminPasscode: appConfig.adminSecretPasscode,
-    })
-
-    expect(profile.role).toBe('ADMIN')
-    const resolved = await authService.resolveSessionFromToken(accessToken)
-    expect(resolved.role).toBe('ADMIN')
-    expect(resolved.displayName).toBe('Stanislav • Owner')
-  })
-
-  it('atomically rotates refresh tokens via Redis Lua script and syncs rotated hash to Prisma', async () => {
-    const sid = '550e8400-e29b-41d4-a716-446655440000'
-    const activeSession = {
-      id: sid,
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
-      role: ROLES.USER,
-      userAgent: null,
-      refreshTokenHash: 'initial-hash',
-      revokedAt: null,
-      createdAt: new Date(),
-      expiresAt: new Date(Date.now() + 3_600_000),
-    }
-
-    const findVisitorSessionById = vi.fn().mockResolvedValue(activeSession)
-    const setVisitorSessionRefreshHash = vi.fn().mockResolvedValue(undefined)
-    const evalLua = vi.fn().mockResolvedValue('OK')
-
-    const moduleRef = await createTestingModule({
-      findVisitorSessionById,
-      setVisitorSessionRefreshHash,
-      redis: {
-        isReady: vi.fn().mockReturnValue(true),
-        evalLua,
+    const regResponse = await authService.register({
+      email: 'reader@example.com',
+      password: 'Password123',
+      locale: 'ru',
+      onboarding: {
+        startedAt: new Date().toISOString(),
+        source: 'pre_signup_merge',
+        steps: [{ stepKey: EXPLORATION_STEPS.CMD_K }],
       },
     })
-    const authService = moduleRef.get(AuthService)
 
-    const rotated = await authService.refreshSession(`${sid}.valid-opaque-secret-token-with-32-chars-min`)
-    expect(rotated.profile.id).toBe(sid)
-    expect(rotated.accessToken.split('.')).toHaveLength(3)
-    expect(rotated.refreshToken.startsWith(`${sid}.`)).toBe(true)
-    expect(evalLua).toHaveBeenCalledWith(ROTATE_REFRESH_TOKEN_LUA_SCRIPT, expect.any(Array), expect.any(Array))
-    expect(setVisitorSessionRefreshHash).toHaveBeenCalledTimes(1)
+    expect(regResponse.ok).toBe(true)
+    expect(regResponse.requiresEmailVerification).toBe(true)
+    expect(sendVerificationEmail).toHaveBeenCalledTimes(1)
+
+    const mailCall = sendVerificationEmail.mock.calls[0]?.[0]
+    expect(mailCall?.to).toBe('reader@example.com')
+    expect(mailCall?.locale).toBe('ru')
+    expect(mailCall?.otpCode).toMatch(/^\d{6}$/)
+    expect(mailCall?.verifyUrl).toContain('/ru/auth/verify-email?token=')
+
+    // Unverified account must NOT be able to sign in (strict verification gate)
+    await expect(authService.login({ email: 'reader@example.com', password: 'Password123' })).rejects.toThrow(
+      ForbiddenException,
+    )
+
+    // Wrong password on unknown email fails cleanly with 401
+    await expect(authService.login({ email: 'nobody@example.com', password: 'Password123' })).rejects.toThrow(
+      UnauthorizedException,
+    )
+
+    // Verify via 6-digit OTP auto-logs in, updates lastLoginAt, merges ACCOUNT_AUTH step
+    const verified = await authService.verifyEmail({
+      email: 'reader@example.com',
+      code: mailCall?.otpCode ?? '000000',
+    })
+
+    expect(verified.profile.role).toBe(ROLES.USER)
+    expect(verified.profile.email).toBe('reader@example.com')
+    expect(verified.profile.displayName).toBe('reader')
+    expect(verified.profile.emailVerifiedAt).not.toBeNull()
+    expect(verified.profile.onboarding?.steps[EXPLORATION_STEPS.CMD_K]).toBeTruthy()
+    expect(verified.profile.onboarding?.steps[EXPLORATION_STEPS.ACCOUNT_AUTH]).toBeTruthy()
+
+    // Verify JWT contains `sub` + `sid` and NEVER includes `email` PII
+    const decoded = jwtService.verify<Record<string, unknown>>(verified.accessToken)
+    expect(decoded.sub).toBe(verified.profile.id)
+    expect(decoded.sid).toMatch(/^[0-9a-f-]{36}$/i)
+    expect(decoded.email).toBeUndefined()
+
+    // Confirm `lastLoginAt` was stamped on verify-email auto-login
+    const storedUser = await (prisma as PrismaService).findUserByEmail('reader@example.com')
+    expect(storedUser?.lastLoginAt).not.toBeNull()
+
+    // Duplicate registration of verified email returns neutral response without re-sending email
+    const dupResponse = await authService.register({
+      email: 'reader@example.com',
+      password: 'AnotherPassword123',
+    })
+    expect(dupResponse.ok).toBe(true)
+    expect(sendVerificationEmail).toHaveBeenCalledTimes(1)
+
+    // Reusing the same OTP fails (single-use CAS)
+    await expect(
+      authService.verifyEmail({ email: 'reader@example.com', code: mailCall?.otpCode ?? '000000' }),
+    ).rejects.toThrow(UnauthorizedException)
   })
 
-  it('detects refresh token reuse, revokes entire session family, and fires Telegram + PostHog alerts', async () => {
-    const sid = '550e8400-e29b-41d4-a716-446655440000'
-    const activeSession = {
-      id: sid,
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
-      role: ROLES.USER,
-      userAgent: null,
-      refreshTokenHash: 'active-hash',
-      revokedAt: null,
-      createdAt: new Date(),
-      expiresAt: new Date(Date.now() + 3_600_000),
+  it('locks out verification OTP after 5 failed attempts and supports URL token verification', async () => {
+    const { authService, sendVerificationEmail } = await createAuthHarness()
+
+    await authService.register({ email: 'otp-lock@example.com', password: 'Password123' })
+    const firstCall = sendVerificationEmail.mock.calls[0]?.[0]
+    expect(firstCall).toBeDefined()
+    if (!firstCall) return
+    const wrongCode = firstCall.otpCode === '111111' ? '222222' : '111111'
+
+    for (let i = 0; i < MAX_OTP_ATTEMPTS; i += 1) {
+      await expect(authService.verifyEmail({ email: 'otp-lock@example.com', code: wrongCode })).rejects.toThrow(
+        UnauthorizedException,
+      )
     }
 
-    const findVisitorSessionById = vi.fn().mockResolvedValue(activeSession)
-    const revokeVisitorSession = vi.fn().mockResolvedValue(undefined)
+    // Even the real code is now rejected because the token was auto-invalidated at attempt 5
+    await expect(authService.verifyEmail({ email: 'otp-lock@example.com', code: firstCall.otpCode })).rejects.toThrow(
+      UnauthorizedException,
+    )
+
+    // Resending issues a fresh active token (the locked token is already consumed)
+    await authService.resendVerification({ email: 'otp-lock@example.com', locale: 'en' })
+    expect(sendVerificationEmail).toHaveBeenCalledTimes(2)
+    const secondCall = sendVerificationEmail.mock.calls[1]?.[0]
+    expect(secondCall).toBeDefined()
+    const rawToken = new URL(secondCall?.verifyUrl ?? '').searchParams.get('token') ?? ''
+
+    const verified = await authService.verifyEmail({ token: rawToken })
+    expect(verified.profile.email).toBe('otp-lock@example.com')
+  })
+
+  it('authenticates ADMIN users via scrypt, fires Telegram #alerts, and revokes all sessions on reset-password', async () => {
     const captureForUser = vi.fn()
     const sendNotification = vi.fn().mockResolvedValue(undefined)
-    const redisDel = vi.fn().mockResolvedValue(1)
     const redisSet = vi.fn().mockResolvedValue(true)
+    const redisDel = vi.fn().mockResolvedValue(1)
+    const redisStore = new Map<string, string>()
 
-    const moduleRef = await createTestingModule({
-      findVisitorSessionById,
-      revokeVisitorSession,
+    const { authService, prisma, sendPasswordResetEmail } = await createAuthHarness({
+      posthog: { captureForUser },
+      telegram: { sendNotification },
       redis: {
         isReady: vi.fn().mockReturnValue(true),
-        evalLua: vi.fn().mockResolvedValue('REUSE'),
-        del: redisDel,
-        set: redisSet,
+        get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
+        set: vi.fn(async (key: string, value: string) => {
+          redisStore.set(key, value)
+          redisSet(key, value)
+          return true
+        }),
+        del: vi.fn(async (key: string) => {
+          redisStore.delete(key)
+          redisDel(key)
+          return 1
+        }),
+      },
+    })
+
+    const adminHash = await hashPassword('StrongAdminPass2026')
+    await (prisma as PrismaService).createUser({
+      email: 'owner@workfolio.dev',
+      passwordHash: adminHash,
+      firstName: 'Stanislav',
+      role: ROLES.ADMIN,
+      emailVerifiedAt: new Date(),
+    })
+
+    const adminSessionA = await authService.login({
+      email: 'owner@workfolio.dev',
+      password: 'StrongAdminPass2026',
+    })
+    const adminSessionB = await authService.login({
+      email: 'owner@workfolio.dev',
+      password: 'StrongAdminPass2026',
+    })
+
+    expect(adminSessionA.profile.role).toBe(ROLES.ADMIN)
+    expect(captureForUser).toHaveBeenCalledWith(
+      adminSessionA.profile.id,
+      SERVER_ANALYTICS_EVENTS.adminLoginSucceeded,
+      {},
+    )
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ topic: 'alerts' }))
+
+    // Forgot password sends localized reset URL; unknown emails get identical neutral response
+    await authService.forgotPassword({ email: 'unknown@example.com' })
+    expect(sendPasswordResetEmail).not.toHaveBeenCalled()
+
+    await authService.forgotPassword({ email: 'owner@workfolio.dev', locale: 'uk' })
+    expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1)
+    const resetCall = sendPasswordResetEmail.mock.calls[0]?.[0]
+    expect(resetCall?.resetUrl).toContain('/ua/auth/reset-password?token=')
+    const resetToken = new URL(resetCall?.resetUrl ?? '').searchParams.get('token') ?? ''
+
+    // Resetting password invalidates ALL existing sessions immediately (zero-SQL via Redis)
+    const resetResult = await authService.resetPassword({
+      token: resetToken,
+      newPassword: 'UpdatedAdminPass2026',
+    })
+    expect(resetResult.ok).toBe(true)
+
+    expect((await authService.resolveSessionFromToken(adminSessionA.accessToken)).role).toBe(ROLES.GUEST)
+    expect((await authService.resolveSessionFromToken(adminSessionB.accessToken)).role).toBe(ROLES.GUEST)
+
+    // Old password rejected, new password succeeds immediately (even within the same second!)
+    await expect(authService.login({ email: 'owner@workfolio.dev', password: 'StrongAdminPass2026' })).rejects.toThrow(
+      UnauthorizedException,
+    )
+
+    const freshSession = await authService.login({
+      email: 'owner@workfolio.dev',
+      password: 'UpdatedAdminPass2026',
+    })
+    expect((await authService.resolveSessionFromToken(freshSession.accessToken)).role).toBe(ROLES.ADMIN)
+  })
+
+  it('atomically rotates refresh tokens via Redis Lua, syncs DB hash, and detects token reuse', async () => {
+    const prisma = new PrismaService()
+    const user = await prisma.createUser({
+      email: 'rotate@example.com',
+      passwordHash: await hashPassword('Password123'),
+      role: ROLES.USER,
+      emailVerifiedAt: new Date(),
+    })
+
+    const evalLua = vi.fn().mockResolvedValueOnce('OK').mockResolvedValueOnce('REUSE')
+    const captureForUser = vi.fn()
+    const sendNotification = vi.fn().mockResolvedValue(undefined)
+    const setAuthSessionRefreshHashSpy = vi.spyOn(prisma, 'setAuthSessionRefreshHash')
+
+    const { authService } = await createAuthHarness({
+      prisma,
+      redis: {
+        isReady: vi.fn().mockReturnValue(true),
+        get: vi.fn().mockResolvedValue(null),
+        set: vi.fn().mockResolvedValue(true),
+        del: vi.fn().mockResolvedValue(1),
+        evalLua,
       },
       posthog: { captureForUser },
       telegram: { sendNotification },
     })
-    const authService = moduleRef.get(AuthService)
 
-    await expect(authService.refreshSession(`${sid}.replayed-stolen-refresh-token-1234567890`)).rejects.toThrow(
-      UnauthorizedException,
-    )
+    const issued = await authService.login({ email: 'rotate@example.com', password: 'Password123' })
+    const rotated = await authService.refreshSession(issued.refreshToken)
 
-    expect(revokeVisitorSession).toHaveBeenCalledWith(sid)
-    expect(redisDel).toHaveBeenCalledTimes(1)
-    expect(redisSet).toHaveBeenCalledTimes(1)
-    expect(captureForUser).toHaveBeenCalledWith(sid, SERVER_ANALYTICS_EVENTS.refreshTokenReuseDetected, {
-      sessionId: sid,
-    })
-    expect(sendNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        topic: 'alerts',
-        dedupKey: `refresh-reuse:${sid}`,
-      }),
+    expect(rotated.profile.id).toBe(user.id)
+    expect(evalLua).toHaveBeenCalledWith(ROTATE_REFRESH_TOKEN_LUA_SCRIPT, expect.any(Array), expect.any(Array))
+    expect(setAuthSessionRefreshHashSpy).toHaveBeenCalledTimes(1)
+
+    // Replaying an already-used token triggers Reuse Detection & alerts
+    await expect(authService.refreshSession(issued.refreshToken)).rejects.toThrow(UnauthorizedException)
+    expect(captureForUser).toHaveBeenCalledWith(
+      user.id,
+      SERVER_ANALYTICS_EVENTS.refreshTokenReuseDetected,
+      expect.objectContaining({ sessionId: expect.any(String) }),
     )
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ topic: 'alerts' }))
   })
 
-  it('enforces instant session revocation and fails closed for ADMIN when Redis is unavailable and DB throws', async () => {
-    const findVisitorSessionById = vi.fn().mockRejectedValue(new Error('Neon connection timeout'))
+  it('fails closed for ADMIN when Redis is unavailable and DB lookup throws, and tracks onboarding completion once', async () => {
+    const captureForUser = vi.fn()
+    const prisma = new PrismaService()
+    const admin = await prisma.createUser({
+      email: 'failclosed@workfolio.dev',
+      passwordHash: await hashPassword('AdminPassword123'),
+      role: ROLES.ADMIN,
+      emailVerifiedAt: new Date(),
+    })
 
-    const moduleRef = await createTestingModule({
-      findVisitorSessionById,
+    const { authService } = await createAuthHarness({
+      prisma,
+      posthog: { captureForUser },
       redis: {
         isReady: vi.fn().mockReturnValue(false),
         get: vi.fn().mockResolvedValue(null),
@@ -258,25 +339,25 @@ describe('AuthService (NestJS DI + timing-safe passcode + JWT session)', () => {
         del: vi.fn().mockResolvedValue(null),
       },
     })
-    const authService = moduleRef.get(AuthService)
 
-    const adminIssued = await authService.issueGuestPass({
-      displayName: 'Stanislav • Owner',
-      visitorType: 'FOUNDER',
-      adminPasscode: appConfig.adminSecretPasscode,
+    const adminIssued = await authService.login({
+      email: 'failclosed@workfolio.dev',
+      password: 'AdminPassword123',
     })
 
-    // Fail-closed: ADMIN access token must downgrade to GUEST when Redis is down and DB lookup errors
-    const resolvedAdmin = await authService.resolveSessionFromToken(adminIssued.accessToken)
-    expect(resolvedAdmin.role).toBe(ROLES.GUEST)
-
-    // Instant local/Redis revocation downgrades USER token immediately
-    const userIssued = await authService.issueGuestPass({
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+    // Complete all 6 milestones -> emits onboardingCompleted once
+    const completed = await authService.syncUserOnboarding(admin.id, {
+      source: 'web',
+      steps: EXPLORATION_MILESTONES.map((stepKey) => ({ stepKey })),
     })
-    await authService.revokeSession(userIssued.profile.id ?? undefined)
-    const resolvedRevoked = await authService.resolveSessionFromToken(userIssued.accessToken)
-    expect(resolvedRevoked.role).toBe(ROLES.GUEST)
+    expect(completed.completedAt).not.toBeNull()
+    expect(captureForUser).toHaveBeenCalledWith(admin.id, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
+      trigger: 'sync',
+    })
+
+    // Simulate DB outage while Redis is down -> ADMIN token must downgrade to GUEST (fail-closed)
+    vi.spyOn(prisma, 'findAuthSessionById').mockRejectedValueOnce(new Error('Neon connection timeout'))
+    const downgraded = await authService.resolveSessionFromToken(adminIssued.accessToken)
+    expect(downgraded.role).toBe(ROLES.GUEST)
   })
 })

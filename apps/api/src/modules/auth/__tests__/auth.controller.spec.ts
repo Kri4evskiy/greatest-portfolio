@@ -1,26 +1,37 @@
 import { Test } from '@nestjs/testing'
 import {
+  EXPLORATION_STEPS,
   KB_ACCESS_COOKIE_MAX_AGE_MS,
   KB_ACCESS_COOKIE_NAME,
+  KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS,
   KB_HAS_REFRESH_COOKIE_NAME,
-  KB_REFRESH_COOKIE_MAX_AGE_MS,
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
   type SessionProfile,
 } from '@repo/shared-schemas'
 import type { Request, Response } from 'express'
 import { describe, expect, it, vi } from 'vitest'
+import type { RequestWithSession } from '../../../common/utils/express-request.util.js'
 import { AuthController } from '../auth.controller.js'
 import { AuthService } from '../auth.service.js'
+import { JwtRolesGuard } from '../guards/jwt-roles.guard.js'
+import { UsersOnboardingController } from '../users-onboarding.controller.js'
 
-describe('AuthController (HttpOnly cookie attributes & logout)', () => {
-  it('sets HttpOnly, SameSite=Lax access/refresh cookies on guest-pass and revokes/clears them on logout', async () => {
+describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-all, onboarding sync)', () => {
+  it('sets 7d HttpOnly, SameSite=Lax cookies on login/verify-email and revokes/clears them on logout & logout-all', async () => {
+    const userId = '550e8400-e29b-41d4-a716-446655440000'
+    const sessionId = '660e8400-e29b-41d4-a716-446655440000'
     const expectedProfile: SessionProfile = {
-      id: '550e8400-e29b-41d4-a716-446655440000',
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+      id: userId,
+      displayName: 'reader',
+      firstName: null,
+      lastName: null,
+      email: 'reader@example.com',
+      emailVerifiedAt: '2026-12-06T09:00:00.000Z',
+      onboardingCompletedAt: null,
+      visitorType: null,
       role: 'USER',
-      expiresAt: '2026-11-30T09:00:00.000Z',
+      expiresAt: '2026-12-13T09:00:00.000Z',
     }
     const guestProfile: SessionProfile = {
       id: null,
@@ -30,30 +41,51 @@ describe('AuthController (HttpOnly cookie attributes & logout)', () => {
       expiresAt: null,
     }
     const revokeSession = vi.fn(async () => undefined)
-    const extractSessionIdFromTokens = vi.fn(() => expectedProfile.id ?? undefined)
+    const revokeAllUserSessions = vi.fn(async () => 2)
+    const syncUserOnboarding = vi.fn(async () => ({
+      startedAt: '2026-12-06T09:00:00.000Z',
+      completedAt: null,
+      steps: {
+        account_auth: '2026-12-06T09:00:00.000Z',
+        cmd_k: '2026-12-06T09:01:00.000Z',
+        adr_radar: null,
+        knowledge_article: null,
+        system_status: null,
+        cv_resume: null,
+      },
+    }))
+    const extractSessionContextFromTokens = vi.fn(() => ({ sessionId, userId }))
 
     const moduleRef = await Test.createTestingModule({
-      controllers: [AuthController],
+      controllers: [AuthController, UsersOnboardingController],
       providers: [
         {
           provide: AuthService,
           useValue: {
-            issueGuestPass: vi.fn(async () => ({
+            login: vi.fn(async () => ({
               profile: expectedProfile,
               accessToken: 'signed-jwt-token',
-              refreshToken: `${expectedProfile.id}.opaque-refresh-secret-value-1234567890`,
-              sessionMaxAgeMs: KB_REFRESH_COOKIE_MAX_AGE_MS,
+              refreshToken: `${sessionId}.opaque-refresh-secret-value-1234567890`,
+              sessionMaxAgeMs: KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS,
             })),
+            resetPassword: vi.fn(async () => ({ ok: true, message: 'Password updated' })),
             getGuestProfile: vi.fn(() => guestProfile),
-            resolveSessionFromToken: vi.fn(async () => guestProfile),
-            extractSessionIdFromTokens,
+            getCurrentSessionProfile: vi.fn(async () => expectedProfile),
+            extractSessionContextFromTokens,
             revokeSession,
+            revokeAllUserSessions,
+            syncUserOnboarding,
           },
+        },
+        {
+          provide: JwtRolesGuard,
+          useValue: { canActivate: () => true },
         },
       ],
     }).compile()
 
-    const controller = moduleRef.get(AuthController)
+    const authController = moduleRef.get(AuthController)
+    const onboardingController = moduleRef.get(UsersOnboardingController)
     const cookieSpy = vi.fn()
     const clearCookieSpy = vi.fn()
 
@@ -62,20 +94,21 @@ describe('AuthController (HttpOnly cookie attributes & logout)', () => {
       cookies: {
         [KB_ACCESS_COOKIE_NAME]: 'signed-jwt-token',
       },
-    } as unknown as Request
+      sessionProfile: expectedProfile,
+    } as unknown as RequestWithSession
 
     const mockRes = {
       cookie: cookieSpy,
       clearCookie: clearCookieSpy,
     } as unknown as Response
 
-    const issued = await controller.issueGuestPass(
-      { displayName: 'Alex • Team Lead', visitorType: 'TEAM_LEAD' },
-      mockReq,
+    const loggedIn = await authController.login(
+      { email: 'reader@example.com', password: 'Password123' },
+      mockReq as unknown as Request,
       mockRes,
     )
 
-    expect(issued).toEqual(expectedProfile)
+    expect(loggedIn).toEqual(expectedProfile)
     expect(cookieSpy).toHaveBeenCalledWith(KB_ACCESS_COOKIE_NAME, 'signed-jwt-token', {
       httpOnly: true,
       secure: false,
@@ -85,13 +118,13 @@ describe('AuthController (HttpOnly cookie attributes & logout)', () => {
     })
     expect(cookieSpy).toHaveBeenCalledWith(
       KB_REFRESH_COOKIE_NAME,
-      `${expectedProfile.id}.opaque-refresh-secret-value-1234567890`,
+      `${sessionId}.opaque-refresh-secret-value-1234567890`,
       {
         httpOnly: true,
         secure: false,
         sameSite: 'lax',
         path: KB_REFRESH_COOKIE_PATH,
-        maxAge: KB_REFRESH_COOKIE_MAX_AGE_MS,
+        maxAge: KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS,
       },
     )
     expect(cookieSpy).toHaveBeenCalledWith(KB_HAS_REFRESH_COOKIE_NAME, '1', {
@@ -99,12 +132,24 @@ describe('AuthController (HttpOnly cookie attributes & logout)', () => {
       secure: false,
       sameSite: 'lax',
       path: '/',
-      maxAge: KB_REFRESH_COOKIE_MAX_AGE_MS,
+      maxAge: KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS,
     })
 
-    const loggedOut = await controller.logout(mockReq, mockRes)
+    // Sync onboarding via UsersOnboardingController
+    const synced = await onboardingController.syncMyOnboarding(mockReq, {
+      source: 'web',
+      steps: [{ stepKey: EXPLORATION_STEPS.CMD_K }],
+    })
+    expect(syncUserOnboarding).toHaveBeenCalledWith(userId, {
+      source: 'web',
+      steps: [{ stepKey: EXPLORATION_STEPS.CMD_K }],
+    })
+    expect(synced.steps.cmd_k).toBeTruthy()
+
+    // Logout single session
+    const loggedOut = await authController.logout(mockReq as unknown as Request, mockRes)
     expect(loggedOut).toEqual(guestProfile)
-    expect(revokeSession).toHaveBeenCalledWith(expectedProfile.id)
+    expect(revokeSession).toHaveBeenCalledWith(sessionId, userId)
     expect(clearCookieSpy).toHaveBeenCalledWith(KB_ACCESS_COOKIE_NAME, {
       httpOnly: true,
       secure: false,
@@ -123,5 +168,17 @@ describe('AuthController (HttpOnly cookie attributes & logout)', () => {
       sameSite: 'lax',
       path: '/',
     })
+
+    // Logout all devices
+    const logoutAllResult = await authController.logoutAll(mockReq, mockRes)
+    expect(logoutAllResult.ok).toBe(true)
+    expect(revokeAllUserSessions).toHaveBeenCalledWith(userId)
+
+    // Reset password clears auth cookies
+    const resetResult = await authController.resetPassword(
+      { token: 'valid-reset-token-123456', newPassword: 'NewPassword123' },
+      mockRes,
+    )
+    expect(resetResult.ok).toBe(true)
   })
 })

@@ -12,6 +12,7 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
     expect(cfg.isDemoMode).toBe(false)
     expect(cfg.port).toBe(4000)
     expect(cfg.jwtSecret).toBe(DEFAULT_DEV_JWT_SECRET)
+    expect(cfg.publicWebOrigin).toBe('http://localhost:3000')
     expect(cfg.allowedOrigins).toContain('http://localhost:3000')
     expect(cfg.integrations).toEqual({
       redisCache: false,
@@ -58,12 +59,11 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
     expect(withDevOptIn.integrations.posthogAnalytics).toBe(true)
   })
 
-  it('rejects default or short JWT_SECRET and default ADMIN_SECRET_PASSCODE in production', () => {
+  it('rejects default or short JWT_SECRET in production', () => {
     expect(() =>
       loadAppConfig({
         NODE_ENV: 'production',
         WORKFOLIO_DEMO_MODE: 'false',
-        ADMIN_SECRET_PASSCODE: 'custom-admin-pass',
       }),
     ).toThrow(/JWT_SECRET/i)
 
@@ -71,7 +71,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       loadAppConfig({
         NODE_ENV: 'production',
         JWT_SECRET: DEFAULT_DEV_JWT_SECRET,
-        ADMIN_SECRET_PASSCODE: 'custom-admin-pass',
       }),
     ).toThrow(/JWT_SECRET/i)
 
@@ -79,40 +78,24 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       loadAppConfig({
         NODE_ENV: 'production',
         JWT_SECRET: 'too-short-secret',
-        ADMIN_SECRET_PASSCODE: 'custom-admin-pass',
       }),
     ).toThrow(/JWT_SECRET/i)
-
-    expect(() =>
-      loadAppConfig({
-        NODE_ENV: 'production',
-        JWT_SECRET: STRONG_PROD_SECRET,
-      }),
-    ).toThrow(/ADMIN_SECRET_PASSCODE/i)
-
-    expect(() =>
-      loadAppConfig({
-        NODE_ENV: 'production',
-        JWT_SECRET: STRONG_PROD_SECRET,
-        ADMIN_SECRET_PASSCODE: 'short-pass',
-      }),
-    ).toThrow(/ADMIN_SECRET_PASSCODE/i)
   })
 
-  it('accepts strong production secrets, parses TRUST_PROXY_HOPS, and locks allowedOrigins to configured WEB_ORIGIN', () => {
+  it('accepts strong production secrets, strips trailing slash from publicWebOrigin, and locks allowedOrigins', () => {
     const cfg = loadAppConfig({
       NODE_ENV: 'production',
       WORKFOLIO_DEMO_MODE: 'false',
       TRUST_PROXY_HOPS: '2',
-      WEB_ORIGIN: 'https://workfolio.example, https://preview.workfolio.example',
+      WEB_ORIGIN: 'https://workfolio.example/, https://preview.workfolio.example',
       JWT_SECRET: STRONG_PROD_SECRET,
-      ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
     })
 
     expect(cfg.isProduction).toBe(true)
     expect(cfg.isDemoMode).toBe(false)
     expect(cfg.trustProxyHops).toBe(2)
-    expect(cfg.allowedOrigins).toEqual(['https://workfolio.example', 'https://preview.workfolio.example'])
+    expect(cfg.publicWebOrigin).toBe('https://workfolio.example')
+    expect(cfg.allowedOrigins).toEqual(['https://workfolio.example/', 'https://preview.workfolio.example'])
     expect(cfg.allowedOrigins).not.toContain('http://localhost:3000')
   })
 
@@ -149,7 +132,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
         NODE_ENV: 'production',
         WORKFOLIO_DEMO_MODE: 'false',
         JWT_SECRET: STRONG_PROD_SECRET,
-        ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
         REDIS_URL: 'redis://default:secret@eu1-demo.upstash.io:6379',
       }),
     ).toThrow(/TLS \(rediss:\/\/\)/i)
@@ -158,7 +140,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       NODE_ENV: 'production',
       WORKFOLIO_DEMO_MODE: 'false',
       JWT_SECRET: STRONG_PROD_SECRET,
-      ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
       REDIS_URL: 'rediss://default:secret@eu1-demo.upstash.io:6379',
     })
     expect(prodUpstash.redisUrl).toBe('rediss://default:secret@eu1-demo.upstash.io:6379')
@@ -168,7 +149,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       NODE_ENV: 'production',
       WORKFOLIO_DEMO_MODE: 'false',
       JWT_SECRET: STRONG_PROD_SECRET,
-      ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
       REDIS_URL: 'redis://:strong-pass@redis:6379',
     })
     expect(prodInternalDocker.redisUrl).toBe('redis://:strong-pass@redis:6379')
@@ -187,7 +167,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
     const brevoProd = loadAppConfig({
       NODE_ENV: 'production',
       JWT_SECRET: STRONG_PROD_SECRET,
-      ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
       MAIL_PROVIDER: 'brevo',
       MAIL_FROM: 'Workfolio <noreply@example.com>',
       BREVO_API_KEY: 'xkeysib-test-key',

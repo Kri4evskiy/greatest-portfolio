@@ -1,10 +1,4 @@
-import {
-  type ExecutionContext,
-  type InjectionToken,
-  type MiddlewareConsumer,
-  Module,
-  type NestModule,
-} from '@nestjs/common'
+import { type InjectionToken, type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common'
 import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core'
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 import { SentryModule } from '@sentry/nestjs/setup'
@@ -33,7 +27,6 @@ import { RedisThrottlerStorage } from './redis/redis-throttler.storage.js'
 // -> Periodically check `@nestjs/throttler` updates: once it ships native ESM ("type": "module"),
 //    this bridge can be safely removed, leaving only `APP_GUARD: ThrottlerGuard`.
 
-const SHARED_AUTH_THROTTLE_HANDLERS = new Set(['issueGuestPass', 'login'])
 const throttlerParamTypes = Reflect.getMetadata('design:paramtypes', ThrottlerGuard) as unknown[] | undefined
 const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | undefined
 
@@ -54,16 +47,6 @@ const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | und
           },
         ],
         storage,
-        // Share a single rate-limit bucket across /api/auth/guest-pass and its /api/auth/login alias
-        // so attackers cannot double brute-force attempts across both endpoints.
-        generateKey: (context: ExecutionContext, trackerString: string, throttlerName: string): string => {
-          const className = context.getClass().name
-          const handlerName = context.getHandler().name
-          if (className === 'AuthController' && SHARED_AUTH_THROTTLE_HANDLERS.has(handlerName)) {
-            return `AuthController:issuePass:${trackerString}:${throttlerName}`
-          }
-          return `${className}:${handlerName}:${trackerString}:${throttlerName}`
-        },
       }),
     }),
     PrismaModule,

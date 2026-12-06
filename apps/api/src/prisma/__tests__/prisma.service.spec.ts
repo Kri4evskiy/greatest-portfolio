@@ -3,6 +3,8 @@ import { AUTH_TOKEN_TYPES, EXPLORATION_MILESTONES, EXPLORATION_STEPS } from '@re
 import { describe, expect, it } from 'vitest'
 import { INITIAL_ARTICLE_SEEDS } from '../../migrations/scripts/seed-data.js'
 import {
+  DEV_DEMO_ADMIN_EMAIL,
+  DEV_DEMO_USER_EMAIL,
   formatUserDisplayName,
   MAX_MEMORY_SESSIONS,
   MAX_OTP_ATTEMPTS,
@@ -124,7 +126,7 @@ describe('PrismaService (In-Memory fallback parity)', () => {
     })
   })
 
-  it('increments views/helpful counters and creates visitor sessions in memory', async () => {
+  it('increments views/helpful counters and creates auth sessions in memory', async () => {
     const prisma = new PrismaService()
 
     const incremented = await prisma.incrementArticleView('adr-full-stack-catalog', 'typescript')
@@ -133,41 +135,66 @@ describe('PrismaService (In-Memory fallback parity)', () => {
     const helpful = await prisma.incrementArticleHelpful('adr-full-stack-catalog', 'typescript')
     expect(helpful.helpfulCount).toBe(39)
 
-    const expiresAt = new Date(Date.now() + 60_000)
-    const session = await prisma.createVisitorSession({
-      displayName: 'Alex • Team Lead',
-      visitorType: 'TEAM_LEAD',
+    const user = await prisma.createUser({
+      email: 'member@example.com',
+      passwordHash: 'scrypt$16384$8$1$salt$hash',
       role: 'USER',
+    })
+    const expiresAt = new Date(Date.now() + 60_000)
+    const session = await prisma.createAuthSession({
+      userId: user.id,
       userAgent: 'Vitest',
       expiresAt,
     })
     expect(session.id).toMatch(/^[0-9a-f-]{36}$/i)
-    expect(session.role).toBe('USER')
+    expect(session.userId).toBe(user.id)
   })
 
-  it('bounds memorySessions at MAX_MEMORY_SESSIONS and prunes expired sessions', async () => {
+  it('bounds memoryAuthSessions at MAX_MEMORY_SESSIONS and prunes expired sessions', async () => {
     const prisma = new PrismaService()
-
-    // Insert expired sessions first
-    await prisma.createVisitorSession({
-      displayName: 'Expired',
-      visitorType: 'OTHER',
+    const user = await prisma.createUser({
+      email: 'sessions@example.com',
+      passwordHash: 'scrypt$16384$8$1$salt$hash',
       role: 'USER',
+    })
+
+    // Insert expired session first
+    await prisma.createAuthSession({
+      userId: user.id,
       expiresAt: new Date(Date.now() - 1000),
     })
 
     const future = new Date(Date.now() + 60_000)
     for (let i = 0; i < MAX_MEMORY_SESSIONS + 25; i += 1) {
-      await prisma.createVisitorSession({
-        displayName: `User #${i}`,
-        visitorType: 'DEVELOPER',
-        role: 'USER',
+      await prisma.createAuthSession({
+        userId: user.id,
         expiresAt: future,
       })
     }
 
     const stats = prisma.getMemoryStoreStats()
     expect(stats.sessions).toBe(MAX_MEMORY_SESSIONS)
+  })
+
+  it('seeds verified dev/demo accounts only in development or demo mode and never in cloud production', async () => {
+    const prisma = new PrismaService()
+
+    // Cloud production (NODE_ENV=production, isDemoMode=false) must never seed dev/demo accounts
+    expect(await prisma.seedDevDemoAccountsIfAllowed({ nodeEnv: 'production', isDemoMode: false })).toBe(false)
+    expect(await prisma.findUserByEmail(DEV_DEMO_ADMIN_EMAIL)).toBeNull()
+    expect(await prisma.findUserByEmail(DEV_DEMO_USER_EMAIL)).toBeNull()
+
+    // Local development seeds verified ADMIN + USER accounts idempotently
+    expect(await prisma.seedDevDemoAccountsIfAllowed({ nodeEnv: 'development', isDemoMode: false })).toBe(true)
+    const admin = await prisma.findUserByEmail(DEV_DEMO_ADMIN_EMAIL)
+    const demoUser = await prisma.findUserByEmail(DEV_DEMO_USER_EMAIL)
+    expect(admin?.role).toBe('ADMIN')
+    expect(admin?.emailVerifiedAt).not.toBeNull()
+    expect(demoUser?.role).toBe('USER')
+    expect(demoUser?.emailVerifiedAt).not.toBeNull()
+
+    // Re-running seed is idempotent
+    expect(await prisma.seedDevDemoAccountsIfAllowed({ nodeEnv: 'development', isDemoMode: false })).toBe(false)
   })
 
   it('supports User, AuthSession rotation/revocation, server-clamped onboarding steps, and single-use AuthToken lockout', async () => {

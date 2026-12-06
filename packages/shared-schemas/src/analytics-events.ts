@@ -24,12 +24,6 @@ export const CLIENT_ANALYTICS_EVENTS = {
 } as const
 
 export const SERVER_ANALYTICS_EVENTS = {
-  /** @deprecated Transitional Guest Pass event — removed in Batch C when GuestPass endpoint is deleted. */
-  guestPassIssued: 'guest_pass_issued',
-  /** @deprecated Transitional Guest Pass event — removed in Batch C when Admin Passcode is deleted. */
-  adminEscalationSucceeded: 'admin_escalation_succeeded',
-  /** @deprecated Transitional Guest Pass event — removed in Batch C when Admin Passcode is deleted. */
-  adminEscalationFailed: 'admin_escalation_failed',
   userRegistered: 'user_registered',
   userEmailVerified: 'user_email_verified',
   emailVerificationResent: 'email_verification_resent',

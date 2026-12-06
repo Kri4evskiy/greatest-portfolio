@@ -70,14 +70,15 @@ apps/api/
     │   └── redis-throttler.storage.ts # Собственный ThrottlerStorage с атомарным Lua-скриптом (INCR + PEXPIRE) + In-Memory fallback
     │
     └── modules/                    # Изолированные доменные модули (Domain Modules)
-        ├── auth/                   # JWT (HS256, 15m Access) + 1d Rotating Refresh (SHA-256) + Redis Revocation & Reuse Detection, RBAC
+        ├── auth/                   # Full Auth v2 (Email+Password scrypt, Strict Verification OTP/Link, Forgot/Reset, 15m Access sub+sid без email, 7d Rotating Refresh + authUserRevokedBefore, Onboarding Sync)
         │   ├── __tests__/          # auth.service.spec.ts, auth.controller.spec.ts, jwt-roles.guard.spec.ts
         │   ├── decorators/         # @Roles(...)
         │   ├── dto/                # Реэкспорт схем/типов из @repo/shared-schemas
         │   ├── guards/             # JwtRolesGuard
         │   ├── auth.controller.ts
         │   ├── auth.service.ts
-        │   └── auth.module.ts
+        │   ├── auth.module.ts
+        │   └── users-onboarding.controller.ts # POST /api/users/me/onboarding/sync
         ├── finops/                 # Admin Cloud FinOps Control Plane (ADMIN-only, 15m Redis cache, 60s refresh cooldown, 3s timeout, 0 idle polling)
         │   ├── dto/                # finops.dto.ts (реэкспорт схем/типов из @repo/shared-schemas)
         │   ├── __tests__/          # finops.service.spec.ts
@@ -155,21 +156,19 @@ apps/api/
 
 1. **Zod-валидация окружения при старте (`src/config/app.config.ts`):**
    - В `development`/`test` допускаются безопасные дефолты для быстрого локального старта.
-   - В `NODE_ENV === 'production'` при `WORKFOLIO_DEMO_MODE !== 'true'` (`docker-compose.prod.yml`) запуск процесса **принудительно падает (Fail-Fast)**, если:
-     - `JWT_SECRET` не задан, короче 32 символов или равен dev-значению;
-     - `ADMIN_SECRET_PASSCODE` не переопределён и остался равным dev-значению.
-   - В режиме локального ревьюер-демо (`WORKFOLIO_DEMO_MODE === 'true'` в `docker-compose.yml`) разрешается старт одной командой `docker compose up --build` без `.env` (оба сервиса через `resolveJwtSecret()` берут единый `DEFAULT_DEV_JWT_SECRET` из `@repo/shared-schemas`), с выводом предупреждения `[WORKFOLIO DEMO MODE]` и установкой `secure: false` на куке `kb_access_token` для работы по `http://localhost:3000`.
+   - В `NODE_ENV === 'production'` при `WORKFOLIO_DEMO_MODE !== 'true'` (`docker-compose.prod.yml`) запуск процесса **принудительно падает (Fail-Fast)**, если `JWT_SECRET` не задан, короче 32 символов или равен dev-значению (или если внешний `REDIS_URL` без `rediss://` TLS).
+   - В режиме локальной разработки (`NODE_ENV === 'development'`) или локального ревьюер-демо (`WORKFOLIO_DEMO_MODE === 'true'`) автоматически засеваются два верифицированных аккаунта (`admin@workfolio.dev` / `demo@workfolio.dev`) и выставляется `secure: false` на auth-куках для работы по `http://localhost:3000`. В боевом cloud-продакшене (`NODE_ENV=production`, `WORKFOLIO_DEMO_MODE=false`) автосид физически отключён, а `ADMIN` создаётся исключительно через CLI `pnpm --filter @repo/api seed:admin`.
 2. **Хранение сессий и защита от атак:**
-   - JWT хранится исключительно в `HttpOnly`, `SameSite=Lax` (`Secure` в production при `!isDemoMode`) cookie `kb_access_token` — никаких токенов в `LocalStorage`.
-   - Проверка `adminPasscode` в `AuthService` выполняется через SHA-256 + `crypto.timingSafeEqual` (защита от timing-атак).
-   - В `production` включён `app.set('trust proxy', 1)` для корректного определения IP клиента в `ThrottlerGuard` за Nginx / облачным прокси.
-   - На `/api/auth/guest-pass` и `/api/auth/login` стоит строгий лимит `5 req / 60s`.
+   - JWT хранится исключительно в `HttpOnly`, `SameSite=Lax` (`Secure` в production при `!isDemoMode`) cookie `kb_access_token` (`sub` + `sid`, **без `email` PII**) — никаких токенов в `LocalStorage`.
+   - Пароли хэшируются строго асинхронным `crypto.scrypt` (`N=16384, r=8, p=1, maxmem=32MB`, `timingSafeEqual`) с dummy `scrypt` при неизвестном email; 6-значные OTP хранятся как `HMAC-SHA256` с авто-блокировкой после 5 попыток; смена пароля мгновенно отзывает все сессии через `auth:user:revoked-before:<uid>` (`0` SQL-запросов в Neon).
+   - В `production` включён `app.set('trust proxy', appConfig.trustProxyHops)` для корректного определения IP клиента в `ThrottlerGuard` за Vercel Edge / Render / Nginx.
+   - На `/api/auth/register`, `/api/auth/login`, `/api/auth/reset-password`, `/api/auth/logout-all` стоит лимит `5 req / 60s`, на `/api/auth/resend-verification` и `/api/auth/forgot-password` — `3 req / 60s` (+ серверный 60s cooldown).
 
 ---
 
 ## 4. База данных, In-Memory Fallback и Сидирование
 
-- **PostgreSQL + Prisma 7 (`prisma.config.ts` + `src/prisma/prisma.service.ts`):** генератор `prisma-client` (Rust-free Wasm, Native ESM в `src/generated/prisma/`), драйверный адаптер `@prisma/adapter-pg` + `pg.Pool`, модели `VisitorSession`, `ArticleMetrics`, `SystemEventLog`. Конфиг `prisma.config.ts` использует `DIRECT_URL` (или `DATABASE_URL` с безопасным placeholder для автономного `prisma generate`).
+- **PostgreSQL + Prisma 7 (`prisma.config.ts` + `src/prisma/prisma.service.ts`):** генератор `prisma-client` (Rust-free Wasm, Native ESM в `src/generated/prisma/`), драйверный адаптер `@prisma/adapter-pg` + `pg.Pool`, модели `User`, `AuthSession`, `UserOnboardingStep`, `AuthToken`, `ArticleMetrics`, `SystemEventLog`. Конфиг `prisma.config.ts` использует `DIRECT_URL` (или `DATABASE_URL` с безопасным placeholder для автономного `prisma generate`).
 - **Resilient In-Memory Fallback:** если `DATABASE_URL` не задан или проверка `SELECT 1` при старте в `onModuleInit` обнаруживает недоступность PostgreSQL, `PrismaService` корректно закрывает пул и автоматически переключается на встроенное хранилище в памяти (`Map`), используя те же начальные данные `INITIAL_ARTICLE_SEEDS`. Это позволяет поднимать 100% функционала API локально без внешней БД.
 - **Сидирование реальной БД (`src/migrations/scripts/seed.ts`):** standalone CLI-скрипт (через `pnpm --filter @repo/api prisma:seed` или `prisma db seed`), который при старте сервера **не** запускается, а вызывается вручную или на этапе деплоя для идемпотентного `upsert` начальных записей `ArticleMetrics`.
 
@@ -177,27 +176,33 @@ apps/api/
 
 ## 5. Эндпоинты API (префикс `/api`)
 
-| Метод и путь                           | Доступ / Лимит                                                 | Назначение                                                                                                       |
-| :------------------------------------- | :------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                      | Public (`60/min`)                                              | Проверка состояния сервиса и подключения к PostgreSQL                                                            |
-| `GET /api/capabilities`                | Public (`60/min`)                                              | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                                     |
-| `POST /api/auth/guest-pass`            | Public (`5/min` общий бакет с `/login`)                        | Выдача `Guest Pass` (`USER`/`ADMIN`), `15m` access + `1d` rotating refresh (`Path=/api/auth`) + `kb_has_refresh` |
-| `POST /api/auth/login`                 | Public (`5/min` общий бакет с `/guest-pass`)                   | Алиас `guest-pass`                                                                                               |
-| `POST /api/auth/refresh`               | Public (`15/min`, `kb_refresh_token` cookie)                   | Атомарная ротация refresh-токена (Lua / Prisma CAS) + Reuse Detection (отзыв семьи + Telegram `#alerts`)         |
-| `GET /api/auth/me`                     | Public (`60/min`)                                              | Чтение профиля (`GUEST` без сессии; `401` при протухшем `15m` access и активном `kb_has_refresh=1`)              |
-| `POST /api/auth/logout`                | Public (`60/min`, CSRF Origin guard)                           | Мгновенный отзыв сессии в Redis/БД (`auth:revoked:<sid>`) и очистка всех 3 auth-кук                              |
-| `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only, Redis Cache-Aside `60s ± 10%`)    | Список метрик статей Базы Знаний (`O(1)` versioned invalidation)                                                 |
-| `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`, cache `<= 200`)  | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                                       |
-| `GET /api/knowledge/trending`          | Public (`60/min`, Read-Only, Redis `Sorted Sets` `ZSET`)       | Топ популярных статей в реальном времени (`limit: 1..20`, `views + 5×helpful`, DB fallback)                      |
-| `POST /api/knowledge/:slug/view`       | `@Roles('USER', 'ADMIN')` + slug allowlist                     | Атомарный инкремент просмотров (`404` для неизвестных слагов), `ZINCRBY` + событие в телеметрию                  |
-| `POST /api/knowledge/:slug/helpful`    | `@Roles('USER', 'ADMIN')` + slug allowlist + Redis `SET NX EX` | Атомарный инкремент «полезно» (распределённая дедупликация 24h), `ZINCRBY` + событие в телеметрию                |
-| `GET /api/telemetry/stream`            | `5/min` handshake, `@SkipTimeout()`                            | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`)                    |
-| `GET /api/telemetry/events`            | Public (`60/min`)                                              | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                                              |
-| `GET /api/telemetry/stats`             | Public (`60/min`, Redis Cache-Aside `15s ± 10%`)               | Статистика из TCP-микросервиса `apps/telemetry-ms` (сброс кэша при `publishEvent`)                               |
-| `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                              | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                                          |
-| `GET /api/admin/finops/:provider`      | `@Roles('ADMIN')`, `20/min`, 15m Redis cache, 60s refresh lock | On-demand Cloud FinOps метрики (`redis`, `postgres`, `render`, `vercel`, `sentry`, `posthog`), 0 idle polling    |
-| `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`                  | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram                           |
-| `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`                           | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                                             |
+| Метод и путь                           | Доступ / Лимит                                                 | Назначение                                                                                                             |
+| :------------------------------------- | :------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                      | Public (`60/min`)                                              | Проверка состояния сервиса и подключения к PostgreSQL                                                                  |
+| `GET /api/capabilities`                | Public (`60/min`)                                              | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                                           |
+| `POST /api/auth/register`              | Public (`5/min`)                                               | Регистрация `Email + Password` (`scrypt`), нейтральный ответ, отправка OTP + ссылки (`MailModule`), без выдачи кук     |
+| `POST /api/auth/verify-email`          | Public (`10/min`)                                              | Подтверждение Email (6-значный OTP `HMAC-SHA256` с блокировкой после 5 попыток или 32B URL-токен) ➔ авто-логин `7d`    |
+| `POST /api/auth/resend-verification`   | Public (`3/min`, 60s server cooldown)                          | Повторная отправка письма подтверждения (нейтральный ответ против User Enumeration)                                    |
+| `POST /api/auth/login`                 | Public (`5/min`)                                               | Вход `Email + Password` (dummy `scrypt`, `403 EMAIL_NOT_VERIFIED` для неверифицированных, `15m` Access + `7d` Refresh) |
+| `POST /api/auth/forgot-password`       | Public (`3/min`, 60s server cooldown)                          | Запрос одноразовой ссылки сброса пароля (`15m` TTL, нейтральный ответ)                                                 |
+| `POST /api/auth/reset-password`        | Public (`5/min`)                                               | Сброс пароля по одноразовому токену ➔ мгновенный отзыв всех сессий пользователя (`auth:user:revoked-before`)           |
+| `POST /api/auth/refresh`               | Public (`15/min`, `kb_refresh_token` cookie)                   | Атомарная ротация `7d` refresh-токена (Lua / Prisma CAS) + Reuse Detection (отзыв семьи + Telegram `#alerts`)          |
+| `GET /api/auth/me`                     | Public (`60/min`)                                              | Профиль пользователя + онбординг (`GUEST` без сессии; `401` при протухшем `15m` access и активном `kb_has_refresh=1`)  |
+| `POST /api/auth/logout`                | Public (`60/min`, CSRF Origin guard)                           | Мгновенный отзыв текущей сессии в Redis/БД (`auth:revoked:<sid>`) и очистка всех 3 auth-кук                            |
+| `POST /api/auth/logout-all`            | `@Roles('USER', 'ADMIN')` (`5/min`)                            | Мгновенный отзыв всех устройств пользователя (`auth:user:revoked-before:<uid>` + очистка всех `auth:rt:<sid>`)         |
+| `POST /api/users/me/onboarding/sync`   | `@Roles('USER', 'ADMIN')` (`30/min`)                           | Идемпотентный мердж 6 шагов онбординга с серверным clamping таймстемпов и расчётом `onboardingCompletedAt`             |
+| `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only, Redis Cache-Aside `60s ± 10%`)    | Список метрик статей Базы Знаний (`O(1)` versioned invalidation)                                                       |
+| `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`, cache `<= 200`)  | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                                             |
+| `GET /api/knowledge/trending`          | Public (`60/min`, Read-Only, Redis `Sorted Sets` `ZSET`)       | Топ популярных статей в реальном времени (`limit: 1..20`, `views + 5×helpful`, DB fallback)                            |
+| `POST /api/knowledge/:slug/view`       | `@Roles('USER', 'ADMIN')` + slug allowlist                     | Атомарный инкремент просмотров (`404` для неизвестных слагов), `ZINCRBY` + событие в телеметрию                        |
+| `POST /api/knowledge/:slug/helpful`    | `@Roles('USER', 'ADMIN')` + slug allowlist + Redis `SET NX EX` | Атомарный инкремент «полезно» (распределённая дедупликация 24h), `ZINCRBY` + событие в телеметрию                      |
+| `GET /api/telemetry/stream`            | `5/min` handshake, `@SkipTimeout()`                            | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`)                          |
+| `GET /api/telemetry/events`            | Public (`60/min`)                                              | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                                                    |
+| `GET /api/telemetry/stats`             | Public (`60/min`, Redis Cache-Aside `15s ± 10%`)               | Статистика из TCP-микросервиса `apps/telemetry-ms` (сброс кэша при `publishEvent`)                                     |
+| `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                              | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                                                |
+| `GET /api/admin/finops/:provider`      | `@Roles('ADMIN')`, `20/min`, 15m Redis cache, 60s refresh lock | On-demand Cloud FinOps метрики (`redis`, `postgres`, `render`, `vercel`, `sentry`, `posthog`), 0 idle polling          |
+| `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`                  | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram                                 |
+| `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`                           | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                                                   |
 
 ---
 

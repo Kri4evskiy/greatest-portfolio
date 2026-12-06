@@ -3,6 +3,9 @@ import { Test } from '@nestjs/testing'
 import {
   AdminFinopsTabResponseSchema,
   ArticleMetaSchema,
+  AuthActionMessageResponseSchema,
+  EXPLORATION_STEPS,
+  ExplorationProgressSchema,
   KB_ACCESS_COOKIE_NAME,
   KB_HAS_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_NAME,
@@ -17,24 +20,51 @@ import cookieParser from 'cookie-parser'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies + In-Memory Fallback)', () => {
+function extractCookiePair(setCookieHeader: string | string[] | undefined, cookieName: string): string {
+  const cookies = Array.isArray(setCookieHeader) ? setCookieHeader : setCookieHeader ? [setCookieHeader] : []
+  return cookies.find((c) => c.startsWith(`${cookieName}=`))?.split(';')[0] ?? ''
+}
+
+describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOnly Cookies + In-Memory Fallback)', () => {
   let app: INestApplication
+  let lastVerificationOtp = ''
+  let demoAdminEmail = ''
+  let demoAdminPassword = ''
 
   beforeAll(async () => {
-    // Ensure isolated deterministic in-memory mode even if developer has local DB env vars
+    // Ensure isolated deterministic in-memory demo mode BEFORE importing appConfig / AppModule
     vi.stubEnv('DATABASE_URL', '')
     vi.stubEnv('DIRECT_URL', '')
     vi.stubEnv('WORKFOLIO_DEMO_MODE', 'true')
 
-    const [{ AppModule }, { SentryExceptionFilter }, { LoggingInterceptor }] = await Promise.all([
+    const [
+      { AppModule },
+      { SentryExceptionFilter },
+      { LoggingInterceptor },
+      { MailService },
+      { DEV_DEMO_ADMIN_EMAIL, DEV_DEMO_ADMIN_PASSWORD },
+    ] = await Promise.all([
       import('../src/app.module.js'),
       import('../src/common/filters/sentry-exception.filter.js'),
       import('../src/common/interceptors/logging.interceptor.js'),
+      import('../src/mail/mail.service.js'),
+      import('../src/prisma/prisma.service.js'),
     ])
+    demoAdminEmail = DEV_DEMO_ADMIN_EMAIL
+    demoAdminPassword = DEV_DEMO_ADMIN_PASSWORD
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile()
+    })
+      .overrideProvider(MailService)
+      .useValue({
+        sendVerificationEmail: vi.fn(async (input: { otpCode: string }) => {
+          lastVerificationOtp = input.otpCode
+          return { delivered: true, provider: 'console' }
+        }),
+        sendPasswordResetEmail: vi.fn(async () => ({ delivered: true, provider: 'console' })),
+      })
+      .compile()
 
     app = moduleRef.createNestApplication()
     app.setGlobalPrefix('api')
@@ -49,7 +79,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     vi.unstubAllEnvs()
   })
 
-  it('serves capabilities, enforces CSRF & RBAC, issues HttpOnly Guest Pass, validates slug allowlist/dedup, and gates ADMIN diagnostics', async () => {
+  it('serves capabilities, enforces CSRF & RBAC, runs full Auth v2 flow + onboarding sync, validates slugs, and gates ADMIN FinOps', async () => {
     const httpServer = app.getHttpServer()
 
     // 1. Capabilities endpoint conforms to SystemCapabilitiesSchema
@@ -73,9 +103,9 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
 
     // 3. CSRF guards reject urlencoded cross-site forms (415) and disallowed Origins (403)
     await request(httpServer)
-      .post('/api/auth/guest-pass')
+      .post('/api/auth/login')
       .set('Content-Type', 'application/x-www-form-urlencoded')
-      .send('displayName=Evil&visitorType=OTHER')
+      .send('email=evil@example.com&password=Password123')
       .expect(415)
 
     await request(httpServer)
@@ -84,39 +114,52 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
       .set('Sec-Fetch-Site', 'cross-site')
       .expect(403)
 
-    // 4. Invalid non-empty adminPasscode fails closed with 403 (no silent downgrade)
+    // 4. Register new user -> strict email verification gate blocks login until OTP verified
+    const registerRes = await request(httpServer)
+      .post('/api/auth/register')
+      .send({ email: 'newuser@example.com', password: 'Password123', locale: 'en' })
+      .expect(200)
+    expect(AuthActionMessageResponseSchema.parse(registerRes.body).requiresEmailVerification).toBe(true)
+    expect(lastVerificationOtp).toMatch(/^\d{6}$/)
+
     await request(httpServer)
-      .post('/api/auth/guest-pass')
-      .send({ displayName: 'Alex • Team Lead', visitorType: 'TEAM_LEAD', adminPasscode: 'wrong-passcode' })
+      .post('/api/auth/login')
+      .send({ email: 'newuser@example.com', password: 'Password123' })
       .expect(403)
 
-    // 5. Issuing USER Guest Pass sets HttpOnly cookie & X-Request-Id correlation header
-    const passRes = await request(httpServer)
-      .post('/api/auth/guest-pass')
-      .send({ displayName: 'Alex • Team Lead', visitorType: 'TEAM_LEAD' })
+    // 5. Verify email via 6-digit OTP -> auto-logs in with 7d HttpOnly cookies
+    const verifyRes = await request(httpServer)
+      .post('/api/auth/verify-email')
+      .send({ email: 'newuser@example.com', code: lastVerificationOtp })
       .expect(200)
 
-    const profile = SessionProfileSchema.parse(passRes.body)
+    const profile = SessionProfileSchema.parse(verifyRes.body)
     expect(profile.role).toBe('USER')
-    expect(passRes.headers['x-request-id']).toBeTruthy()
+    expect(profile.email).toBe('newuser@example.com')
+    expect(verifyRes.headers['x-request-id']).toBeTruthy()
 
-    const setCookieHeader = passRes.headers['set-cookie']
+    const setCookieHeader = verifyRes.headers['set-cookie']
     const cookies = Array.isArray(setCookieHeader) ? setCookieHeader : setCookieHeader ? [setCookieHeader] : []
     const authCookie = cookies.find((c) => c.startsWith(`${KB_ACCESS_COOKIE_NAME}=`))
     const refreshCookie = cookies.find((c) => c.startsWith(`${KB_REFRESH_COOKIE_NAME}=`))
     const hasRefreshCookie = cookies.find((c) => c.startsWith(`${KB_HAS_REFRESH_COOKIE_NAME}=`))
-    expect(authCookie).toBeDefined()
     expect(authCookie).toContain('HttpOnly')
     expect(authCookie).toContain('SameSite=Lax')
-    expect(refreshCookie).toBeDefined()
     expect(refreshCookie).toContain('HttpOnly')
     expect(refreshCookie).toContain('Path=/api/auth')
     expect(hasRefreshCookie).toBeDefined()
 
-    // 6. Authenticated USER can read /auth/me & mutate known slugs, gets 404 on unknown slugs & 403 on ADMIN diagnostics
-    const cookiePair = authCookie ? authCookie.split(';')[0] : ''
+    // 6. Authenticated USER reads /auth/me, syncs onboarding, mutates known slugs, gets 404 on unknown slugs & 403 on ADMIN
+    const cookiePair = extractCookiePair(setCookieHeader, KB_ACCESS_COOKIE_NAME)
     const meRes = await request(httpServer).get('/api/auth/me').set('Cookie', cookiePair).expect(200)
-    expect(SessionProfileSchema.parse(meRes.body).role).toBe('USER')
+    expect(SessionProfileSchema.parse(meRes.body).email).toBe('newuser@example.com')
+
+    const syncRes = await request(httpServer)
+      .post('/api/users/me/onboarding/sync')
+      .set('Cookie', cookiePair)
+      .send({ source: 'web', steps: [{ stepKey: EXPLORATION_STEPS.CMD_K }] })
+      .expect(200)
+    expect(ExplorationProgressSchema.parse(syncRes.body).steps.cmd_k).toBeTruthy()
 
     await request(httpServer)
       .post('/api/knowledge/non-existent-junk-slug/view')
@@ -131,7 +174,6 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
       .expect(200)
     const helpfulFirst = ArticleMetaSchema.parse(helpfulFirstRes.body)
 
-    // Second helpful vote in same session is deduplicated
     const helpfulSecondRes = await request(httpServer)
       .post('/api/knowledge/adr-full-stack-catalog/helpful')
       .set('Cookie', cookiePair)
@@ -142,23 +184,17 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     await request(httpServer).get('/api/telemetry/admin-diagnostics').set('Cookie', cookiePair).expect(403)
     await request(httpServer).get('/api/admin/finops/redis').set('Cookie', cookiePair).expect(403)
 
-    // 7. ADMIN session accesses /api/telemetry/admin-diagnostics cleanly
-    const adminPassRes = await request(httpServer)
-      .post('/api/auth/guest-pass')
+    // 7. Demo-seeded ADMIN signs in with Email + Password and accesses diagnostics & FinOps
+    const adminLoginRes = await request(httpServer)
+      .post('/api/auth/login')
       .send({
-        displayName: 'Stanislav • Owner',
-        visitorType: 'FOUNDER',
-        adminPasscode: 'workfolio-admin-2026',
+        email: demoAdminEmail,
+        password: demoAdminPassword,
       })
       .expect(200)
-    expect(SessionProfileSchema.parse(adminPassRes.body).role).toBe('ADMIN')
+    expect(SessionProfileSchema.parse(adminLoginRes.body).role).toBe('ADMIN')
 
-    const adminCookies = Array.isArray(adminPassRes.headers['set-cookie'])
-      ? adminPassRes.headers['set-cookie']
-      : adminPassRes.headers['set-cookie']
-        ? [adminPassRes.headers['set-cookie']]
-        : []
-    const adminCookiePair = adminCookies.find((c) => c.startsWith(`${KB_ACCESS_COOKIE_NAME}=`))?.split(';')[0] ?? ''
+    const adminCookiePair = extractCookiePair(adminLoginRes.headers['set-cookie'], KB_ACCESS_COOKIE_NAME)
 
     const diagnosticsRes = await request(httpServer)
       .get('/api/telemetry/admin-diagnostics')
@@ -172,7 +208,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
       .expect(200)
     const finopsPostgres = AdminFinopsTabResponseSchema.parse(finopsPostgresRes.body)
     expect(finopsPostgres.provider).toBe('postgres')
-    expect(finopsPostgres.metrics.some((metric) => metric.label === 'Persistence Engine')).toBe(true)
+    expect(finopsPostgres.metrics.some((metric) => metric.label === 'Registered Users')).toBe(true)
 
     await request(httpServer).get('/api/admin/finops/unsupported-cloud').set('Cookie', adminCookiePair).expect(400)
 
@@ -186,7 +222,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
 
     await request(httpServer).get('/api/knowledge/metrics/paginated?limit=5&offset=501').expect(400)
 
-    // 9. ZodValidationPipe rejects ?cursor=null with 400 + requestId, while valid query includes GUEST_PASS_ISSUED event
+    // 9. ZodValidationPipe rejects ?cursor=null with 400 + requestId, while valid query includes USER_AUTHENTICATED event
     const invalidCursorRes = await request(httpServer).get('/api/telemetry/events?cursor=null').expect(400)
     expect(invalidCursorRes.body).toMatchObject({
       statusCode: 400,
@@ -196,7 +232,7 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
 
     const eventsRes = await request(httpServer).get('/api/telemetry/events?limit=5').expect(200)
     const eventsPage = PaginatedSystemEventsResponseSchema.parse(eventsRes.body)
-    expect(eventsPage.items.some((ev) => ev.type === 'GUEST_PASS_ISSUED')).toBe(true)
+    expect(eventsPage.items.some((ev) => ev.type === 'USER_AUTHENTICATED')).toBe(true)
 
     // 10. Unsigned webhook requests fail closed with 401 Unauthorized
     await request(httpServer).post('/api/webhooks/sentry').send({ action: 'created' }).expect(401)
@@ -208,17 +244,12 @@ describe('Backend HTTP E2E (AppModule + Pipes + Guards + CSRF + HttpOnly Cookies
     expect(trending.source).toBe('database-fallback')
     expect(trending.items).toHaveLength(3)
 
-    // 12. Rotating refresh token succeeds once, and replaying the burnt refresh token triggers Reuse Detection (401 + session revoked)
-    const initialRefreshPair = refreshCookie ? refreshCookie.split(';')[0] : ''
+    // 12. Rotating refresh token succeeds once, and replaying the burnt refresh token triggers Reuse Detection (401 + revoked)
+    const initialRefreshPair = extractCookiePair(setCookieHeader, KB_REFRESH_COOKIE_NAME)
     const refreshRes = await request(httpServer).post('/api/auth/refresh').set('Cookie', initialRefreshPair).expect(200)
     expect(SessionProfileSchema.parse(refreshRes.body).id).toBe(profile.id)
 
-    const rotatedCookies = Array.isArray(refreshRes.headers['set-cookie'])
-      ? refreshRes.headers['set-cookie']
-      : refreshRes.headers['set-cookie']
-        ? [refreshRes.headers['set-cookie']]
-        : []
-    const rotatedAccessPair = rotatedCookies.find((c) => c.startsWith(`${KB_ACCESS_COOKIE_NAME}=`))?.split(';')[0] ?? ''
+    const rotatedAccessPair = extractCookiePair(refreshRes.headers['set-cookie'], KB_ACCESS_COOKIE_NAME)
 
     // Replaying the already-rotated initialRefreshPair must fail with 401 and revoke the whole session family
     await request(httpServer).post('/api/auth/refresh').set('Cookie', initialRefreshPair).expect(401)

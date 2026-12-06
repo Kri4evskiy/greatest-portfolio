@@ -5,6 +5,7 @@ import { appConfig } from '../../config/app.config.js'
 import { AuthController } from './auth.controller.js'
 import { AuthService } from './auth.service.js'
 import { JwtRolesGuard } from './guards/jwt-roles.guard.js'
+import { UsersOnboardingController } from './users-onboarding.controller.js'
 
 @Global()
 @Module({
@@ -20,7 +21,7 @@ import { JwtRolesGuard } from './guards/jwt-roles.guard.js'
       },
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, UsersOnboardingController],
   providers: [AuthService, JwtRolesGuard],
   exports: [AuthService, JwtRolesGuard],
 })

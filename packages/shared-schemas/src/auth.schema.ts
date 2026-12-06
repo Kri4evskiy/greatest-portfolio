@@ -52,14 +52,14 @@ export const RegisterSchema = z.object({
     .string()
     .trim()
     .max(50, 'Maximum 50 characters')
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+    .transform((value) => (value.length > 0 ? value : undefined))
+    .optional(),
   lastName: z
     .string()
     .trim()
     .max(50, 'Maximum 50 characters')
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+    .transform((value) => (value.length > 0 ? value : undefined))
+    .optional(),
   email: NormalizedEmailSchema,
   password: PasswordSchema,
   locale: SupportedLocaleEnum.optional(),

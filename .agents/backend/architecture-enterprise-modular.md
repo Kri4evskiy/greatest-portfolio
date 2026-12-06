@@ -63,14 +63,15 @@ apps/api/
     │
     └── modules/                    # Доменные модули (Domain Modules)
         │
-        ├── auth/                   # Модуль аутентификации и сессий (HS256, 1d)
+        ├── auth/                   # Модуль Full Auth v2 (Email+Password scrypt, Strict Verification, Reset Password, 15m Access + 7d Rotating Refresh, Onboarding Sync)
         │   ├── __tests__/          # auth.service.spec.ts, auth.controller.spec.ts, jwt-roles.guard.spec.ts
         │   ├── guards/             # jwt-roles.guard.ts
         │   ├── decorators/         # roles.decorator.ts (@Roles)
         │   ├── dto/                # auth.dto.ts (реэкспорт из @repo/shared-schemas)
         │   ├── auth.controller.ts
         │   ├── auth.service.ts
-        │   └── auth.module.ts
+        │   ├── auth.module.ts
+        │   └── users-onboarding.controller.ts # POST /api/users/me/onboarding/sync
         │
         ├── finops/                 # Admin Cloud FinOps Control Plane (ADMIN-only, 15m Redis cache, 60s cooldown, 3s timeout, 0 idle polling)
         │   ├── dto/                # finops.dto.ts (реэкспорт схем/типов из @repo/shared-schemas)

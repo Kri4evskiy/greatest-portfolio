@@ -5,7 +5,6 @@ import type {
   OnboardingStepSource,
   Role,
   SessionProfile,
-  VisitorRoleType,
 } from '@repo/shared-schemas'
 
 export const MAX_OTP_ATTEMPTS = 5
@@ -68,21 +67,6 @@ export interface StoredAuthToken {
   expiresAt: Date
   consumedAt: Date | null
   createdAt: Date
-}
-
-/**
- * Legacy Guest Pass session shape — retained strictly until Batch C replaces Guest Pass auth.
- */
-export interface StoredVisitorSession {
-  id: string
-  displayName: string
-  visitorType: VisitorRoleType
-  role: Role
-  userAgent: string | null
-  refreshTokenHash: string | null
-  revokedAt: Date | null
-  createdAt: Date
-  expiresAt: Date
 }
 
 /**

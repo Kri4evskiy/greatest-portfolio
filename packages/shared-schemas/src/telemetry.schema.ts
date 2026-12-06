@@ -4,6 +4,7 @@ import { VisitorRoleTypeEnum } from './roles.schema.js'
 
 export const TelemetryEventTypeEnum = z.enum([
   'GUEST_PASS_ISSUED',
+  'USER_AUTHENTICATED',
   'ARTICLE_VIEWED',
   'ARTICLE_HELPFUL',
   'SYSTEM_HEARTBEAT',

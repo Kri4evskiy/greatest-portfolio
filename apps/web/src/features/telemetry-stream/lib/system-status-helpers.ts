@@ -123,6 +123,7 @@ export function formatSystemTimestamp(iso: string, locale: SupportedLocale): str
 export function getTelemetryEventBadgeVariant(type: TelemetryEventType): 'info' | 'success' | 'core' | 'outline' {
   switch (type) {
     case 'GUEST_PASS_ISSUED':
+    case 'USER_AUTHENTICATED':
       return 'info'
     case 'ARTICLE_VIEWED':
       return 'core'

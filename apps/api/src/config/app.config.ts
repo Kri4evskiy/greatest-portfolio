@@ -1,10 +1,8 @@
 import { DEFAULT_DEV_JWT_SECRET, resolveJwtSecret, type SystemIntegrations } from '@repo/shared-schemas'
 import { z } from 'zod'
 
-const DEFAULT_DEV_ADMIN_PASSCODE = 'workfolio-admin-2026'
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
 const MIN_PROD_JWT_SECRET_LENGTH = 32
-const MIN_PROD_ADMIN_PASSCODE_LENGTH = 16
 
 const INTERNAL_PLAINTEXT_REDIS_HOSTS = new Set([
   'localhost',
@@ -67,7 +65,6 @@ const AppEnvSchema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   WEB_ORIGIN: z.string().trim().min(1).default('http://localhost:3000'),
   JWT_SECRET: z.string().trim().optional(),
-  ADMIN_SECRET_PASSCODE: z.string().trim().min(1).default(DEFAULT_DEV_ADMIN_PASSCODE),
   TELEMETRY_MS_HOST: z.string().trim().min(1).default('127.0.0.1'),
   TELEMETRY_MS_PORT: z.coerce.number().int().min(1).max(65535).default(4001),
   SENTRY_DSN: OptionalUrlSchema,
@@ -147,9 +144,9 @@ export interface AppConfig {
   port: number
   trustProxyHops: number
   webOrigin: string
+  publicWebOrigin: string
   allowedOrigins: string[]
   jwtSecret: string
-  adminSecretPasscode: string
   telemetryMsHost: string
   telemetryMsPort: number
   sentryDsn: string | undefined
@@ -191,15 +188,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       )
     }
 
-    if (
-      data.ADMIN_SECRET_PASSCODE === DEFAULT_DEV_ADMIN_PASSCODE ||
-      data.ADMIN_SECRET_PASSCODE.length < MIN_PROD_ADMIN_PASSCODE_LENGTH
-    ) {
-      throw new Error(
-        `Security violation: ADMIN_SECRET_PASSCODE must be explicitly overridden with a strong secret (>= ${MIN_PROD_ADMIN_PASSCODE_LENGTH} chars) when NODE_ENV=production`,
-      )
-    }
-
     if (data.REDIS_URL) {
       const parsedRedis = new URL(data.REDIS_URL)
       const normalizedHost = parsedRedis.hostname.toLowerCase()
@@ -229,6 +217,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     isProduction && !isDemoMode
       ? configuredOrigins
       : Array.from(new Set([...configuredOrigins, 'http://localhost:3000', 'http://127.0.0.1:3000']))
+  const publicWebOrigin = (configuredOrigins[0] ?? 'http://localhost:3000').replace(/\/+$/, '')
 
   const sentryDsn = data.SENTRY_DSN || undefined
   const sentryEnabled = Boolean(sentryDsn) && (isProduction || data.SENTRY_ENABLE_IN_DEV === 'true')
@@ -246,9 +235,9 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: data.PORT,
     trustProxyHops: data.TRUST_PROXY_HOPS,
     webOrigin: data.WEB_ORIGIN,
+    publicWebOrigin,
     allowedOrigins,
     jwtSecret: resolveJwtSecret(data.JWT_SECRET),
-    adminSecretPasscode: data.ADMIN_SECRET_PASSCODE,
     telemetryMsHost: data.TELEMETRY_MS_HOST,
     telemetryMsPort: data.TELEMETRY_MS_PORT,
     sentryDsn,

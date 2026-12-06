@@ -1,30 +1,51 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
 import { ForbiddenException, Inject, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import {
-  type GuestPassFormInput,
+  AUTH_TOKEN_TYPES,
+  type AuthActionMessageResponse,
+  DEFAULT_LOCALE,
+  EXPLORATION_STEPS,
+  type ExplorationProgress,
+  type ForgotPasswordInput,
   type JwtSessionPayload,
   JwtSessionPayloadSchema,
   KB_ACCESS_COOKIE_MAX_AGE_MS,
   KB_ACCESS_COOKIE_NAME,
   KB_ACCESS_TOKEN_TTL_SECONDS,
+  KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS,
   KB_COOKIE_MAX_AGE_MS,
   KB_HAS_REFRESH_COOKIE_NAME,
   KB_HAS_REFRESH_COOKIE_VALUE,
   KB_REFRESH_COOKIE_MAX_AGE_MS,
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
+  LOCALE_METADATA,
+  type LoginInput,
+  type OnboardingSyncInput,
+  type RegisterInput,
+  type ResendVerificationInput,
+  type ResetPasswordInput,
   ROLES,
   type Role,
   SERVER_ANALYTICS_EVENTS,
   type SessionProfile,
-  VISITOR_ROLE_LABELS,
+  type SupportedLocale,
+  type VerifyEmailInput,
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
+import { getDummyPasswordHash, hashPassword, verifyPassword } from '../../common/utils/password.util.js'
 import { isValidUuid } from '../../common/utils/uuid.util.js'
 import { appConfig } from '../../config/app.config.js'
-import { PrismaService, type StoredVisitorSession } from '../../prisma/prisma.service.js'
+import { MailService } from '../../mail/mail.service.js'
+import {
+  formatUserDisplayName,
+  PrismaService,
+  type StoredAuthSession,
+  type StoredUser,
+  toSessionProfile,
+} from '../../prisma/prisma.service.js'
 import { RedisService } from '../../redis/redis.service.js'
 import { REDIS_KEYS } from '../../redis/redis-keys.js'
 import { TelemetryService } from '../telemetry/telemetry.service.js'
@@ -34,6 +55,7 @@ export {
   KB_ACCESS_COOKIE_MAX_AGE_MS,
   KB_ACCESS_COOKIE_NAME,
   KB_ACCESS_TOKEN_TTL_SECONDS,
+  KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS,
   KB_COOKIE_MAX_AGE_MS,
   KB_HAS_REFRESH_COOKIE_NAME,
   KB_HAS_REFRESH_COOKIE_VALUE,
@@ -43,7 +65,16 @@ export {
 }
 
 const MAX_LOCAL_REVOKED_SESSIONS = 2_000
+const MAX_LOCAL_REVOKED_USERS = 1_000
 const MAX_LOCAL_USED_REFRESH_HASHES = 2_000
+
+const AUTH_TOKEN_TTL_MS = 15 * 60 * 1_000 // 15 minutes
+const EMAIL_RESEND_COOLDOWN_MS = 60 * 1_000 // 60 seconds
+
+const NEUTRAL_VERIFICATION_MESSAGE =
+  'If this email is eligible, a 6-digit verification code and confirmation link have been sent.'
+const NEUTRAL_PASSWORD_RESET_MESSAGE =
+  'If an account exists for that email address, a password reset link has been sent.'
 
 /**
  * Atomic Refresh Token Rotation + Reuse Detection Lua script.
@@ -98,8 +129,47 @@ export interface IssuedAuthSession {
   sessionMaxAgeMs: number
 }
 
+export interface ExtractedTokenSessionContext {
+  sessionId?: string | undefined
+  userId?: string | undefined
+}
+
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex')
+}
+
+function hmacOtpHex(userId: string, otpCode: string): string {
+  return createHmac('sha256', appConfig.jwtSecret).update(`${userId}:${otpCode}`).digest('hex')
+}
+
+function timingSafeHexEqual(candidateHex: string, expectedHex: string): boolean {
+  if (candidateHex.length !== expectedHex.length || candidateHex.length === 0) {
+    return false
+  }
+  const a = Buffer.from(candidateHex, 'hex')
+  const b = Buffer.from(expectedHex, 'hex')
+  return a.length === b.length && a.length > 0 && timingSafeEqual(a, b)
+}
+
+function generateSixDigitOtp(): string {
+  return randomInt(0, 1_000_000).toString().padStart(6, '0')
+}
+
+function generateUrlTokenPair(): { rawToken: string; tokenHash: string } {
+  const rawToken = randomBytes(32).toString('base64url')
+  return {
+    rawToken,
+    tokenHash: sha256Hex(rawToken),
+  }
+}
+
+function buildLocalizedAuthUrl(
+  path: '/auth/verify-email' | '/auth/reset-password',
+  rawToken: string,
+  locale: SupportedLocale,
+): string {
+  const prefix = LOCALE_METADATA[locale].urlPrefix
+  return `${appConfig.publicWebOrigin}${prefix}${path}?token=${encodeURIComponent(rawToken)}`
 }
 
 function parseOpaqueRefreshToken(token: string | undefined): { sessionId: string; tokenHash: string } | null {
@@ -121,37 +191,23 @@ function parseOpaqueRefreshToken(token: string | undefined): { sessionId: string
   }
 }
 
-function toSessionProfile(session: StoredVisitorSession): SessionProfile {
-  return {
-    id: session.id,
-    displayName: session.displayName,
-    visitorType: session.visitorType,
-    role: session.role,
-    expiresAt: session.expiresAt.toISOString(),
-  }
-}
-
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name)
   // Bounded local fallback stores when Redis is not configured or temporarily unreachable
   private readonly localRevokedSessions = new Map<string, number>()
+  private readonly localRevokedUsers = new Map<string, { revokedBeforeSec: number; expiresAtMs: number }>()
   private readonly localUsedRefreshHashes = new Set<string>()
 
   constructor(
     @Inject(JwtService) private readonly jwtService: JwtService,
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TelemetryService) private readonly telemetry: TelemetryService,
+    @Optional() @Inject(MailService) private readonly mail?: MailService,
     @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
     @Optional() @Inject(TelegramNotifierService) private readonly telegram?: TelegramNotifierService,
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
-
-  private isPasscodeMatch(candidate: string, expected: string): boolean {
-    const candidateDigest = createHash('sha256').update(candidate).digest()
-    const expectedDigest = createHash('sha256').update(expected).digest()
-    return timingSafeEqual(candidateDigest, expectedDigest)
-  }
 
   private generateRefreshTokenPair(sessionId: string): { refreshToken: string; refreshTokenHash: string } {
     const secret = randomBytes(32).toString('base64url')
@@ -162,13 +218,14 @@ export class AuthService {
     }
   }
 
-  private async signAccessToken(session: StoredVisitorSession): Promise<string> {
+  private async signAccessToken(user: StoredUser, session: StoredAuthSession): Promise<string> {
+    // Strictly omit `email` from JWT payload so PII never travels inside cookie JWTs
     const payload: JwtSessionPayload = {
       jti: randomUUID(),
-      sub: session.id,
-      displayName: session.displayName,
-      visitorType: session.visitorType,
-      role: session.role,
+      sub: user.id,
+      sid: session.id,
+      displayName: formatUserDisplayName(user),
+      role: user.role,
       expiresAt: session.expiresAt.toISOString(),
     }
 
@@ -196,6 +253,27 @@ export class AuthService {
     this.localRevokedSessions.set(sessionId, now + KB_ACCESS_COOKIE_MAX_AGE_MS)
   }
 
+  private rememberLocalUserRevocation(userId: string, revokedBeforeSec: number): void {
+    const now = Date.now()
+    if (this.localRevokedUsers.size >= MAX_LOCAL_REVOKED_USERS) {
+      for (const [id, entry] of this.localRevokedUsers) {
+        if (entry.expiresAtMs <= now) {
+          this.localRevokedUsers.delete(id)
+        }
+      }
+      if (this.localRevokedUsers.size >= MAX_LOCAL_REVOKED_USERS) {
+        const oldest = this.localRevokedUsers.keys().next().value
+        if (oldest !== undefined) {
+          this.localRevokedUsers.delete(oldest)
+        }
+      }
+    }
+    this.localRevokedUsers.set(userId, {
+      revokedBeforeSec,
+      expiresAtMs: now + KB_ACCESS_COOKIE_MAX_AGE_MS,
+    })
+  }
+
   private rememberLocalUsedRefreshHash(sessionId: string, tokenHash: string): void {
     const key = `${sessionId}:${tokenHash}`
     if (this.localUsedRefreshHashes.size >= MAX_LOCAL_USED_REFRESH_HASHES) {
@@ -219,41 +297,157 @@ export class AuthService {
     return true
   }
 
-  private async isSessionRevoked(sessionId: string, role: Role): Promise<boolean> {
-    if (this.isLocallyRevoked(sessionId)) {
+  private isLocallyRevokedUser(userId: string, issuedAtSeconds: number): boolean {
+    const entry = this.localRevokedUsers.get(userId)
+    if (!entry) {
+      return false
+    }
+    if (entry.expiresAtMs <= Date.now()) {
+      this.localRevokedUsers.delete(userId)
+      return false
+    }
+    return issuedAtSeconds < entry.revokedBeforeSec
+  }
+
+  private async isSessionOrUserRevoked(
+    userId: string,
+    sessionId: string,
+    role: Role,
+    issuedAtSeconds: number,
+  ): Promise<boolean> {
+    if (this.isLocallyRevoked(sessionId) || this.isLocallyRevokedUser(userId, issuedAtSeconds)) {
       return true
     }
 
     if (this.redis?.isReady()) {
-      const revokedFlag = await this.redis.get(REDIS_KEYS.authSessionRevoked(sessionId))
-      return revokedFlag !== null
+      const [revokedSessionFlag, revokedBeforeRaw] = await Promise.all([
+        this.redis.get(REDIS_KEYS.authSessionRevoked(sessionId)),
+        this.redis.get(REDIS_KEYS.authUserRevokedBefore(userId)),
+      ])
+      if (revokedSessionFlag !== null) {
+        return true
+      }
+      if (revokedBeforeRaw !== null) {
+        const revokedBeforeMs = Number.parseInt(revokedBeforeRaw, 10)
+        if (Number.isFinite(revokedBeforeMs)) {
+          const revokedBeforeSec = Math.floor(revokedBeforeMs / 1_000)
+          if (issuedAtSeconds < revokedBeforeSec) {
+            return true
+          }
+        }
+      }
+      // Zero Neon SQL queries on valid requests when Redis is healthy
+      return false
     }
 
-    // Fallback path when Redis is unavailable: verify VisitorSession in Prisma/In-Memory.
+    // Fallback path when Redis is unavailable: verify AuthSession & User in Prisma/In-Memory.
     // ADMIN sessions enforce strict fail-closed if database verification fails.
-    if (typeof this.prisma.findVisitorSessionById === 'function') {
-      try {
-        const session = await this.prisma.findVisitorSessionById(sessionId)
-        if (session) {
-          return session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()
-        }
-        if (role === ROLES.ADMIN && this.prisma.isDatabaseConnected?.()) {
+    try {
+      const [session, user] = await Promise.all([
+        typeof this.prisma.findAuthSessionById === 'function' ? this.prisma.findAuthSessionById(sessionId) : null,
+        typeof this.prisma.findUserById === 'function' ? this.prisma.findUserById(userId) : null,
+      ])
+
+      if (session && (session.revokedAt !== null || session.expiresAt.getTime() <= Date.now())) {
+        return true
+      }
+      if (user) {
+        if (!user.emailVerifiedAt) {
           return true
         }
-      } catch (error: unknown) {
-        this.logger.warn(`Fallback session revocation lookup failed: ${String(error)}`)
-        return role === ROLES.ADMIN
+        if (user.passwordChangedAt) {
+          const changedAtSec = Math.floor(user.passwordChangedAt.getTime() / 1_000)
+          if (issuedAtSeconds < changedAtSec) {
+            return true
+          }
+        }
       }
+      if (role === ROLES.ADMIN && (!session || !user) && this.prisma.isDatabaseConnected?.()) {
+        return true
+      }
+    } catch (error: unknown) {
+      this.logger.warn(`Fallback session revocation lookup failed: ${String(error)}`)
+      return role === ROLES.ADMIN
     }
 
     return false
   }
 
-  private async handleRefreshReuseDetected(sessionId: string): Promise<void> {
+  private async issueVerificationTokenAndSendEmail(user: StoredUser, locale: SupportedLocale): Promise<void> {
+    const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(
+      user.id,
+      AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+    )
+    if (latestActive && Date.now() - latestActive.createdAt.getTime() < EMAIL_RESEND_COOLDOWN_MS) {
+      return
+    }
+
+    const { rawToken, tokenHash } = generateUrlTokenPair()
+    const otpCode = generateSixDigitOtp()
+    const codeHash = hmacOtpHex(user.id, otpCode)
+    const expiresAt = new Date(Date.now() + AUTH_TOKEN_TTL_MS)
+
+    await this.prisma.createAuthToken({
+      userId: user.id,
+      type: AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+      tokenHash,
+      codeHash,
+      expiresAt,
+    })
+
+    const verifyUrl = buildLocalizedAuthUrl('/auth/verify-email', rawToken, locale)
+    await this.mail?.sendVerificationEmail({
+      to: user.email,
+      locale,
+      displayName: user.firstName,
+      otpCode,
+      verifyUrl,
+      expiresMinutes: Math.round(AUTH_TOKEN_TTL_MS / 60_000),
+    })
+  }
+
+  private async createVerifiedSession(
+    user: StoredUser,
+    userAgent?: string | undefined,
+    onboardingOverride?: ExplorationProgress | undefined,
+  ): Promise<IssuedAuthSession> {
+    const sessionId = randomUUID()
+    const { refreshToken, refreshTokenHash } = this.generateRefreshTokenPair(sessionId)
+    const expiresAt = new Date(Date.now() + KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS)
+    const loginAt = new Date()
+
+    const [session] = await Promise.all([
+      this.prisma.createAuthSession({
+        id: sessionId,
+        userId: user.id,
+        userAgent,
+        refreshTokenHash,
+        expiresAt,
+      }),
+      this.prisma.updateUserLastLogin(user.id, loginAt),
+    ])
+
+    const remainingTtlSec = Math.max(1, Math.ceil((session.expiresAt.getTime() - Date.now()) / 1_000))
+    await this.redis?.set(REDIS_KEYS.authRefreshActive(session.id), refreshTokenHash, remainingTtlSec)
+
+    const [accessToken, onboarding] = await Promise.all([
+      this.signAccessToken(user, session),
+      onboardingOverride ? Promise.resolve(onboardingOverride) : this.prisma.getUserOnboardingProgress(user.id),
+    ])
+
+    return {
+      profile: toSessionProfile(user, session, onboarding),
+      accessToken,
+      refreshToken,
+      sessionMaxAgeMs: Math.max(1_000, session.expiresAt.getTime() - Date.now()),
+    }
+  }
+
+  private async handleRefreshReuseDetected(sessionId: string, userId?: string | undefined): Promise<void> {
     this.logger.warn(`[Security] REFRESH_TOKEN_REUSE_DETECTED: revoking entire session family (sid=${sessionId})`)
     await this.revokeSession(sessionId)
 
-    this.posthog?.captureForUser(sessionId, SERVER_ANALYTICS_EVENTS.refreshTokenReuseDetected, {
+    this.posthog?.captureForUser(userId ?? sessionId, SERVER_ANALYTICS_EVENTS.refreshTokenReuseDetected, {
       sessionId,
     })
 
@@ -273,97 +467,336 @@ export class AuthService {
     return {
       id: null,
       displayName: null,
+      firstName: null,
+      lastName: null,
+      email: null,
+      emailVerifiedAt: null,
+      onboardingCompletedAt: null,
       visitorType: null,
       role: ROLES.GUEST,
       expiresAt: null,
     }
   }
 
-  async issueGuestPass(input: GuestPassFormInput, userAgent?: string | undefined): Promise<IssuedAuthSession> {
-    const providedPasscode = input.adminPasscode?.trim() ?? ''
-    let assignedRole: Role = ROLES.USER
+  /**
+   * Registers a new Email + Password account or refreshes an unverified pending registration.
+   * Always returns a neutral response to prevent User Enumeration.
+   * Never issues auth cookies until email verification succeeds.
+   */
+  async register(input: RegisterInput): Promise<AuthActionMessageResponse> {
+    const locale: SupportedLocale = input.locale ?? DEFAULT_LOCALE
+    const existing = await this.prisma.findUserByEmail(input.email)
 
-    if (providedPasscode.length > 0) {
-      if (!this.isPasscodeMatch(providedPasscode, appConfig.adminSecretPasscode)) {
-        this.logger.warn(
-          `[Security] ADMIN_ESCALATION_FAILED: invalid admin passcode attempt (visitorType=${input.visitorType})`,
-        )
-        this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.adminEscalationFailed, {
-          visitorType: input.visitorType,
-        })
-        void this.telegram?.sendNotification({
-          topic: 'alerts',
-          dedupKey: `admin-escalation-failed:${input.visitorType}`,
-          cooldownMs: 60_000,
-          html: [
-            '🚨 <b>Security Alert: ADMIN_ESCALATION_FAILED</b>',
-            `Visitor type: <code>${escapeTelegramHtml(input.visitorType)}</code>`,
-            `Display name: <code>${escapeTelegramHtml(input.displayName)}</code>`,
-            'Action: rejected with HTTP 403 (fail-closed).',
-          ].join('\n'),
-        })
-        throw new ForbiddenException('Invalid admin passcode')
+    if (existing) {
+      if (existing.emailVerifiedAt !== null) {
+        // Equalize timing to avoid email-existence side channels
+        await hashPassword(input.password)
+        return {
+          ok: true,
+          requiresEmailVerification: true,
+          message: NEUTRAL_VERIFICATION_MESSAGE,
+        }
       }
-      assignedRole = ROLES.ADMIN
+
+      // Unverified account re-registering: update password and resend verification within cooldown
+      const passwordHash = await hashPassword(input.password)
+      await this.prisma.updateUserPassword(existing.id, passwordHash)
+      if (input.onboarding) {
+        await this.prisma.syncUserOnboardingSteps(existing.id, {
+          ...input.onboarding,
+          source: 'pre_signup_merge',
+        })
+      }
+      await this.issueVerificationTokenAndSendEmail(existing, locale)
+      return {
+        ok: true,
+        requiresEmailVerification: true,
+        message: NEUTRAL_VERIFICATION_MESSAGE,
+      }
     }
 
-    const sessionId = randomUUID()
-    const { refreshToken, refreshTokenHash } = this.generateRefreshTokenPair(sessionId)
-    const expiresAt = new Date(Date.now() + KB_REFRESH_COOKIE_MAX_AGE_MS)
-    const session = await this.prisma.createVisitorSession({
-      id: sessionId,
-      displayName: input.displayName,
-      visitorType: input.visitorType,
-      role: assignedRole,
-      userAgent,
-      refreshTokenHash,
-      expiresAt,
+    const passwordHash = await hashPassword(input.password)
+    const user = await this.prisma.createUser({
+      email: input.email,
+      passwordHash,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      role: ROLES.USER,
+      emailVerifiedAt: null,
     })
 
-    const remainingTtlSec = Math.max(1, Math.ceil((session.expiresAt.getTime() - Date.now()) / 1_000))
-    await this.redis?.set(REDIS_KEYS.authRefreshActive(session.id), refreshTokenHash, remainingTtlSec)
+    if (input.onboarding) {
+      await this.prisma.syncUserOnboardingSteps(user.id, {
+        ...input.onboarding,
+        source: 'pre_signup_merge',
+      })
+    }
 
-    const accessToken = await this.signAccessToken(session)
+    await this.issueVerificationTokenAndSendEmail(user, locale)
+
+    this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userRegistered, {
+      locale,
+      hasPreSignupOnboarding: Boolean(input.onboarding && input.onboarding.steps.length > 0),
+    })
+
+    return {
+      ok: true,
+      requiresEmailVerification: true,
+      message: NEUTRAL_VERIFICATION_MESSAGE,
+    }
+  }
+
+  /**
+   * Verifies email using either a 32-byte URL token (`SHA-256`) or a 6-digit OTP code (`HMAC-SHA256`),
+   * marks `emailVerifiedAt`, records the `ACCOUNT_AUTH` onboarding step, and auto-logs in the user.
+   */
+  async verifyEmail(input: VerifyEmailInput, userAgent?: string | undefined): Promise<IssuedAuthSession> {
+    let tokenId: string
+    let userId: string
+
+    if ('token' in input) {
+      const tokenHash = sha256Hex(input.token)
+      const tokenRecord = await this.prisma.findValidAuthTokenByHash(tokenHash, AUTH_TOKEN_TYPES.EMAIL_VERIFICATION)
+      if (!tokenRecord) {
+        throw new UnauthorizedException('Invalid or expired verification link')
+      }
+      tokenId = tokenRecord.id
+      userId = tokenRecord.userId
+    } else {
+      const candidateUser = await this.prisma.findUserByEmail(input.email)
+      if (!candidateUser) {
+        throw new UnauthorizedException('Invalid or expired verification code')
+      }
+
+      const tokenRecord = await this.prisma.findLatestActiveAuthTokenForUser(
+        candidateUser.id,
+        AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+      )
+      if (!tokenRecord?.codeHash) {
+        throw new UnauthorizedException('Invalid or expired verification code')
+      }
+
+      const expectedCodeHash = hmacOtpHex(candidateUser.id, input.code)
+      if (!timingSafeHexEqual(expectedCodeHash, tokenRecord.codeHash)) {
+        await this.prisma.incrementAuthTokenAttempts(tokenRecord.id)
+        throw new UnauthorizedException('Invalid or expired verification code')
+      }
+
+      tokenId = tokenRecord.id
+      userId = candidateUser.id
+    }
+
+    const consumed = await this.prisma.consumeAuthToken(tokenId)
+    if (!consumed) {
+      throw new UnauthorizedException('Invalid or expired verification token')
+    }
+
+    const verifiedUser = await this.prisma.markUserEmailVerified(userId)
+    if (!verifiedUser) {
+      throw new UnauthorizedException('Account not found')
+    }
+
+    const wasAlreadyCompleted = verifiedUser.onboardingCompletedAt !== null
+    const onboarding = await this.prisma.syncUserOnboardingSteps(verifiedUser.id, {
+      steps: [{ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: new Date().toISOString() }],
+      source: 'web',
+    })
+    if (!wasAlreadyCompleted && onboarding.completedAt !== null) {
+      this.posthog?.captureForUser(verifiedUser.id, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
+        trigger: 'verify_email',
+      })
+    }
+
+    // Refresh user snapshot so `onboardingCompletedAt` is reflected in SessionProfile
+    const freshUser = (await this.prisma.findUserById(verifiedUser.id)) ?? verifiedUser
+    const issued = await this.createVerifiedSession(freshUser, userAgent, onboarding)
 
     await this.telemetry.publishEvent({
-      type: 'GUEST_PASS_ISSUED',
-      message: `Guest Pass activated (${VISITOR_ROLE_LABELS[session.visitorType]})`,
-      actorRole: session.visitorType,
+      type: 'USER_AUTHENTICATED',
+      message: 'Verified account activated',
     })
 
-    // Share the exact session.id with browser posthog.identify(profile.id) to stitch server & client timelines
-    this.posthog?.captureForUser(session.id, SERVER_ANALYTICS_EVENTS.guestPassIssued, {
-      visitorType: session.visitorType,
-      role: session.role,
+    this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userEmailVerified, {
+      role: freshUser.role,
     })
-    if (session.role === ROLES.ADMIN) {
-      this.posthog?.captureForUser(session.id, SERVER_ANALYTICS_EVENTS.adminEscalationSucceeded, {
-        visitorType: session.visitorType,
+
+    void this.telegram?.sendNotification({
+      topic: 'visitors',
+      html: [
+        '✅ <b>New Verified Account</b>',
+        `Member: <b>${escapeTelegramHtml(formatUserDisplayName(freshUser))}</b>`,
+        `Role: <code>${escapeTelegramHtml(freshUser.role)}</code>`,
+      ].join('\n'),
+    })
+
+    return issued
+  }
+
+  /**
+   * Re-sends email verification code & link for unverified accounts (subject to 60s cooldown).
+   * Always returns a neutral response to prevent User Enumeration.
+   */
+  async resendVerification(input: ResendVerificationInput): Promise<AuthActionMessageResponse> {
+    const locale: SupportedLocale = input.locale ?? DEFAULT_LOCALE
+    const user = await this.prisma.findUserByEmail(input.email)
+
+    if (user && user.emailVerifiedAt === null) {
+      const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(
+        user.id,
+        AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+      )
+      if (!latestActive || Date.now() - latestActive.createdAt.getTime() >= EMAIL_RESEND_COOLDOWN_MS) {
+        await this.issueVerificationTokenAndSendEmail(user, locale)
+        this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.emailVerificationResent, { locale })
+      }
+    }
+
+    return {
+      ok: true,
+      requiresEmailVerification: true,
+      message: NEUTRAL_VERIFICATION_MESSAGE,
+    }
+  }
+
+  /**
+   * Authenticates an existing Email + Password user using async scrypt + constant-time verification.
+   * Performs dummy scrypt on unknown emails to prevent timing-based User Enumeration.
+   * Rejects unverified accounts with HTTP 403 (`EMAIL_NOT_VERIFIED`).
+   */
+  async login(input: LoginInput, userAgent?: string | undefined): Promise<IssuedAuthSession> {
+    const user = await this.prisma.findUserByEmail(input.email)
+
+    if (!user) {
+      const dummyHash = await getDummyPasswordHash()
+      await verifyPassword(input.password, dummyHash)
+      this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.userLoginFailed, { reason: 'invalid_credentials' })
+      throw new UnauthorizedException('Invalid email or password')
+    }
+
+    const passwordMatches = await verifyPassword(input.password, user.passwordHash)
+    if (!passwordMatches) {
+      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userLoginFailed, { reason: 'invalid_credentials' })
+      throw new UnauthorizedException('Invalid email or password')
+    }
+
+    if (!user.emailVerifiedAt) {
+      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userLoginFailed, { reason: 'email_not_verified' })
+      throw new ForbiddenException({
+        message: 'Please verify your email address before signing in.',
+        code: 'EMAIL_NOT_VERIFIED',
       })
+    }
+
+    const wasAlreadyCompleted = user.onboardingCompletedAt !== null
+    const mergedSteps = [
+      ...(input.onboarding?.steps ?? []),
+      { stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: new Date().toISOString() },
+    ]
+    const onboarding = await this.prisma.syncUserOnboardingSteps(user.id, {
+      startedAt: input.onboarding?.startedAt,
+      steps: mergedSteps,
+      source: input.onboarding?.source ?? 'web',
+    })
+    if (!wasAlreadyCompleted && onboarding.completedAt !== null) {
+      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
+        trigger: 'login',
+      })
+    }
+
+    const freshUser = (await this.prisma.findUserById(user.id)) ?? user
+    const issued = await this.createVerifiedSession(freshUser, userAgent, onboarding)
+
+    await this.telemetry.publishEvent({
+      type: 'USER_AUTHENTICATED',
+      message: freshUser.role === ROLES.ADMIN ? 'Admin session authenticated' : 'Member signed in',
+    })
+
+    this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userLoginSucceeded, {
+      role: freshUser.role,
+    })
+
+    if (freshUser.role === ROLES.ADMIN) {
+      this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.adminLoginSucceeded, {})
       void this.telegram?.sendNotification({
         topic: 'alerts',
         html: [
           '🛡️ <b>Admin Session Activated</b>',
-          `Actor: <b>${escapeTelegramHtml(session.displayName)}</b>`,
-          `Role badge: <code>${escapeTelegramHtml(VISITOR_ROLE_LABELS[session.visitorType])}</code>`,
-        ].join('\n'),
-      })
-    } else {
-      void this.telegram?.sendNotification({
-        topic: 'visitors',
-        html: [
-          '👋 <b>New Guest Pass Issued</b>',
-          `Visitor: <b>${escapeTelegramHtml(session.displayName)}</b>`,
-          `Profile: <code>${escapeTelegramHtml(VISITOR_ROLE_LABELS[session.visitorType])}</code>`,
+          `Actor: <b>${escapeTelegramHtml(formatUserDisplayName(freshUser))}</b>`,
+          'Auth: <code>Email + Password (scrypt)</code>',
         ].join('\n'),
       })
     }
 
+    return issued
+  }
+
+  /**
+   * Sends a single-use password reset link (15m TTL) for verified accounts.
+   * Always returns a neutral response to prevent User Enumeration.
+   */
+  async forgotPassword(input: ForgotPasswordInput): Promise<AuthActionMessageResponse> {
+    const locale: SupportedLocale = input.locale ?? DEFAULT_LOCALE
+    const user = await this.prisma.findUserByEmail(input.email)
+
+    if (user && user.emailVerifiedAt !== null) {
+      const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(user.id, AUTH_TOKEN_TYPES.PASSWORD_RESET)
+      if (!latestActive || Date.now() - latestActive.createdAt.getTime() >= EMAIL_RESEND_COOLDOWN_MS) {
+        const { rawToken, tokenHash } = generateUrlTokenPair()
+        const expiresAt = new Date(Date.now() + AUTH_TOKEN_TTL_MS)
+
+        await this.prisma.createAuthToken({
+          userId: user.id,
+          type: AUTH_TOKEN_TYPES.PASSWORD_RESET,
+          tokenHash,
+          codeHash: null,
+          expiresAt,
+        })
+
+        const resetUrl = buildLocalizedAuthUrl('/auth/reset-password', rawToken, locale)
+        await this.mail?.sendPasswordResetEmail({
+          to: user.email,
+          locale,
+          displayName: user.firstName,
+          resetUrl,
+          expiresMinutes: Math.round(AUTH_TOKEN_TTL_MS / 60_000),
+        })
+
+        this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.passwordResetRequested, { locale })
+      }
+    }
+
     return {
-      profile: toSessionProfile(session),
-      accessToken,
-      refreshToken,
-      sessionMaxAgeMs: Math.max(1_000, session.expiresAt.getTime() - Date.now()),
+      ok: true,
+      message: NEUTRAL_PASSWORD_RESET_MESSAGE,
+    }
+  }
+
+  /**
+   * Consumes a single-use password reset token, updates the password hash & `passwordChangedAt`,
+   * and immediately revokes all active sessions across every device in Redis & PostgreSQL.
+   */
+  async resetPassword(input: ResetPasswordInput): Promise<AuthActionMessageResponse> {
+    const tokenHash = sha256Hex(input.token)
+    const tokenRecord = await this.prisma.findValidAuthTokenByHash(tokenHash, AUTH_TOKEN_TYPES.PASSWORD_RESET)
+    if (!tokenRecord) {
+      throw new UnauthorizedException('Invalid or expired password reset link')
+    }
+
+    const consumed = await this.prisma.consumeAuthToken(tokenRecord.id)
+    if (!consumed) {
+      throw new UnauthorizedException('Invalid or expired password reset link')
+    }
+
+    const newPasswordHash = await hashPassword(input.newPassword)
+    const changedAt = new Date()
+    await this.prisma.updateUserPassword(tokenRecord.userId, newPasswordHash, changedAt)
+    await this.revokeAllUserSessions(tokenRecord.userId)
+
+    this.posthog?.captureForUser(tokenRecord.userId, SERVER_ANALYTICS_EVENTS.passwordResetCompleted, {})
+
+    return {
+      ok: true,
+      message: 'Your password has been updated. Please sign in with your new password.',
     }
   }
 
@@ -374,13 +807,22 @@ export class AuthService {
     }
 
     const { sessionId, tokenHash: presentedHash } = parsed
-    const session = await this.prisma.findVisitorSessionById(sessionId)
+    const session = await this.prisma.findAuthSessionById(sessionId)
 
     if (!session || session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()) {
       throw new UnauthorizedException('Session expired or revoked')
     }
 
     if (this.isLocallyRevoked(sessionId)) {
+      throw new UnauthorizedException('Session expired or revoked')
+    }
+
+    const user = await this.prisma.findUserById(session.userId)
+    if (!user?.emailVerifiedAt) {
+      throw new UnauthorizedException('Session expired or revoked')
+    }
+
+    if (user.passwordChangedAt && session.createdAt.getTime() < user.passwordChangedAt.getTime()) {
       throw new UnauthorizedException('Session expired or revoked')
     }
 
@@ -402,7 +844,7 @@ export class AuthService {
         )
 
         if (luaOutcome === 'REUSE') {
-          await this.handleRefreshReuseDetected(sessionId)
+          await this.handleRefreshReuseDetected(sessionId, user.id)
           throw new UnauthorizedException('Refresh token reuse detected — session revoked')
         }
         if (luaOutcome === 'REVOKED' || luaOutcome === 'MISMATCH') {
@@ -410,12 +852,10 @@ export class AuthService {
         }
         if (luaOutcome === 'OK') {
           rotatedInRedis = true
-          // Sync DB hash asynchronously/sequentially so Prisma stays consistent if Redis restarts later
-          if (typeof this.prisma.setVisitorSessionRefreshHash === 'function') {
-            await this.prisma.setVisitorSessionRefreshHash(sessionId, nextHash)
+          if (typeof this.prisma.setAuthSessionRefreshHash === 'function') {
+            await this.prisma.setAuthSessionRefreshHash(sessionId, nextHash)
           }
         }
-        // If luaOutcome === 'MISSING', fall through to Prisma CAS below (e.g., after Redis restart)
       } catch (error: unknown) {
         if (error instanceof UnauthorizedException) {
           throw error
@@ -427,11 +867,11 @@ export class AuthService {
     if (!rotatedInRedis) {
       const localUsedKey = `${sessionId}:${presentedHash}`
       if (this.localUsedRefreshHashes.has(localUsedKey)) {
-        await this.handleRefreshReuseDetected(sessionId)
+        await this.handleRefreshReuseDetected(sessionId, user.id)
         throw new UnauthorizedException('Refresh token reuse detected — session revoked')
       }
 
-      const rotatedInDb = await this.prisma.rotateVisitorSessionRefreshHash(sessionId, presentedHash, nextHash)
+      const rotatedInDb = await this.prisma.rotateAuthSessionRefreshHash(sessionId, presentedHash, nextHash)
       if (!rotatedInDb) {
         throw new UnauthorizedException('Invalid or expired refresh token')
       }
@@ -445,16 +885,20 @@ export class AuthService {
       }
     }
 
-    const accessToken = await this.signAccessToken(session)
+    const [accessToken, onboarding] = await Promise.all([
+      this.signAccessToken(user, session),
+      this.prisma.getUserOnboardingProgress(user.id),
+    ])
+
     return {
-      profile: toSessionProfile(session),
+      profile: toSessionProfile(user, session, onboarding),
       accessToken,
       refreshToken: nextRefreshToken,
       sessionMaxAgeMs: Math.max(1_000, remainingMs),
     }
   }
 
-  async revokeSession(sessionId: string | undefined): Promise<void> {
+  async revokeSession(sessionId: string | undefined, userId?: string | undefined): Promise<void> {
     if (!sessionId || !isValidUuid(sessionId)) {
       return
     }
@@ -464,33 +908,96 @@ export class AuthService {
     await Promise.all([
       this.redis?.del(REDIS_KEYS.authRefreshActive(sessionId)),
       this.redis?.set(REDIS_KEYS.authSessionRevoked(sessionId), '1', KB_ACCESS_TOKEN_TTL_SECONDS),
-      typeof this.prisma.revokeVisitorSession === 'function' ? this.prisma.revokeVisitorSession(sessionId) : undefined,
+      typeof this.prisma.revokeAuthSession === 'function' ? this.prisma.revokeAuthSession(sessionId) : undefined,
     ])
+
+    if (userId && isValidUuid(userId)) {
+      this.posthog?.captureForUser(userId, SERVER_ANALYTICS_EVENTS.userLoggedOut, { sessionId })
+    }
   }
 
-  extractSessionIdFromTokens(accessToken?: string | undefined, refreshToken?: string | undefined): string | undefined {
+  /**
+   * Immediately revokes every active device session for `userId` across PostgreSQL and Redis
+   * using both per-session revocation markers and a zero-SQL `authUserRevokedBefore` watermark.
+   */
+  async revokeAllUserSessions(userId: string): Promise<number> {
+    if (!isValidUuid(userId)) {
+      return 0
+    }
+
+    const revokedBeforeSec = Math.floor(Date.now() / 1_000)
+    const revokedBeforeMs = revokedBeforeSec * 1_000
+    this.rememberLocalUserRevocation(userId, revokedBeforeSec)
+
+    const revokedSessionIds = await this.prisma.revokeAllUserSessions(userId)
+    for (const sid of revokedSessionIds) {
+      this.rememberLocalRevocation(sid)
+    }
+
+    await Promise.all([
+      this.redis?.set(REDIS_KEYS.authUserRevokedBefore(userId), String(revokedBeforeMs), KB_ACCESS_TOKEN_TTL_SECONDS),
+      ...revokedSessionIds.flatMap((sid) => [
+        this.redis?.del(REDIS_KEYS.authRefreshActive(sid)),
+        this.redis?.set(REDIS_KEYS.authSessionRevoked(sid), '1', KB_ACCESS_TOKEN_TTL_SECONDS),
+      ]),
+    ])
+
+    this.posthog?.captureForUser(userId, SERVER_ANALYTICS_EVENTS.allSessionsRevoked, {
+      revokedSessionsCount: revokedSessionIds.length,
+    })
+
+    return revokedSessionIds.length
+  }
+
+  async syncUserOnboarding(userId: string, input: OnboardingSyncInput): Promise<ExplorationProgress> {
+    const existingUser = await this.prisma.findUserById(userId)
+    const wasAlreadyCompleted = existingUser?.onboardingCompletedAt !== null
+    const progress = await this.prisma.syncUserOnboardingSteps(userId, input)
+
+    if (!wasAlreadyCompleted && progress.completedAt !== null) {
+      this.posthog?.captureForUser(userId, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
+        trigger: 'sync',
+      })
+    }
+
+    return progress
+  }
+
+  extractSessionContextFromTokens(
+    accessToken?: string | undefined,
+    refreshToken?: string | undefined,
+  ): ExtractedTokenSessionContext {
+    let sessionId: string | undefined
+    let userId: string | undefined
+
     const parsedRefresh = parseOpaqueRefreshToken(refreshToken)
     if (parsedRefresh) {
-      return parsedRefresh.sessionId
+      sessionId = parsedRefresh.sessionId
     }
 
-    if (!accessToken) {
-      return undefined
+    if (accessToken) {
+      try {
+        // Allow extracting `sub`/`sid` from an expired access token on logout (signature still checked!)
+        const decoded: unknown = this.jwtService.verify(accessToken, {
+          algorithms: ['HS256'],
+          ignoreExpiration: true,
+        })
+        const parsed = JwtSessionPayloadSchema.safeParse(decoded)
+        if (parsed.success) {
+          userId = parsed.data.sub
+          sessionId = sessionId ?? parsed.data.sid ?? parsed.data.sub
+        }
+      } catch {
+        // Ignore tampered or malformed access token
+      }
     }
 
-    try {
-      // Allow extracting `sub` from an expired access token on logout (signature still checked!)
-      const decoded: unknown = this.jwtService.verify(accessToken, {
-        algorithms: ['HS256'],
-        ignoreExpiration: true,
-      })
-      const parsed = JwtSessionPayloadSchema.safeParse(decoded)
-      return parsed.success ? parsed.data.sub : undefined
-    } catch {
-      return undefined
-    }
+    return { sessionId, userId }
   }
 
+  /**
+   * Fast, zero-SQL (when Redis is healthy) JWT + revocation resolution for guards & middleware.
+   */
   async resolveSessionFromToken(token?: string | undefined): Promise<SessionProfile> {
     if (!token) {
       return this.getGuestProfile()
@@ -505,13 +1012,17 @@ export class AuthService {
         return this.getGuestProfile()
       }
 
-      const revoked = await this.isSessionRevoked(parsed.data.sub, parsed.data.role)
+      const userId = parsed.data.sub
+      const sessionId = parsed.data.sid ?? parsed.data.sub
+      const issuedAtSeconds = parsed.data.iat ?? 0
+
+      const revoked = await this.isSessionOrUserRevoked(userId, sessionId, parsed.data.role, issuedAtSeconds)
       if (revoked) {
         return this.getGuestProfile()
       }
 
       return {
-        id: parsed.data.sub,
+        id: userId,
         displayName: parsed.data.displayName,
         visitorType: parsed.data.visitorType ?? null,
         role: parsed.data.role,
@@ -520,5 +1031,24 @@ export class AuthService {
     } catch {
       return this.getGuestProfile()
     }
+  }
+
+  /**
+   * Full session hydration for `GET /api/auth/me` — enriches the verified JWT session with
+   * email, profile fields, and multi-device onboarding progress directly from `PrismaService`.
+   */
+  async getCurrentSessionProfile(token?: string | undefined): Promise<SessionProfile> {
+    const resolved = await this.resolveSessionFromToken(token)
+    if (resolved.role === ROLES.GUEST || !resolved.id || !resolved.expiresAt) {
+      return resolved
+    }
+
+    const user = await this.prisma.findUserById(resolved.id)
+    if (!user?.emailVerifiedAt) {
+      return this.getGuestProfile()
+    }
+
+    const onboarding = await this.prisma.getUserOnboardingProgress(user.id)
+    return toSessionProfile(user, { expiresAt: new Date(resolved.expiresAt) }, onboarding)
   }
 }

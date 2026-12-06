@@ -9,10 +9,10 @@ describe('PostHogService (server-side batching, anonymous hygiene & SIGTERM flus
 
     expect(service.isEnabled()).toBe(false)
     expect(() =>
-      service.captureForUser('user-1', SERVER_ANALYTICS_EVENTS.guestPassIssued, { role: 'USER' }),
+      service.captureForUser('user-1', SERVER_ANALYTICS_EVENTS.userLoginSucceeded, { role: 'USER' }),
     ).not.toThrow()
     expect(() =>
-      service.captureAnonymous(SERVER_ANALYTICS_EVENTS.rateLimitTriggered, { path: '/api/auth/guest-pass' }),
+      service.captureAnonymous(SERVER_ANALYTICS_EVENTS.rateLimitTriggered, { path: '/api/auth/login' }),
     ).not.toThrow()
     await expect(service.onModuleDestroy()).resolves.toBeUndefined()
   })
@@ -25,22 +25,21 @@ describe('PostHogService (server-side batching, anonymous hygiene & SIGTERM flus
 
     expect(service.isEnabled()).toBe(true)
 
-    service.captureForUser('550e8400-e29b-41d4-a716-446655440000', SERVER_ANALYTICS_EVENTS.guestPassIssued, {
-      visitorType: 'TEAM_LEAD',
+    service.captureForUser('550e8400-e29b-41d4-a716-446655440000', SERVER_ANALYTICS_EVENTS.userLoginSucceeded, {
       role: 'USER',
     })
     expect(capture).toHaveBeenCalledWith({
       distinctId: '550e8400-e29b-41d4-a716-446655440000',
-      event: SERVER_ANALYTICS_EVENTS.guestPassIssued,
-      properties: { visitorType: 'TEAM_LEAD', role: 'USER' },
+      event: SERVER_ANALYTICS_EVENTS.userLoginSucceeded,
+      properties: { role: 'USER' },
     })
 
-    service.captureAnonymous(SERVER_ANALYTICS_EVENTS.adminEscalationFailed, { visitorType: 'OTHER' })
+    service.captureAnonymous(SERVER_ANALYTICS_EVENTS.userLoginFailed, { reason: 'invalid_credentials' })
     expect(capture).toHaveBeenCalledWith({
       distinctId: 'system:anonymous',
-      event: SERVER_ANALYTICS_EVENTS.adminEscalationFailed,
+      event: SERVER_ANALYTICS_EVENTS.userLoginFailed,
       properties: {
-        visitorType: 'OTHER',
+        reason: 'invalid_credentials',
         $process_person_profile: false,
       },
     })

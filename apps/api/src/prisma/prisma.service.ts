@@ -24,11 +24,12 @@ import {
   type SystemEventLogItem,
   type SystemEventsQuery,
   TelemetryEventTypeEnum,
-  type VisitorRoleType,
   VisitorRoleTypeEnum,
 } from '@repo/shared-schemas'
 import { Pool } from 'pg'
+import { hashPassword } from '../common/utils/password.util.js'
 import { isValidUuid } from '../common/utils/uuid.util.js'
+import { appConfig } from '../config/app.config.js'
 import { databaseConfig, extractPostgresSchema } from '../config/database.config.js'
 import { type Prisma, PrismaClient } from '../generated/prisma/client.js'
 import { INITIAL_ARTICLE_SEEDS } from '../migrations/scripts/seed-data.js'
@@ -40,7 +41,6 @@ import {
   type StoredAuthToken,
   type StoredOnboardingStep,
   type StoredUser,
-  type StoredVisitorSession,
 } from './prisma.types.js'
 
 export type {
@@ -49,9 +49,13 @@ export type {
   StoredAuthToken,
   StoredOnboardingStep,
   StoredUser,
-  StoredVisitorSession,
 } from './prisma.types.js'
 export { formatUserDisplayName, MAX_OTP_ATTEMPTS, toSessionProfile } from './prisma.types.js'
+
+export const DEV_DEMO_ADMIN_EMAIL = 'admin@workfolio.dev'
+export const DEV_DEMO_ADMIN_PASSWORD = 'WorkfolioAdmin2026!'
+export const DEV_DEMO_USER_EMAIL = 'demo@workfolio.dev'
+export const DEV_DEMO_USER_PASSWORD = 'WorkfolioDemo2026!'
 
 const MAX_MEMORY_SYSTEM_EVENTS = 200
 export const MAX_MEMORY_SESSIONS = 200
@@ -120,7 +124,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private readonly memoryAuthSessions = new Map<string, StoredAuthSession>()
   private readonly memoryOnboardingSteps = new Map<string, Map<ExplorationMilestone, StoredOnboardingStep>>()
   private readonly memoryAuthTokens = new Map<string, StoredAuthToken>()
-  private readonly memorySessions = new Map<string, StoredVisitorSession>()
   private readonly memoryMetrics = new Map<string, ArticleMeta>()
   private readonly memoryEvents: SystemEventLogItem[] = []
 
@@ -140,6 +143,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     if (!databaseConfig.isConfigured || !databaseConfig.databaseUrl) {
       this.logger.warn('DATABASE_URL not set — using resilient in-memory store with Prisma schema contract')
+      await this.seedDevDemoAccountsIfAllowed()
       return
     }
 
@@ -173,6 +177,68 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`PostgreSQL connection unavailable (${message}) — falling back to resilient in-memory store`)
       await this.disconnectClient()
     }
+
+    await this.seedDevDemoAccountsIfAllowed()
+  }
+
+  /**
+   * Provisions verified local dev/demo accounts (`ADMIN` + `USER`) strictly in local development
+   * or explicit `WORKFOLIO_DEMO_MODE=true`. Never executes in cloud `NODE_ENV=production` or `NODE_ENV=test`.
+   */
+  async seedDevDemoAccountsIfAllowed(
+    options: { nodeEnv?: string; isDemoMode?: boolean } = {
+      nodeEnv: appConfig.nodeEnv,
+      isDemoMode: appConfig.isDemoMode,
+    },
+  ): Promise<boolean> {
+    const allowed = options.nodeEnv === 'development' || options.isDemoMode === true
+    if (!allowed) {
+      return false
+    }
+
+    const demoAccounts: ReadonlyArray<{ email: string; password: string; firstName: string; role: Role }> = [
+      {
+        email: DEV_DEMO_ADMIN_EMAIL,
+        password: DEV_DEMO_ADMIN_PASSWORD,
+        firstName: 'Admin',
+        role: ROLES.ADMIN,
+      },
+      {
+        email: DEV_DEMO_USER_EMAIL,
+        password: DEV_DEMO_USER_PASSWORD,
+        firstName: 'Demo',
+        role: ROLES.USER,
+      },
+    ]
+
+    let createdAny = false
+    for (const account of demoAccounts) {
+      try {
+        const existing = await this.findUserByEmail(account.email)
+        if (!existing) {
+          const passwordHash = await hashPassword(account.password)
+          await this.createUser({
+            email: account.email,
+            passwordHash,
+            firstName: account.firstName,
+            role: account.role,
+            emailVerifiedAt: new Date(),
+          })
+          createdAny = true
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error'
+        this.logger.warn(`Dev/demo account seed skipped for ${account.email}: ${message}`)
+      }
+    }
+
+    if (createdAny) {
+      this.logger.log(
+        `[DEV/DEMO AUTH] Local verified accounts ready -> ADMIN: ${DEV_DEMO_ADMIN_EMAIL} / ${DEV_DEMO_ADMIN_PASSWORD} | USER: ${DEV_DEMO_USER_EMAIL} / ${DEV_DEMO_USER_PASSWORD}`,
+      )
+    }
+
+    return createdAny
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -214,7 +280,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     const activeAuthSessions = this.countActiveMemoryAuthSessions()
     return {
       users: this.memoryUsers.size,
-      sessions: activeAuthSessions + this.memorySessions.size,
+      sessions: activeAuthSessions,
       metrics: this.memoryMetrics.size,
       events: this.memoryEvents.length,
     }
@@ -292,28 +358,11 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
   private pruneExpiredMemorySessions(): void {
     const nowMs = Date.now()
-    for (const [id, session] of this.memorySessions) {
-      if (session.expiresAt.getTime() <= nowMs) {
-        this.memorySessions.delete(id)
-      }
-    }
     for (const [id, session] of this.memoryAuthSessions) {
       if (session.expiresAt.getTime() <= nowMs) {
         this.memoryAuthSessions.delete(id)
       }
     }
-  }
-
-  private storeMemorySession(session: StoredVisitorSession): void {
-    this.pruneExpiredMemorySessions()
-    while (this.memorySessions.size >= MAX_MEMORY_SESSIONS) {
-      const oldestKey = this.memorySessions.keys().next().value
-      if (!oldestKey) {
-        break
-      }
-      this.memorySessions.delete(oldestKey)
-    }
-    this.memorySessions.set(session.id, session)
   }
 
   private storeMemoryAuthSession(session: StoredAuthSession): void {
@@ -480,11 +529,12 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (this.dbConnected && this.client) {
-      const updated = await this.client.user.update({
-        where: { id: userId },
+      await this.client.user.updateMany({
+        where: { id: userId, emailVerifiedAt: null },
         data: { emailVerifiedAt: verifiedAt },
       })
-      return this.mapPrismaUser(updated)
+      const user = await this.client.user.findUnique({ where: { id: userId } })
+      return user ? this.mapPrismaUser(user) : null
     }
 
     const existing = this.memoryUsers.get(userId)
@@ -616,6 +666,25 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
     this.pruneExpiredMemorySessions()
     return this.memoryAuthSessions.get(sessionId) ?? null
+  }
+
+  async setAuthSessionRefreshHash(sessionId: string, refreshTokenHash: string): Promise<void> {
+    if (!isValidUuid(sessionId)) {
+      return
+    }
+
+    if (this.dbConnected && this.client) {
+      await this.client.authSession.updateMany({
+        where: { id: sessionId, revokedAt: null },
+        data: { refreshTokenHash },
+      })
+      return
+    }
+
+    const existing = this.memoryAuthSessions.get(sessionId)
+    if (existing && existing.revokedAt === null) {
+      existing.refreshTokenHash = refreshTokenHash
+    }
   }
 
   async rotateAuthSessionRefreshHash(
@@ -1163,82 +1232,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     }
     existing.consumedAt = now
     return true
-  }
-
-  // ============================================================================
-  // Transitional Guest Pass In-Memory Store (removed in Batch C)
-  // ============================================================================
-
-  async createVisitorSession(data: {
-    id?: string | undefined
-    displayName: string
-    visitorType: VisitorRoleType
-    role: Role
-    userAgent?: string | undefined
-    refreshTokenHash?: string | null | undefined
-    expiresAt: Date
-  }): Promise<StoredVisitorSession> {
-    const resolvedId = data.id && isValidUuid(data.id) ? data.id : randomUUID()
-    const session: StoredVisitorSession = {
-      id: resolvedId,
-      displayName: data.displayName,
-      visitorType: data.visitorType,
-      role: data.role,
-      userAgent: data.userAgent ?? null,
-      refreshTokenHash: data.refreshTokenHash ?? null,
-      revokedAt: null,
-      createdAt: new Date(),
-      expiresAt: data.expiresAt,
-    }
-    this.storeMemorySession(session)
-    return session
-  }
-
-  async findVisitorSessionById(sessionId: string): Promise<StoredVisitorSession | null> {
-    if (!isValidUuid(sessionId)) {
-      return null
-    }
-    this.pruneExpiredMemorySessions()
-    return this.memorySessions.get(sessionId) ?? null
-  }
-
-  async setVisitorSessionRefreshHash(sessionId: string, refreshTokenHash: string): Promise<void> {
-    const existing = this.memorySessions.get(sessionId)
-    if (existing) {
-      existing.refreshTokenHash = refreshTokenHash
-    }
-  }
-
-  async rotateVisitorSessionRefreshHash(
-    sessionId: string,
-    expectedCurrentHash: string,
-    nextHash: string,
-  ): Promise<boolean> {
-    const now = new Date()
-    this.pruneExpiredMemorySessions()
-    const existing = this.memorySessions.get(sessionId)
-    if (
-      !existing ||
-      existing.revokedAt !== null ||
-      existing.expiresAt.getTime() <= now.getTime() ||
-      existing.refreshTokenHash !== expectedCurrentHash
-    ) {
-      return false
-    }
-
-    existing.refreshTokenHash = nextHash
-    return true
-  }
-
-  async revokeVisitorSession(sessionId: string): Promise<void> {
-    if (!isValidUuid(sessionId)) {
-      return
-    }
-    const existing = this.memorySessions.get(sessionId)
-    if (existing) {
-      existing.revokedAt = new Date()
-      existing.refreshTokenHash = null
-    }
   }
 
   // ============================================================================
