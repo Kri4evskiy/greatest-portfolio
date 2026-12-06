@@ -42,10 +42,8 @@ export const NormalizedEmailSchema = z
 
 export const PasswordSchema = z
   .string()
-  .min(8, 'Password must be at least 8 characters')
+  .min(5, 'Password must be at least 5 characters')
   .max(128, 'Password must be at most 128 characters')
-  .regex(/[A-Za-z]/, 'Password must contain at least one letter')
-  .regex(/\d/, 'Password must contain at least one digit')
 
 export const RegisterSchema = z.object({
   firstName: z

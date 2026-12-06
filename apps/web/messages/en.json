@@ -41,6 +41,8 @@
       "title": "Navigation",
       "sessionLabel": "Active session",
       "unlockAccess": "Sign In / Sign Up",
+      "settings": "Settings",
+      "settingsSoon": "Soon",
       "signOut": "Sign out"
     },
     "knowledgeBase": "Base of Knowledge",
@@ -242,7 +244,12 @@
       "password": "Password",
       "passwordPlaceholder": "Enter your password",
       "newPasswordPlaceholder": "Create a password",
-      "passwordHint": "At least 8 characters with a letter and a number.",
+      "passwordHint": "At least 5 characters.",
+      "passwordStrength": {
+        "weak": "Weak",
+        "medium": "Medium",
+        "strong": "Strong"
+      },
       "confirmPassword": "Confirm password",
       "confirmPasswordPlaceholder": "Repeat your password",
       "showPassword": "Show password",
@@ -292,7 +299,12 @@
       "subtitle": "After updating your password, all existing sessions across devices will be signed out.",
       "newPasswordLabel": "New password",
       "newPasswordPlaceholder": "Enter a new password",
-      "passwordHint": "At least 8 characters with a letter and a number.",
+      "passwordHint": "At least 5 characters.",
+      "passwordStrength": {
+        "weak": "Weak",
+        "medium": "Medium",
+        "strong": "Strong"
+      },
       "confirmPasswordLabel": "Confirm new password",
       "confirmPasswordPlaceholder": "Repeat your new password",
       "confirmRequired": "Please confirm your new password",
@@ -559,6 +571,7 @@
     "adminMemoryLabel": "RAM Buffers",
     "adminEventsLabel": "Total Events",
     "adminUptimeLabel": "API Uptime",
+    "adminLocalDashboardsHidden": "Local / Demo mode — external production dashboards (Sentry / PostHog) are hidden.",
     "finops": {
       "eyebrow": "Admin-Only · $0/mo Free-Tier Control Plane",
       "title": "Cloud FinOps & Infrastructure Telemetry",

@@ -2,7 +2,7 @@
 
 import type { SupportedLocale } from '@repo/shared-schemas'
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, Lock, Search } from 'lucide-react'
+import { BookOpen, ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
 import { prefetchKnowledgeSearchIndex } from '@/features/search/search-index-client'
@@ -14,36 +14,29 @@ interface KnowledgeSidebarPanelProps {
   locale: SupportedLocale
   pathname: string
   totalArticles: number
-  publicRoots: readonly KnowledgeTreeFolderNode[]
-  protectedRoots: readonly KnowledgeTreeFolderNode[]
-  isUnlocked: boolean
+  roots: readonly KnowledgeTreeFolderNode[]
   hasAnyExpanded: boolean
   closeOnSelect: boolean
   scrollable?: boolean
   onToggleAll: () => void
   onOpenSearch: () => void
   onSelectLeaf: () => void
-  onRequestUnlock: (targetHref: string) => void
 }
 
 export function KnowledgeSidebarPanel({
   locale,
   pathname,
   totalArticles,
-  publicRoots,
-  protectedRoots,
-  isUnlocked,
+  roots,
   hasAnyExpanded,
   closeOnSelect,
   scrollable = false,
   onToggleAll,
   onOpenSearch,
   onSelectLeaf,
-  onRequestUnlock,
 }: KnowledgeSidebarPanelProps) {
   const t = useTranslations('KnowledgeBase')
   const toggleAllLabel = hasAnyExpanded ? t('collapseAllTree') : t('expandAllTree')
-  const lockedTooltip = t('lockedSectionTooltip')
   const isOverviewActive = isRouteActive(pathname, APP_ROUTES.knowledgeBase)
 
   const toggleAllButton = (
@@ -126,52 +119,16 @@ export function KnowledgeSidebarPanel({
           scrollable ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable' : ''
         }`}
       >
-        {publicRoots.map((rootNode) => (
+        {roots.map((rootNode) => (
           <KnowledgeTreeItem
             key={rootNode.pathKey}
             node={rootNode}
             depth={0}
             pathname={pathname}
             closeOnSelect={closeOnSelect}
-            isUnlocked={isUnlocked}
-            lockedTooltip={lockedTooltip}
             onSelectLeaf={onSelectLeaf}
-            onRequestUnlock={onRequestUnlock}
           />
         ))}
-
-        {protectedRoots.length > 0 ? (
-          <div className="mt-2.5 border-t border-border/70 pt-2.5">
-            {!isUnlocked ? (
-              <button
-                type="button"
-                onClick={() => onRequestUnlock(APP_ROUTES.knowledgeBase)}
-                className="mb-1.5 flex w-full items-center justify-between gap-1.5 rounded-md border border-dashed border-warning/40 bg-warning/5 px-2 py-1 text-left font-mono text-[10px] font-medium text-warning transition-colors hover:border-warning/70 hover:bg-warning/10"
-              >
-                <span className="flex min-w-0 items-center gap-1.5 truncate">
-                  <Lock className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{t('lockedSectionDivider')}</span>
-                </span>
-              </button>
-            ) : null}
-
-            <div className="space-y-1">
-              {protectedRoots.map((rootNode) => (
-                <KnowledgeTreeItem
-                  key={rootNode.pathKey}
-                  node={rootNode}
-                  depth={0}
-                  pathname={pathname}
-                  closeOnSelect={closeOnSelect}
-                  isUnlocked={isUnlocked}
-                  lockedTooltip={lockedTooltip}
-                  onSelectLeaf={onSelectLeaf}
-                  onRequestUnlock={onRequestUnlock}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
       </nav>
     </div>
   )

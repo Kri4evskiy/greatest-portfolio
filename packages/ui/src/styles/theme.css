@@ -451,3 +451,7 @@
     animation: ui-collapsible-up 140ms cubic-bezier(0.4, 0, 1, 1);
   }
 }
+
+@utility scrollbar-gutter-stable {
+  scrollbar-gutter: stable;
+}

@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@repo/ui'
-import { ArrowUpRight, KeyRound, Lock, LogOut, Menu, Send } from 'lucide-react'
+import { ArrowUpRight, KeyRound, Lock, LogOut, Menu, Send, Settings } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { AUTHOR_CONTACTS } from '@/entities/workfolio-profile/author-contacts'
@@ -151,35 +151,49 @@ export function MobileNavSheet({
         {/* Session bar */}
         <div className="border-t border-border/60 pt-3">
           {isUnlocked ? (
-            <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle px-3 py-2">
-              <div className="min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                  {t('menu.sessionLabel')}
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-medium text-foreground">{displayName ?? 'Guest'}</span>
-                  <Badge
-                    variant={currentRole === 'ADMIN' ? 'warning' : 'success'}
-                    className="px-1.5 py-0 font-mono text-[10px]"
-                  >
-                    {currentRole}
-                  </Badge>
+            <div className="space-y-2 rounded-lg bg-surface-subtle px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {t('menu.sessionLabel')}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-xs font-medium text-foreground">{displayName ?? 'Guest'}</span>
+                    <Badge
+                      variant={currentRole === 'ADMIN' ? 'warning' : 'success'}
+                      className="px-1.5 py-0 font-mono text-[10px]"
+                    >
+                      {currentRole}
+                    </Badge>
+                  </div>
                 </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isLoggingOut}
+                  onClick={() => {
+                    setOpen(false)
+                    onLogout()
+                  }}
+                  className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>{t('menu.signOut')}</span>
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isLoggingOut}
-                onClick={() => {
-                  setOpen(false)
-                  onLogout()
-                }}
-                className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+              <div
+                aria-disabled="true"
+                className="flex cursor-not-allowed items-center justify-between border-t border-border/50 pt-2 text-xs text-muted-foreground/60"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>{t('menu.signOut')}</span>
-              </Button>
+                <span className="inline-flex items-center gap-1.5">
+                  <Settings className="h-3.5 w-3.5" />
+                  <span>{t('menu.settings')}</span>
+                </span>
+                <span className="rounded-xs border border-border/70 px-1 py-px font-mono text-[9px] uppercase tracking-wider text-muted-foreground/75">
+                  {t('menu.settingsSoon')}
+                </span>
+              </div>
             </div>
           ) : (
             <Button

@@ -6,7 +6,6 @@ import { ChevronDown, PanelLeft } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
-import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { usePathname } from '@/shared/i18n/navigation'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { KnowledgeSidebarPanel } from './knowledge-sidebar-panel'
@@ -24,11 +23,10 @@ export function KnowledgeSidebar({
   const parsedLocale = SupportedLocaleEnum.safeParse(rawLocale)
   const locale = parsedLocale.success ? parsedLocale.data : DEFAULT_LOCALE
   const pathname = usePathname()
-  const { openCommandPalette, openAuthModal } = useUIActions()
-  const { isUnlocked } = useCachedAuth()
+  const { openCommandPalette } = useUIActions()
   const [isMobileOpen, setIsMobileOpen] = useState(false)
 
-  const { publicRoots, protectedRoots, hasAnyExpanded, toggleAllFolders } = useKbSidebarTree(tree, pathname, isUnlocked)
+  const { hasAnyExpanded, toggleAllFolders } = useKbSidebarTree(tree, pathname)
 
   return (
     <aside className="w-full shrink-0 md:sticky md:top-20 md:w-64 lg:w-72">
@@ -62,9 +60,7 @@ export function KnowledgeSidebar({
             locale={locale}
             pathname={pathname}
             totalArticles={totalArticles}
-            publicRoots={publicRoots}
-            protectedRoots={protectedRoots}
-            isUnlocked={isUnlocked}
+            roots={tree}
             hasAnyExpanded={hasAnyExpanded}
             closeOnSelect={true}
             onToggleAll={toggleAllFolders}
@@ -73,10 +69,6 @@ export function KnowledgeSidebar({
               openCommandPalette('')
             }}
             onSelectLeaf={() => setIsMobileOpen(false)}
-            onRequestUnlock={(href) => {
-              setIsMobileOpen(false)
-              openAuthModal(href)
-            }}
           />
         </CollapsibleContent>
       </Collapsible>
@@ -87,16 +79,13 @@ export function KnowledgeSidebar({
           locale={locale}
           pathname={pathname}
           totalArticles={totalArticles}
-          publicRoots={publicRoots}
-          protectedRoots={protectedRoots}
-          isUnlocked={isUnlocked}
+          roots={tree}
           hasAnyExpanded={hasAnyExpanded}
           closeOnSelect={false}
           scrollable={true}
           onToggleAll={toggleAllFolders}
           onOpenSearch={() => openCommandPalette('')}
           onSelectLeaf={() => setIsMobileOpen(false)}
-          onRequestUnlock={openAuthModal}
         />
       </div>
     </aside>

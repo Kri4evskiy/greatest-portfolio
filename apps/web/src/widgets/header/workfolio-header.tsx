@@ -12,13 +12,13 @@ import {
   TooltipTrigger,
 } from '@repo/ui'
 import { useIsRestoring } from '@tanstack/react-query'
-import { ChevronDown, Lock, LogOut, Search, ShieldAlert } from 'lucide-react'
+import { ChevronDown, Lock, LogOut, Search, Settings, ShieldAlert } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { useLogoutMutation, useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { prefetchKnowledgeSearchIndex } from '@/features/search/search-index-client'
 import { APP_ROUTES, type AppStaticRoute, isProtectedRoutePath, isRouteActive } from '@/shared/i18n/app-routes'
-import { Link, usePathname, useRouter } from '@/shared/i18n/navigation'
+import { Link, usePathname } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { ContactPopover } from './contact-popover'
@@ -44,7 +44,6 @@ export function WorkfolioHeader() {
   const locale = parsedLocale.success ? parsedLocale.data : DEFAULT_LOCALE
 
   const pathname = usePathname()
-  const router = useRouter()
   const { data: profile, isPending: isProfilePending } = useVisitorProfile()
   const isRestoring = useIsRestoring()
   const isSessionChecking = isRestoring || (isProfilePending && profile === undefined)
@@ -100,12 +99,19 @@ export function WorkfolioHeader() {
     },
   ]
 
+  const localizedHomePath = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : APP_ROUTES.home
+
   const handleLogout = () => {
-    void logoutSession().then(() => {
-      if (isInsideProtectedRoute) {
-        router.push(APP_ROUTES.home)
-      }
-    })
+    if (isInsideProtectedRoute) {
+      // Atomic zero-flicker logout from protected routes: revoke cookies on the server
+      // without flipping the departing protected page to GUEST, then perform a clean
+      // full-page transition to the localized home page (OWASP in-memory cache reset).
+      void logoutSession({ skipCacheUpdate: true }).finally(() => {
+        window.location.replace(localizedHomePath)
+      })
+      return
+    }
+    void logoutSession()
   }
 
   const handleProtectedLinkClick = (event: React.MouseEvent<HTMLAnchorElement>, href: AppStaticRoute) => {
@@ -319,17 +325,33 @@ export function WorkfolioHeader() {
                       </Badge>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isLoggingOut}
-                    onClick={handleLogout}
-                    className="h-8 w-full justify-start gap-2 px-2 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>{t('menu.signOut')}</span>
-                  </Button>
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      className="flex h-8 w-full cursor-not-allowed items-center justify-between gap-2 rounded-md px-2 text-xs text-muted-foreground/60"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Settings className="h-3.5 w-3.5" />
+                        <span>{t('menu.settings')}</span>
+                      </span>
+                      <span className="rounded-xs border border-border/70 px-1 py-px font-mono text-[9px] uppercase tracking-wider text-muted-foreground/75">
+                        {t('menu.settingsSoon')}
+                      </span>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isLoggingOut}
+                      onClick={handleLogout}
+                      className="h-8 w-full justify-start gap-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>{t('menu.signOut')}</span>
+                    </Button>
+                  </div>
                 </div>
               </PopoverContent>
             </Popover>

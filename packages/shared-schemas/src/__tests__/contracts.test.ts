@@ -326,9 +326,16 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     expect(
       RegisterSchema.safeParse({
         email: 'dev@example.com',
-        password: 'onlyletters',
+        password: '1234',
       }).success,
     ).toBe(false)
+
+    expect(
+      RegisterSchema.safeParse({
+        email: 'dev@example.com',
+        password: '12345',
+      }).success,
+    ).toBe(true)
 
     expect(SERVER_ANALYTICS_EVENTS.emailVerificationResent).toBe('email_verification_resent')
     expect(SERVER_ANALYTICS_EVENTS.userLoggedOut).toBe('user_logged_out')

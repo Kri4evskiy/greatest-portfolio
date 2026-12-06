@@ -41,6 +41,8 @@
       "title": "Навігація",
       "sessionLabel": "Активна сесія",
       "unlockAccess": "Вхід / Реєстрація",
+      "settings": "Налаштування",
+      "settingsSoon": "Скоро",
       "signOut": "Вийти"
     },
     "knowledgeBase": "Base of Knowledge",
@@ -242,7 +244,12 @@
       "password": "Пароль",
       "passwordPlaceholder": "Введіть пароль",
       "newPasswordPlaceholder": "Придумайте пароль",
-      "passwordHint": "Мінімум 8 символів, хоча б одна літера й одна цифра.",
+      "passwordHint": "Мінімум 5 символів.",
+      "passwordStrength": {
+        "weak": "Слабкий",
+        "medium": "Середній",
+        "strong": "Надійний"
+      },
       "confirmPassword": "Підтвердіть пароль",
       "confirmPasswordPlaceholder": "Повторіть пароль",
       "showPassword": "Показати пароль",
@@ -292,7 +299,12 @@
       "subtitle": "Після зміни пароля всі активні сесії на інших пристроях будуть негайно завершені.",
       "newPasswordLabel": "Новий пароль",
       "newPasswordPlaceholder": "Введіть новий пароль",
-      "passwordHint": "Мінімум 8 символів, хоча б одна літера й одна цифра.",
+      "passwordHint": "Мінімум 5 символів.",
+      "passwordStrength": {
+        "weak": "Слабкий",
+        "medium": "Середній",
+        "strong": "Надійний"
+      },
       "confirmPasswordLabel": "Підтвердіть новий пароль",
       "confirmPasswordPlaceholder": "Повторіть новий пароль",
       "confirmRequired": "Підтвердіть новий пароль",
@@ -559,6 +571,7 @@
     "adminMemoryLabel": "RAM-буфери",
     "adminEventsLabel": "Усього подій",
     "adminUptimeLabel": "Аптайм API",
+    "adminLocalDashboardsHidden": "Локальний / Demo режим — зовнішні прод-дашборди (Sentry / PostHog) приховано.",
     "finops": {
       "eyebrow": "Лише ADMIN · $0/міс Free-Tier Control Plane",
       "title": "Cloud FinOps та телеметрія хмарних провайдерів",

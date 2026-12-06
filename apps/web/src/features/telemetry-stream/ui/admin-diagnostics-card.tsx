@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
-import { useAdminDiagnostics } from '../queries/use-system-observability'
+import { useAdminDiagnostics, useSystemCapabilities } from '../queries/use-system-observability'
 
 const SENTRY_DASHBOARD_URL = 'https://kri4evskiy.sentry.io/issues/'
 const POSTHOG_DASHBOARD_URL = 'https://eu.posthog.com'
@@ -37,6 +37,8 @@ export function AdminDiagnosticsCard() {
   const { openAuthModal } = useUIActions()
 
   const isAdmin = profile?.role === 'ADMIN'
+  const { data: capabilities } = useSystemCapabilities()
+  const showProductionDashboards = capabilities?.mode === 'production'
   const { data: diagnostics, isLoading, isFetching, isError, refetch } = useAdminDiagnostics(isAdmin)
 
   return (
@@ -160,20 +162,26 @@ export function AdminDiagnosticsCard() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-surface-subtle px-3.5 py-2.5">
-              <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
-                <a href={SENTRY_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
-                  <span>Sentry Issues</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
-                <a href={POSTHOG_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
-                  <span>PostHog EU</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </Button>
-            </div>
+            {showProductionDashboards ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-surface-subtle px-3.5 py-2.5">
+                <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
+                  <a href={SENTRY_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
+                    <span>Sentry Issues</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="gap-1.5 font-mono text-xs">
+                  <a href={POSTHOG_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
+                    <span>PostHog EU</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </Button>
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border/70 bg-surface-subtle/60 px-3.5 py-2 font-mono text-[11px] text-muted-foreground">
+                {t('adminLocalDashboardsHidden')}
+              </p>
+            )}
           </div>
         )}
       </CardContent>

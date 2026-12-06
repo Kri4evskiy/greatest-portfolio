@@ -22,11 +22,27 @@ afterAll(() => {
   server.close()
 })
 
-function renderCardWithProfile(profile: SessionProfile) {
+function renderCardWithProfile(profile: SessionProfile, mode: 'production' | 'development' | 'demo' = 'production') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   queryClient.setQueryData(['auth', 'me'], profile)
+  queryClient.setQueryData(['system', 'capabilities'], {
+    status: 'ok',
+    mode,
+    persistence: mode === 'production' ? 'postgresql' : 'in-memory-fallback',
+    rateLimiter: mode === 'production' ? 'redis' : 'in-memory',
+    telemetryMode: 'in-process-fallback',
+    telemetryTcpConnected: false,
+    integrations: {
+      redisCache: mode === 'production',
+      s3ObjectStorage: false,
+      telegramBotAuth: false,
+      sentryObservability: mode === 'production',
+      posthogAnalytics: mode === 'production',
+    },
+    timestamp: '2026-12-02T18:00:00.000Z',
+  })
 
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
@@ -98,5 +114,42 @@ describe('AdminDiagnosticsCard (Admin-Only UI Guard & data-ph-no-capture)', () =
       'https://kri4evskiy.sentry.io/issues/',
     )
     expect(screen.getByRole('link', { name: /posthog eu/i })).toHaveAttribute('href', 'https://eu.posthog.com')
+  })
+
+  it('hides external Sentry/PostHog links in local development and demo modes', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/telemetry/admin-diagnostics', () => {
+        return HttpResponse.json({
+          status: 'ok',
+          activeSseStreams: 1,
+          maxSseStreamsGlobal: 50,
+          maxSseStreamsPerIp: 2,
+          trackedSessionsInMemory: 2,
+          trackedMetricsInMemory: 4,
+          totalEventsProcessed: 12,
+          databaseConnected: false,
+          uptimeSeconds: 120,
+          timestamp: '2026-12-02T18:00:00.000Z',
+        })
+      }),
+    )
+
+    renderCardWithProfile(
+      {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        displayName: 'Local Admin',
+        visitorType: 'FOUNDER',
+        role: 'ADMIN',
+        expiresAt: '2026-12-03T00:00:00.000Z',
+      },
+      'development',
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('1 / 50')).toBeInTheDocument()
+    })
+
+    expect(screen.queryByRole('link', { name: /sentry issues/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /posthog eu/i })).toBeNull()
   })
 })

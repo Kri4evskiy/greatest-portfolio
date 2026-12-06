@@ -7,12 +7,13 @@ import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useResetPasswordMutation } from '../queries/use-visitor-profile'
+import { PasswordStrengthMeter } from './password-strength-meter'
 
 export function ResetPasswordClient() {
   const t = useTranslations('AuthPages.resetPassword')
@@ -62,6 +63,17 @@ export function ResetPasswordClient() {
     resolver: zodResolver(schema),
     defaultValues: { newPassword: '', confirmPassword: '' },
   })
+
+  const newPasswordValue = useWatch({ control: form.control, name: 'newPassword' }) ?? ''
+  const passwordStrengthLabels = useMemo(
+    () => ({
+      weak: t('passwordStrength.weak'),
+      medium: t('passwordStrength.medium'),
+      strong: t('passwordStrength.strong'),
+      minLengthHint: t('passwordHint'),
+    }),
+    [t],
+  )
 
   const onSubmit = async (values: { newPassword: string; confirmPassword: string }) => {
     if (!token || resetMutation.isPending) {
@@ -146,7 +158,7 @@ export function ResetPasswordClient() {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">{t('passwordHint')}</p>
+                <PasswordStrengthMeter password={newPasswordValue} labels={passwordStrengthLabels} />
                 {form.formState.errors.newPassword ? (
                   <p className="text-xs text-destructive">{form.formState.errors.newPassword.message}</p>
                 ) : null}

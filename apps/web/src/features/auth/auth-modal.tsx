@@ -14,7 +14,7 @@ import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, MailCheck, ShieldCheck, 
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
 import {
@@ -41,6 +41,7 @@ import {
   useResendVerificationMutation,
   useVerifyEmailMutation,
 } from './queries/use-visitor-profile'
+import { PasswordStrengthMeter } from './ui/password-strength-meter'
 
 type AuthModalView = 'signin' | 'signup' | 'verify' | 'forgot'
 
@@ -136,6 +137,18 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     defaultValues: { email: '' },
   })
 
+  const signUpPasswordValue = useWatch({ control: signUpForm.control, name: 'password' }) ?? ''
+
+  const passwordStrengthLabels = useMemo(
+    () => ({
+      weak: t('fields.passwordStrength.weak'),
+      medium: t('fields.passwordStrength.medium'),
+      strong: t('fields.passwordStrength.strong'),
+      minLengthHint: t('fields.passwordHint'),
+    }),
+    [t],
+  )
+
   // Sync active tab when the modal opens with an explicit initial tab
   useEffect(() => {
     if (isOpen) {
@@ -177,27 +190,64 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     forgotMutation.reset()
   }, [forgotMutation, loginMutation, registerMutation, resendMutation, verifyMutation])
 
+  const resetAllFormsAndVisibility = useCallback(() => {
+    signInForm.reset({ email: '', password: '' })
+    signUpForm.reset({ email: '', password: '', confirmPassword: '' })
+    verifyForm.reset({ code: '' })
+    forgotForm.reset({ email: '' })
+    setShowSignInPassword(false)
+    setShowSignUpPassword(false)
+    setShowConfirmPassword(false)
+    setPendingEmail('')
+    setForgotSent(false)
+  }, [forgotForm, signInForm, signUpForm, verifyForm])
+
   const handleCloseModal = useCallback(() => {
     resetAllMutationErrors()
-    setForgotSent(false)
+    resetAllFormsAndVisibility()
     closeAuthModal()
     clearUnlockSearchParams()
-  }, [clearUnlockSearchParams, closeAuthModal, resetAllMutationErrors])
+  }, [clearUnlockSearchParams, closeAuthModal, resetAllFormsAndVisibility, resetAllMutationErrors])
 
   const completeAuthRedirect = useCallback(() => {
     const stayOnSystemStatus = pendingRedirectPath === APP_ROUTES.systemStatus && pathname === APP_ROUTES.systemStatus
     const redirectTarget = stayOnSystemStatus ? null : normalizeAuthRedirectPath(pendingRedirectPath)
 
+    resetAllMutationErrors()
+    resetAllFormsAndVisibility()
     closeAuthModal()
     if (redirectTarget) {
       router.push(redirectTarget)
     }
     router.refresh()
-  }, [closeAuthModal, pathname, pendingRedirectPath, router])
+  }, [closeAuthModal, pathname, pendingRedirectPath, resetAllFormsAndVisibility, resetAllMutationErrors, router])
 
   const switchView = (nextView: AuthModalView) => {
+    // Carry over typed email across tabs while the modal stays open,
+    // but always clear sensitive password inputs and reveal toggles.
+    const currentEmail =
+      view === 'signin'
+        ? signInForm.getValues('email')
+        : view === 'signup'
+          ? signUpForm.getValues('email')
+          : view === 'forgot'
+            ? forgotForm.getValues('email')
+            : pendingEmail
+
     resetAllMutationErrors()
     setForgotSent(false)
+    setShowSignInPassword(false)
+    setShowSignUpPassword(false)
+    setShowConfirmPassword(false)
+
+    if (nextView === 'signin') {
+      signInForm.reset({ email: currentEmail, password: '' })
+    } else if (nextView === 'signup') {
+      signUpForm.reset({ email: currentEmail, password: '', confirmPassword: '' })
+    } else if (nextView === 'forgot') {
+      forgotForm.reset({ email: currentEmail })
+    }
+
     setView(nextView)
   }
 
@@ -320,7 +370,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
       <DialogContent
         data-testid="auth-dialog"
         data-ph-no-capture="true"
-        className="max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:max-w-[440px] sm:p-6"
+        className="max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto scrollbar-gutter-stable p-5 sm:max-w-[440px] sm:p-6"
       >
         <DialogHeader className="space-y-1.5 text-left">
           {!isPrimaryView ? (
@@ -392,8 +442,8 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
           </div>
         ) : null}
 
-        {/* Privacy & Zero-Spam Notice — calm, prominent trust guarantee */}
-        {isPrimaryView ? (
+        {/* Privacy & Zero-Spam Notice — shown strictly on Sign Up */}
+        {view === 'signup' ? (
           <div
             data-testid="auth-privacy-notice"
             className="rounded-lg border border-border/70 bg-muted/35 p-3 text-xs leading-relaxed text-muted-foreground"
@@ -565,7 +615,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
                   {showSignUpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <p className="text-[11px] text-muted-foreground">{t('fields.passwordHint')}</p>
+              <PasswordStrengthMeter password={signUpPasswordValue} labels={passwordStrengthLabels} />
               {signUpForm.formState.errors.password ? (
                 <p className="text-xs text-destructive">{signUpForm.formState.errors.password.message}</p>
               ) : null}

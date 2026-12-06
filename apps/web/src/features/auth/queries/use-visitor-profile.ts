@@ -167,15 +167,27 @@ export function useResetPasswordMutation() {
   })
 }
 
+export interface LogoutMutationOptions {
+  /**
+   * When logging out from a protected route, skip mutating the current page's query cache
+   * before full-page navigation (`window.location.replace`) so neither the departing protected
+   * page nor the landing page flickers between authenticated and guest UI states.
+   */
+  readonly skipCacheUpdate?: boolean
+}
+
 export function useLogoutMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: logoutVisitorSession,
-    onSuccess: (profile) => {
+    mutationFn: async (_options?: LogoutMutationOptions) => logoutVisitorSession(),
+    onSuccess: (profile, options) => {
+      broadcastAuthSessionChange()
+      if (options?.skipCacheUpdate) {
+        return
+      }
       queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, profile)
       void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
-      broadcastAuthSessionChange()
     },
   })
 }

@@ -60,7 +60,7 @@ apps/web/
     │   └── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
-    │   ├── auth/                         # AuthModalLoader (next/dynamic) + AuthModal (Sign In/Sign Up/Verify OTP/Forgot + Privacy Notice) + ui/{verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,onboarding-sync}.ts + queries/use-visitor-profile.ts
+    │   ├── auth/                         # AuthModalLoader (next/dynamic) + AuthModal (Sign In/Sign Up/Verify OTP/Forgot + Privacy Notice on Sign Up) + ui/{verify-email-client,reset-password-client,password-strength-meter}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,onboarding-sync}.ts + queries/use-visitor-profile.ts
     │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod)
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx
     │   │                                 # + __tests__/filter-command-entries.test.ts
@@ -74,7 +74,7 @@ apps/web/
     │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
     │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}.tsx
     │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer)
-    │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer, AccessCallout, TOC на IntersectionObserver, knowledge-skeletons),
+    │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer, TOC на IntersectionObserver, ArticleMetricsBar, knowledge-skeletons),
     │                                     # ui/sidebar/{knowledge-sidebar,knowledge-sidebar-panel,knowledge-tree-item,use-kb-sidebar-tree},
     │                                     # ui/directory/{knowledge-directory-explorer,directory-filter-bar,filtered-article-card,topic-directory-section,subtopic-preview-card},
     │                                     # + queries/use-knowledge-metrics.ts
@@ -140,9 +140,9 @@ apps/web/
    - Для скорости в `next dev` и при `next build` дерево сайдбара использует `getAllKnowledgeFrontmatters()` без парсинга тела статей, а `getArticleByPathSegments()` парсит HAST только для одной запрошенной статьи с проверкой `fs.statSync().mtimeMs`.
 3. **Жёсткое разделение серверного стейта (`TanStack Query`) и клиентского UI-стейта (`Zustand`):**
    - Серверные сущности (`/api/auth/me`, `/api/knowledge/metrics`) никогда не дублируются в `Zustand`. Ими управляет `TanStack Query v5` с персистенцией в `IndexedDB` (`src/shared/providers/query-provider.tsx`, `gcTime` и `maxAge` — 24 часа, `staleTime` — 5 минут) и оптимистичными обновлениями (`onMutate` / `onError` в `useIncrementHelpfulMutation`).
-   - `useUIStore` (`Zustand`) отвечает исключительно за синхронное UI-состояние: открытие `GuestPassModal` / `CommandPaletteModal`, фильтр `TechRadarTable`, инспектор ADR и раскрытые ветки `KnowledgeSidebar` (с SSR-безопасной гидратацией из `sessionStorage`).
+   - `useUIStore` (`Zustand`) отвечает исключительно за синхронное UI-состояние: открытие `AuthModal` / `CommandPaletteModal`, фильтр `TechRadarTable`, инспектор ADR и раскрытые ветки `KnowledgeSidebar` (с SSR-безопасной гидратацией из `sessionStorage`).
 4. **Интеграция с монорепозиторием (`@repo/shared-schemas`, `@repo/ui`, `apps/api`):**
-   - `@repo/shared-schemas` (`Zod v4`) — единый источник контрактов: `GuestPassFormSchema` (валидация формы `React Hook Form` на клиенте и `ZodValidationPipe` на бэкенде), `SessionProfileSchema`, `ArticleMetaSchema`, `TelemetryEventSchema`, `KnowledgeCategoryEnum` и константы `KB_ACCESS_COOKIE_NAME`.
+   - `@repo/shared-schemas` (`Zod v4`) — единый источник контрактов: Auth-схемы (`RegisterSchema`, `LoginSchema`, `ResetPasswordSchema` для `React Hook Form` на клиенте и `ZodValidationPipe` на бэкенде), `SessionProfileSchema`, `ArticleMetaSchema`, `TelemetryEventSchema`, `KnowledgeCategoryEnum` и константы `KB_ACCESS_COOKIE_NAME`.
    - `@repo/ui` — дизайн-система на **Tailwind CSS v4** + **Radix UI** со 100% покрытием всех компонентов в Storybook 10.
    - Связь с `apps/api` идёт через same-origin `/api/*` rewrites в `next.config.ts` (`API_INTERNAL_URL`), что позволяет бесшовно передавать `HttpOnly` cookie `kb_access_token` и держать `EventSource` на `/api/telemetry/stream`.
 5. **CSS-first Tailwind CSS v4, 2D Appearance (`Mode × Palette`), Zero-CLS шрифты и осознанные Modern Web trade-offs:**

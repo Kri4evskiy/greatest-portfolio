@@ -7,8 +7,6 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
 import type { KnowledgeTreeFolderNode, MdxArticleFrontmatter } from '@/entities/knowledge-content'
-import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { DirectoryFilterBar } from './directory-filter-bar'
 import { FilteredArticleCard } from './filtered-article-card'
@@ -27,8 +25,7 @@ interface KnowledgeDirectoryExplorerProps {
 export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: KnowledgeDirectoryExplorerProps) {
   const t = useTranslations('KnowledgeBase')
   const searchParams = useSearchParams()
-  const { openCommandPalette, openAuthModal } = useUIActions()
-  const { isUnlocked } = useCachedAuth()
+  const { openCommandPalette } = useUIActions()
 
   const urlTag = searchParams.get('tag')?.trim().toLowerCase() ?? null
   const [selectedFormat, setSelectedFormat] = useState<KnowledgeNoteFormat | 'ALL'>('ALL')
@@ -89,37 +86,21 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {filteredArticles.map((article) => (
-                <FilteredArticleCard
-                  key={article.routePath}
-                  article={article}
-                  locale={locale}
-                  isUnlocked={isUnlocked}
-                  onRequestUnlock={openAuthModal}
-                />
+                <FilteredArticleCard key={article.routePath} article={article} locale={locale} />
               ))}
             </div>
           )}
         </section>
       ) : (
         <div className="space-y-4">
-          {visibleTopics.map((topic, index) => {
-            const isPublicTopic = !isProtectedRoutePath(buildKnowledgeBasePath(topic.pathKey))
-            const prevTopic = index > 0 ? visibleTopics[index - 1] : undefined
-            const prevWasPublic = prevTopic ? !isProtectedRoutePath(buildKnowledgeBasePath(prevTopic.pathKey)) : false
-            const showProtectedDivider = prevWasPublic && !isPublicTopic
-
-            return (
-              <TopicDirectorySection
-                key={topic.pathKey}
-                topic={topic}
-                isUnlocked={isUnlocked}
-                isExpanded={expandedTopics[topic.pathKey] ?? false}
-                showProtectedDivider={showProtectedDivider}
-                onToggleExpand={() => toggleTopicExpanded(topic.pathKey)}
-                onRequestUnlock={openAuthModal}
-              />
-            )
-          })}
+          {visibleTopics.map((topic) => (
+            <TopicDirectorySection
+              key={topic.pathKey}
+              topic={topic}
+              isExpanded={expandedTopics[topic.pathKey] ?? false}
+              onToggleExpand={() => toggleTopicExpanded(topic.pathKey)}
+            />
+          ))}
 
           {tree.length > INITIAL_VISIBLE_TOPICS ? (
             <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3 sm:flex-row">
@@ -147,7 +128,7 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
                     variant="outline"
                     size="sm"
                     onClick={() => setVisibleTopicsCount(INITIAL_VISIBLE_TOPICS)}
-                    className="h-auto gap-1.5 rounded-lg bg-background px-3 py-1.5 font-mono text-xs font-medium text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
+                    className="h-auto gap-1.5 rounded-lg bg-background px-3.5 py-1.5 font-mono text-xs font-medium text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
                   >
                     <ChevronUp className="h-3.5 w-3.5 text-primary" />
                     <span>{t('showLessTopics')}</span>

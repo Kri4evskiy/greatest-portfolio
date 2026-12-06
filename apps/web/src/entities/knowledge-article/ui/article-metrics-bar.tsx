@@ -10,17 +10,11 @@ import {
   useIncrementViewMutation,
   useKnowledgeMetrics,
 } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
-import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
-import { usePathname } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import { useUIActions } from '@/shared/store/use-ui-store'
 
 export function ArticleMetricsBar({ slug, category }: { slug: string; category: KnowledgeCategory }) {
   const t = useTranslations('KnowledgeBase')
-  const pathname = usePathname()
-  const { isUnlocked } = useCachedAuth()
-  const { openAuthModal } = useUIActions()
 
   const { data: metricsList, isPending: isMetricsPending } = useKnowledgeMetrics(true)
   const { mutate: recordArticleView } = useIncrementViewMutation()
@@ -30,13 +24,13 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
   useTrackExploration(EXPLORATION_STEPS.THIS_PROJECT_KB, category === 'this-project')
 
   useEffect(() => {
-    if (!isUnlocked || viewRecordedRef.current === slug) {
+    if (viewRecordedRef.current === slug) {
       return
     }
     viewRecordedRef.current = slug
     recordArticleView({ slug, category })
     trackEvent(CLIENT_ANALYTICS_EVENTS.articleRead, { slug, category })
-  }, [isUnlocked, slug, category, recordArticleView])
+  }, [slug, category, recordArticleView])
 
   const currentMetric = metricsList?.find((m) => m.slug === slug)
   const isLoadingCounts = isMetricsPending && !currentMetric
@@ -44,10 +38,6 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
   const helpfulCount = currentMetric?.helpfulCount ?? 0
 
   const handleHelpfulClick = () => {
-    if (!isUnlocked) {
-      openAuthModal(pathname)
-      return
-    }
     recordArticleHelpful({ slug, category })
     trackEvent(CLIENT_ANALYTICS_EVENTS.articleHelpfulClicked, { slug, category })
   }

@@ -3,7 +3,6 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 import { KnowledgeDirectoryExplorer } from '@/entities/knowledge-article/ui/directory/knowledge-directory-explorer'
-import { KnowledgeAccessCallout } from '@/entities/knowledge-article/ui/knowledge-access-callout'
 import { KnowledgeDirectorySkeleton } from '@/entities/knowledge-article/ui/knowledge-skeletons'
 import {
   getAllKnowledgeFrontmatters,
@@ -55,8 +54,6 @@ export default async function KnowledgeBaseIndexPage({ params }: { params: Promi
         <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">{t('title')}</h1>
         <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{t('description')}</p>
       </header>
-
-      <KnowledgeAccessCallout />
 
       <Suspense fallback={<KnowledgeDirectorySkeleton />}>
         <KnowledgeDirectoryExplorer tree={tree} articles={lightweightArticles} tags={tags} locale={resolvedLocale} />

@@ -9,10 +9,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@repo/ui'
-import { ChevronRight, Folder, FolderOpen, Layers, Lock, Sparkles } from 'lucide-react'
+import { ChevronRight, Folder, FolderOpen, Layers, Sparkles } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { KnowledgeTreeNode } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
+import { buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
 
@@ -39,22 +39,10 @@ interface KnowledgeTreeItemProps {
   depth: number
   pathname: string
   closeOnSelect: boolean
-  isUnlocked: boolean
-  lockedTooltip: string
   onSelectLeaf: () => void
-  onRequestUnlock: (targetHref: string) => void
 }
 
-export function KnowledgeTreeItem({
-  node,
-  depth,
-  pathname,
-  closeOnSelect,
-  isUnlocked,
-  lockedTooltip,
-  onSelectLeaf,
-  onRequestUnlock,
-}: KnowledgeTreeItemProps) {
+export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSelectLeaf }: KnowledgeTreeItemProps) {
   const expandedFolders = useExpandedKbFolders()
   const { toggleKbFolder: toggleFolder } = useUIActions()
 
@@ -62,22 +50,6 @@ export function KnowledgeTreeItem({
   if (node.type === 'article') {
     const href = buildKnowledgeBasePath(node.article.routePath)
     const isActive = pathname === href
-    const isLocked = !isUnlocked && isProtectedRoutePath(href)
-
-    if (isLocked) {
-      return (
-        <OptionalTooltip disabled={closeOnSelect} content={lockedTooltip}>
-          <button
-            type="button"
-            onClick={() => onRequestUnlock(href)}
-            className="group flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground/75 transition-colors hover:bg-warning/10 hover:text-foreground"
-          >
-            <Lock className="h-3 w-3 shrink-0 text-warning" />
-            <span className="truncate">{node.article.sidebarLabel}</span>
-          </button>
-        </OptionalTooltip>
-      )
-    }
 
     return (
       <OptionalTooltip disabled={closeOnSelect} content={node.article.title}>
@@ -110,33 +82,6 @@ export function KnowledgeTreeItem({
   const isInsideBranch = isExactFolderActive || pathname.startsWith(`${folderHref}/`)
   const isExpanded = expandedFolders[node.pathKey] ?? false
   const isThisProjectRoot = depth === 0 && node.segment === 'this-project'
-  const isLockedBranch = !isUnlocked && isProtectedRoutePath(folderHref)
-
-  if (isLockedBranch) {
-    return (
-      <OptionalTooltip disabled={closeOnSelect} content={lockedTooltip}>
-        <button
-          type="button"
-          onClick={() => onRequestUnlock(folderHref)}
-          className="group flex w-full items-start justify-between gap-1.5 rounded-md px-1.5 py-1.5 text-left text-muted-foreground/75 transition-colors hover:bg-warning/10 hover:text-foreground"
-        >
-          <span className="flex min-w-0 flex-1 items-start gap-2">
-            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning/80 transition-transform group-hover:scale-105 group-hover:text-warning" />
-            <span
-              className={`min-w-0 flex-1 wrap-break-word leading-snug ${
-                depth === 0 ? 'text-[13px] font-medium tracking-tight' : 'text-xs font-medium'
-              }`}
-            >
-              {node.label}
-            </span>
-          </span>
-          <span className="mt-0.5 shrink-0 rounded-sm bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground/80">
-            {node.articleCount}
-          </span>
-        </button>
-      </OptionalTooltip>
-    )
-  }
 
   const levelIcon = isThisProjectRoot ? (
     <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -208,10 +153,7 @@ export function KnowledgeTreeItem({
               depth={depth + 1}
               pathname={pathname}
               closeOnSelect={closeOnSelect}
-              isUnlocked={isUnlocked}
-              lockedTooltip={lockedTooltip}
               onSelectLeaf={onSelectLeaf}
-              onRequestUnlock={onRequestUnlock}
             />
           ))}
         </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from 'react'
 import type { KnowledgeTreeFolderNode, KnowledgeTreeNode } from '@/entities/knowledge-content'
-import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
 
 function collectAllFolderKeys(nodes: readonly KnowledgeTreeNode[]): string[] {
@@ -19,31 +19,14 @@ function collectAllFolderKeys(nodes: readonly KnowledgeTreeNode[]): string[] {
   return keys
 }
 
-export function useKbSidebarTree(tree: readonly KnowledgeTreeFolderNode[], pathname: string, isUnlocked: boolean) {
+export function useKbSidebarTree(tree: readonly KnowledgeTreeFolderNode[], pathname: string) {
   const expandedFolders = useExpandedKbFolders()
   const { hydrateKbFoldersFromSession, expandKbAncestors, collapseAllKbFolders, expandAllKbFolders } = useUIActions()
 
-  const { publicRoots, protectedRoots } = useMemo(() => {
-    const pub: KnowledgeTreeFolderNode[] = []
-    const prot: KnowledgeTreeFolderNode[] = []
-    for (const rootNode of tree) {
-      if (!isProtectedRoutePath(buildKnowledgeBasePath(rootNode.pathKey))) {
-        pub.push(rootNode)
-      } else {
-        prot.push(rootNode)
-      }
-    }
-    return { publicRoots: pub, protectedRoots: prot }
-  }, [tree])
-
   const allFolderKeys = useMemo(() => collectAllFolderKeys(tree), [tree])
-  const expandableFolderKeys = useMemo(
-    () => collectAllFolderKeys(isUnlocked ? tree : publicRoots),
-    [isUnlocked, publicRoots, tree],
-  )
   const hasAnyExpanded = useMemo(
-    () => expandableFolderKeys.some((key) => Boolean(expandedFolders[key])),
-    [expandableFolderKeys, expandedFolders],
+    () => allFolderKeys.some((key) => Boolean(expandedFolders[key])),
+    [allFolderKeys, expandedFolders],
   )
 
   useEffect(() => {
@@ -75,13 +58,11 @@ export function useKbSidebarTree(tree: readonly KnowledgeTreeFolderNode[], pathn
     if (hasAnyExpanded) {
       collapseAllKbFolders()
     } else {
-      expandAllKbFolders(expandableFolderKeys)
+      expandAllKbFolders(allFolderKeys)
     }
   }
 
   return {
-    publicRoots,
-    protectedRoots,
     hasAnyExpanded,
     toggleAllFolders,
   }

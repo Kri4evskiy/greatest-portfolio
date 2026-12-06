@@ -101,17 +101,29 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     uiStore.getState().actions.closeAuthModal()
   })
 
-  it('shows Privacy & Zero-Spam Notice, hides local dev box in production, and validates Sign Up confirmPassword mismatch', async () => {
+  it('shows Privacy Notice strictly on Sign Up, renders live password strength meter, and accepts 5+ char passwords', async () => {
     renderWithProviders(<AuthModal />)
 
-    expect(screen.getByTestId('auth-privacy-notice')).toBeTruthy()
+    // Privacy notice is hidden on Sign In; local dev box is hidden in production
+    expect(screen.queryByTestId('auth-privacy-notice')).toBeNull()
     expect(screen.queryByTestId('auth-local-demo-box')).toBeNull()
 
-    // Switch to Sign Up tab
+    // Type email on Sign In -> switches to Sign Up and carries email over
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.com' } })
     fireEvent.click(screen.getByTestId('auth-tab-signup'))
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.com' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123' } })
+    expect(screen.getByTestId('auth-privacy-notice')).toBeTruthy()
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('reader@example.com')
+
+    // Weak 5-char password shows red/weak meter without blocking submission
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: '12345' } })
+    expect(screen.getByTestId('password-strength-meter')).toHaveAttribute('data-strength', 'weak')
+
+    // Strong password upgrades indicator to strong
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass99!' } })
+    expect(screen.getByTestId('password-strength-meter')).toHaveAttribute('data-strength', 'strong')
+
+    // Mismatched confirm password is rejected client-side
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Different123' } })
     fireEvent.click(screen.getByTestId('auth-signup-submit'))
 
@@ -120,16 +132,17 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     })
     expect(registerMutateAsyncMock).not.toHaveBeenCalled()
 
-    // Fix confirm password -> registers & transitions cleanly to Verify Email OTP screen with 60s cooldown
+    // Submit with a simple 5-char password -> registers & transitions cleanly to Verify Email OTP screen
     registerMutateAsyncMock.mockResolvedValueOnce({ ok: true, requiresEmailVerification: true, message: 'Sent' })
-    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Password123' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: '12345' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: '12345' } })
     fireEvent.click(screen.getByTestId('auth-signup-submit'))
 
     await waitFor(() => {
       expect(registerMutateAsyncMock).toHaveBeenCalledWith(
         expect.objectContaining({
           email: 'reader@example.com',
-          password: 'Password123',
+          password: '12345',
           locale: 'en',
         }),
       )
