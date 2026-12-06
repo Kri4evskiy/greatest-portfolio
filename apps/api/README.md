@@ -20,7 +20,7 @@ apps/api/
 └── src/
     ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js, prismaIntegration, PII scrubbing) + __tests__/instrument.spec.ts
     ├── main.ts                     # Bootstrap: ранний import instrument.js, JSON-only bodyParser, Helmet (strict CSP), CORS, TRUST_PROXY_HOPS, enableShutdownHooks(), Sentry flush on fatal crash
-    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), ThrottlerModule.forRootAsync (Lua RedisThrottlerStorage + In-Memory fallback), APP_GUARD, APP_INTERCEPTOR, LoggingMiddleware + CsrfOriginMiddleware
+    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), MailModule.forRoot(), ThrottlerModule.forRootAsync (Lua RedisThrottlerStorage + In-Memory fallback), APP_GUARD, APP_INTERCEPTOR, LoggingMiddleware + CsrfOriginMiddleware
     ├── app.controller.ts           # Healthcheck (GET /api/health — 0 SQL / 0 Redis) и матрица возможностей (GET /api/capabilities с rateLimiter & telemetryMode) + __tests__/app.controller.spec.ts
     │
     ├── common/                     # Сквозные механизмы фреймворка (Cross-Cutting Concerns)
@@ -32,23 +32,33 @@ apps/api/
     │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type + Origin/Sec-Fetch-Site на мутациях)
     │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService + TelegramNotifierService zero-dep fetch/cooldown + __tests__)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
-    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts (+ __tests__/request-id.util.spec.ts)
+    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
     │
     ├── config/                     # Типизированная Fail-Fast конфигурация (Zod)
     │   ├── __tests__/              # app.config.spec.ts
-    │   ├── app.config.ts           # PORT, TRUST_PROXY_HOPS, WEB_ORIGIN, WORKFOLIO_DEMO_MODE, JWT_SECRET, ADMIN_SECRET_PASSCODE (>=16), TELEMETRY_MS_*, SENTRY_DSN, integration flags
+    │   ├── app.config.ts           # PORT, TRUST_PROXY_HOPS, WEB_ORIGIN, WORKFOLIO_DEMO_MODE, JWT_SECRET, MAIL_* (Brevo/Resend HTTPS), TELEMETRY_MS_*, SENTRY_DSN, FinOps, integration flags
     │   └── database.config.ts      # DATABASE_URL, DIRECT_URL, парсер ?schema=
     │
     ├── generated/prisma/           # Автогенерируемый ESM-клиент Prisma 7 (игнорируется Git и Biome)
     │
     ├── migrations/                 # Слой управления сидированием БД
     │   └── scripts/
+    │       ├── seed-admin.ts       # Идемпотентный CLI-скрипт создания/повышения ADMIN (`pnpm --filter @repo/api seed:admin`)
     │       ├── seed-data.ts        # Единый источник INITIAL_ARTICLE_SEEDS (10 слагов) + KNOWN_KNOWLEDGE_SLUGS allowlist (30 слагов)
     │       └── seed.ts             # Идемпотентный CLI-скрипт (Pool + PrismaPg, upsert в ArticleMetrics)
     │
+    ├── mail/                       # Транзакционная почта строго по HTTPS 443 (@Global() ConfigurableModuleBuilder; Render Free блокирует SMTP)
+    │   ├── __tests__/              # mail.service.spec.ts (Brevo/Resend/Dev Console/Prod No-Op, XSS-экранирование, redaction)
+    │   ├── mail.constants.ts       # Таймауты (5s), эндпоинты Brevo/Resend и типы опций
+    │   ├── mail.module-definition.ts # ConfigurableModuleBuilder (forRoot + isGlobal: true)
+    │   ├── mail.module.ts          # Глобальный MailModule
+    │   ├── mail.service.ts         # Zero-dep fetch (Brevo / Resend), dev console preview, silent prod no-op без утечки OTP/токенов
+    │   └── mail-templates.ts       # Адаптивные HTML + text шаблоны (EN/RU/UK) для верификации email и сброса пароля
+    │
     ├── prisma/                     # Доступ к данным (@Global() PrismaModule)
-    │   ├── __tests__/              # prisma.service.spec.ts (тесты In-Memory fallback, лимитов 200 записей, пагинации и фильтрации)
+    │   ├── __tests__/              # prisma.service.spec.ts (тесты In-Memory fallback, User/AuthSession/Onboarding/AuthToken)
     │   ├── prisma.module.ts
+    │   ├── prisma.types.ts         # Типы доменных моделей, formatUserDisplayName(), DTO-маппер toSessionProfile() без passwordHash
     │   └── prisma.service.ts       # Композиция PrismaClient + @prisma/adapter-pg + bounded In-Memory fallback (cap 200) без DATABASE_URL
     │
     ├── redis/                      # Распределённый кэш, Rate Limiting и сессии (@Global() ConfigurableModuleBuilder)

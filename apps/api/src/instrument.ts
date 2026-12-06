@@ -6,6 +6,7 @@ import { appConfig } from './config/app.config.js'
 const SENSITIVE_HEADERS = new Set([
   'cookie',
   'authorization',
+  'api-key',
   'x-telegram-bot-api-secret-token',
   'sentry-hook-signature',
   'x-posthog-webhook-secret',
@@ -28,6 +29,8 @@ const SENSITIVE_BODY_KEYS = new Set([
   'vercelapitoken',
   'sentryfinopstoken',
   'posthogpersonalapikey',
+  'resendapikey',
+  'brevoapikey',
 ])
 
 /**

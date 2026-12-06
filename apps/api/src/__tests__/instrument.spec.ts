@@ -14,6 +14,7 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
         headers: {
           Cookie: 'kb_access_token=abc; kb_refresh_token=def',
           Authorization: 'Bearer super-secret',
+          'api-key': 'xkeysib-brevo-secret',
           'X-PostHog-Webhook-Secret': 'ph-secret',
           'Sentry-Hook-Signature': 'hmac-sig',
           'X-Telegram-Bot-Api-Secret-Token': 'tg-secret',
@@ -25,6 +26,8 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
           refreshTokenHash: 'sha256-hash',
           sentryFinopsToken: 'sntrys_secret_readonly_token',
           posthogPersonalApiKey: 'phx_secret_query_token',
+          resendApiKey: 're_secret_key',
+          brevoApiKey: 'xkeysib-secret-key',
           name: 'Alex',
         },
       },
@@ -36,6 +39,7 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
     expect(sanitized.request?.headers).toEqual({
       Cookie: '[Filtered]',
       Authorization: '[Filtered]',
+      'api-key': '[Filtered]',
       'X-PostHog-Webhook-Secret': '[Filtered]',
       'Sentry-Hook-Signature': '[Filtered]',
       'X-Telegram-Bot-Api-Secret-Token': '[Filtered]',
@@ -47,6 +51,8 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
       refreshTokenHash: '[Filtered]',
       sentryFinopsToken: '[Filtered]',
       posthogPersonalApiKey: '[Filtered]',
+      resendApiKey: '[Filtered]',
+      brevoApiKey: '[Filtered]',
       name: 'Alex',
     })
   })

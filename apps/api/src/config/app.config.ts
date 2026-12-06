@@ -87,6 +87,11 @@ const AppEnvSchema = z.object({
   TELEGRAM_ERRORS_THREAD_ID: OptionalPositiveIntSchema,
   TELEGRAM_VISITORS_THREAD_ID: OptionalPositiveIntSchema,
   TELEGRAM_ALERTS_THREAD_ID: OptionalPositiveIntSchema,
+  // Optional Transactional Email (strictly HTTPS 443: Brevo / Resend; Render Free blocks SMTP ports 25/465/587)
+  MAIL_PROVIDER: z.enum(['auto', 'brevo', 'resend', 'console']).optional().default('auto'),
+  MAIL_FROM: z.string().trim().optional(),
+  BREVO_API_KEY: z.string().trim().optional(),
+  RESEND_API_KEY: z.string().trim().optional(),
   // Optional Read-Only Cloud FinOps credentials (strictly ADMIN-only, 15m Redis cache, 0 idle polling)
   UPSTASH_EMAIL: z.string().trim().optional(),
   UPSTASH_API_KEY: z.string().trim().optional(),
@@ -102,6 +107,16 @@ const AppEnvSchema = z.object({
   POSTHOG_PERSONAL_API_KEY: z.string().trim().optional(),
   POSTHOG_PROJECT_ID: z.string().trim().optional(),
 })
+
+export type MailProviderPreference = 'auto' | 'brevo' | 'resend' | 'console'
+
+export interface MailConfig {
+  provider: MailProviderPreference
+  from: string | undefined
+  brevoApiKey: string | undefined
+  resendApiKey: string | undefined
+  isProduction: boolean
+}
 
 export interface FinopsCloudConfig {
   upstashEmail: string | undefined
@@ -148,6 +163,7 @@ export interface AppConfig {
   telegramBotToken: string | undefined
   telegramAdminChatId: string | undefined
   telegramThreads: TelegramTopicThreads
+  mail: MailConfig
   finops: FinopsCloudConfig
   integrations: SystemIntegrations
 }
@@ -249,6 +265,13 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       errors: data.TELEGRAM_ERRORS_THREAD_ID,
       visitors: data.TELEGRAM_VISITORS_THREAD_ID,
       alerts: data.TELEGRAM_ALERTS_THREAD_ID,
+    },
+    mail: {
+      provider: data.MAIL_PROVIDER,
+      from: data.MAIL_FROM || undefined,
+      brevoApiKey: data.BREVO_API_KEY || undefined,
+      resendApiKey: data.RESEND_API_KEY || undefined,
+      isProduction,
     },
     finops: {
       upstashEmail: data.UPSTASH_EMAIL || undefined,

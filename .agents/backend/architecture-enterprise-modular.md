@@ -18,7 +18,7 @@ apps/api/
 └── src/
     ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js) + __tests__/instrument.spec.ts
     ├── main.ts                     # Bootstrap: ранний import instrument.js, Helmet, CORS, CookieParser, Filters, Interceptors
-    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), ThrottlerModule.forRootAsync (RedisThrottlerStorage), TimeoutInterceptor, LoggingMiddleware
+    ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), MailModule.forRoot(), ThrottlerModule.forRootAsync (RedisThrottlerStorage), TimeoutInterceptor, LoggingMiddleware
     ├── app.controller.ts           # Healthcheck (/api/health — 0 SQL / 0 Redis) и матрица возможностей (/api/capabilities с rateLimiter & telemetryMode) + __tests__/app.controller.spec.ts
     │
     ├── common/                     # Общий код фреймворка (Cross-Cutting Concerns)
@@ -29,19 +29,28 @@ apps/api/
     │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts
     │   ├── observability/          # observability.module.ts, posthog.service.ts, telegram-notifier.service.ts (+ __tests__)
     │   ├── pipes/                  # zod-validation.pipe.ts
-    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts (+ __tests__/request-id.util.spec.ts)
+    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
     │
     ├── config/                     # Типизированная конфигурация окружения (Zod)
     │   ├── __tests__/              # app.config.spec.ts
-    │   ├── app.config.ts           # Порты, TRUST_PROXY_HOPS, URL-ы, секреты с production-проверкой JWT_SECRET (>=32) и ADMIN_SECRET_PASSCODE (>=16)
+    │   ├── app.config.ts           # Порты, TRUST_PROXY_HOPS, URL-ы, MAIL_* (Brevo/Resend HTTPS), FinOps и секреты с production-проверкой JWT_SECRET (>=32)
     │   └── database.config.ts      # DATABASE_URL / DIRECT_URL
     │
     ├── migrations/                 # Слой управления миграциями и сидированием БД
-    │   └── scripts/                # seed-data.ts (INITIAL_ARTICLE_SEEDS + KNOWN_KNOWLEDGE_SLUGS), seed.ts (pnpm --filter @repo/api prisma:seed)
+    │   └── scripts/                # seed-admin.ts, seed-data.ts (INITIAL_ARTICLE_SEEDS + KNOWN_KNOWLEDGE_SLUGS), seed.ts (pnpm --filter @repo/api prisma:seed)
+    │
+    ├── mail/                       # Транзакционная почта строго по HTTPS 443 (ConfigurableModuleBuilder: Brevo / Resend / Dev Console / Prod No-Op)
+    │   ├── __tests__/              # mail.service.spec.ts
+    │   ├── mail.constants.ts
+    │   ├── mail.module-definition.ts
+    │   ├── mail.module.ts
+    │   ├── mail.service.ts
+    │   └── mail-templates.ts
     │
     ├── prisma/                     # Слой доступа к данным (Database Persistence)
-    │   ├── __tests__/              # prisma.service.spec.ts (In-Memory fallback, caps 200 и фильтрация)
+    │   ├── __tests__/              # prisma.service.spec.ts (In-Memory fallback, User/AuthSession/Onboarding/AuthToken)
     │   ├── prisma.module.ts
+    │   ├── prisma.types.ts
     │   └── prisma.service.ts
     │
     ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, единый redis-keys.ts, Lua ThrottlerStorage)

@@ -173,4 +173,31 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
     })
     expect(prodInternalDocker.redisUrl).toBe('redis://:strong-pass@redis:6379')
   })
+
+  it('parses transactional mail configuration with safe auto defaults', () => {
+    const devDefault = loadAppConfig({ NODE_ENV: 'development' })
+    expect(devDefault.mail).toEqual({
+      provider: 'auto',
+      from: undefined,
+      brevoApiKey: undefined,
+      resendApiKey: undefined,
+      isProduction: false,
+    })
+
+    const brevoProd = loadAppConfig({
+      NODE_ENV: 'production',
+      JWT_SECRET: STRONG_PROD_SECRET,
+      ADMIN_SECRET_PASSCODE: 'custom-admin-pass-2026',
+      MAIL_PROVIDER: 'brevo',
+      MAIL_FROM: 'Workfolio <noreply@example.com>',
+      BREVO_API_KEY: 'xkeysib-test-key',
+    })
+    expect(brevoProd.mail).toEqual({
+      provider: 'brevo',
+      from: 'Workfolio <noreply@example.com>',
+      brevoApiKey: 'xkeysib-test-key',
+      resendApiKey: undefined,
+      isProduction: true,
+    })
+  })
 })
