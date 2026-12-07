@@ -168,3 +168,17 @@ const ReactRenderGraphD3 = dynamic(() => import('./d3-react-render-graph').then(
 ```
 
 Inside the D3 sandboxes (`d3-react-render-graph.tsx`, `d3-architecture-flow.tsx`), we avoid namespace `import * as d3` in favor of **tree-shaken named imports** (`import { hierarchy, linkHorizontal, select, tree } from 'd3'` and `import { select } from 'd3'`), paired with `experimental.optimizePackageImports: ['lucide-react', 'd3', '@repo/ui', '@repo/shared-schemas']` in `apps/web/next.config.ts`.
+
+---
+
+## 5. Key Terms Glossary
+
+- **Catch-All Route (`[...slug]`) & `dynamicParams = false`:** A single Next.js App Router dynamic segment handling topic hubs (1 segment), subtopic hubs (2 segments), and leaf articles (3 segments), immediately returning `404` for any path absent from `generateStaticParams()`.
+- **Streaming `<Suspense>`:** A React Server Components boundary wrapping `<MdxArticleRenderer>` inside `<ArticleBodySkeleton />` so page navigation, title, and TL;DR stream instantaneously while Shiki syntax highlighting runs.
+- **Primitive-Keyed `React.cache`:** Request-scoped memoization keyed by a primitive string (`segments.join('/')`) instead of an array reference so `generateMetadata()` and `Page()` share a single parsed article per request.
+- **`mdast` & `HAST` (`unified` / `remark` / `rehype`):** Markdown (`mdast`) and HTML (`HAST`) syntax trees compiled strictly on the server into React JSX via `toJsxRuntime` with zero `eval()` execution (`Zero-Eval`).
+- **`gray-matter` RCE Hardening:** Explicitly disabling `gray-matter`'s legacy `js` and `javascript` frontmatter evaluation engines (`engines: { js: () => ({}) }`) as defense-in-depth against arbitrary code execution.
+- **Open-Redirect / Backslash Sanitization (`//`, `/\`):** URL guards in `link-sanitizer.ts` rejecting protocol-relative (`//`) and backslash-prefixed (`/\`) targets while allowlisting only `http:`, `https:`, and `mailto:` (links) or `http:` / `https:` (images).
+- **Dual-Theme `Shiki v4` (`defaultColor: false`):** Server-side code highlighter outputting `--shiki-light` and `--shiki-dark` CSS custom properties resolved purely in `theme.css` (`0 KB` client JavaScript).
+- **FIFO Cache Eviction & `.catch()` Self-Healing:** Bounded `shikiCache` (`MAX_SHIKI_CACHE_ENTRIES = 1000`) evicting only the oldest entry to prevent cold-start cliffs and deleting failed promises immediately so transient grammar errors never poison keys.
+- **`next/dynamic` (`ssr: false`) & Tree-Shaken Imports:** Lazy-loading interactive MDX sandboxes (`D3`, `MCP`) behind fixed-height `<Skeleton />` fallbacks and named `d3` imports so text-only articles ship `0 KB` of diagram code.

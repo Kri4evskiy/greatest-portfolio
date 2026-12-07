@@ -216,3 +216,16 @@ export class PostHogService implements OnModuleDestroy {
 - **Події (`1 000 000` / міс безкоштовно):** 25 подій за повноцінний візит = **`0.0025%`** місячної квоти. Щоб впертися в безкоштовний ліміт, потрібно **40 000 повних сесій на місяць**.
 - **Session Recordings (`5 000` / міс безкоштовно):** PostHog тарифікує **штуки записів, а НЕ хвилини**. Вкладка, відкрита 48 хвилин (доки 30 хвилин повної тиші не закриють сесію), — це всього **1 запис** (`0.02%` квоти), а паузи простою автоматично прокручуються під час перегляду!
 - **Подія завантаження (`cv_pdf_downloaded`):** JavaScript у браузері фізично не знає, чи натиснув користувач «Зберегти» або «Скасувати» у системному діалозі ОС на `<a download>` — подія фіксує саме **клік (намір завантажити)**, а наш 30-секундний серверний cooldown захищає Telegram від спаму при повторних кліках.
+
+---
+
+## 5. Словник ключових термінів
+
+- **Reverse Proxy `/ingest` і `skipTrailingSlashRedirect: true`:** Маршрутизація подій `posthog-js` через власний домен у `next.config.ts` до EU Cloud (`eu.i.posthog.com`), що зберігає `'self'` CSP, обходить блокувальники реклами й запобігає `308`-редиректам на POST-пакетах `/ingest/e/` і `/ingest/s/`.
+- **`person_profiles: 'identified_only'` і `$process_person_profile: false`:** Режим без створення сміттєвих профілів для анонімних візитів та серверних подій (`rate_limit_triggered`), який формує профіль Person лише під час виклику `posthog.identify()`.
+- **Зшивання `distinct_id` і `$device_id`:** Об'єднання передвхідних кліків, авторизованої сесії та подій `posthog-node` (`distinctId: profile.id`) в одну хронологію Person, а також виявлення застарілої ідентичності в `localStorage` (`distinct_id !== $device_id`) після завершення сесії.
+- **`ObservabilityIdentityBridge`:** Клієнтський міст, що синхронізує `useVisitorProfile()` одночасно з `posthog.identify()/reset()` та `Sentry.setUser()/setTag()` із дедуплікацією сигнатур і без передачі `email` PII.
+- **SPA Pageviews (`capture_pageview: false`) і `before_send` Redaction:** Відстеження клієнтських переходів Next.js `<Link>` через `<PostHogPageView />` та очищення одноразових `?token=` / `?code=` через `url-redaction.ts` перед відправленням.
+- **Приватність Session Replay (`maskAllInputs`, `data-ph-no-capture`):** Глобальне маскування всіх полів введення та виключення auth/адмін-екранів із rrweb-записів (тарифікація ведеться за один запис, а не за хвилини).
+- **`posthog-node` Graceful Flush (`flushAt`, `flushInterval`, `shutdown()`):** Серверний SDK із пакетною відправкою для фіксації критичних фактів і гарантованим скиданням буфера під час `OnModuleDestroy` (`SIGTERM`).
+- **`HogQL` та HTTP Webhook Destination:** SQL-рушій PostHog для побудови воронок/когорт і вебхуки в реальному часі (`X-PostHog-Webhook-Secret` із перевіркою `timingSafeEqual`), що надсилають сповіщення в Telegram `#alerts` із 30-секундним кулдауном.

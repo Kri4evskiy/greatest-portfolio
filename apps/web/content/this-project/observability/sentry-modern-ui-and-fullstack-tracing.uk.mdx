@@ -241,3 +241,17 @@ if (status >= 500) {
 Сторінка `/[locale]/system-status` (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`) захищена на двох рівнях:
 - **Публічний режим (`GUEST` / `USER`):** `useAdminDiagnostics(isAdmin)` передає **`enabled: isAdmin`** у `TanStack Query` — у Network **узагалі не йде жодного `403`-запиту**, а замість метрик відображається заблюрена плашка з кнопкою **`Unlock Admin Mode`**, яка відкриває `AuthModal` і після входу залишає користувача прямо на `/system-status` (без редиректу в `/knowledge-base`).
 - **Режим власника (`@Roles('ADMIN')`):** відкриває живі метрики `GET /api/telemetry/admin-diagnostics` (`activeSseStreams`, пам'ять, режим БД, uptime) та прямі посилання на **Sentry Issues** і **PostHog EU** — уся картка помічена `data-ph-no-capture="true"`, щоб адмінська діагностика ніколи не потрапляла в Session Replay.
+
+---
+
+## 6. Словник ключових термінів
+
+- **DSN (Data Source Name):** Публічний URL приймання подій (`NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN`), який вказує SDK потрібний проєкт Sentry (безпечний для браузера, на відміну від приватного `SENTRY_AUTH_TOKEN`).
+- **Same-Origin Tunnel (`/monitoring` і `/sentry-tunnel`):** Маршрути App Router, що проксують пакети Sentry через `'self'` в обхід блокувальників реклами та виключені з `src/proxy.ts`; типізований `/sentry-tunnel/route.ts` запобігає автоін'єкції нетипізованого `.js` на Vercel.
+- **Quota Defense (`ignoreErrors`, `denyUrls`, `tracesSampleRate`):** Відсікання шуму від сторонніх розширень і ботів плюс семплінг 20% трейсів у продакшені (`0.2`) для збереження ліміту 5 000 помилок/міс на Free Developer плані.
+- **Source Maps (`sourcemaps: { upload, delete: true }`):** Завантаження `.js.map` під час білду через `SENTRY_AUTH_TOKEN` для читабельних TypeScript-стеків із миттєвим видаленням із `.next/static`, щоб вихідний код не був публічним.
+- **Early ESM Preload (`node --import ./apps/api/dist/instrument.js`):** Попереднє завантаження OpenTelemetry-хуків до ініціалізації Express, NestJS і Prisma, без якого в Node ESM не працюють HTTP-спани та трасування SQL (`Sentry.prismaIntegration()`).
+- **5xx-Only `SentryExceptionFilter` і `headersSent` Guard:** Захоплення виключно серверних збоїв (`status >= 500`) замість 4xx-спаму та перевірка `response.headersSent`, щоб відкриті SSE-потоки не кидали `ERR_HTTP_HEADERS_SENT`.
+- **Distributed Tracing (`sentry-trace`, `baggage`, `tracePropagationTargets`):** Передавання заголовків трасування через `Next.js ➔ NestJS ➔ Prisma 7`, яке поєднує дію в браузері, обробник API та SQL-запити до Neon в єдиний waterfall.
+- **Defense-in-Depth Scrubbing (`beforeSend` + Global Sensitive Fields):** Дворівневе очищення кук, auth-заголовків, `SENSITIVE_BODY_KEYS` і URL-токенів у коді разом із правилами Data Scrubber на рівні організації Sentry.
+- **HMAC-SHA256 Webhook (`Sentry-Hook-Signature` і `rawBody: true`):** Перевірка криптографічного підпису за сирими байтами запиту через `crypto.timingSafeEqual` у `POST /api/webhooks/sentry` перед відправленням сповіщень у Telegram `#errors`.

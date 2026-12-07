@@ -168,3 +168,17 @@ const ReactRenderGraphD3 = dynamic(() => import('./d3-react-render-graph').then(
 ```
 
 Усередині D3-пісочниць (`d3-react-render-graph.tsx`, `d3-architecture-flow.tsx`) замість повного `import * as d3` використовуються **іменовані tree-shaken імпорти** (`import { hierarchy, linkHorizontal, select, tree } from 'd3'` та `import { select } from 'd3'`), підсилені опцією `experimental.optimizePackageImports: ['lucide-react', 'd3', '@repo/ui', '@repo/shared-schemas']` в `apps/web/next.config.ts`.
+
+---
+
+## 5. Словник ключових термінів
+
+- **Catch-All Route (`[...slug]`) та `dynamicParams = false`:** Єдиний динамічний маршрут App Router, що обслуговує хаби тем (1 сегмент), підтеми (2 сегменти) та статті (3 сегменти), одразу повертаючи `404` для шляхів поза `generateStaticParams()`.
+- **Streaming `<Suspense>`:** Межа React Server Components навколо `<MdxArticleRenderer>` зі `<ArticleBodySkeleton />`, завдяки якій навігація, заголовок і `TL;DR` стрімляться миттєво, поки сервер підсвічує код у Shiki.
+- **Primitive-Keyed `React.cache`:** Мемоїзація на межах одного запиту за примітивним рядком (`segments.join('/')`) замість посилання на масив, щоб `generateMetadata()` і `Page()` використовували один розпарсений документ.
+- **`mdast` і `HAST` (`unified` / `remark` / `rehype`):** Синтаксичні дерева Markdown (`mdast`) та HTML (`HAST`), які компілюються суворо на сервері в React JSX через `toJsxRuntime` без жодного `eval()` (`Zero-Eval`).
+- **`gray-matter` RCE Hardening:** Явне вимкнення застарілих JS-рушіїв frontmatter у `gray-matter` (`engines: { js: () => ({}) }`) як ешелонований захист від виконання довільного коду.
+- **Open-Redirect / Backslash Sanitization (`//`, `/\`):** Перевірки в `link-sanitizer.ts`, що відхиляють protocol-relative (`//`) та backslash-шляхи (`/\`) і дозволяють лише схеми `http:`, `https:` та `mailto:` (або `http:` / `https:` для зображень).
+- **Dual-Theme `Shiki v4` (`defaultColor: false`):** Серверне підсвічування коду, що генерує CSS-змінні `--shiki-light` та `--shiki-dark`, які перемикаються чистим CSS у `theme.css` (`0 КБ` клієнтського JS).
+- **FIFO Cache Eviction і `.catch()` Self-Healing:** Обмежений кеш `shikiCache` (`MAX_SHIKI_CACHE_ENTRIES = 1000`), який витісняє лише найстаріший запис замість повного очищення та одразу видаляє відхилені проміси при помилках.
+- **`next/dynamic` (`ssr: false`) і Tree-Shaken Imports:** Ліниве завантаження інтерактивних MDX-пісочниць (`D3`, `MCP`) із фіксованою висотою `<Skeleton />` та іменованими імпортами з `d3`, щоб текстові статті передавали `0 КБ` коду діаграм.

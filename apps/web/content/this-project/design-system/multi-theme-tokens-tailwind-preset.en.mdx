@@ -116,3 +116,16 @@ For information-dense components, rather than squeezing wide tables onto `360px`
 | **`TechRadarTable`** | Stacked card list (`md:hidden`) with direct `ADR` action buttons | Full 6-column `TanStack Table` (`hidden md:block`) with sorting and filtering |
 | **`D3.js` / `SVG` Graphs** | Horizontal scroll container `overflow-x-auto` with `min-w-[540px]` | Full-width interactive vector simulation |
 | **`Storybook 10` (`@repo/ui`)** | Viewport presets for `360px` and `768px` contrast verification | Live toolbar switcher for `Warm Paper / Dark / Graphite / Sepia` (100% coverage) |
+
+---
+
+## 5. Key Terms Glossary
+
+- **2D Semantic Token Matrix (`Mode × Palette`):** Orthogonal theme architecture separating lightness (`Light / Dark / System` via `.dark`) from color palette (`Warm Paper / Graphite / Sepia` via `html[data-palette]`) using HSL CSS variables (`--background`, `--surface-subtle`, `--brand-accent`).
+- **`@theme inline` & `@source` (Tailwind CSS v4):** CSS-first directives mapping runtime CSS custom properties (`hsl(var(--primary))`) to utility classes and telling `@tailwindcss/postcss` which monorepo directories (`packages/ui/src`, `apps/web/content`) to scan.
+- **FOUC (Flash of Unstyled Content):** Brief pre-hydration flicker before saved theme or palette settings apply; eliminated by injecting synchronous `PALETTE_INIT_SCRIPT` directly in `<head>`.
+- **CSS Cascade Layers (`@layer base / components / utilities`):** Explicit specificity buckets isolating `.shiki` and dialog animations while placing `@media (prefers-reduced-motion: reduce)` outside layers so accessibility overrides win without `!important`.
+- **`@starting-style`:** Native CSS rule defining entry keyframes (`opacity`, `scale`) for elements transitioning from `display: none`, powering GPU-composited Radix Dialog mount animations with zero animation JS.
+- **`scrollbar-gutter: stable` & `data-scroll-locked`:** Reserving scrollbar width to stop layout shifts across navigation, while reverting to `scrollbar-gutter: auto` when Radix Dialog locks body scroll so backdrops span full viewport width.
+- **`"sideEffects": ["*.css"]` & `'use client'` Boundaries:** Package configuration in `packages/ui/package.json` allowing JS tree-shaking without dropping CSS imports, paired with explicit `'use client'` directives on Radix primitives (`dialog.tsx`, `tabs.tsx`) for RSC safety.
+- **Zero-CLS Typography (`next/font/google`) & `@container` Queries:** Build-time self-hosted `.woff2` fonts (`Inter`, `JetBrains_Mono`, `Lora` with `0` external runtime requests and `0` CLS) combined with container-width breakpoints (`@xs:`, `@md:`) adapting cards to their column width.

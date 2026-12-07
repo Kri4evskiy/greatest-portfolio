@@ -286,3 +286,17 @@ concurrency:
 - **Синтетический мониторинг и графики задержки:** бесплатная история таймингов (`DNS` / `Connect` / `TLS` / `TTFB`), email-алерты при падении/восстановлении и **уведомления об истечении TLS-сертификата** (например, за 7 дней).
 - **Прогрев кэша / ISR и фоновая синхронизация:** периодический вызов On-Demand ISR эндпоинтов Next.js или обновление кэшей внешних API (статистика GitHub, фиды, метаданные) без поднятия отдельной очереди воркеров.
 - **Автоматизация через REST API:** у `cron-job.org` есть API, позволяющий программно создавать, ставить на паузу и обновлять задачи прямо из CI/CD-скриптов.
+
+---
+
+## 9. Словарь ключевых терминов
+
+- **DAG (Directed Acyclic Graph) и `needs:`:** Двухэтапный направленный ациклический граф задач, запускающий быстрые проверки первого этапа (`lint`, `security`, `typecheck`, `unit-tests`) параллельно на разных VM перед тяжёлыми джобами (`build`, `storybook`, `e2e`).
+- **Composite Action (`.github/actions/setup-workspace/action.yml`):** Переиспользуемый локальный набор шагов с параметрами `inputs:` и `$GITHUB_OUTPUT` (`outputs:`), убирающий дублирование настройки Node/pnpm между джобами.
+- **`fetch-depth: '0'` и `TURBO_SCM_BASE`:** Полное клонирование истории Git (строкой `'0'`, так как число `0` в выражениях GitHub Actions ложно) вместе с базовым SHA пул-реквеста, чтобы `turbo --affected` точно находил затронутые пакеты и их потребителей.
+- **Audit-Safe `concurrency` Group:** Изолированные очереди по PR (`CI-<pr_number>`, `cancel-in-progress: true`) в сочетании с уникальным `github.run_id` на `main` (`cancel-in-progress: false`), отменяющие устаревшие прогоны PR без потери проверок коммитов в `main`.
+- **`prepare-codegen`:** Опциональный шаг сборки `@repo/shared-schemas`, генерации Prisma Client и `next typegen` на чистом раннере до старта параллельных `typecheck` и `unit-tests`.
+- **`allowBuilds` и `--frozen-lockfile`:** Механизм защиты цепочки поставок в `pnpm 12` (`pnpm-workspace.yaml`), фиксирующий точные версии из lock-файла и разрешающий скрипты сборки строго для белого списка нативных пакетов.
+- **Zero-`node_modules` `security` Gate и `actionlint`:** Проверка `docker compose config --quiet` и `pnpm audit --prod --audit-level=high` без установки `node_modules` вместе со статическим анализатором workflow `actionlint` и флагом `persist-credentials: false`.
+- **Branch-Scoped Cache Isolation:** Встроенная изоляция кэша GitHub Actions, при которой PR могут читать кэши `.turbo` и `.next/cache` ветки `main` через `restore-keys`, но не могут перезаписать кэш `main` (защита от отравления кэша).
+- **External Keep-Alive (`cron-job.org`) vs `workflow_dispatch`:** Вынос 10-минутных пингов `/api/health` на внешний `cron-job.org` (без джиттера очереди и 144 пустых запусков в истории Actions) при сохранении `api-keep-alive.yml` только для ручного запуска.

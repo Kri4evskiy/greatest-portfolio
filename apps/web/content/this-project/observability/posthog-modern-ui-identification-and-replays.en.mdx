@@ -216,3 +216,16 @@ When you inspect a test session in `People ➔ Persons`, seeing ~25 events (`Pag
 - **Events (`1,000,000` / month free):** 25 events in a full browsing session = **`0.0025%`** of your monthly quota. You would need **40,000 full visitor sessions per month** to hit the Free Tier cap.
 - **Session Recordings (`5,000` / month free):** PostHog bills **per recording, NOT per minute**. Keeping a tab open for 48 minutes (until 30 minutes of complete inactivity closes the session) counts as **1 recording** (`0.02%` of quota), and idle gaps are automatically skipped during playback!
 - **Browser Download Events (`cv_pdf_downloaded`):** Note that JavaScript cannot observe whether a user clicked "Save" or "Cancel" inside the OS file dialog on `<a download>` — the event accurately measures **download intent (click)**, while our backend 30-second webhook cooldown prevents double-clicks from spamming Telegram.
+
+---
+
+## 5. Key Terms Glossary
+
+- **Reverse Proxy `/ingest` & `skipTrailingSlashRedirect: true`:** Routing `posthog-js` telemetry through same-origin Next.js rewrites to EU Cloud (`eu.i.posthog.com`) to preserve `'self'` CSP, bypass ad-blockers, and avoid `308` redirects on trailing-slash POST batches (`/ingest/e/`, `/ingest/s/`).
+- **`person_profiles: 'identified_only'` & `$process_person_profile: false`:** Keeping anonymous visits and server security events (`rate_limit_triggered`) lightweight without spawning junk Person profiles, upgrading a visitor only when `posthog.identify()` runs.
+- **`distinct_id` & `$device_id` Stitching:** Merging pre-login browser clicks, identified sessions, and `posthog-node` backend events (`distinctId: profile.id`) onto one Person timeline, and detecting stale `localStorage` identities (`distinct_id !== $device_id`) after cookie expiry.
+- **`ObservabilityIdentityBridge`:** Client bridge syncing `useVisitorProfile()` with both `posthog.identify()/reset()` and `Sentry.setUser()/setTag()` using signature deduplication and zero `email` PII.
+- **SPA Pageviews (`capture_pageview: false`) & `before_send` Redaction:** Capturing client-side Next.js `<Link>` transitions via `<PostHogPageView />` while scrubbing single-use `?token=` / `?code=` URLs via `url-redaction.ts` before payloads leave the browser.
+- **Session Replay Privacy (`maskAllInputs`, `data-ph-no-capture`):** Automatically masking all form inputs globally and excluding sensitive auth/admin UI subtrees from rrweb recordings (billed per recording rather than per minute).
+- **`posthog-node` Graceful Flush (`flushAt`, `flushInterval`, `shutdown()`):** Batched backend SDK guaranteeing tamper-proof server event capture and flushing queued batches on `OnModuleDestroy` (`SIGTERM`).
+- **`HogQL` & HTTP Webhook Destination:** PostHog's SQL engine for funnels/cohorts paired with its real-time HTTP webhook (`X-PostHog-Webhook-Secret`, verified with `timingSafeEqual`) forwarding alerts to Telegram `#alerts` with a 30s anti-spam cooldown.

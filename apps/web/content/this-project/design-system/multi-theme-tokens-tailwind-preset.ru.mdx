@@ -116,3 +116,16 @@ tldr:
 | **`TechRadarTable`** | Стек карточек (`md:hidden`) с быстрым переходом к `ADR` | 6-колоночная таблица `TanStack Table` (`hidden md:block`) с сортировкой и фильтрами |
 | **`D3.js` / `SVG` графы** | Горизонтальный скролл-контейнер `overflow-x-auto` с `min-w-[540px]` | Полная интерактивная векторная сцена на всю ширину колонки |
 | **`Storybook 10` (`@repo/ui`)** | Проверка контраста и переносов во вьюпортах `360px` и `768px` | Интерактивное переключение тем `Warm Paper / Dark / Graphite / Sepia` (100% покрытие) |
+
+---
+
+## 5. Словарь ключевых терминов
+
+- **2D Semantic Token Matrix (`Mode × Palette`):** Двумерная система темизации, разделяющая светлоту (`Light / Dark / System` через `.dark`) и цветовую палитру (`Warm Paper / Graphite / Sepia` через `html[data-palette]`) на уровне HSL CSS-переменных (`--background`, `--surface-subtle`, `--brand-accent`).
+- **`@theme inline` и `@source` (Tailwind CSS v4):** CSS-директивы конфигурации, связывающие динамические CSS-переменные (`hsl(var(--primary))`) с utility-классами и указывающие `@tailwindcss/postcss` пути сканирования монорепозитория (`packages/ui/src`, `apps/web/content`).
+- **FOUC (Flash of Unstyled Content):** Кратковременное мигание интерфейса до гидратации React и применения сохранённой палитры; устраняется синхронным скриптом `PALETTE_INIT_SCRIPT` в `<head>`.
+- **CSS Cascade Layers (`@layer base / components / utilities`):** Слои каскада CSS, изолирующие стили `.shiki` и модальных окон, в то время как правило `@media (prefers-reduced-motion: reduce)` намеренно вынесено вне слоёв для приоритета без `!important`.
+- **`@starting-style`:** Нативное CSS-правило, задающее начальное состояние анимации (`opacity`, `scale`) при появлении элемента из `display: none`, что даёт плавное открытие Radix Dialog средствами GPU без JS-библиотек анимации.
+- **`scrollbar-gutter: stable` и `data-scroll-locked`:** Резервирование ширины скроллбара от горизонтальных скачков вёрстки с переключением в `scrollbar-gutter: auto` во время блокировки скролла диалогом Radix, чтобы затемнение охватывало 100% экрана.
+- **`"sideEffects": ["*.css"]` и `'use client'`-границы:** Настройка `packages/ui/package.json` для агрессивного tree-shaking JS без удаления импортов CSS в связке с явными директивами `'use client'` на Radix-примитивах (`dialog.tsx`, `tabs.tsx`) для совместимости с RSC.
+- **Zero-CLS Typography (`next/font/google`) и `@container`-запросы:** Локальное встраивание `.woff2`-шрифтов (`Inter`, `JetBrains_Mono`, `Lora` с `0` внешних запросов и `0` CLS) и контейнерные медиа-запросы (`@xs:`, `@md:`), адаптирующие карточки под ширину конкретной колонки.

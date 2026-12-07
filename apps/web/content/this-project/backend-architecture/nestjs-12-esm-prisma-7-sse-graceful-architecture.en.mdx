@@ -165,3 +165,17 @@ this.telemetryClient
 ### 3. Graceful Shutdown (`< 200ms`) & Loopback `apps/telemetry-ms` (`127.0.0.1:4001`)
 - When `SIGTERM` triggers `app.enableShutdownHooks()`, `TelemetryService.onModuleDestroy()` fires `this.shutdown$.next()`, completes `shutdown$` and `events$`, clears SSE slot maps, and closes `telemetryClient`. Every active SSE observable completes immediately, `PrismaService` drains `pg.Pool`, and the container exits in **`< 200ms`** instead of waiting for `SIGKILL`.
 - On the microservice side, `apps/telemetry-ms/src/config/telemetry-ms.config.ts` validates `TELEMETRY_MS_HOST` and `TELEMETRY_MS_PORT` via Zod (`loadTelemetryMsConfig`), defaulting strictly to loopback **`127.0.0.1:4001`** so local runs never expose unauthenticated TCP on a developer's LAN. Only inside Docker Compose's isolated `backend-network` is `TELEMETRY_MS_HOST=0.0.0.0` explicitly injected.
+
+---
+
+## 6. Key Terms Glossary
+
+- **Native ESM (`"type": "module"`):** The Node.js 24+ ES Modules standard requiring explicit `.js` extensions on relative imports at runtime without CommonJS `require()`.
+- **`TRUST_PROXY_HOPS` & `X-Forwarded-For`:** The Express `trust proxy` hop count (`0..5`, default `1`; `2` behind Vercel ➔ Render) used by `ThrottlerGuard` to extract the real client IP safely without IP spoofing.
+- **CRLF / Log Injection (`X-Request-Id`):** Forging synthetic log lines via `\r\n` or ANSI escape sequences inside untrusted headers; blocked by validating `X-Request-Id` against `/^[A-Za-z0-9_-]{8,64}$/` (`resolveCorrelationRequestId`) and scrubbing log fields via `sanitizeLogValue()`.
+- **Single Source of Truth (`ZodValidationPipe`):** Reusing `Zod v4` schemas from `@repo/shared-schemas` across NestJS validation pipes and Next.js forms instead of maintaining duplicate `class-validator` DTOs.
+- **Offset vs. Cursor Pagination (`P2025`):** `limit`/`offset` pagination for bounded leaderboards versus UUID `cursor` + `take: limit + 1` for live event logs with zero row drift and explicit `400 Bad Request` on invalid or pruned cursors.
+- **Wasm Query Compiler (`@prisma/adapter-pg`):** Prisma 7's Rust-free query engine running over `pg.Pool`, eliminating native Rust binaries and runtime `openssl` in Docker images while validating table readiness via `pg_catalog.pg_tables`.
+- **SSE (Server-Sent Events) & `finalize()`:** Unidirectional HTTP streaming (`@Sse('stream')`) capped at `MAX_SSE_STREAMS_GLOBAL = 50`, `MAX_SSE_STREAMS_PER_IP = 2`, and a 3-minute max lifetime, deterministically releasing slots inside RxJS `finalize()`.
+- **Graceful Shutdown (`SIGTERM` / `onModuleDestroy`):** Ordered container teardown via `app.enableShutdownHooks()` that completes `shutdown$` / `events$` observables and drains `pg.Pool` in `< 200ms`.
+- **Loopback Binding (`127.0.0.1:4001`):** Binding `apps/telemetry-ms` TCP listener strictly to localhost in local dev so internal RPC traffic is never exposed to the local network.

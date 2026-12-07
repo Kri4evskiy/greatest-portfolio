@@ -241,3 +241,17 @@ if (status >= 500) {
 Our `/[locale]/system-status` page (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`) enforces strict dual-layer isolation:
 - **Public view (`GUEST` / `USER`):** `useAdminDiagnostics(isAdmin)` sets **`enabled: isAdmin`** in `TanStack Query` — guaranteeing **zero `403` network requests** for non-admin visitors — and renders a blurred lock overlay with an **`Unlock Admin Mode`** button that unlocks right in place on `/system-status` without redirecting away.
 - **Admin view (`@Roles('ADMIN')`):** Unlocks live `GET /api/telemetry/admin-diagnostics` metrics (`activeSseStreams`, memory bounds, DB mode, API uptime) and direct deep-links to **Sentry Issues** and **PostHog EU** — wrapped in `data-ph-no-capture="true"` so PostHog Session Replay never records admin diagnostics.
+
+---
+
+## 6. Key Terms Glossary
+
+- **DSN (Data Source Name):** The public ingestion URL (`NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN`) telling Sentry SDKs which project receives events (safe for browsers, unlike private `SENTRY_AUTH_TOKEN`).
+- **Same-Origin Tunnel (`/monitoring` & `/sentry-tunnel`):** App Router routes forwarding browser Sentry envelopes through `'self'` to defeat ad-blockers, excluded from `next-intl` matching (`src/proxy.ts`), with typed `/sentry-tunnel/route.ts` blocking untyped Vercel `.js` auto-injection.
+- **Quota Defense (`ignoreErrors`, `denyUrls`, `tracesSampleRate`):** Dropping third-party browser extension/crawler noise and sampling `20%` of production traces (`0.2`) to safeguard the hard-capped 5,000 errors/month Free Developer pool.
+- **Source Maps (`sourcemaps: { upload, delete: true }`):** Uploading `.js.map` files during production builds via `SENTRY_AUTH_TOKEN` for readable TypeScript stack traces, then deleting them from `.next/static` so source code is never publicly exposed.
+- **Early ESM Preload (`node --import ./apps/api/dist/instrument.js`):** Loading Sentry's OpenTelemetry hooks before Express, NestJS, or Prisma evaluate so HTTP spans and SQL tracing (`Sentry.prismaIntegration()`) operate under Node ESM.
+- **5xx-Only `SentryExceptionFilter` & `headersSent` Guard:** Capturing strictly server faults (`status >= 500`) to stop 4xx bot quota burn while checking `response.headersSent` so open SSE streams never throw `ERR_HTTP_HEADERS_SENT`.
+- **Distributed Tracing (`sentry-trace`, `baggage`, `tracePropagationTargets`):** Trace headers propagated from `Next.js ➔ NestJS ➔ Prisma 7`, stitching browser actions, API handlers, and Neon PostgreSQL queries into one waterfall.
+- **Defense-in-Depth Scrubbing (`beforeSend` + Global Sensitive Fields):** Dual-layer redaction stripping cookies, auth headers, `SENSITIVE_BODY_KEYS`, and URL tokens in application code alongside Sentry Organization Data Scrubber settings.
+- **HMAC-SHA256 Webhook (`Sentry-Hook-Signature` & `rawBody: true`):** Cryptographic signature validated over exact raw request bytes with `crypto.timingSafeEqual` in `POST /api/webhooks/sentry` before dispatching alerts to Telegram `#errors`.

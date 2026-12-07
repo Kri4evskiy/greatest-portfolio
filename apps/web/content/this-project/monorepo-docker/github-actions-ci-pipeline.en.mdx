@@ -286,3 +286,17 @@ Beyond Free-Tier keep-alive pings, backend and DevOps engineers regularly use `c
 - **Lightweight Synthetic Monitoring & Latency Charts:** free response-time history (`DNS` / `Connect` / `TLS` / `TTFB`) plus failure/recovery email alerts and **TLS certificate expiry warnings** (e.g., 7 days before expiration).
 - **Cache / ISR Revalidation & External API Syncs:** trigger on-demand Next.js ISR endpoints or periodic background syncs (e.g., GitHub stats, feeds, or search metadata) without provisioning a dedicated worker queue.
 - **Automated Job Management via REST API:** `cron-job.org` exposes an API so CI/CD pipelines or Terraform/scripts can provision and pause monitors programmatically.
+
+---
+
+## 9. Key Terms Glossary
+
+- **DAG (Directed Acyclic Graph) & `needs:`:** A two-stage job dependency graph executing fast Stage 1 checks (`lint`, `security`, `typecheck`, `unit-tests`) in parallel on isolated VMs before unlocking heavy Stage 2 jobs (`build`, `storybook`, `e2e`).
+- **Composite Action (`.github/actions/setup-workspace/action.yml`):** A reusable local step bundle parameterized via `inputs:` and `$GITHUB_OUTPUT` (`outputs:`), eliminating duplicated pnpm/Node setup across CI jobs.
+- **`fetch-depth: '0'` & `TURBO_SCM_BASE`:** Full Git history checkout (quoted `'0'` because numeric `0` is falsy in GitHub Actions expressions) paired with the PR base commit SHA so `turbo --affected` identifies changed packages and reverse dependents cleanly.
+- **Audit-Safe `concurrency` Group:** Per-PR lanes (`CI-<pr_number>`, `cancel-in-progress: true`) combined with unique `github.run_id` keys on `main` (`cancel-in-progress: false`), canceling outdated PR runs without dropping `main` audit runs.
+- **`prepare-codegen`:** An opt-in setup step building `@repo/shared-schemas`, generating the Prisma Client, and running `next typegen` on clean runners before parallel `typecheck` and `unit-tests` execute.
+- **`allowBuilds` & `--frozen-lockfile`:** `pnpm 12` supply-chain control inside `pnpm-workspace.yaml` pinning exact lockfile versions and permitting lifecycle scripts strictly for an allowlist of native tools.
+- **Zero-`node_modules` `security` Gate & `actionlint`:** Running `docker compose config --quiet` and `pnpm audit --prod --audit-level=high` without installing third-party packages, paired with static `actionlint` workflow checks and `persist-credentials: false`.
+- **Branch-Scoped Cache Isolation:** GitHub Actions protection ensuring PRs can read `.turbo` and `.next/cache` from `main` via `restore-keys` but cannot overwrite `main`'s cache entries (preventing cache poisoning).
+- **External Keep-Alive (`cron-job.org`) vs. `workflow_dispatch`:** Offloading 10-minute `/api/health` Free-Tier keep-alive pings to `cron-job.org` (zero queue jitter or Actions log noise) while keeping `api-keep-alive.yml` manual-only.

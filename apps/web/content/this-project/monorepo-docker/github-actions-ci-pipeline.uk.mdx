@@ -286,3 +286,17 @@ concurrency:
 - **Синтетичний моніторинг і графіки затримки:** безкоштовна історія таймінгів (`DNS` / `Connect` / `TLS` / `TTFB`), email-алерти при падінні/відновленні та **сповіщення про закінчення TLS-сертифіката** (наприклад, за 7 днів).
 - **Прогрів кешу / ISR та фонова синхронізація:** періодичний виклик On-Demand ISR ендпоїнтів Next.js або оновлення кешів зовнішніх API (статистика GitHub, фіди, метадані) без підняття окремої черги воркерів.
 - **Автоматизація через REST API:** `cron-job.org` надає API, що дозволяє програмно створювати, ставити на паузу та оновлювати задачі прямо з CI/CD-скриптів.
+
+---
+
+## 9. Словник ключових термінів
+
+- **DAG (Directed Acyclic Graph) і `needs:`:** Двоетапний спрямований ациклічний граф задач, що виконує швидкі перевірки першого етапу (`lint`, `security`, `typecheck`, `unit-tests`) паралельно на ізольованих VM перед важкими етапами (`build`, `storybook`, `e2e`).
+- **Composite Action (`.github/actions/setup-workspace/action.yml`):** Локальний багаторазовий блок кроків із параметрами `inputs:` та `$GITHUB_OUTPUT` (`outputs:`), який усуває дублювання налаштування Node/pnpm у джобах.
+- **`fetch-depth: '0'` і `TURBO_SCM_BASE`:** Повне клонування історії Git (рядком `'0'`, бо число `0` у виразах GitHub Actions хибне) разом із базовим SHA пул-реквесту, щоб `turbo --affected` точно визначав змінені пакети й залежності.
+- **Audit-Safe `concurrency` Group:** Окремі лінії для PR (`CI-<pr_number>`, `cancel-in-progress: true`) у поєднанні з унікальним `github.run_id` на `main` (`cancel-in-progress: false`), що скасовують застарілі запуски PR без втрати аудитів `main`.
+- **`prepare-codegen`:** Опціональний крок на чистих раннерах, який збирає `@repo/shared-schemas`, генерує Prisma Client і виконує `next typegen` до запуску паралельних `typecheck` і `unit-tests`.
+- **`allowBuilds` та `--frozen-lockfile`:** Політика безпеки ланцюга постачання в `pnpm 12` (`pnpm-workspace.yaml`), яка фіксує версії з lock-файлу та дозволяє lifecycle-скрипти лише для білого списку нативних бінарників.
+- **Zero-`node_modules` `security` Gate і `actionlint`:** Перевірка `docker compose config --quiet` і `pnpm audit --prod --audit-level=high` без встановлення `node_modules`, доповнена статичним аналізом workflow `actionlint` і `persist-credentials: false`.
+- **Branch-Scoped Cache Isolation:** Вбудована модель прав кешу GitHub Actions: PR читають `.turbo` та `.next/cache` із `main` через `restore-keys`, але не можуть перезаписати кеш `main` (захист від cache poisoning).
+- **External Keep-Alive (`cron-job.org`) vs `workflow_dispatch`:** Перенесення 10-хвилинних пінгів `/api/health` на `cron-job.org` (без чергового джитеру й шуму в історії Actions), залишаючи `api-keep-alive.yml` виключно для ручного запуску.

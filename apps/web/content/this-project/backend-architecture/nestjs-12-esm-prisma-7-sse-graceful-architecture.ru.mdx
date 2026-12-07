@@ -165,3 +165,17 @@ this.telemetryClient
 ### 3. Graceful Shutdown (`< 200 мс`) и loopback `apps/telemetry-ms` (`127.0.0.1:4001`)
 - При получении `SIGTERM` хук `app.enableShutdownHooks()` вызывает `TelemetryService.onModuleDestroy()`, который шлёт сигнал в `this.shutdown$`, завершает `shutdown$` и `events$`, сбрасывает счётчики SSE-слотов и закрывает `telemetryClient`. Все активные SSE-потоки мгновенно закрываются, `PrismaService` завершает `pg.Pool`, и контейнер останавливается за **`< 200 мс`** вместо принудительного `SIGKILL`.
 - На стороне микросервиса `apps/telemetry-ms/src/config/telemetry-ms.config.ts` валидирует `TELEMETRY_MS_HOST` и `TELEMETRY_MS_PORT` через Zod (`loadTelemetryMsConfig`), по умолчанию привязываясь строго к loopback **`127.0.0.1:4001`**, чтобы локальный запуск никогда не открывал неаутентифицированный TCP-порт в локальную сеть. Переопределение `TELEMETRY_MS_HOST=0.0.0.0` задаётся исключительно внутри изолированной сети `backend-network` в Docker Compose.
+
+---
+
+## 6. Словарь ключевых терминов
+
+- **Native ESM (`"type": "module"`):** Стандарт ES-модулей в Node.js 24+, требующий явных расширений `.js` в относительных импортах и исключающий CommonJS `require()`.
+- **`TRUST_PROXY_HOPS` и `X-Forwarded-For`:** Число доверенных прокси-узлов Express `trust proxy` (`0..5`, по умолчанию `1`; `2` при связке Vercel ➔ Render), чтобы `ThrottlerGuard` корректно извлекал реальный IP клиента без возможности спуфинга.
+- **CRLF / Log Injection (`X-Request-Id`):** Подделка записей в логах через вставку символов перевода строки `\r\n` или ANSI-последовательностей в заголовки запроса; предотвращается проверкой `X-Request-Id` по `/^[A-Za-z0-9_-]{8,64}$/` (`resolveCorrelationRequestId`) и очисткой через `sanitizeLogValue()`.
+- **Single Source of Truth (`ZodValidationPipe`):** Использование общих схем `Zod v4` из `@repo/shared-schemas` одновременно в пайпах NestJS и формах Next.js вместо дублирования `class-validator` DTO.
+- **Offset vs Cursor Pagination (`P2025`):** Постраничная выборка по смещению (`limit`/`offset`) для лидербордов против курсорной (`cursor` UUID + `take: limit + 1`) для живого лога событий без сдвига строк и с ошибкой `400 Bad Request` на несуществующий или удалённый курсор.
+- **Wasm Query Compiler (`@prisma/adapter-pg`):** Движок Prisma 7 без бинарников на Rust поверх пула `pg.Pool`, избавляющий Docker-образы от нативных зависимостей и `openssl` при проверке готовности таблиц через `pg_catalog.pg_tables`.
+- **SSE (Server-Sent Events) и `finalize()`:** Однонаправленный потоковый канал по HTTP (`@Sse('stream')`) с лимитами `MAX_SSE_STREAMS_GLOBAL = 50`, `MAX_SSE_STREAMS_PER_IP = 2` и TTL 3 минуты, гарантирующий освобождение слота внутри RxJS `finalize()`.
+- **Graceful Shutdown (`SIGTERM` / `onModuleDestroy`):** Упорядоченное завершение приложения через `app.enableShutdownHooks()`, закрывающее стримы `shutdown$` / `events$` и соединения `pg.Pool` за `< 200 мс`.
+- **Loopback Binding (`127.0.0.1:4001`):** Привязка TCP-микросервиса `apps/telemetry-ms` строго к локальному интерфейсу `127.0.0.1`, чтобы внутренний RPC-трафик не был доступен из локальной сети.

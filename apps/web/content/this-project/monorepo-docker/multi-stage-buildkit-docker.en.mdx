@@ -169,3 +169,16 @@ Outside self-hosted Docker Compose, the live production instance runs on a co-lo
 
 > [!IMPORTANT]
 > **Critical FinOps Invariant:** `GET /api/health` must **never** execute a SQL query against PostgreSQL. Because `cron-job.org` polls `/api/health` 24/7 to prevent Render Free spin-down, adding a database ping there would keep Neon compute awake continuously and exhaust the free `100 CU-hours/mo` allowance.
+
+---
+
+## 6. Key Terms Glossary
+
+- **Multi-Stage Build (`pruner` ➔ `builder` ➔ `prod-deps` ➔ `runner`):** Splitting Docker image assembly into isolated stages so TypeScript compilers, source files, and dev dependencies never reach production runtime containers.
+- **`turbo prune @repo/<app> --docker`:** Extracts the minimal monorepo dependency subgraph (`out/json/` for cached dependency layers, `out/full/` for compilation) required by a single target app.
+- **BuildKit Cache Mount (`--mount=type=cache,id=pnpm`):** Persists `/root/.local/share/pnpm/store` across container builds so shared packages download once and are reused across `web`, `api`, and `telemetry-ms`.
+- **`output: 'standalone'` vs. `pnpm prune --prod`:** Two image-slimming strategies: Next.js traces only runtime files into `.next/standalone/server.js` for `web`, whereas NestJS strips devDependencies with `--ignore-scripts` for `api` and `telemetry-ms`.
+- **One-Shot `db-migrate` Service (`target: builder`):** An ephemeral migration container running `prisma migrate deploy` after `postgres: service_healthy` and gating `api` via `service_completed_successfully`, keeping `Prisma CLI` out of the final `runner` image.
+- **Kernel Hardening (`read_only`, `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges`, `pids_limit`):** Least-privilege Linux container flags enforcing an immutable root filesystem, stripping all kernel capabilities, blocking privilege escalation, and capping process forks.
+- **`WORKFOLIO_DEMO_MODE` & Loopback Binding (`127.0.0.1`):** Zero-friction local reviewer setup in `docker-compose.yml` (console mail transport, auto-resolved dev JWT secret, localhost port bindings) versus fail-fast `${VAR:?}` secrets and unpublished internal `backend-network` in `docker-compose.prod.yml`.
+- **FinOps Free-Tier Guardrails (`NODE_OPTIONS`, `CU`, Scale-to-Zero):** Capping V8 heap below Render's 512 MB ceiling (`--max-old-space-size=384`), bounding Neon compute to `0.25–0.5 CU` with 5-minute Scale-to-Zero, and executing 0 SQL queries inside `GET /api/health`.

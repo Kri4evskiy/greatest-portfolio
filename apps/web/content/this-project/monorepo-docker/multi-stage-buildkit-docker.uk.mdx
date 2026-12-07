@@ -169,3 +169,16 @@ CMD ["node", "apps/web/server.js"]
 
 > [!IMPORTANT]
 > **Критичний FinOps-інваріант:** ендпоінт `GET /api/health` **ніколи не повинен** виконувати SQL-запит до PostgreSQL. Оскільки `cron-job.org` опитує `/api/health` цілодобово для запобігання засинанню Render Free, запит до БД усередині healthcheck тримав би Neon постійно активним і вичерпав би безкоштовний ліміт `100 CU-hours/міс`.
+
+---
+
+## 6. Словник ключових термінів
+
+- **Multi-Stage Build (`pruner` ➔ `builder` ➔ `prod-deps` ➔ `runner`):** Поділ збирання Docker-образу на ізольовані етапи, щоб компілятори, вихідний код і `devDependencies` не потрапляли у фінальний runtime-контейнер.
+- **`turbo prune @repo/<app> --docker`:** Виділення мінімального підграфа монорепозиторію (`out/json/` для кешування залежностей, `out/full/` для компіляції) під конкретний сервіс.
+- **BuildKit Cache Mount (`--mount=type=cache,id=pnpm`):** Спільний кеш-том `/root/.local/share/pnpm/store` під час збирання, щоб пакети завантажувалися один раз і перевикористовувалися в `web`, `api` та `telemetry-ms`.
+- **`output: 'standalone'` vs `pnpm prune --prod`:** Два підходи до зменшення образів: Next.js трасує лише потрібний рантайм у `.next/standalone/server.js` для `web`, а NestJS очищає `devDependencies` з `--ignore-scripts` для `api` й `telemetry-ms`.
+- **One-Shot `db-migrate` Service (`target: builder`):** Одноразовий сервіс міграцій, що виконує `prisma migrate deploy` після `postgres: service_healthy` і тримає старт `api` до `service_completed_successfully`, залишаючи `Prisma CLI` поза бойовим `runner`.
+- **Kernel Hardening (`read_only`, `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges`, `pids_limit`):** Жорсткі обмеження ядра Linux (незмінна коренева ФС, скидання всіх capabilities, заборона ескалації привілеїв та ліміт процесів).
+- **`WORKFOLIO_DEMO_MODE` і Loopback Binding (`127.0.0.1`):** Локальний демо-режим без `.env` у `docker-compose.yml` (консольна пошта, авто-секрет, порти лише на `127.0.0.1`) проти fail-fast секретів `${VAR:?}` та ізольованої `backend-network` у `docker-compose.prod.yml`.
+- **FinOps Free-Tier Guardrails (`NODE_OPTIONS`, `CU`, Scale-to-Zero):** Обмеження купи V8 під ліміт Render 512 МБ (`--max-old-space-size=384`), межа Neon `0.25–0.5 CU` із засинанням за 5 хвилин і 0 SQL-запитів у `GET /api/health`.
