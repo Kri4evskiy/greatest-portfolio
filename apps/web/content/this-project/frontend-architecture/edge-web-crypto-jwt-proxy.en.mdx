@@ -1,35 +1,33 @@
 ---
-title: "Edge Route Security: Web Crypto API HS256 JWT Verification & Shared Auth Contracts"
+title: "Edge Cryptographic Protection: 15m HS256 JWT Verification via Web Crypto API, Silent Refresh Bounce & Strict Perimeter"
 sidebarLabel: "Edge JWT & Web Crypto"
-summary: "Architectural blueprint for protecting Hybrid Knowledge Base SSG routes in Next.js 16 proxy.ts: shared 1-day auth contracts in @repo/shared-schemas, fail-closed Edge secret validation, zero-dependency Web Crypto HS256 verification, and explicit static asset matchers."
+summary: "Architectural blueprint for protecting SSG routes in Next.js 16 proxy.ts: shared Dual-Token contracts (15m Access + 7d Rotating Refresh) in @repo/shared-schemas, fail-closed Edge secret resolution, native crypto.subtle HS256 verification, kb_has_refresh=1 Silent Refresh Bounce, and explicit static asset matchers."
 category: "this-project"
 format: "deep-dive"
 tags: ["security", "jwt", "edge-runtime", "web-crypto", "nextjs"]
-readingTime: "7 min"
-publishedAt: "2026-11-10"
+readingTime: "8 min"
+publishedAt: "2026-12-06"
 order: 2
 tldr:
-  - "Centralizes `KB_ACCESS_COOKIE_NAME`, `KB_COOKIE_MAX_AGE_MS` (`1d` TTL), and `DEFAULT_DEV_JWT_SECRET` inside `@repo/shared-schemas`, paired with fail-closed `resolveEdgeJwtSecretStrict()` in `apps/web/src/shared/config/env.ts`."
-  - "Verifies `HS256` JWTs in `apps/web/src/shared/lib/edge-jwt.ts` using native Edge `crypto.subtle.verify` (`0 KB` external npm packages), strict claim checks (`alg`, `exp`, `nbf`, `sub`, `role`), and self-healing `CryptoKey` caching."
-  - "Enforces the Hybrid Knowledge Base boundary in `apps/web/src/proxy.ts` (`this-project/**` and hub stay public & SEO-indexed; all other categories require Edge JWT) with an explicit static asset extension `matcher`."
+  - "Shared Dual-Token contracts (`KB_ACCESS_COOKIE_NAME` = `15m`, `KB_REFRESH_COOKIE_NAME` = `7d` scoped to `Path=/api/auth`, `KB_HAS_REFRESH_COOKIE_NAME`) live in `@repo/shared-schemas`, while the strict fail-closed resolver `resolveEdgeJwtSecretStrict()` lives in `apps/web/src/shared/config/env.ts`."
+  - "`apps/web/src/shared/lib/edge-jwt.ts` verifies `HS256` JWTs via native `crypto.subtle.verify` (`0 KB` external npm dependencies), validating `alg`, `exp`, `nbf`, `sub`, `role` (`USER|ADMIN`), and a self-healing `CryptoKey` cache."
+  - "`apps/web/src/proxy.ts` enforces a strict Edge Auth boundary (`/`, `/architecture`, `/cv`, `/auth/*` public; all `/knowledge-base*` and `/system-status*` protected) with seamless **Silent Refresh Bounce (`?refresh=access`)** and explicit static extensions plus same-origin observability proxies (`monitoring`, `sentry-tunnel`, `ingest`) in `matcher`."
 ---
 
-## 1. Shared 1-Day Auth Contracts & Fail-Closed Production Secret Resolution
+## 1. Shared Dual-Token Contracts & Fail-Closed Secret Resolution
 
-To guarantee that the frontend (`apps/web`) and backend (`apps/api`) never drift on `HttpOnly` cookie names, TTLs, or secret validation rules, core auth primitives live in `@repo/shared-schemas`:
+To keep frontend (`apps/web`) and backend (`apps/api`) strictly aligned on `HttpOnly` cookie names, TTLs, and secret rules, core auth primitives live in `@repo/shared-schemas`:
 
 ```typescript title="packages/shared-schemas/src/auth.schema.ts"
 export const KB_ACCESS_COOKIE_NAME = 'kb_access_token'
-export const KB_COOKIE_MAX_AGE_MS = 1000 * 60 * 60 * 24 // 1 day
-export const DEFAULT_DEV_JWT_SECRET = 'workfolio-super-secret-jwt-key-2026'
-
-export function resolveJwtSecret(envSecret?: string): string {
-  const trimmed = envSecret?.trim()
-  return trimmed && trimmed.length > 0 ? trimmed : DEFAULT_DEV_JWT_SECRET
-}
+export const KB_ACCESS_COOKIE_MAX_AGE_MS = 1000 * 60 * 15 // 15 minutes
+export const KB_REFRESH_COOKIE_NAME = 'kb_refresh_token'
+export const KB_REFRESH_COOKIE_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 7 // 7 days
+export const KB_HAS_REFRESH_COOKIE_NAME = 'kb_has_refresh'
+export const KB_HAS_REFRESH_COOKIE_VALUE = '1'
 ```
 
-At the Edge boundary, however, falling back to a known development secret in production would be a critical vulnerability. Therefore, `apps/web/src/shared/config/env.ts` wraps secret resolution in `resolveEdgeJwtSecretStrict()`:
+At the Edge perimeter, falling back to a public dev secret in production would be a critical vulnerability. `apps/web/src/shared/config/env.ts` enforces strict fail-closed resolution via `resolveEdgeJwtSecretStrict()`:
 
 ```typescript title="apps/web/src/shared/config/env.ts"
 const MIN_PROD_JWT_SECRET_LENGTH = 32
@@ -52,14 +50,14 @@ export function resolveEdgeJwtSecretStrict(env: NodeJS.ProcessEnv = process.env)
 }
 ```
 
-- **Production (`NODE_ENV=production` without `WORKFOLIO_DEMO_MODE=true`):** strictly **fail-closed** — if `JWT_SECRET` is missing, shorter than `32` characters, or equal to `DEFAULT_DEV_JWT_SECRET`, `resolveEdgeJwtSecretStrict()` returns `null` and every Edge verification immediately rejects (`false`).
-- **Development / Test / Local Docker Demo (`WORKFOLIO_DEMO_MODE=true`):** preserves zero-friction local onboarding by delegating to `resolveJwtSecret()`.
+- **Production (`NODE_ENV=production` without `WORKFOLIO_DEMO_MODE=true`):** strict **fail-closed** policy — missing, short (`< 32` chars), or default secrets return `null`, guaranteeing Edge Proxy rejects every token (`false`).
+- **Local dev / tests / Docker demo (`WORKFOLIO_DEMO_MODE=true`):** keeps zero-friction startup intact without manual `.env` setup.
 
 ---
 
-## 2. Zero-Dependency `HS256` Verification via Web Crypto API (`crypto.subtle`)
+## 2. `HS256` Verification via Native Web Crypto API (`crypto.subtle`)
 
-Because Knowledge Base pages are statically pre-rendered (`SSG`), access checks must execute at the Edge before serving cached HTML. Rather than bundling third-party JWT libraries, `apps/web/src/shared/lib/edge-jwt.ts` uses the native **Web Crypto API** with isolate-level `CryptoKey` caching and automatic rejection eviction:
+Because Knowledge Base pages are statically prerendered (`SSG`), access checks run at the network edge before serving HTML. Rather than bundling third-party JWT libraries, `apps/web/src/shared/lib/edge-jwt.ts` uses the built-in **Web Crypto API** with isolate-level `CryptoKey` caching and rejected-promise cleanup:
 
 ```typescript title="apps/web/src/shared/lib/edge-jwt.ts"
 let cachedSecretValue: string | null = null
@@ -76,7 +74,7 @@ function getHmacKey(secret: string): Promise<CryptoKey> {
   cachedHmacKeyPromise = crypto.subtle
     .importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
     .catch((error: unknown) => {
-      // Evict rejected key promise so a transient Web Crypto error never permanently poisons the Edge isolate
+      // Clear rejected promise so a transient Web Crypto error never poisons the isolate
       cachedSecretValue = null
       cachedHmacKeyPromise = null
       throw error
@@ -87,59 +85,28 @@ function getHmacKey(secret: string): Promise<CryptoKey> {
 
 ### Exact Verification Pipeline in `verifyEdgeJwtHs256(token)`
 
-`verifyEdgeJwtHs256(token: string | undefined): Promise<boolean>` executes a strict multi-step pipeline in `< 0.2 ms`, validating cheap structural and claim invariants before running cryptographic verification:
+`verifyEdgeJwtHs256(token: string | undefined): Promise<boolean>` finishes in `< 0.2 ms` and rejects malformed tokens before running crypto:
 
-1. **Format & Strict Base64URL Decoding:** splits the token into exactly 3 non-empty segments (`header.payload.signature`) and decodes each via `decodeBase64UrlToBytes()` (rejecting invalid Base64URL alphabets or malformed `length % 4 === 1` inputs) into `Uint8Array<ArrayBuffer>`.
-2. **Header Algorithm Pinning:** parses header and payload JSON as plain objects (`isPlainObject`) and enforces `headerJson.alg === 'HS256'` (preventing `alg: "none"` or asymmetric algorithm confusion attacks).
-3. **Temporal & Identity Claims Validation:**
-   - Confirms `typeof payloadJson.exp === 'number'` and `payloadJson.exp * 1000 > nowMs` (respecting the `1d` JWT TTL).
-   - If `payloadJson.nbf` is present, enforces `typeof payloadJson.nbf === 'number'` and `payloadJson.nbf * 1000 <= nowMs`.
-   - Requires non-empty string `payloadJson.sub` (`sub.trim().length > 0`).
-   - Enforces `payloadJson.role` membership in `ALLOWED_JWT_ROLES` (`'USER' | 'ADMIN'`).
-4. **Fail-Closed Secret & Constant-Time MAC Check:** calls `resolveEdgeJwtSecretStrict()` (logging an error and returning `false` if `null` in production), retrieves the cached HMAC key via `getHmacKey(secret)`, and runs `crypto.subtle.verify('HMAC', hmacKey, signatureBytes, signingInput)`.
+1. **Strict structure & Base64URL:** splits into exactly 3 non-empty segments (`header.payload.signature`) and decodes via `decodeBase64UrlToBytes()` into `Uint8Array<ArrayBuffer>`.
+2. **Pinned algorithm:** requires strictly `headerJson.alg === 'HS256'` (blocks `alg: "none"` and algorithm confusion).
+3. **Time & role claims:** validates `exp * 1000 > nowMs` (`15m` TTL), optional `nbf * 1000 <= nowMs`, non-empty `sub`, and `role` in `ALLOWED_JWT_ROLES` (`'USER' | 'ADMIN'`).
+4. **Fail-Closed secret & constant-time signature check:** calls `resolveEdgeJwtSecretStrict()`, fetches the cached `CryptoKey`, and executes `crypto.subtle.verify('HMAC', hmacKey, signatureBytes, signingInput)`.
 
 ---
 
-## 3. Hybrid Knowledge Base Boundary & Explicit Asset Matcher in `apps/web/src/proxy.ts`
+## 3. Strict Edge Auth Boundary, Silent Refresh Bounce & Explicit `matcher`
 
-Access policy lives in `apps/web/src/shared/i18n/app-routes.ts` so Edge Proxy, sitemap generation, `robots.ts`, and client buttons share a single rule set:
+Route gating is centralized in `apps/web/src/shared/i18n/app-routes.ts` (`isProtectedRoutePath`):
+- **Public routes:** `/` (Workfolio landing), `/architecture`, `/cv`, and `noindex` `/auth/{verify-email,reset-password}`.
+- **Protected Edge JWT routes:** all `/knowledge-base*` and `/system-status*` across every locale (`''`, `/ua`, `/ru`).
 
-```typescript title="apps/web/src/shared/i18n/app-routes.ts"
-export const PUBLIC_KB_ROOT_SEGMENTS = ['this-project'] as const
-
-export function isPublicKnowledgeBasePath(pathname: string): boolean {
-  const normalized = stripLocalePrefix(pathname).replace(/\/+$/, '') || '/'
-  if (normalized === APP_ROUTES.knowledgeBase) {
-    return true
-  }
-  return PUBLIC_KB_ROOT_SEGMENTS.some(
-    (segment) =>
-      normalized === `${APP_ROUTES.knowledgeBase}/${segment}` ||
-      normalized.startsWith(`${APP_ROUTES.knowledgeBase}/${segment}/`),
-  )
-}
-
-export function isProtectedKnowledgeBasePath(pathname: string): boolean {
-  const normalized = stripLocalePrefix(pathname).replace(/\/+$/, '') || '/'
-  if (!isRouteActive(normalized, APP_ROUTES.knowledgeBase, true)) {
-    return false
-  }
-  return !isPublicKnowledgeBasePath(normalized)
-}
-```
-
-- **Public & SEO-indexed:** `/knowledge-base` hub and `/knowledge-base/this-project/**` (transparent architectural blueprint open to crawlers, recruiters, and Team Leads with zero `307` redirects).
-- **Protected by Edge JWT:** all other domain study-note categories (e.g., `/knowledge-base/react/**`, `/knowledge-base/backend/**`, `/knowledge-base/others/**`) across all locales (`''`, `/ua`, `/ru`).
-
-With crypto and policy encapsulated, `apps/web/src/proxy.ts` stays minimal and deterministic:
+With short-lived `15m` access tokens, a returning user after an hour shouldn't be abruptly interrupted by a sign-in modal. `apps/web/src/proxy.ts` implements a **Silent Refresh Bounce**:
 
 ```typescript title="apps/web/src/proxy.ts"
-const LOCALE_PREFIX_MATCH_REGEX = /^\/(en|ua|ru)(?=\/|$)/
-
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
-  if (isProtectedKnowledgeBasePath(pathname)) {
+  if (isProtectedRoutePath(pathname)) {
     const token = request.cookies.get(KB_ACCESS_COOKIE_NAME)?.value
     const isValid = await verifyEdgeJwtHs256(token)
 
@@ -147,8 +114,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       const matchedLocale = pathname.match(LOCALE_PREFIX_MATCH_REGEX)?.[1]
       const homePath = matchedLocale && matchedLocale !== routing.defaultLocale ? `/${matchedLocale}` : '/'
       const redirectUrl = new URL(homePath, request.url)
-      redirectUrl.searchParams.set('unlock', 'knowledge-base')
-      redirectUrl.searchParams.set('redirect', pathname)
+      const hasRefreshMarker =
+        request.cookies.get(KB_HAS_REFRESH_COOKIE_NAME)?.value === KB_HAS_REFRESH_COOKIE_VALUE
+
+      // If the 15m access cookie expired while the 7d refresh session is alive (`kb_has_refresh=1`),
+      // trigger a silent client refresh handshake instead of interrupting with AuthModal.
+      redirectUrl.searchParams.set(
+        hasRefreshMarker ? AUTH_REDIRECT_QUERY_PARAMS.refresh : AUTH_REDIRECT_QUERY_PARAMS.unlock,
+        AUTH_REDIRECT_TARGETS.access,
+      )
+      redirectUrl.searchParams.set(AUTH_REDIRECT_QUERY_PARAMS.redirect, pathname)
 
       const response = NextResponse.redirect(redirectUrl)
       if (token) {
@@ -161,20 +136,19 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return handleI18nRouting(request)
 }
 
-// Explicitly exclude known static asset extensions instead of blanket `.*\..*`
-// so future Knowledge Base slugs containing dots (e.g. `next.js-16`) never bypass Edge Auth.
 export const config = {
   matcher: [
-    '/((?!api|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
+    '/((?!api|monitoring|sentry-tunnel|ingest|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
   ],
 }
 ```
 
 > [!IMPORTANT]
-> Replacing the naive blanket exclusion `.*\..*` with an **explicit static asset extension allowlist** closes a classic Next.js middleware bypass vector: any Knowledge Base slug containing a dot (such as `next.js-16` or `node.js-streams`) is still routed through `proxy()` and protected by Edge JWT verification.
+> 1. **Explicit static asset extensions instead of blanket `.*\..*`:** future Knowledge Base slugs containing dots (e.g. `next.js-16`) always pass through `proxy()` and Edge JWT validation.
+> 2. **Excluding same-origin observability proxies (`monitoring`, `sentry-tunnel`, `ingest`):** prevents `next-intl` from rewriting Sentry and PostHog tunnel POSTs to `/en/monitoring`.
 
 ---
 
-## 4. Integration into the Defense-in-Depth Pipeline
+## 4. Integration With Full Authentication & Security Hardening
 
-Edge verification operates as the second bastion of our multi-tiered security perimeter. For detailed breakdowns of `Content-Security-Policy`, `Strict-Transport-Security`, `Helmet`, and brute-force mitigation with `@nestjs/throttler`, refer to [Production Security Hardening](/knowledge-base/this-project/security/production-security-hardening-csp-helmet-throttler) and [Zero-Trust Security in the AI Era](/knowledge-base/others/security/zero-trust-web-security-in-ai-agent-era).
+Edge validation is the fast outer boundary ahead of NestJS. For the full deep dive into `scrypt`, `7d` rotating refresh tokens, Zero-SQL Redis revocation, `@Res({ passthrough: true })`, `Cache-Control: no-store, private`, and `useSyncExternalStore` over `QueryCache`, read [Production Authentication Architecture](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp) and [Production Security Hardening](/knowledge-base/this-project/security/production-security-hardening-csp-helmet-throttler).

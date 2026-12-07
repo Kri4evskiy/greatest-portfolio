@@ -2,8 +2,8 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { PasswordSchema } from '@repo/shared-schemas'
-import { Button, Input } from '@repo/ui'
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Button } from '@repo/ui'
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -13,6 +13,7 @@ import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useResetPasswordMutation } from '../queries/use-visitor-profile'
+import { PasswordField } from './password-field'
 import { PasswordStrengthMeter } from './password-strength-meter'
 
 export function ResetPasswordClient() {
@@ -25,8 +26,6 @@ export function ResetPasswordClient() {
   const [token, setToken] = useState<string | null>(null)
   const [tokenChecked, setTokenChecked] = useState(false)
   const [completed, setCompleted] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirm, setShowConfirm] = useState(false)
   const capturedRef = useRef(false)
 
   useEffect(() => {
@@ -68,9 +67,6 @@ export function ResetPasswordClient() {
   const confirmPasswordValue = useWatch({ control: form.control, name: 'confirmPassword' }) ?? ''
   const passwordsMatchValid =
     newPasswordValue.length >= 5 && confirmPasswordValue.length >= 5 && newPasswordValue === confirmPasswordValue
-  const matchedPasswordRingClass = passwordsMatchValid
-    ? 'border-success focus-visible:border-success focus-visible:ring-success/30'
-    : ''
   const passwordStrengthLabels = useMemo(
     () => ({
       weak: t('passwordStrength.weak'),
@@ -144,25 +140,16 @@ export function ResetPasswordClient() {
                 <label htmlFor="reset-new-password" className="text-xs font-medium">
                   {t('newPasswordLabel')}
                 </label>
-                <div className="relative">
-                  <Input
-                    id="reset-new-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    disabled={resetMutation.isPending}
-                    placeholder={t('newPasswordPlaceholder')}
-                    className={`pr-9 transition-colors ${matchedPasswordRingClass}`}
-                    {...form.register('newPassword')}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? t('hidePassword') : t('showPassword')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <PasswordField
+                  id="reset-new-password"
+                  autoComplete="new-password"
+                  disabled={resetMutation.isPending}
+                  placeholder={t('newPasswordPlaceholder')}
+                  showPasswordLabel={t('showPassword')}
+                  hidePasswordLabel={t('hidePassword')}
+                  isMatchedValid={passwordsMatchValid}
+                  {...form.register('newPassword')}
+                />
                 <PasswordStrengthMeter password={newPasswordValue} labels={passwordStrengthLabels} />
                 {form.formState.errors.newPassword ? (
                   <p className="text-xs text-destructive">{form.formState.errors.newPassword.message}</p>
@@ -173,25 +160,16 @@ export function ResetPasswordClient() {
                 <label htmlFor="reset-confirm-password" className="text-xs font-medium">
                   {t('confirmPasswordLabel')}
                 </label>
-                <div className="relative">
-                  <Input
-                    id="reset-confirm-password"
-                    type={showConfirm ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    disabled={resetMutation.isPending}
-                    placeholder={t('confirmPasswordPlaceholder')}
-                    className={`pr-9 transition-colors ${matchedPasswordRingClass}`}
-                    {...form.register('confirmPassword')}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm((prev) => !prev)}
-                    aria-label={showConfirm ? t('hidePassword') : t('showPassword')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <PasswordField
+                  id="reset-confirm-password"
+                  autoComplete="new-password"
+                  disabled={resetMutation.isPending}
+                  placeholder={t('confirmPasswordPlaceholder')}
+                  showPasswordLabel={t('showPassword')}
+                  hidePasswordLabel={t('hidePassword')}
+                  isMatchedValid={passwordsMatchValid}
+                  {...form.register('confirmPassword')}
+                />
                 {form.formState.errors.confirmPassword ? (
                   <p className="text-xs text-destructive">{form.formState.errors.confirmPassword.message}</p>
                 ) : null}

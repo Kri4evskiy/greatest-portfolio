@@ -1,0 +1,176 @@
+---
+title: "Архитектура Production-аутентификации: scrypt, Dual-Token JWT, @Res({ passthrough: true }), Cache-Control: no-store и useSyncExternalStore поверх QueryCache"
+sidebarLabel: "Production Auth & Sessions"
+summary: "Глубокий разбор нашей системы аутентификации: асинхронный scrypt + timingSafeEqual, 15m Access / 7d Rotating Refresh с Reuse Detection и Zero-SQL отзывом в Redis, почему в NestJS используется @Res({ passthrough: true }), зачем Cache-Control: no-store, private и 204 Logout, HTTPS MailModule и реальный постмортем бага Missing queryFn в TanStack Query v5."
+category: "this-project"
+format: "deep-dive"
+tags: ["security", "auth", "jwt", "scrypt", "nestjs", "redis", "tanstack-query", "sentry"]
+readingTime: "13 мин"
+publishedAt: "2026-12-06"
+order: 2
+tldr:
+  - "**Криптография паролей без native-аддонов:** асинхронный `node:crypto` `scrypt` (`N=16384`, `r=8`, `p=1`, `maxmem=32MB`) + `crypto.timingSafeEqual` и dummy-хэш при отсутствии пользователя для устранения timing-oracle атак."
+  - "**Dual-Token сессии и Zero-SQL отзыв:** `15m` `HS256` Access JWT (`kb_access_token`, 0 `email` PII) + `7d` opaque Rotating Refresh (`kb_refresh_token`, `Path=/api/auth`) с Reuse Detection и мгновенным глобальным отзывом через Redis-ключ `auth:user:revoked_before:<userId>`."
+  - "**HTTP-гигиена в NestJS:** `@Res({ passthrough: true })` позволяет управлять `HttpOnly`-куками и выставлять OWASP-заголовок `Cache-Control: no-store, private`, не отключая Interceptors и `@HttpCode(204)` на `POST /api/auth/logout`."
+  - "**Кросс-таб синхронизация без `Missing queryFn`:** `useCachedAuth()` подписан на `QueryCache` напрямую через `useSyncExternalStore`, а не через `useQuery({ queryFn: skipToken })`, чтобы `BroadcastChannel` + `invalidateQueries(['auth', 'me'])` никогда не затирали `queryFn` корневого `useVisitorProfile()`."
+---
+
+## 1. Общая схема аутентификации и жизненного цикла сессии
+
+Система аутентификации Workfolio построена вокруг принципа **Zero-Trust и минимального доверия клиенту**: браузер никогда не видит сырых JWT в JavaScript (`localStorage` запрещён), `email` не кладётся в payload access-токена, а любая смена пароля или компрометация refresh-токена мгновенно обнуляет доступ во всех вкладках без единого лишнего SQL-запроса на каждый API-вызов.
+
+```text
+[ Браузер (Next.js 16) ]
+   │  POST /api/auth/register ──▶ scrypt(password) ──▶ Prisma User + AuthToken (SHA-256)
+   │                                                      └──▶ HTTPS MailModule (Brevo/Resend, :443)
+   │                                                            └──▶ 6-digit OTP + одноразовый Magic Link
+   │
+   │  POST /api/auth/verify-email (или /login)
+   │     ├── 1. Выпуск kb_access_token   (15m JWT HS256, Path=/, HttpOnly; Secure; SameSite=Lax)
+   │     ├── 2. Выпуск kb_refresh_token  (7d opaque <sid>.<secret>, Path=/api/auth, HttpOnly; Secure)
+   │     ├── 3. Выпуск kb_has_refresh=1  (7d маркер для Edge Proxy Silent Refresh, HttpOnly)
+   │     └── 4. Заголовок Cache-Control: no-store, private (OWASP)
+   │
+   │  BroadcastChannel('workfolio_auth_sync')
+   │     └──▶ Соседние вкладки вызывают invalidateQueries(['auth', 'me'])
+   │          └──▶ useCachedAuth() (useSyncExternalStore) мгновенно обновляет UI и закрывает AuthModal
+```
+
+---
+
+## 2. Криптография паролей: `crypto.scrypt` + `timingSafeEqual` + Dummy Hash
+
+Вместо `bcrypt` (который тянет нативные C++ аддоны `node-gyp` и требует исключений в `allowBuilds` под `pnpm 12+`) мы используем встроенный в Node.js 24 асинхронный `crypto.scrypt` в `apps/api/src/modules/auth/auth-crypto.util.ts`:
+
+- **Параметры KDF:** `N = 16384`, `r = 8`, `p = 1`, `maxmem = 32 MB`, случайная 16-байтная соль (`randomBytes(16)`) и 64-байтный ключ (`scrypt$16384$8$1$<saltHex>$<hashHex>`).
+- **Защита от блокировки Event Loop:** вызов строго асинхронный (исполняется в libuv thread pool, а не `scryptSync`), поэтому логин не замораживает параллельные SSE-стримы и health-пробы.
+- **Сравнение за константное время:** `crypto.timingSafeEqual(expectedBuf, derivedBuf)` защищает от побайтового перебора хэша по времени ответа.
+- **Dummy-хэш против User Enumeration:** если при `POST /api/auth/login` пользователь с таким email не найден в PostgreSQL, сервис всё равно прогоняет `verifyPassword()` против предгенерированного dummy-хэша. Время ответа для существующего и несуществующего email статистически неразличимо.
+
+---
+
+## 3. Dual-Token сессии (`15m` / `7d`), Reuse Detection и Zero-SQL отзыв
+
+| Кука | TTL | `Path` | Назначение | Содержимое |
+| :--- | :---: | :--- | :--- | :--- |
+| `kb_access_token` | `15 мин` | `/` | Авторизация API и Edge Proxy | `HS256` JWT: `jti`, `sub`, `sid`, `displayName`, `role`, `expiresAt` (**0 `email` PII**) |
+| `kb_refresh_token` | `7 дней` | `/api/auth` | Ротация access-токена | `<sessionId>.<32-byte-secret>` (в БД хранится только `SHA-256` хэш) |
+| `kb_has_refresh` | `7 дней` | `/` | Подсказка для Edge Proxy | Флаг `'1'` (чтобы Edge знал, что можно сделать silent bounce `?refresh=access`) |
+
+### Почему `kb_refresh_token` ограничен `Path=/api/auth`?
+Браузер физически **не прикладывает** долгоживущий refresh-токен к обычным запросам страниц (`/`, `/knowledge-base/*`, `/api/knowledge/*`, `/api/telemetry/stream`). Поверхность перехвата сужена исключительно до эндпоинтов `/api/auth/refresh`, `/api/auth/logout` и `/api/auth/logout-all`.
+
+### Refresh Token Rotation & Reuse Detection
+При каждом `POST /api/auth/refresh` старый секрет в таблице `AuthSession` атомарно заменяется новым. Если злоумышленник (или украденный токен) попытается переиспользовать уже ротированный `kb_refresh_token`:
+1. Бэкенд фиксирует несовпадение хэша активной сессии (`REFRESH_TOKEN_REUSE_DETECTED`).
+2. Немедленно отзывает **всю семью сессий** пользователя в PostgreSQL.
+3. Пишет метку глобальной ревокации в Redis и отправляет критический алерт в Telegram `#alerts`.
+
+### Zero-SQL глобальный отзыв (`auth:user:revoked_before:<userId>`)
+Главная проблема stateless JWT — как мгновенно разлогинить пользователя после `reset-password` или `logout-all`, не делая `SELECT` в PostgreSQL на каждый запрос?
+- При `reset-password` / `logout-all` бэкенд записывает в Redis ключ `auth:user:revoked_before:<userId> = Date.now()` с **TTL = 15 минут** (ровно время жизни максимального валидного access-токена).
+- В `JwtRolesGuard` выполняется O(1) проверка в Redis: если `jwt.iat * 1000 < revokedBefore`, токен мгновенно отклоняется (`401`). Через 15 минут ключ самоуничтожается в Redis, а все старые JWT к этому моменту уже истекли естественным образом.
+
+---
+
+## 4. HTTP-гигиена NestJS: `@Res({ passthrough: true })`, `Cache-Control: no-store, private` и `204 Logout`
+
+Три тонких решения в `apps/api/src/modules/auth/auth.controller.ts`, которые часто упускают в пет-проектах, но строго проверяют на security-аудитах:
+
+### 4.1. Зачем `@Res({ passthrough: true })` в NestJS?
+В NestJS обычная инъекция `@Res() res: Response` переводит контроллер в **library-specific mode**: фреймворк считает, что разработчик сам вызовет `res.json(...)`, и **тихо отключает** `Interceptors`, `ClassSerializer`, декларативный `@HttpCode(...)` и стандартную сериализацию возвращаемого значения.
+
+Флаг `{ passthrough: true }` решает это идеально:
+```typescript title="apps/api/src/modules/auth/auth.controller.ts"
+@Post('logout')
+@HttpCode(HttpStatus.NO_CONTENT)
+async logout(
+  @Req() req: RequestWithSession,
+  @Res({ passthrough: true }) res: Response,
+): Promise<void> {
+  const refreshToken = this.extractCookie(req, KB_REFRESH_COOKIE_NAME)
+  await this.authService.logout(refreshToken)
+  this.clearAuthCookies(res)
+}
+```
+Мы свободно выставляем `res.cookie(...)`, `res.clearCookie(...)` и `res.setHeader(...)`, а NestJS продолжает полностью контролировать жизненный цикл ответа, логирование, `@HttpCode(204)` и обработку исключений.
+
+### 4.2. Зачем явный `Cache-Control: no-store, private`?
+При деплое за CDN/Edge-прокси (например, Next.js `rewrites()` на Vercel) ответы без явного `Cache-Control` часто получают дефолтный заголовок `Cache-Control: public, max-age=0, must-revalidate`. По стандарту **OWASP Session Management** любой ответ, содержащий `Set-Cookie` или приватные данные профиля (`/api/auth/me`, `/login`, `/refresh`, `/verify-email`, `/logout`), обязан явно запрещать кэширование:
+
+```typescript title="apps/api/src/modules/auth/auth.controller.ts"
+res.setHeader('Cache-Control', 'no-store, private')
+```
+
+- `no-store` запрещает браузеру и любым промежуточным прокси сохранять тело или заголовки ответа на диск/в кэш.
+- `private` дополнительно гарантирует, что shared CDN-кэши никогда не отдадут ответ другому пользователю.
+
+### 4.3. Почему `POST /api/auth/logout` возвращает `204 No Content`?
+Раньше логаут возвращал `200 OK` с пустым `GUEST`-объектом (`{ id: null, displayName: null, role: "GUEST", ... }`). На практике клиент при логауте и так сбрасывает локальный кэш в `FALLBACK_GUEST_PROFILE`, а отправка JSON-заглушки с `null`-полями — лишние байты и раскрытие внутренней схемы профиля. Переход на `@HttpCode(HttpStatus.NO_CONTENT)` (`0` байт в теле + три `Set-Cookie` с `Expires=Thu, 01 Jan 1970`) делает контракт чистым и идиоматичным.
+
+---
+
+## 5. Строгая верификация Email (`OTP` + Magic Link) и HTTPS-only `MailModule`
+
+- **Почему строго HTTPS (`443`), а не SMTP (`25`/`465`/`587`)?** Облачные free-tier платформы (включая Render) блокируют исходящие SMTP-порты против спам-ботов. `MailModule` (построенный на `ConfigurableModuleBuilder`) использует исключительно REST API поверх `fetch` по порту `443` с автовыбором провайдера: `Brevo` (300 писем/день без покупки домена) ➔ `Resend` ➔ `Dev Console` (строго в `development`/`demo`) ➔ тихий no-op в production (никогда не пишет OTP в логи!).
+- **Двойной UX верификации:** письмо содержит и **6-значный OTP-код** (удобно ввести прямо в открытой модалке), и **одноразовую Magic Link** (`/[locale]/auth/verify-email?token=...`). В БД (`AuthToken`) хранятся только `SHA-256` хэши токена и кода, `expiresAt = 15m` и счётчик `attempts <= 5`.
+- **URL Token Scrubbing:** клиентские страницы `/[locale]/auth/verify-email` и `/[locale]/auth/reset-password` в первом же `useEffect` вызывают `window.history.replaceState({}, '', window.location.pathname)`, немедленно стирают `?token=` из истории браузера и `Referer`, закрыты `robots: noindex, nofollow` и обёрнуты в `data-ph-no-capture="true"`.
+
+---
+
+## 6. Реальный продакшен-постмортем: кросс-таб синхронизация и баг `Missing queryFn: '["auth","me"]'`
+
+После первого деплоя в Sentry прилетела загадочная ошибка `Error: Missing queryFn: '["auth","me"]'` на маршруте `/:locale`, а при активации по Magic Link в новой вкладке старая вкладка оставалась с открытым экраном `Verify Your Email`.
+
+### Корень проблемы (ловушка TanStack Query v5)
+1. В `layout.tsx` монтируется `<AuthCrossTabSyncBridge />` с `useVisitorProfile()` — у него есть настоящий `queryFn: ({ signal }) => fetchVisitorProfile(signal)`.
+2. Ниже по дереву монтируются дочерние компоненты (`AuthModalLoader`, `AuthModal`, `FooterSseStatus`, `WorkfolioClientIslands`), которые подписываются на статус авторизации через `useCachedAuth()` (`apps/web/src/shared/hooks/use-cached-auth.ts`).
+3. Раньше `useCachedAuth()` использовал `useQuery({ queryKey: ['auth', 'me'], queryFn: skipToken })`, чтобы не импортировать `features/auth` в слой `shared/hooks` (FSD).
+4. **Ловушка:** в TanStack Query v5 каждый новый `useQuery`-observer на тот же ключ вызывает `query.setOptions(options)` и **перезаписывает `query.options.queryFn` символом `skipToken`**!
+5. Как только во второй вкладке пользователь подтверждал email и прилетало событие по `BroadcastChannel('workfolio_auth_sync')`, первая вкладка вызывала `queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })`. TanStack Query видел `options.queryFn === skipToken` и бросал `Missing queryFn: '["auth","me"]'`!
+
+### Чистое решение: `useSyncExternalStore` напрямую поверх `QueryCache`
+```typescript title="apps/web/src/shared/hooks/use-cached-auth.ts"
+const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const
+const AUTH_ME_QUERY_HASH = hashKey(AUTH_ME_QUERY_KEY)
+
+export function useCachedAuth() {
+  const queryClient = useQueryClient()
+
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (
+          event.query.queryHash === AUTH_ME_QUERY_HASH &&
+          (event.type === 'added' || event.type === 'updated' || event.type === 'removed')
+        ) {
+          onStoreChange()
+        }
+      }),
+    [queryClient],
+  )
+
+  const getSnapshot = useCallback(
+    () => queryClient.getQueryData<SessionProfile>(AUTH_ME_QUERY_KEY),
+    [queryClient],
+  )
+
+  const profile = useSyncExternalStore(subscribe, getSnapshot, getServerAuthSnapshot)
+  const isUnlocked = profile?.role === ROLES.USER || profile?.role === ROLES.ADMIN
+  return { profile, isUnlocked }
+}
+```
+Теперь `useCachedAuth()`:
+- **не создаёт `QueryObserver`** и физически не может перезаписать `queryFn`;
+- мгновенно реагирует на кросс-таб `invalidateQueries`, автозакрывая `AuthModal` в старой вкладке;
+- сохраняет строгую границу слоёв `FSD-Modular` (`shared/hooks` ничего не знает о `features/auth`).
+
+Дополнительно при редиректе после успешного логина или Magic Link мы используем полную навигацию документа (`window.location.assign` / `window.location.replace`) вместо `router.push` — это обходит закэшированный Next.js Router Cache (`307 -> /?unlock=access`) и гарантирует, что Edge Proxy сразу получит свежую `HttpOnly`-куку.
+
+---
+
+## 7. Модульная декомпозиция `AuthModal` и Defense-in-Depth PII Scrubbing
+
+- **Модульный FSD `features/auth/ui/*`:** вместо одного 870-строчного компонента `AuthModal` разбит на тонкий контейнер-роутер (`auth-modal.tsx`) и 7 сфокусированных подкомпонентов (`auth-signin-form.tsx`, `auth-signup-form.tsx`, `auth-verify-otp-form.tsx`, `auth-forgot-form.tsx`, переиспользуемый `password-field.tsx`, `local-dev-demo-box.tsx` и `social-auth-divider.tsx` для будущего подключения Google / GitHub / Telegram OAuth). Каждая форма поднимает свой `useForm` только когда активна.
+- **Очистка PII в Sentry (Backend + Frontend):** `apps/api/src/instrument.ts` вырезает `cookies`, auth-заголовки и `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`, `resendapikey`), а `apps/web/src/instrumentation-client.ts` прогоняет `redactSensitiveUrl()` по `request.url`, `query_string` и `breadcrumbs`, чтобы `?token=` или `?code=` никогда не утекли в error-репорт.
+- **PostHog & Per-IP Rate Limiting:** `maskAllInputs: true`, `data-ph-no-capture="true"` на всех auth-экранах, анонимное событие `rate_limit_triggered` (`distinctId: 'system:anonymous'`, `$process_person_profile: false`) и `TRUST_PROXY_HOPS=2` (Vercel ➔ Render ➔ NestJS), чтобы каждый посетитель получал свой независимый IP-бакет в Redis.
