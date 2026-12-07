@@ -11,7 +11,7 @@ order: 1
 tldr:
   - "Одна безкоштовна EU-організація **Sentry Developer** обслуговує **обидва** проєкти (`workfolio-web` на Next.js 16 та `workfolio-api` на NestJS 12 ESM) із двома різними DSN і спільним жорстким лімітом без списань (`5 000` помилок, `5 млн` спанів, `50` реплеїв/міс, 30 днів зберігання)."
   - "На фронтенді (`@sentry/nextjs@11.21.0`) тунель **`/monitoring`** (`@sentry/nextjs/tunnel` + типізований `/sentry-tunnel/route.ts`, обидва виключені в `src/proxy.ts`), фільтрація шуму через `ignoreErrors`/`denyUrls` та `sourcemaps: { upload, delete: true }` рятують ~70% помилок від AdBlock і виключають витік вихідного коду."
-  - "На бекенді (`@sentry/nestjs@11.21.0`) працюють ранній ESM-передзавантажувач (**`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**), захоплення **суворо `status >= 500`** у `SentryExceptionFilter` (із захистом SSE `headersSent`), очищення `Cookie`/`adminPasscode`, `Sentry.close(2000)` при shutdown і fail-closed HMAC-SHA256 вебхук (`POST /api/webhooks/sentry`) у Telegram `#errors`."
+  - "На бекенді (`@sentry/nestjs@11.21.0`) працюють ранній ESM-передзавантажувач (**`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**), захоплення **суворо `status >= 500`** у `SentryExceptionFilter` (із захистом SSE `headersSent`), очищення `Cookie`, auth-заголовків і `SENSITIVE_BODY_KEYS`, `Sentry.close(2000)` при shutdown і fail-closed HMAC-SHA256 вебхук (`POST /api/webhooks/sentry`) у Telegram `#errors`."
   - "У парі з PostHog EU (`5 000` безкоштовних записів/міс) ми не вантажимо `Sentry.replayIntegration()` (економія **~30 КБ** JS), а прикріплюємо посилання `posthog.get_session_replay_url({ withTimestamp: true })` у `beforeSend` для 1-клік відеозапису кожного падіння."
 ---
 
@@ -71,31 +71,47 @@ export default withSentryConfig(withNextIntl(withBundleAnalyzer(nextConfig)), {
 ### Патерн 2: Захист квоти від шуму (`ignoreErrors`, `denyUrls` і зв'язка з PostHog)
 На публічних сайтах **60–80% помилок прилітають не з вашого коду**, а від розширень браузера, ботів та обривів мережі. Спільні правила винесено в `apps/web/src/shared/config/sentry/sentry.config.ts` і підключено в `apps/web/src/instrumentation-client.ts`:
 
-```typescript title="apps/web/src/instrumentation-client.ts (Реалізовано у v0.11.0)"
+```typescript title="apps/web/src/instrumentation-client.ts"
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
-import { getBrowserSentryOptions, isBrowserSentryEnabled } from '@/shared/config/sentry/sentry.config'
+import { isWebPosthogEnabled } from './shared/config/posthog/posthog.config'
+import {
+  isWebSentryEnabled,
+  resolvePublicSentryDsn,
+  resolveSentryEnvironment,
+  SENTRY_DENY_URLS,
+  SENTRY_IGNORE_ERRORS,
+  SENTRY_TUNNEL_ROUTE,
+} from './shared/config/sentry/sentry.config'
+import { redactSensitiveUrl } from './shared/lib/url-redaction'
 
-if (isBrowserSentryEnabled()) {
-  Sentry.init({
-    ...getBrowserSentryOptions(),
-    tunnel: '/monitoring',
-    beforeSend(event) {
-      // Додаємо 1-клік посилання на відеозапис сесії в PostHog EU (5 000 записів/міс)
+Sentry.init({
+  dsn: resolvePublicSentryDsn(),
+  enabled: isWebSentryEnabled(),
+  environment: resolveSentryEnvironment(),
+  tunnel: SENTRY_TUNNEL_ROUTE,
+  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+  denyUrls: SENTRY_DENY_URLS,
+  ignoreErrors: SENTRY_IGNORE_ERRORS,
+  beforeSend(event) {
+    // Вирізаємо одноразові auth-токени через redactSensitiveUrl() із request та breadcrumbs,
+    // а також додаємо 1-клік посилання на відеозапис сесії в PostHog EU (5 000 записів/міс)
+    if (event.request?.url) event.request.url = redactSensitiveUrl(event.request.url)
+    if (isWebPosthogEnabled()) {
       const replayUrl = posthog.get_session_replay_url?.({ withTimestamp: true })
       if (replayUrl) {
         event.tags = { ...event.tags, posthogReplay: 'attached' }
         event.contexts = { ...event.contexts, posthog: { replay_url: replayUrl } }
       }
-      return event
-    },
-  })
-}
+    }
+    return event
+  },
+})
 ```
 
 Важливі деталі v11:
-- Опцію `sendDefaultPii` видалено з типів `BrowserOptions`/`NodeOptions` у v11; приватність забезпечується нашим `beforeSend` + налаштуваннями організації в Sentry (**Data Scrubber** та **Prevent Storing of IP Addresses**).
-- `isBrowserSentryEnabled()` перевіряє `NEXT_PUBLIC_SENTRY_DSN` ТА `(NODE_ENV === 'production' || NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV === 'true')`, тому локальний `pnpm run dev` не витрачає квоту.
+- Опцію `sendDefaultPii` видалено з типів `BrowserOptions`/`NodeOptions` у v11; приватність забезпечується нашим `beforeSend` (`redactSensitiveUrl()` з `apps/web/src/shared/lib/url-redaction.ts`) + налаштуваннями організації в Sentry (**Data Scrubber** та **Prevent Storing of IP Addresses**).
+- `isWebSentryEnabled()` перевіряє `NEXT_PUBLIC_SENTRY_DSN` ТА `(NODE_ENV === 'production' || NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV === 'true')`, тому локальний `pnpm run dev` не витрачає квоту.
 
 ### Патерн 3: Розумний Sampling відеозаписів (без подвійної ваги JS)
 Не варто вантажити два відеорекордери одночасно:
@@ -106,7 +122,7 @@ if (isBrowserSentryEnabled()) {
 Токен `SENTRY_AUTH_TOKEN` зберігається виключно у **Vercel Production Environment Variables** (у локальному `.env` він не потрібен). Під час `vercel build` карти завантажуються в Sentry для читабельних TypeScript-стектрейсів, а опція `delete: true` негайно видаляє `.js.map` із `.next/static` до публікації.
 
 ### Патерн 5: Наскрізна кореляція `Next.js ➔ NestJS` (`X-Request-Id` + `setUser`)
-- **Фронтенд (`apps/web/src/features/auth/observability-identity-bridge.tsx`):** при авторизації (`role !== 'GUEST'`) викликає `Sentry.setUser({ id, username })` + теги `visitorType` та `role`. При `logout` (або протуханні 1d-куки) очищає `Sentry.setUser(null)` і скидає обидва теги в `undefined`.
+- **Фронтенд (`apps/web/src/features/auth/observability-identity-bridge.tsx`):** при авторизації (`role !== 'GUEST'`) викликає `Sentry.setUser({ id, username })` + тег `role` (без `email` PII). При `logout` (або завершенні сесії) очищає `Sentry.setUser(null)` і скидає `role` у `'GUEST'`.
 - **Бекенд (`apps/api/src/common/filters/sentry-exception.filter.ts`):** перед відправкою `5xx` додає `scope.setTag('requestId', requestId)`, `http.status_code` і `request.sessionProfile`.
 
 ### Патерн 6: Нуль ручного моніторингу через HMAC-вебхук у Telegram
@@ -149,12 +165,12 @@ if (appConfig.sentryEnabled && appConfig.sentryDsn) {
             }
           }
         }
-        if (event.request.data && typeof event.request.data === 'object') {
-          const sanitized = { ...(event.request.data as Record<string, unknown>) }
-          for (const secretKey of ['adminPasscode', 'passcode', 'password', 'token']) {
-            if (secretKey in sanitized) sanitized[secretKey] = '[Filtered]'
+        if (event.request.data && typeof event.request.data === 'object' && !Array.isArray(event.request.data)) {
+          const sanitizedData: Record<string, unknown> = {}
+          for (const [key, value] of Object.entries(event.request.data as Record<string, unknown>)) {
+            sanitizedData[key] = SENSITIVE_BODY_KEYS.has(key.toLowerCase()) ? '[Filtered]' : value
           }
-          event.request.data = sanitized
+          event.request.data = sanitizedData
         }
       }
       return event
@@ -208,7 +224,7 @@ if (status >= 500) {
 | **`Insights`** | Готові графіки продуктивності | **Frontend** (LCP/INP/CLS), **Backend / Queries** (повільні SQL-запити Neon/Prisma) та **Requests** (повільні запити). |
 | **`Explore`** | Глибокі зрізи та сира телеметрія | **Traces** (водоспад `Next.js ➔ NestJS ➔ Prisma`) і **Logs** за релізом, маршрутом або `requestId`. |
 | **`Alerts` і `Monitors`** | Правила спрацювання та роутинг | Прив'язка алертів `Issues` до інтеграції `Workfolio Telegram Ops`. |
-| **`Settings ➔ Security & Privacy`** | GDPR і захист секретів | Увімкнути **Require Data Scrubber**, **Require Using Default Scrubbers**, **Prevent Storing of IP Addresses**, а в **Global Sensitive Fields** записати `adminPasscode` та `kb_access_token` (кожне поле **з нового рядка**!). |
+| **`Settings ➔ Security & Privacy`** | GDPR і захист секретів | Увімкнути **Require Data Scrubber**, **Require Using Default Scrubbers**, **Prevent Storing of IP Addresses**, а в **Global Sensitive Fields** записати `password`, `refreshToken`, `kb_access_token` та `kb_refresh_token` (кожне поле **з нового рядка**!). |
 
 ### Як розібрати будь-який бойовий інцидент у Sentry за 60 секунд
 1. **Заходь з алерту в Telegram `#errors`** ➔ тисни **`[Open in Sentry]`** (не перевіряй Sentry руками щодня).
@@ -223,5 +239,5 @@ if (status >= 500) {
 ## 5. Реалізований Admin-Only UI Guard на `/system-status`
 
 Сторінка `/[locale]/system-status` (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`) захищена на двох рівнях:
-- **Публічний режим (`GUEST` / `USER`):** `useAdminDiagnostics(isAdmin)` передає **`enabled: isAdmin`** у `TanStack Query` — у Network **узагалі не йде жодного `403`-запиту**, а замість метрик відображається заблюрена плашка з кнопкою **`Unlock Admin Mode`**, яка відкриває `GuestPassModal` і після входу залишає користувача прямо на `/system-status` (без редиректу в `/knowledge-base`).
+- **Публічний режим (`GUEST` / `USER`):** `useAdminDiagnostics(isAdmin)` передає **`enabled: isAdmin`** у `TanStack Query` — у Network **узагалі не йде жодного `403`-запиту**, а замість метрик відображається заблюрена плашка з кнопкою **`Unlock Admin Mode`**, яка відкриває `AuthModal` і після входу залишає користувача прямо на `/system-status` (без редиректу в `/knowledge-base`).
 - **Режим власника (`@Roles('ADMIN')`):** відкриває живі метрики `GET /api/telemetry/admin-diagnostics` (`activeSseStreams`, пам'ять, режим БД, uptime) та прямі посилання на **Sentry Issues** і **PostHog EU** — уся картка помічена `data-ph-no-capture="true"`, щоб адмінська діагностика ніколи не потрапляла в Session Replay.

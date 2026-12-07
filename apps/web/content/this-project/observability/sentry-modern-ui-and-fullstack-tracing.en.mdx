@@ -11,7 +11,7 @@ order: 1
 tldr:
   - "One free **Sentry Developer** organization runs **both** `workfolio-web` (Next.js 16) and `workfolio-api` (NestJS 12 ESM) via two separate DSNs sharing a hard-capped monthly pool (`5,000` errors, `5M` spans, `50` replays, `30d` retention — zero surprise billing)."
   - "On the frontend (`@sentry/nextjs@11.21.0`), routing browser envelopes through **`/monitoring`** (`@sentry/nextjs/tunnel` + typed `/sentry-tunnel/route.ts`, both excluded in `src/proxy.ts`), filtering noise via `ignoreErrors`/`denyUrls`, and setting `sourcemaps: { upload, delete: true }` defeats ~70% AdBlock loss and prevents source-map leaks."
-  - "On the backend (`@sentry/nestjs@11.21.0`), production reliability relies on early ESM preload (**`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**), **5xx-only** capture in `SentryExceptionFilter` (preserving SSE `headersSent` guard), server-side `Cookie`/`adminPasscode` scrubbing, `Sentry.close(2000)` on shutdown, and a fail-closed HMAC-SHA256 webhook (`POST /api/webhooks/sentry`) to Telegram `#errors`."
+  - "On the backend (`@sentry/nestjs@11.21.0`), production reliability relies on early ESM preload (**`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**), **5xx-only** capture in `SentryExceptionFilter` (preserving SSE `headersSent` guard), server-side scrubbing of `Cookie`, auth headers, and `SENSITIVE_BODY_KEYS`, `Sentry.close(2000)` on shutdown, and a fail-closed HMAC-SHA256 webhook (`POST /api/webhooks/sentry`) to Telegram `#errors`."
   - "Paired with PostHog EU (`5,000` free replays/mo), skipping Sentry's `replayIntegration()` saves **~30 KB** of client JS while attaching `posthog.get_session_replay_url({ withTimestamp: true })` in `beforeSend` gives 1-click video replay on every frontend crash."
 ---
 
@@ -71,31 +71,47 @@ export default withSentryConfig(withNextIntl(withBundleAnalyzer(nextConfig)), {
 ### Pattern 2: Quota Defense (`ignoreErrors`, `denyUrls` & PostHog Replay Cross-Link)
 On public websites, **60–80% of browser exceptions come from third-party extensions, crawlers, or transient network drops**, not your application code. Centralizing shared rules in `apps/web/src/shared/config/sentry/sentry.config.ts` and wiring them in `apps/web/src/instrumentation-client.ts` keeps our 5,000/month pool clean:
 
-```typescript title="apps/web/src/instrumentation-client.ts (Shipped v0.11.0)"
+```typescript title="apps/web/src/instrumentation-client.ts"
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
-import { getBrowserSentryOptions, isBrowserSentryEnabled } from '@/shared/config/sentry/sentry.config'
+import { isWebPosthogEnabled } from './shared/config/posthog/posthog.config'
+import {
+  isWebSentryEnabled,
+  resolvePublicSentryDsn,
+  resolveSentryEnvironment,
+  SENTRY_DENY_URLS,
+  SENTRY_IGNORE_ERRORS,
+  SENTRY_TUNNEL_ROUTE,
+} from './shared/config/sentry/sentry.config'
+import { redactSensitiveUrl } from './shared/lib/url-redaction'
 
-if (isBrowserSentryEnabled()) {
-  Sentry.init({
-    ...getBrowserSentryOptions(),
-    tunnel: '/monitoring',
-    beforeSend(event) {
-      // Attach 1-click link to PostHog EU Session Replay (5,000 free replays/mo)
+Sentry.init({
+  dsn: resolvePublicSentryDsn(),
+  enabled: isWebSentryEnabled(),
+  environment: resolveSentryEnvironment(),
+  tunnel: SENTRY_TUNNEL_ROUTE,
+  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+  denyUrls: SENTRY_DENY_URLS,
+  ignoreErrors: SENTRY_IGNORE_ERRORS,
+  beforeSend(event) {
+    // Scrub single-use auth tokens via redactSensitiveUrl() across request & breadcrumbs,
+    // and attach 1-click link to PostHog EU Session Replay (5,000 free replays/mo)
+    if (event.request?.url) event.request.url = redactSensitiveUrl(event.request.url)
+    if (isWebPosthogEnabled()) {
       const replayUrl = posthog.get_session_replay_url?.({ withTimestamp: true })
       if (replayUrl) {
         event.tags = { ...event.tags, posthogReplay: 'attached' }
         event.contexts = { ...event.contexts, posthog: { replay_url: replayUrl } }
       }
-      return event
-    },
-  })
-}
+    }
+    return event
+  },
+})
 ```
 
 Key v11 notes:
-- `sendDefaultPii` was removed from v11 `BrowserOptions`/`NodeOptions`; privacy is enforced via explicit `beforeSend` scrubbing + Sentry Organization **Data Scrubber** & **Prevent Storing of IP Addresses** settings.
-- `isBrowserSentryEnabled()` checks `Boolean(NEXT_PUBLIC_SENTRY_DSN)` AND `(NODE_ENV === 'production' || NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV === 'true')`, so local `pnpm run dev` stays 100% quiet by default.
+- `sendDefaultPii` was removed from v11 `BrowserOptions`/`NodeOptions`; privacy is enforced via explicit `beforeSend` scrubbing (`redactSensitiveUrl()` from `apps/web/src/shared/lib/url-redaction.ts`) + Sentry Organization **Data Scrubber** & **Prevent Storing of IP Addresses** settings.
+- `isWebSentryEnabled()` checks `Boolean(NEXT_PUBLIC_SENTRY_DSN)` AND `(NODE_ENV === 'production' || NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV === 'true')`, so local `pnpm run dev` stays 100% quiet by default.
 
 ### Pattern 3: Smart Session Replay Sampling (Zero Double Bundle Weight)
 Instead of paying ~30 KB gzipped to bundle Sentry's rrweb recorder on top of PostHog:
@@ -106,7 +122,7 @@ Instead of paying ~30 KB gzipped to bundle Sentry's rrweb recorder on top of Pos
 `SENTRY_AUTH_TOKEN` lives strictly in **Vercel Production Environment Variables** (never in local `.env`). During `vercel build`, Sentry uploads `.js.map` files so stack traces display original TypeScript frames, then immediately deletes them from `.next/static` before deployment so source maps are never publicly downloadable.
 
 ### Pattern 5: Full-Stack User & Request Correlation (`X-Request-Id` + `setUser`)
-- **Frontend (`apps/web/src/features/auth/observability-identity-bridge.tsx`):** When `useVisitorProfile()` resolves an authenticated session (`role !== 'GUEST'`), calls `Sentry.setUser({ id, username })` plus `Sentry.setTag('visitorType', ...)` and `Sentry.setTag('role', ...)`. On logout (or expired 1-day cookie), clears `Sentry.setUser(null)` and resets both tags to `undefined`.
+- **Frontend (`apps/web/src/features/auth/observability-identity-bridge.tsx`):** When `useVisitorProfile()` resolves an authenticated session (`role !== 'GUEST'`), calls `Sentry.setUser({ id, username })` plus `Sentry.setTag('role', profile.role)` (no `email` PII). On logout (or expired session), clears `Sentry.setUser(null)` and resets `role` to `'GUEST'`.
 - **Backend (`apps/api/src/common/filters/sentry-exception.filter.ts`):** Attaches `scope.setTag('requestId', requestId)`, `scope.setTag('http.status_code', String(status))`, and `request.sessionProfile` before capturing `5xx` exceptions.
 
 ### Pattern 6: Zero-Manual-Monitoring via HMAC-Signed Telegram Webhook
@@ -149,12 +165,12 @@ if (appConfig.sentryEnabled && appConfig.sentryDsn) {
             }
           }
         }
-        if (event.request.data && typeof event.request.data === 'object') {
-          const sanitized = { ...(event.request.data as Record<string, unknown>) }
-          for (const secretKey of ['adminPasscode', 'passcode', 'password', 'token']) {
-            if (secretKey in sanitized) sanitized[secretKey] = '[Filtered]'
+        if (event.request.data && typeof event.request.data === 'object' && !Array.isArray(event.request.data)) {
+          const sanitizedData: Record<string, unknown> = {}
+          for (const [key, value] of Object.entries(event.request.data as Record<string, unknown>)) {
+            sanitizedData[key] = SENSITIVE_BODY_KEYS.has(key.toLowerCase()) ? '[Filtered]' : value
           }
-          event.request.data = sanitized
+          event.request.data = sanitizedData
         }
       }
       return event
@@ -208,7 +224,7 @@ if (status >= 500) {
 | **`Insights`** | Out-of-the-box performance dashboards | Check **Frontend** (LCP/INP/CLS), **Backend / Queries** (slow Neon PostgreSQL queries via Prisma), and **Requests** (slow upstream hops). |
 | **`Explore`** | Deep-dive slicing & raw telemetry | Drill into **Traces** (`Next.js ➔ NestJS ➔ Prisma` waterfalls) and **Logs** by release, route, or `requestId`. |
 | **`Alerts` & `Monitors`** | Alert rules & webhook routing | Connect `Issues` alerts to our `Workfolio Telegram Ops` Internal Integration. |
-| **`Settings ➔ Security & Privacy`** | GDPR & PII hardening | Enable **Require Data Scrubber**, **Require Using Default Scrubbers**, **Prevent Storing of IP Addresses**, and add `adminPasscode` / `kb_access_token` to **Global Sensitive Fields** (one per line!). |
+| **`Settings ➔ Security & Privacy`** | GDPR & PII hardening | Enable **Require Data Scrubber**, **Require Using Default Scrubbers**, **Prevent Storing of IP Addresses**, and add `password`, `refreshToken`, `kb_access_token`, and `kb_refresh_token` to **Global Sensitive Fields** (one per line!). |
 
 ### How to Triage Any Production Error in 60 Seconds
 1. **Start from the Telegram `#errors` alert** ➔ click **`[Open in Sentry]`** (never poll Sentry manually).

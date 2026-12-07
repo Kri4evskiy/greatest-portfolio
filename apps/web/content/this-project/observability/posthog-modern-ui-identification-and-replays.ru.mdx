@@ -1,7 +1,7 @@
 ---
 title: "Плейбук PostHog для продакшена: новый UI 2025/2026, идентификация пользователей, Reverse Proxy и Session Replays"
 sidebarLabel: "PostHog: identify, Replays и новый UI"
-summary: "Реализованное в v0.11.0 Senior/Staff-руководство по боевому PostHog EU в Next.js 16 + NestJS 12: математика квот Free Tier, Reverse Proxy /ingest со skipTrailingSlashRedirect, усиленный ObservabilityIdentityBridge (дедупликация + защита от протухшей 1d-куки), posthog-node с graceful shutdown, подписанный Telegram-вебхук с 30s cooldown и разбор UI."
+summary: "Реализованное в v0.12.0 Senior/Staff-руководство по боевому PostHog EU в Next.js 16 + NestJS 12: математика квот Free Tier, Reverse Proxy /ingest со skipTrailingSlashRedirect, очистка URL-токенов в before_send, усиленный ObservabilityIdentityBridge (дедупликация + сброс протухшей сессии), posthog-node с graceful shutdown, подписанный Telegram-вебхук с 30s cooldown и разбор UI."
 category: "this-project"
 format: "deep-dive"
 tags: ["posthog", "observability", "analytics", "nextjs", "nestjs", "privacy", "session-replay", "security"]
@@ -11,8 +11,8 @@ order: 2
 tldr:
   - "**PostHog Free Tier** даёт `1 000 000` событий/мес, `5 000` web Session Replays/мес (считаются по количеству записей, а не по минутам!), `1 000 000` feature flags/мес и 1 год хранения с жёстким hard-cap."
   - "На фронте (`posthog-js`) проксирование через **`/ingest` (`next.config.ts` `rewrites()` + `skipTrailingSlashRedirect: true` + исключение в `src/proxy.ts`)** в **EU Cloud (`eu.i.posthog.com`)** сохраняет строгий `'self'` CSP и не даёт uBlock/Brave срезать ~70% трафика."
-  - "`<ObservabilityIdentityBridge />` сочетает `person_profiles: 'identified_only'` с дедупликацией `identify()`, очисткой тегов Sentry при logout и детектом истёкшей 1d-куки (`distinct_id !== $device_id`), а `maskAllInputs: true` + `data-ph-no-capture` защищают секреты."
-  - "На бэкенде (`apps/api`, `posthog-node`) `PostHogService implements OnModuleDestroy` сбрасывает батчи через `await client.shutdown()`, склеивает серверные события (`guest_pass_issued`, `admin_escalation_succeeded`) с карточкой браузера по единому `distinctId: profile.id`, метит анонимные security-события `$process_person_profile: false` и принимает подписанные вебхуки (`X-PostHog-Webhook-Secret`) в Telegram `#alerts` с 30-секундным anti-spam cooldown."
+  - "`<ObservabilityIdentityBridge />` сочетает `person_profiles: 'identified_only'` с дедупликацией `identify()`, очисткой тегов Sentry при logout и детектом протухшего `localStorage`-профиля (`distinct_id !== $device_id`), а `maskAllInputs: true`, `data-ph-no-capture` и `before_send` URL-редакция защищают секреты и одноразовые `?token=` ссылки."
+  - "На бэкенде (`apps/api`, `posthog-node`) `PostHogService implements OnModuleDestroy` сбрасывает батчи через `await client.shutdown()`, склеивает серверные события (`user_registered`, `user_email_verified`, `admin_login_succeeded`) с карточкой браузера по единому `distinctId: profile.id`, метит анонимные security-события `$process_person_profile: false` и принимает подписанные вебхуки (`X-PostHog-Webhook-Secret`) в Telegram `#alerts` с 30-секундным anti-spam cooldown."
 ---
 
 > [!TIP]
@@ -73,55 +73,59 @@ const nextConfig: NextConfig = {
 Не нужно создавать тяжёлые профили пользователей для ботов и случайных 2-секундных заходов. Опция **`person_profiles: 'identified_only'`** считает анонимные просмотры агрегированно и создаёт именованный профиль **только в момент `posthog.identify()`** — при этом PostHog **автоматически склеивает** всю дологиновую историю кликов с этим именем!
 
 ### Паттерн 3: Усиленный цикл идентификации (`<ObservabilityIdentityBridge />`)
-Наивный `useEffect` с `identify()` / `reset()` в реальном продакшене сталкивается с **тремя краевыми случаями**: лишние вызовы `identify` при фоновых рефетчах TanStack Query, оставшиеся теги Sentry после выхода и **истечение 1-дневной `HttpOnly`-куки `kb_access_token`**, когда новая вкладка открывается как `GUEST`, но в `localStorage` PostHog всё ещё лежит старый `distinct_id`.
+Наивный `useEffect` с `identify()` / `reset()` в реальном продакшене сталкивается с **тремя краевыми случаями**: лишние вызовы `identify` при фоновых рефетчах TanStack Query, оставшиеся теги Sentry после выхода и **истечение `HttpOnly`-сессии**, когда новая вкладка открывается как `GUEST`, но в `localStorage` PostHog всё ещё лежит старый `distinct_id`.
 
-Наш `apps/web/src/features/auth/observability-identity-bridge.tsx` (покрыт unit-тестами Vitest) закрывает все три сценария:
+Наш `apps/web/src/features/auth/observability-identity-bridge.tsx` закрывает все три сценария без утечки `email` PII:
 
-```tsx title="apps/web/src/features/auth/observability-identity-bridge.tsx (Реализовано в v0.11.0)"
+```tsx title="apps/web/src/features/auth/observability-identity-bridge.tsx"
 useEffect(() => {
   if (!profile) return
 
   if (profile.id && profile.role !== 'GUEST') {
-    const fingerprint = `${profile.id}:${profile.displayName ?? ''}:${profile.visitorType ?? ''}:${profile.role}`
-    if (lastIdentifiedFingerprintRef.current === fingerprint) {
+    const nextSignature = `${profile.id}:${profile.role}:${profile.displayName ?? ''}`
+    if (lastSignatureRef.current === nextSignature) {
       return // Дедупликация повторных рефетчей TanStack Query
     }
-    lastIdentifiedFingerprintRef.current = fingerprint
 
-    posthog.identify(profile.id, {
-      name: profile.displayName ?? 'Visitor',
-      visitorType: profile.visitorType ?? 'OTHER',
-      role: profile.role,
-    })
-    Sentry.setUser({ id: profile.id, username: profile.displayName ?? undefined })
-    Sentry.setTag('visitorType', profile.visitorType ?? 'OTHER')
-    Sentry.setTag('role', profile.role)
+    if (isWebPosthogEnabled()) {
+      posthog.identify(profile.id, {
+        name: profile.displayName ?? 'Member',
+        role: profile.role,
+      })
+    }
+    if (isWebSentryEnabled()) {
+      Sentry.setUser({ id: profile.id, ...(profile.displayName ? { username: profile.displayName } : {}) })
+      Sentry.setTag('role', profile.role)
+    }
+
+    lastSignatureRef.current = nextSignature
     return
   }
 
-  // Явный logout ИЛИ истёкшая 1d HttpOnly-кука (устаревший distinct_id в localStorage PostHog):
-  const hadPreviousIdentity = lastIdentifiedFingerprintRef.current !== null
-  const hasStalePersistedIdentity =
-    typeof posthog.get_distinct_id === 'function' &&
-    typeof posthog.get_property === 'function' &&
-    posthog.get_distinct_id() !== posthog.get_property('$device_id')
+  // Явный logout ИЛИ истёкшая HttpOnly-сессия (устаревший distinct_id в localStorage PostHog):
+  const posthogEnabled = isWebPosthogEnabled()
+  const shouldResetStaleSession =
+    lastSignatureRef.current !== null || (posthogEnabled && hasPersistedPosthogIdentity())
 
-  if (hadPreviousIdentity || hasStalePersistedIdentity) {
-    lastIdentifiedFingerprintRef.current = null
-    posthog.reset()
-    Sentry.setUser(null)
-    Sentry.setTag('visitorType', undefined)
-    Sentry.setTag('role', undefined)
+  if (profile.role === 'GUEST' && shouldResetStaleSession) {
+    if (posthogEnabled) posthog.reset()
+    if (isWebSentryEnabled()) {
+      Sentry.setUser(null)
+      Sentry.setTag('role', 'GUEST')
+    }
+    lastSignatureRef.current = null
   }
 }, [profile])
 ```
 
-### Паттерн 4: Корректные SPA Pageviews в Next.js App Router (`capture_pageview: false`)
+### Паттерн 4: Корректные SPA Pageviews и очистка URL-токенов (`capture_pageview: false` + `before_send`)
 Переходы через `<Link>` не перезагружают страницу. Поэтому `PostHogProvider` (`apps/web/src/shared/providers/posthog-provider.tsx`) стартует с `capture_pageview: false` + `capture_pageleave: true` и монтирует `<PostHogPageView />` (внутри `<Suspense>`), отслеживающий `usePathname()` и `useSearchParams()`.
 
+Важно: `<PostHogPageView />` смонтирован над дочерними маршрутами — он срабатывает **раньше**, чем auth-страница очистит `?token=` через `window.history.replaceState`. Поэтому и `PostHogPageView` (`buildSafePageviewUrl`), и `posthog.init({ before_send: (event) => sanitizePosthogEvent(event) })` используют общий модуль `apps/web/src/shared/lib/url-redaction.ts`, который полностью отрезает query/fragment на `/auth/reset-password` и `/auth/verify-email` и маскирует чувствительные параметры (`token`, `code`, `secret`, `password`) в `$current_url`, `$referrer`, `$pathname` и `$initial_current_url`.
+
 ### Паттерн 5: Приватность видеозаписей и защита секретов (`maskAllInputs` + `data-ph-no-capture`)
-- Глобальный `session_recording: { maskAllInputs: true }` автоматически скрывает `adminPasscode` и любые поля ввода.
-- Карточка `AdminDiagnosticsCard` помечена `data-ph-no-capture="true"`, чтобы админские метрики никогда не записывались в Session Replay.
+- Глобальный `session_recording: { maskAllInputs: true }` автоматически скрывает пароли, OTP-коды и любые поля ввода.
+- `AuthModal`, страницы `/auth/*`, `AdminDiagnosticsCard` и `AdminFinopsControlPlane` помечены `data-ph-no-capture="true"`, чтобы учётные данные и админские метрики никогда не записывались в Session Replay.
 - В PostHog **Project Settings ➔ Session Replay ➔ URL Trigger Groups** запись ограничена регулярным выражением боевого домена (`https://greatest-workfolio\.vercel\.app(/.*)?`).
 
 ### Паттерн 6: Связка со Sentry и подписанные Telegram-алерты
@@ -138,8 +142,8 @@ useEffect(() => {
 
 | Слой | SDK | Какие события отправляет | Почему именно этот слой |
 | :--- | :--- | :--- | :--- |
-| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, `guest_pass_unlocked`, `command_palette_opened`, `command_palette_article_selected`, `cv_pdf_downloaded`, Session Replays, Web Vitals | Знает о DOM, рендере, SPA-переходах и таймингах браузера |
-| **Backend (`apps/api`)** | `posthog-node` | `guest_pass_issued`, `admin_escalation_succeeded`, `admin_escalation_failed`, `article_helpful_recorded`, `rate_limit_triggered` | Нельзя заблокировать или сфальсифицировать; фиксирует реальные серверные транзакции и security-события |
+| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, `auth_modal_opened`, `auth_sign_up_submitted`, `auth_login_submitted`, `command_palette_article_selected`, `cv_pdf_downloaded`, Session Replays, Web Vitals | Знает о DOM, рендере, SPA-переходах и таймингах браузера |
+| **Backend (`apps/api`)** | `posthog-node` | `user_registered`, `user_email_verified`, `user_login_succeeded`, `admin_login_succeeded`, `refresh_token_reuse_detected`, `article_helpful_recorded`, `rate_limit_triggered` | Нельзя заблокировать или сфальсифицировать; фиксирует реальные серверные транзакции и security-события |
 
 ### Реализованный `PostHogService` (`apps/api/src/common/observability/posthog.service.ts`)
 
@@ -202,13 +206,13 @@ export class PostHogService implements OnModuleDestroy {
 | :--- | :--- | :--- |
 | **`Home`** | Умная сводка-брифинг | Спарклайны ключевых метрик «At a glance» и динамика визитов. |
 | **`Analytics ➔ Web Analytics`** | Лёгкая замена Google Analytics | Уникальные посетители, источники трафика (`LinkedIn`, `GitHub`, `Telegram`, `Google`), популярные страницы (`/cv`, `/knowledge-base/this-project/...`), отказы. |
-| **`People ➔ Persons`** | Именованные профили и когорты | Кликни на любого авторизованного визитора (например, `Alex • Team Lead`): внутри видны **и браузерные (`web`), и серверные (`posthog-node`) события в одной ленте**, плюс вкладка **Recordings** прямо в карточке! |
-| **`Session Replay`** | Видеозаписи визитов + DevTools-логи | Фильтр по **Rage clicks**, **Console errors** или `visitorType`; включи **Skip inactivity**, чтобы сразу переходить к реальным кликам и смотреть синхронные вкладки Console / Network. |
-| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Собери главную воронку: `$pageview (/)` ➔ `guest_pass_issued` ➔ `command_palette_article_selected` ➔ `article_helpful_recorded`. |
+| **`People ➔ Persons`** | Именованные профили и когорты | Кликни на любого авторизованного пользователя (`user.id` + `displayName`, без email PII): внутри видны **и браузерные (`web`), и серверные (`posthog-node`) события в одной ленте**, плюс вкладка **Recordings** прямо в карточке! |
+| **`Session Replay`** | Видеозаписи визитов + DevTools-логи | Фильтр по **Rage clicks**, **Console errors** или `role`; включи **Skip inactivity**, чтобы сразу переходить к реальным кликам и смотреть синхронные вкладки Console / Network. |
+| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Собери главную воронку: `$pageview (/)` ➔ `user_email_verified` ➔ `command_palette_article_selected` ➔ `article_helpful_recorded`. |
 | **`Data Pipelines ➔ Destinations`** | Доставка вебхуков в реальном времени | Управление HTTP Webhook, который шлёт `rate_limit_triggered` / `cv_pdf_downloaded` на `POST /api/webhooks/posthog` с замаскированным `Secret headers`. |
 
 ### Проверка математики Free Tier (почему «много событий» и длинный Replay не съедают лимит)
-Когда открываешь свою тестовую сессию в `People ➔ Persons`, ~25 событий (`Pageview`, `Pageleave`, `Web vitals`, `Identify`, `guest_pass_issued`) или видео длиной `48 минут` могут показаться «дорогими» — на практике всё наоборот:
+Когда открываешь свою тестовую сессию в `People ➔ Persons`, ~25 событий (`Pageview`, `Pageleave`, `Web vitals`, `Identify`, `user_login_succeeded`) или видео длиной `48 минут` могут показаться «дорогими» — на практике всё наоборот:
 - **События (`1 000 000` / мес бесплатно):** 25 событий за полноценный визит = **`0.0025%`** месячной квоты. Чтобы упереться в бесплатный лимит, нужно **40 000 полных сессий в месяц**.
 - **Session Recordings (`5 000` / мес бесплатно):** PostHog тарифицирует **штуки записей, а НЕ минуты**. Вкладка, открытая 48 минут (пока 30 минут полной тишины не закроют сессию), — это всего **1 запись** (`0.02%` квоты), а паузы простоя автоматически проматываются при просмотре!
 - **Событие скачивания (`cv_pdf_downloaded`):** JavaScript в браузере физически не знает, нажал ли пользователь «Сохранить» или «Отмена» в системном диалоге ОС на `<a download>` — событие фиксирует именно **клик (намерение скачать)**, а наш 30-секундный серверный cooldown защищает Telegram от спама при повторных кликах.

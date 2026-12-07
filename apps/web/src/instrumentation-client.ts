@@ -9,13 +9,9 @@ import {
   SENTRY_IGNORE_ERRORS,
   SENTRY_TUNNEL_ROUTE,
 } from './shared/config/sentry/sentry.config'
+import { redactSensitiveUrl } from './shared/lib/url-redaction'
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
-const SENSITIVE_QUERY_TOKEN_REGEX = /([?&](?:token|code|secret|password)=)[^&#\s]+/gi
-
-function redactSensitiveUrl(value: string): string {
-  return value.replace(SENSITIVE_QUERY_TOKEN_REGEX, '$1[Filtered]')
-}
 
 Sentry.init({
   dsn: resolvePublicSentryDsn(),

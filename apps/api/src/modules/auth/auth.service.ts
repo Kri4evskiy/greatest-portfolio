@@ -94,11 +94,6 @@ export interface IssuedAuthSession {
   sessionMaxAgeMs: number
 }
 
-export interface ExtractedTokenSessionContext {
-  sessionId?: string | undefined
-  userId?: string | undefined
-}
-
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name)
@@ -854,18 +849,14 @@ export class AuthService {
     return progress
   }
 
-  extractSessionContextFromTokens(
-    accessToken?: string | undefined,
-    refreshToken?: string | undefined,
-  ): ExtractedTokenSessionContext {
-    let sessionId: string | undefined
-    let userId: string | undefined
-
-    const parsedRefresh = parseOpaqueRefreshToken(refreshToken)
-    if (parsedRefresh) {
-      sessionId = parsedRefresh.sessionId
-    }
-
+  /**
+   * Cryptographically authenticates the caller's session before revoking it so an attacker
+   * knowing only a `sessionId` UUID cannot trigger an unauthenticated logout IDOR.
+   *
+   * - Path A: Valid `HS256` `kb_access_token` (expired tokens allowed so logout remains idempotent).
+   * - Path B: Opaque `kb_refresh_token` verified in constant time against Redis or `AuthSession.refreshTokenHash`.
+   */
+  async logout(accessToken?: string | undefined, refreshToken?: string | undefined): Promise<boolean> {
     if (accessToken) {
       try {
         // Allow extracting `sub`/`sid` from an expired access token on logout (signature still checked!)
@@ -875,15 +866,58 @@ export class AuthService {
         })
         const parsed = JwtSessionPayloadSchema.safeParse(decoded)
         if (parsed.success) {
-          userId = parsed.data.sub
-          sessionId = sessionId ?? parsed.data.sid ?? parsed.data.sub
+          const userId = parsed.data.sub
+          const sessionId = parsed.data.sid ?? parsed.data.sub
+          await this.revokeSession(sessionId, userId)
+          return true
         }
       } catch {
-        // Ignore tampered or malformed access token
+        // Ignore tampered or malformed access token and fall through to refresh token verification
       }
     }
 
-    return { sessionId, userId }
+    const parsedRefresh = parseOpaqueRefreshToken(refreshToken)
+    if (!parsedRefresh) {
+      return false
+    }
+
+    const { sessionId, tokenHash } = parsedRefresh
+    let redisActiveHash: string | null = null
+
+    if (this.redis?.isReady()) {
+      try {
+        redisActiveHash = await this.redis.get(REDIS_KEYS.authRefreshActive(sessionId))
+      } catch (error: unknown) {
+        this.logger.warn(`Redis logout verification unavailable — falling back to DB: ${String(error)}`)
+      }
+
+      if (redisActiveHash !== null) {
+        if (!timingSafeHexEqual(tokenHash, redisActiveHash)) {
+          return false
+        }
+
+        const dbSession =
+          typeof this.prisma.findAuthSessionById === 'function'
+            ? await this.prisma.findAuthSessionById(sessionId)
+            : null
+        await this.revokeSession(sessionId, dbSession?.userId)
+        return true
+      }
+    }
+
+    const dbSession =
+      typeof this.prisma.findAuthSessionById === 'function' ? await this.prisma.findAuthSessionById(sessionId) : null
+    if (
+      dbSession === null ||
+      dbSession.revokedAt !== null ||
+      typeof dbSession.refreshTokenHash !== 'string' ||
+      !timingSafeHexEqual(tokenHash, dbSession.refreshTokenHash)
+    ) {
+      return false
+    }
+
+    await this.revokeSession(sessionId, dbSession.userId)
+    return true
   }
 
   /**

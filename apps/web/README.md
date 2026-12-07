@@ -83,8 +83,8 @@ apps/web/
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/                        # Read-only auth cache subscriber (use-cached-auth.ts на useSyncExternalStore) и декларативный use-track-exploration.ts
         ├── i18n/                         # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
-        ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, palette.ts, analytics.ts
-        ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
+        ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, url-redaction.ts (+ __tests__/url-redaction.test.ts), seo.ts, palette.ts, analytics.ts
+        ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews + before_send URL redaction), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
         ├── store/                        # useUIStore (+ __tests__/use-ui-store.test.ts), useExplorationStore (Explored X/6 в sessionStorage + __tests__/use-exploration-store.test.ts)
         └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / GoogleIcon / TelegramIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email)
 ```

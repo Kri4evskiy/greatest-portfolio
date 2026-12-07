@@ -35,6 +35,8 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
     // Ensure isolated deterministic in-memory demo mode BEFORE importing appConfig / AppModule
     vi.stubEnv('DATABASE_URL', '')
     vi.stubEnv('DIRECT_URL', '')
+    vi.stubEnv('REDIS_URL', '')
+    vi.stubEnv('TELEMETRY_MS_PORT', '19401')
     vi.stubEnv('WORKFOLIO_DEMO_MODE', 'true')
 
     const [
@@ -244,8 +246,21 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
     expect(trending.source).toBe('database-fallback')
     expect(trending.items).toHaveLength(3)
 
-    // 12. Rotating refresh token succeeds once, and replaying the burnt refresh token triggers Reuse Detection (401 + revoked)
+    // 12. Logout IDOR defense: forged refresh secret for victim's sessionId does NOT revoke victim's active session
     const initialRefreshPair = extractCookiePair(setCookieHeader, KB_REFRESH_COOKIE_NAME)
+    const initialRefreshValue = initialRefreshPair.slice(`${KB_REFRESH_COOKIE_NAME}=`.length)
+    const victimSessionId = initialRefreshValue.split('.')[0] ?? ''
+    expect(victimSessionId.length).toBeGreaterThan(10)
+
+    await request(httpServer)
+      .post('/api/auth/logout')
+      .set('Cookie', `${KB_REFRESH_COOKIE_NAME}=${victimSessionId}.forgedSecretValue1234567890123456`)
+      .expect(204)
+
+    const stillActiveMeRes = await request(httpServer).get('/api/auth/me').set('Cookie', cookiePair).expect(200)
+    expect(SessionProfileSchema.parse(stillActiveMeRes.body).email).toBe('newuser@example.com')
+
+    // 13. Rotating refresh token succeeds once, and replaying the burnt refresh token triggers Reuse Detection (401 + revoked)
     const refreshRes = await request(httpServer).post('/api/auth/refresh').set('Cookie', initialRefreshPair).expect(200)
     expect(SessionProfileSchema.parse(refreshRes.body).id).toBe(profile.id)
 

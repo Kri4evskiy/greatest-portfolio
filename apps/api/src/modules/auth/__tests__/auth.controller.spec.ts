@@ -38,7 +38,7 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
       role: 'GUEST',
       expiresAt: null,
     }
-    const revokeSession = vi.fn(async () => undefined)
+    const logout = vi.fn(async () => true)
     const revokeAllUserSessions = vi.fn(async () => 2)
     const syncUserOnboarding = vi.fn(async () => ({
       startedAt: '2026-12-06T09:00:00.000Z',
@@ -52,8 +52,6 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
         cv_resume: null,
       },
     }))
-    const extractSessionContextFromTokens = vi.fn(() => ({ sessionId, userId }))
-
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthController, UsersOnboardingController],
       providers: [
@@ -69,8 +67,7 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
             resetPassword: vi.fn(async () => ({ ok: true, message: 'Password updated' })),
             getGuestProfile: vi.fn(() => guestProfile),
             getCurrentSessionProfile: vi.fn(async () => expectedProfile),
-            extractSessionContextFromTokens,
-            revokeSession,
+            logout,
             revokeAllUserSessions,
             syncUserOnboarding,
           },
@@ -149,7 +146,7 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
     // Logout single session (204 No Content — empty body)
     const loggedOut = await authController.logout(mockReq as unknown as Request, mockRes)
     expect(loggedOut).toBeUndefined()
-    expect(revokeSession).toHaveBeenCalledWith(sessionId, userId)
+    expect(logout).toHaveBeenCalledWith('signed-jwt-token', undefined)
     expect(clearCookieSpy).toHaveBeenCalledWith(KB_ACCESS_COOKIE_NAME, {
       httpOnly: true,
       secure: false,

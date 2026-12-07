@@ -359,4 +359,80 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
     const downgraded = await authService.resolveSessionFromToken(adminIssued.accessToken)
     expect(downgraded.role).toBe(ROLES.GUEST)
   })
+
+  it('prevents unauthenticated logout IDOR by requiring verified JWT or timing-safe refresh hash', async () => {
+    const prisma = new PrismaService()
+    const redisStore = new Map<string, string>()
+
+    const { authService, jwtService } = await createAuthHarness({
+      prisma,
+      redis: {
+        isReady: vi.fn().mockReturnValue(true),
+        get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
+        set: vi.fn(async (key: string, value: string) => {
+          redisStore.set(key, value)
+          return true
+        }),
+        del: vi.fn(async (key: string) => {
+          redisStore.delete(key)
+          return 1
+        }),
+      },
+    })
+
+    const victim = await prisma.createUser({
+      email: 'victim@example.com',
+      passwordHash: await hashPassword('Password123'),
+      role: ROLES.USER,
+      emailVerifiedAt: new Date(),
+    })
+    const caller = await prisma.createUser({
+      email: 'caller@example.com',
+      passwordHash: await hashPassword('Password123'),
+      role: ROLES.USER,
+      emailVerifiedAt: new Date(),
+    })
+
+    const victimSession = await authService.login({ email: 'victim@example.com', password: 'Password123' })
+    const callerSession = await authService.login({ email: 'caller@example.com', password: 'Password123' })
+    const victimSessionId = victimSession.refreshToken.split('.')[0] ?? ''
+    const forgedRefreshToken = `${victimSessionId}.forged-secret-token-value-1234567890`
+
+    // 1. Forged refresh token without access token must NOT revoke victim's session
+    await expect(authService.logout(undefined, forgedRefreshToken)).resolves.toBe(false)
+    expect((await authService.resolveSessionFromToken(victimSession.accessToken)).id).toBe(victim.id)
+
+    // 2. Tampered access token + forged refresh token must NOT revoke victim's session
+    await expect(authService.logout('tampered.jwt.token', forgedRefreshToken)).resolves.toBe(false)
+    expect((await authService.resolveSessionFromToken(victimSession.accessToken)).id).toBe(victim.id)
+
+    // 3. Valid (even expired) access token takes precedence and revokes ONLY caller's session, never victim's
+    const callerDecoded = jwtService.verify<{ sub: string; sid: string; role: string; displayName: string | null }>(
+      callerSession.accessToken,
+    )
+    const expiredCallerJwt = jwtService.sign(
+      {
+        jti: '22222222-2222-4222-8222-222222222222',
+        sub: callerDecoded.sub,
+        sid: callerDecoded.sid,
+        displayName: callerDecoded.displayName,
+        role: callerDecoded.role,
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      },
+      { expiresIn: -60 },
+    )
+    await expect(authService.logout(expiredCallerJwt, forgedRefreshToken)).resolves.toBe(true)
+    expect((await authService.resolveSessionFromToken(callerSession.accessToken)).role).toBe(ROLES.GUEST)
+    expect((await authService.resolveSessionFromToken(victimSession.accessToken)).id).toBe(victim.id)
+
+    // 4. Genuine refresh token without access token revokes via Redis active hash, and DB fallback also works when Redis misses
+    await expect(authService.logout(undefined, victimSession.refreshToken)).resolves.toBe(true)
+    expect((await authService.resolveSessionFromToken(victimSession.accessToken)).role).toBe(ROLES.GUEST)
+
+    const dbOnlySession = await authService.login({ email: 'caller@example.com', password: 'Password123' })
+    redisStore.clear()
+    await expect(authService.logout(undefined, dbOnlySession.refreshToken)).resolves.toBe(true)
+    expect((await authService.resolveSessionFromToken(dbOnlySession.accessToken)).role).toBe(ROLES.GUEST)
+    expect(caller.id).toBeTruthy()
+  })
 })

@@ -1,7 +1,7 @@
 ---
 title: "PostHog Production Playbook: Modern UI, User Identification, Reverse Proxy & Session Replays"
 sidebarLabel: "PostHog: Identify, Replays & Modern UI"
-summary: "Shipped v0.11.0 Senior/Staff guide for PostHog EU across Next.js 16 and NestJS 12: Free Tier quota math, /ingest reverse proxy with skipTrailingSlashRedirect, hardened ObservabilityIdentityBridge (dedup + 1d cookie expiry guard), posthog-node with graceful shutdown, signed Telegram webhooks with 30s cooldown, and reading PostHog dashboards."
+summary: "Shipped v0.12.0 Senior/Staff guide for PostHog EU across Next.js 16 and NestJS 12: Free Tier quota math, /ingest reverse proxy with skipTrailingSlashRedirect, before_send URL token redaction, hardened ObservabilityIdentityBridge (dedup + expired session cleanup), posthog-node with graceful shutdown, signed Telegram webhooks with 30s cooldown, and reading PostHog dashboards."
 category: "this-project"
 format: "deep-dive"
 tags: ["posthog", "observability", "analytics", "nextjs", "nestjs", "privacy", "session-replay", "security"]
@@ -11,8 +11,8 @@ order: 2
 tldr:
   - "**PostHog Free Tier** grants `1,000,000` events/mo, `5,000` web Session Replays/mo (billed per recording, not per minute!), `1,000,000` feature flags/mo, and 1-year retention on a hard-capped free plan."
   - "On the frontend (`posthog-js`), routing through **`/ingest` (`next.config.ts` `rewrites()` + `skipTrailingSlashRedirect: true` + `src/proxy.ts` exclusion)** to **EU Cloud (`eu.i.posthog.com`)** keeps `'self'` CSP intact and stops uBlock/Brave from dropping ~70% of traffic."
-  - "`<ObservabilityIdentityBridge />` pairs `person_profiles: 'identified_only'` with `posthog.identify(profile.id, ...)` deduplication, Sentry tag cleanup on logout, and stale 1-day cookie expiry detection (`distinct_id !== $device_id`) while `maskAllInputs: true` + `data-ph-no-capture` protects secrets."
-  - "On the backend (`apps/api`, `posthog-node`), `PostHogService implements OnModuleDestroy` flushes batches via `await client.shutdown()`, stitches server transactions (`guest_pass_issued`, `admin_escalation_succeeded`) onto browser Person cards via `distinctId: profile.id`, tags anonymous security events with `$process_person_profile: false`, and forwards matched PostHog HTTP Destination webhooks (`X-PostHog-Webhook-Secret`) to Telegram `#alerts` with a 30s anti-spam cooldown."
+  - "`<ObservabilityIdentityBridge />` pairs `person_profiles: 'identified_only'` with `posthog.identify(profile.id, ...)` deduplication, Sentry tag cleanup on logout, and stale persisted identity detection (`distinct_id !== $device_id`) while `maskAllInputs: true`, `data-ph-no-capture`, and `before_send` URL redaction protect secrets and single-use `?token=` links."
+  - "On the backend (`apps/api`, `posthog-node`), `PostHogService implements OnModuleDestroy` flushes batches via `await client.shutdown()`, stitches server transactions (`user_registered`, `user_email_verified`, `admin_login_succeeded`) onto browser Person cards via `distinctId: profile.id`, tags anonymous security events with `$process_person_profile: false`, and forwards matched PostHog HTTP Destination webhooks (`X-PostHog-Webhook-Secret`) to Telegram `#alerts` with a 30s anti-spam cooldown."
 ---
 
 > [!TIP]
@@ -73,55 +73,59 @@ Initialize `posthog-js` (`apps/web/src/shared/config/posthog/posthog.config.ts`)
 Never create heavy Person Profiles for bots, crawlers, or random 2-second bounces. Setting **`person_profiles: 'identified_only'`** tracks anonymous visits cheaply in aggregate and upgrades a visitor to a full named Person Profile **only when `posthog.identify()` runs** — automatically stitching their pre-login clicks and pageviews into the named timeline!
 
 ### Pattern 3: Hardened Identity Lifecycle (`<ObservabilityIdentityBridge />`)
-In production, a naive `useEffect` calling `posthog.identify()` / `posthog.reset()` has **three real edge cases**: repeated TanStack Query refetches spamming `identify`, leftover Sentry tags after logout, and **expired 1-day `kb_access_token` cookies** where a returning browser tab starts as `GUEST` while `posthog-js` still remembers the old `distinct_id` in `localStorage`.
+In production, a naive `useEffect` calling `posthog.identify()` / `posthog.reset()` has **three real edge cases**: repeated TanStack Query refetches spamming `identify`, leftover Sentry tags after logout, and **expired `HttpOnly` auth cookies** where a returning browser tab starts as `GUEST` while `posthog-js` still remembers the old `distinct_id` in `localStorage`.
 
-Our shipped `apps/web/src/features/auth/observability-identity-bridge.tsx` (covered by dedicated Vitest tests) handles all three cleanly:
+Our shipped `apps/web/src/features/auth/observability-identity-bridge.tsx` handles all three cleanly without leaking `email` PII:
 
-```tsx title="apps/web/src/features/auth/observability-identity-bridge.tsx (Shipped v0.11.0)"
+```tsx title="apps/web/src/features/auth/observability-identity-bridge.tsx"
 useEffect(() => {
   if (!profile) return
 
   if (profile.id && profile.role !== 'GUEST') {
-    const fingerprint = `${profile.id}:${profile.displayName ?? ''}:${profile.visitorType ?? ''}:${profile.role}`
-    if (lastIdentifiedFingerprintRef.current === fingerprint) {
+    const nextSignature = `${profile.id}:${profile.role}:${profile.displayName ?? ''}`
+    if (lastSignatureRef.current === nextSignature) {
       return // Deduplicates repeated TanStack Query focus/interval refetches
     }
-    lastIdentifiedFingerprintRef.current = fingerprint
 
-    posthog.identify(profile.id, {
-      name: profile.displayName ?? 'Visitor',
-      visitorType: profile.visitorType ?? 'OTHER',
-      role: profile.role,
-    })
-    Sentry.setUser({ id: profile.id, username: profile.displayName ?? undefined })
-    Sentry.setTag('visitorType', profile.visitorType ?? 'OTHER')
-    Sentry.setTag('role', profile.role)
+    if (isWebPosthogEnabled()) {
+      posthog.identify(profile.id, {
+        name: profile.displayName ?? 'Member',
+        role: profile.role,
+      })
+    }
+    if (isWebSentryEnabled()) {
+      Sentry.setUser({ id: profile.id, ...(profile.displayName ? { username: profile.displayName } : {}) })
+      Sentry.setTag('role', profile.role)
+    }
+
+    lastSignatureRef.current = nextSignature
     return
   }
 
-  // Explicit logout OR expired 1d HttpOnly cookie (stale PostHog localStorage identity):
-  const hadPreviousIdentity = lastIdentifiedFingerprintRef.current !== null
-  const hasStalePersistedIdentity =
-    typeof posthog.get_distinct_id === 'function' &&
-    typeof posthog.get_property === 'function' &&
-    posthog.get_distinct_id() !== posthog.get_property('$device_id')
+  // Explicit logout OR expired HttpOnly session (stale PostHog localStorage identity):
+  const posthogEnabled = isWebPosthogEnabled()
+  const shouldResetStaleSession =
+    lastSignatureRef.current !== null || (posthogEnabled && hasPersistedPosthogIdentity())
 
-  if (hadPreviousIdentity || hasStalePersistedIdentity) {
-    lastIdentifiedFingerprintRef.current = null
-    posthog.reset()
-    Sentry.setUser(null)
-    Sentry.setTag('visitorType', undefined)
-    Sentry.setTag('role', undefined)
+  if (profile.role === 'GUEST' && shouldResetStaleSession) {
+    if (posthogEnabled) posthog.reset()
+    if (isWebSentryEnabled()) {
+      Sentry.setUser(null)
+      Sentry.setTag('role', 'GUEST')
+    }
+    lastSignatureRef.current = null
   }
 }, [profile])
 ```
 
-### Pattern 4: Next.js App Router SPA Pageviews (`capture_pageview: false`)
+### Pattern 4: Next.js App Router SPA Pageviews & URL Token Redaction (`capture_pageview: false` + `before_send`)
 Because Next.js `<Link>` navigations happen client-side without full reloads, `PostHogProvider` (`apps/web/src/shared/providers/posthog-provider.tsx`) initializes PostHog with `capture_pageview: false` + `capture_pageleave: true` and mounts a `<Suspense>`-wrapped `<PostHogPageView />` hook listening to `usePathname()` and `useSearchParams()`.
 
+Critically, `<PostHogPageView />` is mounted above page children — so it runs **before** client auth pages scrub `?token=` via `window.history.replaceState`. Both `PostHogPageView` (`buildSafePageviewUrl`) and `posthog.init({ before_send: (event) => sanitizePosthogEvent(event) })` route through `apps/web/src/shared/lib/url-redaction.ts`, stripping the entire query string and fragment on `/auth/reset-password` and `/auth/verify-email` and redacting sensitive parameters (`token`, `code`, `secret`, `password`) across `$current_url`, `$referrer`, `$pathname`, and `$initial_current_url`.
+
 ### Pattern 5: Replay Privacy & Secret Masking (`maskAllInputs` + `data-ph-no-capture`)
-- Global `session_recording: { maskAllInputs: true }` automatically masks `adminPasscode` and every form input.
-- `AdminDiagnosticsCard` carries `data-ph-no-capture="true"` so PostHog Session Replay never records private operational metrics.
+- Global `session_recording: { maskAllInputs: true }` automatically masks password fields, OTP codes, and every form input.
+- `AuthModal`, `/auth/*` pages, `AdminDiagnosticsCard`, and `AdminFinopsControlPlane` carry `data-ph-no-capture="true"` so PostHog Session Replay never records credentials or private operational metrics.
 - In PostHog Project Settings ➔ Session Replay ➔ **URL Trigger Groups**, restrict recording strictly to your production domain regex (`https://greatest-workfolio\.vercel\.app(/.*)?`).
 
 ### Pattern 6: Cross-Linking Replays to Sentry & Signed Telegram Alerts
@@ -138,8 +142,8 @@ Browser analytics excels at **UX telemetry** (clicks, scroll depth, Session Repl
 
 | Layer | SDK | Events Emitted | Why This Layer Owns Them |
 | :--- | :--- | :--- | :--- |
-| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, `guest_pass_unlocked`, `command_palette_opened`, `command_palette_article_selected`, `cv_pdf_downloaded`, Session Replays, Web Vitals | Owns DOM context, SPA transitions, UI interactions, and browser timing |
-| **Backend (`apps/api`)** | `posthog-node` | `guest_pass_issued`, `admin_escalation_succeeded`, `admin_escalation_failed`, `article_helpful_recorded`, `rate_limit_triggered` | Unblockable, tamper-proof source of truth for server transactions and security alerts |
+| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, `auth_modal_opened`, `auth_sign_up_submitted`, `auth_login_submitted`, `command_palette_article_selected`, `cv_pdf_downloaded`, Session Replays, Web Vitals | Owns DOM context, SPA transitions, UI interactions, and browser timing |
+| **Backend (`apps/api`)** | `posthog-node` | `user_registered`, `user_email_verified`, `user_login_succeeded`, `admin_login_succeeded`, `refresh_token_reuse_detected`, `article_helpful_recorded`, `rate_limit_triggered` | Unblockable, tamper-proof source of truth for server transactions and security alerts |
 
 ### Shipped `PostHogService` (`apps/api/src/common/observability/posthog.service.ts`)
 
@@ -202,13 +206,13 @@ export class PostHogService implements OnModuleDestroy {
 | :--- | :--- | :--- |
 | **`Home`** | Smart briefing dashboard | "At a glance" sparklines and recent visitor trends. |
 | **`Analytics ➔ Web Analytics`** | Lightweight GA-style traffic overview | Unique visitors, top referrers (`LinkedIn`, `GitHub`, `Telegram`, `Google`), top pages (`/cv`, `/knowledge-base/this-project/...`), bounce rate. |
-| **`People ➔ Persons`** | Named visitor profiles & cohorts | Click any identified person (e.g., `Alex • Team Lead`) to see **both `web` AND `posthog-node` events stitched into one chronological timeline**, plus the **Recordings** tab right inside their profile! |
-| **`Session Replay`** | Video recordings + DevTools logs | Filter by **Rage clicks**, **Console errors**, or `visitorType`; turn on **Skip inactivity** to jump straight to actual clicks and inspect synchronized Console & Network tabs. |
-| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Build 1 core funnel: `$pageview (/)` ➔ `guest_pass_issued` ➔ `command_palette_article_selected` ➔ `article_helpful_recorded`. |
+| **`People ➔ Persons`** | Named visitor profiles & cohorts | Click any identified person (`user.id` + `displayName`, never email PII) to see **both `web` AND `posthog-node` events stitched into one chronological timeline**, plus the **Recordings** tab right inside their profile! |
+| **`Session Replay`** | Video recordings + DevTools logs | Filter by **Rage clicks**, **Console errors**, or `role`; turn on **Skip inactivity** to jump straight to actual clicks and inspect synchronized Console & Network tabs. |
+| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Build 1 core funnel: `$pageview (/)` ➔ `user_email_verified` ➔ `command_palette_article_selected` ➔ `article_helpful_recorded`. |
 | **`Data Pipelines ➔ Destinations`** | Real-time Webhook routing | Manage the HTTP Webhook sending `rate_limit_triggered` / `cv_pdf_downloaded` to `POST /api/webhooks/posthog` with masked `Secret headers`. |
 
 ### Free Tier Quota Reality Check (Why Busy Timelines Don't Burn Your Plan)
-When you inspect a test session in `People ➔ Persons`, seeing ~25 events (`Pageview`, `Pageleave`, `Web vitals`, `Identify`, `guest_pass_issued`) or a `48-minute` Session Recording can look scary at first — here is the actual math:
+When you inspect a test session in `People ➔ Persons`, seeing ~25 events (`Pageview`, `Pageleave`, `Web vitals`, `Identify`, `user_login_succeeded`) or a `48-minute` Session Recording can look scary at first — here is the actual math:
 - **Events (`1,000,000` / month free):** 25 events in a full browsing session = **`0.0025%`** of your monthly quota. You would need **40,000 full visitor sessions per month** to hit the Free Tier cap.
 - **Session Recordings (`5,000` / month free):** PostHog bills **per recording, NOT per minute**. Keeping a tab open for 48 minutes (until 30 minutes of complete inactivity closes the session) counts as **1 recording** (`0.02%` of quota), and idle gaps are automatically skipped during playback!
 - **Browser Download Events (`cv_pdf_downloaded`):** Note that JavaScript cannot observe whether a user clicked "Save" or "Cancel" inside the OS file dialog on `<a download>` — the event accurately measures **download intent (click)**, while our backend 30-second webhook cooldown prevents double-clicks from spamming Telegram.

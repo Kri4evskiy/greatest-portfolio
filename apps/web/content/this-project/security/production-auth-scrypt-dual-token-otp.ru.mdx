@@ -40,7 +40,7 @@ tldr:
 
 ## 2. Криптография паролей: `crypto.scrypt` + `timingSafeEqual` + Dummy Hash
 
-Вместо `bcrypt` (который тянет нативные C++ аддоны `node-gyp` и требует исключений в `allowBuilds` под `pnpm 12+`) мы используем встроенный в Node.js 24 асинхронный `crypto.scrypt` в `apps/api/src/modules/auth/auth-crypto.util.ts`:
+Вместо `bcrypt` (который тянет нативные C++ аддоны `node-gyp` и требует исключений в `allowBuilds` под `pnpm 12+`) мы используем встроенный в Node.js 24 асинхронный `crypto.scrypt` в `apps/api/src/common/utils/password.util.ts`:
 
 - **Параметры KDF:** `N = 16384`, `r = 8`, `p = 1`, `maxmem = 32 MB`, случайная 16-байтная соль (`randomBytes(16)`) и 64-байтный ключ (`scrypt$16384$8$1$<saltHex>$<hashHex>`).
 - **Защита от блокировки Event Loop:** вызов строго асинхронный (исполняется в libuv thread pool, а не `scryptSync`), поэтому логин не замораживает параллельные SSE-стримы и health-пробы.
@@ -84,16 +84,15 @@ tldr:
 ```typescript title="apps/api/src/modules/auth/auth.controller.ts"
 @Post('logout')
 @HttpCode(HttpStatus.NO_CONTENT)
-async logout(
-  @Req() req: RequestWithSession,
-  @Res({ passthrough: true }) res: Response,
-): Promise<void> {
-  const refreshToken = this.extractCookie(req, KB_REFRESH_COOKIE_NAME)
-  await this.authService.logout(refreshToken)
+async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+  const accessToken = extractCookieString(req, KB_ACCESS_COOKIE_NAME)
+  const refreshToken = extractCookieString(req, KB_REFRESH_COOKIE_NAME)
+
+  await this.authService.logout(accessToken, refreshToken)
   this.clearAuthCookies(res)
 }
 ```
-Мы свободно выставляем `res.cookie(...)`, `res.clearCookie(...)` и `res.setHeader(...)`, а NestJS продолжает полностью контролировать жизненный цикл ответа, логирование, `@HttpCode(204)` и обработку исключений.
+При этом `authService.logout(accessToken, refreshToken)` никогда не доверяет непроверенному префиксу `sessionId` из `kb_refresh_token`: перед отзывом сессии метод проверяет либо криптографическую подпись `HS256` у `kb_access_token` (`ignoreExpiration: true`), либо совпадение `SHA-256` хэша `kb_refresh_token` в Redis / `AuthSession.refreshTokenHash` через `timingSafeHexEqual()`, защищая от неаутентифицированного IDOR-логаута при сохранении идемпотентной очистки кук. Мы свободно выставляем `res.cookie(...)`, `res.clearCookie(...)` и `res.setHeader(...)`, а NestJS продолжает полностью контролировать жизненный цикл ответа, логирование, `@HttpCode(204)` и обработку исключений.
 
 ### 4.2. Зачем явный `Cache-Control: no-store, private`?
 При деплое за CDN/Edge-прокси (например, Next.js `rewrites()` на Vercel) ответы без явного `Cache-Control` часто получают дефолтный заголовок `Cache-Control: public, max-age=0, must-revalidate`. По стандарту **OWASP Session Management** любой ответ, содержащий `Set-Cookie` или приватные данные профиля (`/api/auth/me`, `/login`, `/refresh`, `/verify-email`, `/logout`), обязан явно запрещать кэширование:
@@ -172,5 +171,5 @@ export function useCachedAuth() {
 ## 7. Модульная декомпозиция `AuthModal` и Defense-in-Depth PII Scrubbing
 
 - **Модульный FSD `features/auth/ui/*` + `@repo/ui` Zero Re-render Forms:** вместо одного 870-строчного компонента `AuthModal` разбит на тонкий контейнер (`auth-modal.tsx` на Radix `Tabs` с `sharedEmailRef` вместо `useState`, что даёт **0 ререндеров** всей модалки при вводе email) и 6 сфокусированных подкомпонентов (`ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx`, `local-dev-demo-box.tsx`, `social-auth-divider.tsx`). Формы собраны на примитивах `@repo/ui` (`FieldGroup`, `Field`, `FieldLabel`, `FieldError`, `PasswordInput`, `Button`) с полным WCAG ARIA-контрактом (`aria-invalid`, `aria-describedby`, `role="alert"`), а `useWatch` изолирован внутри листовых компонентов `SignUpPasswordFields` и `ResetPasswordFields`.
-- **Очистка PII в Sentry (Backend + Frontend):** `apps/api/src/instrument.ts` вырезает `cookies`, auth-заголовки и `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`, `resendapikey`), а `apps/web/src/instrumentation-client.ts` прогоняет `redactSensitiveUrl()` по `request.url`, `query_string` и `breadcrumbs`, чтобы `?token=` или `?code=` никогда не утекли в error-репорт.
+- **Очистка URL/PII в Sentry и PostHog (Backend + Frontend):** `apps/api/src/instrument.ts` вырезает `cookies`, auth-заголовки и `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`, `resendapikey`), а общий модуль `apps/web/src/shared/lib/url-redaction.ts` используется и в Sentry (`instrumentation-client.ts`), и в PostHog (`PostHogProvider` `before_send` + `PostHogPageView`), полностью отбрасывая query-параметры на `/auth/reset-password` и `/auth/verify-email` и маскируя `?token=` / `?code=` во всех URL и breadcrumbs.
 - **PostHog & Per-IP Rate Limiting:** `maskAllInputs: true`, `data-ph-no-capture="true"` на всех auth-экранах, анонимное событие `rate_limit_triggered` (`distinctId: 'system:anonymous'`, `$process_person_profile: false`) и `TRUST_PROXY_HOPS=2` (Vercel ➔ Render ➔ NestJS), чтобы каждый посетитель получал свой независимый IP-бакет в Redis.

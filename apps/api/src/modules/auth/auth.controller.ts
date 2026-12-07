@@ -192,9 +192,8 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     const accessToken = extractCookieString(req, KB_ACCESS_COOKIE_NAME)
     const refreshToken = extractCookieString(req, KB_REFRESH_COOKIE_NAME)
-    const { sessionId, userId } = this.authService.extractSessionContextFromTokens(accessToken, refreshToken)
 
-    await this.authService.revokeSession(sessionId, userId)
+    await this.authService.logout(accessToken, refreshToken)
     this.clearAuthCookies(res)
   }
 

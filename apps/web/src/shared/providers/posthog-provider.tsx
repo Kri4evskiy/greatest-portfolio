@@ -10,6 +10,7 @@ import {
   POSTHOG_INGEST_PROXY_PATH,
   resolvePublicPosthogKey,
 } from '@/shared/config/posthog/posthog.config'
+import { buildSafePageviewUrl, sanitizePosthogEvent } from '@/shared/lib/url-redaction'
 
 let isPosthogInitialized = false
 
@@ -36,6 +37,7 @@ function ensurePosthogInitialized(): boolean {
     session_recording: {
       maskAllInputs: true,
     },
+    before_send: (event) => sanitizePosthogEvent(event),
   })
 
   isPosthogInitialized = true
@@ -51,8 +53,7 @@ function PostHogPageView(): null {
       return
     }
 
-    const queryString = searchParams.toString()
-    const currentUrl = `${window.location.origin}${pathname}${queryString ? `?${queryString}` : ''}`
+    const currentUrl = buildSafePageviewUrl(window.location.origin, pathname, searchParams.toString())
     posthog.capture('$pageview', { $current_url: currentUrl })
   }, [pathname, searchParams])
 
