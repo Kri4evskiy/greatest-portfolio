@@ -135,4 +135,36 @@ describe('SentryExceptionFilter (5xx-only quota guard & SSE safety)', () => {
     expect(statusFn).not.toHaveBeenCalled()
     expect(jsonFn).not.toHaveBeenCalled()
   })
+
+  it('recognizes CJS/ESM dual-package ThrottlerException (429) without turning it into a 500 or sending to Sentry', () => {
+    const captureAnonymous = vi.fn()
+    const filter = new SentryExceptionFilter({ captureAnonymous })
+    const { host, statusFn, jsonFn } = createMockHost({
+      url: '/api/telemetry/stream',
+      method: 'GET',
+      requestId: 'req-429-dual',
+    })
+
+    // Simulate a CJS ThrottlerException that does not share prototype with ESM HttpException
+    const foreignThrottlerError = Object.assign(new Error('ThrottlerException: Too Many Requests'), {
+      getStatus: () => 429,
+      getResponse: () => 'ThrottlerException: Too Many Requests',
+    })
+
+    filter.catch(foreignThrottlerError, host)
+
+    expect(statusFn).toHaveBeenCalledWith(429)
+    expect(jsonFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 429,
+        requestId: 'req-429-dual',
+        message: 'ThrottlerException: Too Many Requests',
+      }),
+    )
+    expect(captureExceptionMock).not.toHaveBeenCalled()
+    expect(captureAnonymous).toHaveBeenCalledWith('rate_limit_triggered', {
+      method: 'GET',
+      path: '/api/telemetry/stream',
+    })
+  })
 })

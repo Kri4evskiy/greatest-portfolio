@@ -12,7 +12,7 @@ tldr:
   - "**Authentication (`Email + Password`):** async `crypto.scrypt` + `timingSafeEqual`, strict email verification (6-digit OTP or single-use magic link, `maxAttempts: 5`, `replaceState` scrubbing), `15m` `HS256` Access JWT (`sub` + `sid`, zero `email` PII) + `7d` rotating `kb_refresh_token` (`Path=/api/auth`), and Zero-SQL global revocation via Redis `auth:user:revoked_before:<userId>`."
   - "**Strict Local Dev/Demo vs. Cloud Production Isolation:** auto-seeded `demo@workfolio.dev` / `admin@workfolio.dev`, `AuthModal` quick-fill buttons, and console `[DEV MAIL]` run strictly when `NODE_ENV=development` or `WORKFOLIO_DEMO_MODE=true`; in production they are code-disabled, `ADMIN` is provisioned via CLI `seed:admin`, and `MailModule` delivers strictly over HTTPS `443` (Brevo / Resend) with a silent no-op that never leaks OTPs to logs."
   - "**Strict Edge Auth Gate (`apps/web/src/proxy.ts`):** only `/`, `/architecture`, `/cv`, and `noindex` `/auth/*` stay public; all `/knowledge-base*` and `/system-status*` routes are guarded by fail-closed Web Crypto `HS256` JWT + Silent Refresh Bounce via `kb_has_refresh=1`."
-  - "**API & HTTP Hardening:** A+ `CSP` / `COOP` / `CORP: same-origin` / `HSTS` in Next.js, Helmet JSON CSP + JSON-only `100kb` body parsing + `CsrfOriginMiddleware` (`415`/`403`) + Lua `RedisThrottlerStorage` (`60/min` base, `3–15/min` auth routes, `5/min` & `2/IP` SSE) + Defense-in-Depth Sentry `beforeSend` scrubbing."
+  - "**API & HTTP Hardening:** A+ `CSP` / `COOP` / `CORP: same-origin` / `HSTS` in Next.js, Helmet JSON CSP + JSON-only `100kb` body parsing + `CsrfOriginMiddleware` (`415`/`403`) + Lua `RedisThrottlerStorage` (`60/min` base, `3–15/min` auth routes, `15/min` & `2/IP` SSE) + Defense-in-Depth Sentry `beforeSend` scrubbing."
 ---
 
 ## 1. Why Modern Full-Stack Applications Need Defense-in-Depth
@@ -168,7 +168,7 @@ In `apps/api/src/main.ts`, Express boots with `bodyParser: false`, mounts **only
 
 - **Global Quota:** `60 req/min` per IP (`GET /api/health` is `@SkipThrottle()` with `0 SQL / 0 Redis`).
 - **Per-Endpoint Auth Limits:** `register` (`5/min`), `login` (`5/min`), `verify-email` (`10/min`), `resend-verification` (`3/min` + `60s` per-email cooldown), `forgot-password` (`3/min`), `reset-password` (`5/min`), `refresh` (`15/min`).
-- **Bounded SSE:** `GET /api/telemetry/stream` enforces `5 handshakes/min` per IP, `@SkipTimeout()`, `2/IP`, `50` global streams, `3m` max TTL, and `res.once('close')` teardown.
+- **Bounded SSE:** `GET /api/telemetry/stream` enforces `15 handshakes/min` per IP, `@SkipTimeout()`, `2/IP`, `50` global streams, `3m` max TTL, and `res.once('close')` teardown.
 
 ---
 

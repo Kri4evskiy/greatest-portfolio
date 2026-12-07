@@ -19,11 +19,13 @@ export class TelemetryController {
     private readonly telemetryService: TelemetryService,
   ) {}
 
-  // Free-Tier DoS guard: limit SSE reconnect storms to 5 handshakes/min/IP
+  // Free-Tier DoS guard: limit SSE reconnect storms to 15 handshakes/min/IP
+  // (enough for multi-page navigation & post-login full document redirects, while active
+  // concurrent streams remain strictly capped at 2/IP & 50 global in TelemetryService)
   // while keeping @SkipTimeout() so long-lived streams (up to 3m TTL) stay open.
   // Explicitly hooks `res.once('close')` because reverse proxies (Render/Envoy) reuse pooled
   // keep-alive TCP sockets where `req.socket` stays open after an individual SSE response ends.
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @SkipTimeout()
   @Sse('stream')
   streamEvents(@Req() req: Request): Observable<MessageEvent> {

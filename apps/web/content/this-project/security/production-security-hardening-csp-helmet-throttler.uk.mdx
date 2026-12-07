@@ -12,7 +12,7 @@ tldr:
   - "**Аутентифікація (`Email + Password`):** асинхронний `crypto.scrypt` + `timingSafeEqual`, сувора верифікація email (6-значний OTP або одноразове посилання, `maxAttempts: 5`, `replaceState` scrubbing), `15m` `HS256` Access JWT (`sub` + `sid`, 0 `email` PII) + `7d` rotating `kb_refresh_token` (`Path=/api/auth`) та Zero-SQL глобальне відкликання через Redis `auth:user:revoked_before:<userId>`."
   - "**Ізоляція Local Dev/Demo vs. Cloud Production:** авто-сід `demo@workfolio.dev` / `admin@workfolio.dev`, quick-fill в `AuthModal` і консольний `[DEV MAIL]` працюють суворо при `NODE_ENV=development` або `WORKFOLIO_DEMO_MODE=true`; у продакшені вони вимкнені на рівні коду, `ADMIN` створюється через CLI `seed:admin`, а `MailModule` надсилає листи суворо по HTTPS `443` (Brevo / Resend) із тихим no-op без витоку OTP у логи."
   - "**Strict Edge Auth Gate (`apps/web/src/proxy.ts`):** публічними залишаються суворо `/`, `/architecture`, `/cv` та `noindex` `/auth/*`; усі `/knowledge-base*` і `/system-status*` закриті fail-closed Web Crypto `HS256` JWT + Silent Refresh Bounce за маркером `kb_has_refresh=1`."
-  - "**API & HTTP Hardening:** A+ `CSP` / `COOP` / `CORP: same-origin` / `HSTS` у Next.js, Helmet JSON CSP + JSON-only парсер `100kb` + `CsrfOriginMiddleware` (`415`/`403`) + Lua `RedisThrottlerStorage` (`60/хв` база, `3–15/хв` на auth-ручки, `5/хв` і `2/IP` на SSE) + Defense-in-Depth scrubbing у Sentry `beforeSend`."
+  - "**API & HTTP Hardening:** A+ `CSP` / `COOP` / `CORP: same-origin` / `HSTS` у Next.js, Helmet JSON CSP + JSON-only парсер `100kb` + `CsrfOriginMiddleware` (`415`/`403`) + Lua `RedisThrottlerStorage` (`60/хв` база, `3–15/хв` на auth-ручки, `15/хв` і `2/IP` на SSE) + Defense-in-Depth scrubbing у Sentry `beforeSend`."
 ---
 
 ## 1. Чому сучасний Full-Stack застосунок потребує ешелонованого захисту
@@ -168,7 +168,7 @@ export const config = {
 
 - **Глобальний ліміт:** `60 req/min` на IP (`GET /api/health` має `@SkipThrottle()` і робить `0 SQL / 0 Redis`).
 - **Точкові ліміти Auth:** `register` (`5/min`), `login` (`5/min`), `verify-email` (`10/min`), `resend-verification` (`3/min` + `60s` per-email cooldown), `forgot-password` (`3/min`), `reset-password` (`5/min`), `refresh` (`15/min`).
-- **Обмежений SSE:** `GET /api/telemetry/stream` тримає `5 handshakes/min` на IP, `@SkipTimeout()`, квоти `2/IP`, `50` глобально, max TTL `3 хв` і `res.once('close')` teardown.
+- **Обмежений SSE:** `GET /api/telemetry/stream` тримає `15 handshakes/min` на IP, `@SkipTimeout()`, квоти `2/IP`, `50` глобально, max TTL `3 хв` і `res.once('close')` teardown.
 
 ---
 

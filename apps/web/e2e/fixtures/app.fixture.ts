@@ -31,9 +31,9 @@ export const test = base.extend<AppFixtures>({
 
     await use(page)
 
-    expect(consoleErrors, `Unexpected console.error messages: ${consoleErrors.join(' | ')}`).toEqual([])
-    expect(pageErrors, `Unexpected uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([])
     expect(serverErrors, `Unexpected 5xx responses: ${serverErrors.join(' | ')}`).toEqual([])
+    expect(pageErrors, `Unexpected uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([])
+    expect(consoleErrors, `Unexpected console.error messages: ${consoleErrors.join(' | ')}`).toEqual([])
   },
 
   authModalPage: async ({ page }, use) => {

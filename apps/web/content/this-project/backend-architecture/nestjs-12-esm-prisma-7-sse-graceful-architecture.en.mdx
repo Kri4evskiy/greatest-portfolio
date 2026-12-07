@@ -10,7 +10,7 @@ publishedAt: "2026-11-24"
 order: 1
 tldr:
   - "Source code in `apps/api/src` is organized into 4 isolated tiers (`common`, `config`, `migrations`, `modules`), replacing `class-validator` with shared `Zod v4` contracts from `@repo/shared-schemas`, enforcing a JSON-only `100kb` body limit, and configuring `TRUST_PROXY_HOPS` (`0..5`, default `1`)."
-  - "Every HTTP request receives a CRLF-safe `X-Request-Id` header (`resolveCorrelationRequestId`), passes `CsrfOriginMiddleware`, global/shared `ThrottlerGuard` (`60/min` base, `5/min` auth & SSE handshakes), and `SentryExceptionFilter` (with `headersSent` guard and `sanitizeLogValue`)."
+  - "Every HTTP request receives a CRLF-safe `X-Request-Id` header (`resolveCorrelationRequestId`), passes `CsrfOriginMiddleware`, global/shared `ThrottlerGuard` (`60/min` base, `5/min` auth, `15/min` SSE handshakes), and `SentryExceptionFilter` (with dual-package-safe `isHttpExceptionLike()` for CJS `@nestjs/throttler`, `headersSent` guard, and `sanitizeLogValue`)."
   - "`PrismaService` runs on Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) with a bounded `In-Memory` fallback (`MAX_MEMORY_SESSIONS = 200`, `MAX_MEMORY_METRICS = 200`, `200` events) and explicit `id: eventId` UUID persistence for SSE/REST deduplication."
   - "`TelemetryService` enforces strict SSE bounds (`2/IP`, `50` global, `3m` max stream TTL + `res.once('close')` & `finalize()` slot release), monotonic `localEventsCounter`, async RxJS `emit().pipe(takeUntil(this.shutdown$))`, `@Roles('ADMIN')` diagnostics, and loopback `127.0.0.1:4001` in `apps/telemetry-ms`."
 ---
@@ -38,7 +38,7 @@ Incoming HTTP Request
   ▼ 1. Express Hardening (main.ts): JSON-only body parser (100kb) ➔ trust proxy (TRUST_PROXY_HOPS)
        ➔ strict helmet() (CSP default-src 'none') ➔ cookieParser() ➔ CORS (exposedHeaders: X-Request-Id)
   ▼ 2. Middleware ('{*path}'): LoggingMiddleware (X-Request-Id) ➔ CsrfOriginMiddleware (JSON + Origin + Sec-Fetch-Site)
-  ▼ 3. Guards: ThrottlerGuard (60/min global; shared 5/min auth bucket; 5/min SSE connect) ➔ JwtRolesGuard
+  ▼ 3. Guards: ThrottlerGuard (60/min global; shared 5/min auth bucket; 15/min SSE connect) ➔ JwtRolesGuard
   ▼ 4. Interceptors: LoggingInterceptor ➔ TimeoutInterceptor (15s; bypasses @Sse() and @SkipTimeout())
   ▼ 5. Pipes: ZodValidationPipe(Schema) — validates Body / Query / Param against @repo/shared-schemas
   ▼ 6. Controller ➔ Service ➔ Prisma 7 / TCP :4001 (or SentryExceptionFilter with headersSent guard & requestId)
@@ -122,7 +122,7 @@ In `Prisma 7.10.1`, we replaced the legacy Rust binary query engine with the Was
 Long-lived **Server-Sent Events (`@Sse('stream')`)** introduce three classic production failure modes: reconnect storms/FD exhaustion, unhandled async TCP errors when a sidecar microservice is offline, and 10-second `SIGTERM` hangs during deploys.
 
 ### 1. Reconnect Throttle, Concurrency Caps & Max Stream TTL
-In `TelemetryController`, `streamEvents()` pairs `@Throttle({ default: { limit: 5, ttl: 60000 } })` (blocking reconnect storms at `5 req/min/IP`) with `@SkipTimeout()` (so `TimeoutInterceptor`'s 15s HTTP deadline never kills open streams). Inside `TelemetryService`, every stream acquires a tracked slot with strict Free-Tier bounds and releases it deterministically in `finalize()`:
+In `TelemetryController`, `streamEvents()` pairs `@Throttle({ default: { limit: 15, ttl: 60000 } })` (blocking reconnect storms at `15 req/min/IP`) with `@SkipTimeout()` (so `TimeoutInterceptor`'s 15s HTTP deadline never kills open streams). Inside `TelemetryService`, every stream acquires a tracked slot with strict Free-Tier bounds and releases it deterministically in `finalize()`:
 
 ```typescript title="apps/api/src/modules/telemetry/telemetry.service.ts"
 export const MAX_SSE_STREAMS_GLOBAL = 50

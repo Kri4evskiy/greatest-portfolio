@@ -10,7 +10,7 @@ publishedAt: "2026-11-24"
 order: 1
 tldr:
   - "Исходный код `apps/api/src` разделён на 4 изолированных слоя (`common`, `config`, `migrations`, `modules`) с отказом от `class-validator` в пользу единых контрактов `Zod v4` из `@repo/shared-schemas`, JSON-only лимитом `100kb` и параметром `TRUST_PROXY_HOPS` (`0..5`, по умолчанию `1`)."
-  - "Каждый HTTP-запрос получает CRLF-безопасный `X-Request-Id` (`resolveCorrelationRequestId`), проходит `CsrfOriginMiddleware`, глобальный/общий `ThrottlerGuard` (`60/мин` база, `5/мин` на auth и SSE-хэндшейки) и `SentryExceptionFilter` (с защитой `headersSent` и `sanitizeLogValue`)."
+  - "Каждый HTTP-запрос получает CRLF-безопасный `X-Request-Id` (`resolveCorrelationRequestId`), проходит `CsrfOriginMiddleware`, глобальный/общий `ThrottlerGuard` (`60/мин` база, `5/мин` на auth, `15/мин` на SSE-хэндшейки) и `SentryExceptionFilter` (с dual-package-safe `isHttpExceptionLike()` для CJS `@nestjs/throttler`, защитой `headersSent` и `sanitizeLogValue`)."
   - "`PrismaService` построен на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) с ограниченным по памяти `In-Memory` фолбэком (`MAX_MEMORY_SESSIONS = 200`, `MAX_MEMORY_METRICS = 200`, `200` событий) и явной записью `id: eventId` для дедупликации SSE/REST."
   - "`TelemetryService` ограничивает SSE-ресурсы (`2/IP`, `50` глобально, `3 мин` макс. TTL + освобождение слота по `res.once('close')` и `finalize()`), ведёт монотонный `localEventsCounter`, безопасно подписывается на `emit().pipe(takeUntil(this.shutdown$))`, предоставляет `@Roles('ADMIN')` диагностику, а `apps/telemetry-ms` слушает loopback `127.0.0.1:4001`."
 ---
@@ -38,7 +38,7 @@ tldr:
   ▼ 1. Express Hardening (main.ts): JSON-only парсер (100kb) ➔ trust proxy (TRUST_PROXY_HOPS)
        ➔ строгий helmet() (CSP default-src 'none') ➔ cookieParser() ➔ CORS (exposedHeaders: X-Request-Id)
   ▼ 2. Middleware ('{*path}'): LoggingMiddleware (X-Request-Id) ➔ CsrfOriginMiddleware (JSON + Origin + Sec-Fetch-Site)
-  ▼ 3. Guards: ThrottlerGuard (60/мин база; общий бакет 5/мин на auth; 5/мин на SSE-коннект) ➔ JwtRolesGuard
+  ▼ 3. Guards: ThrottlerGuard (60/мин база; общий бакет 5/мин на auth; 15/мин на SSE-коннект) ➔ JwtRolesGuard
   ▼ 4. Interceptors: LoggingInterceptor ➔ TimeoutInterceptor (15s; пропускает @Sse() и @SkipTimeout())
   ▼ 5. Pipes: ZodValidationPipe(Schema) — валидация Body / Query / Param по схемам @repo/shared-schemas
   ▼ 6. Controller ➔ Service ➔ Prisma 7 / TCP :4001 (или SentryExceptionFilter с headersSent-гвардом и requestId)
@@ -122,7 +122,7 @@ export function resolveCorrelationRequestId(incomingHeaderValue?: string): strin
 Долгоживущие **Server-Sent Events (`@Sse('stream')`)** несут три классических риска в продакшене: штормы переподключений и исчерпание файловых дескрипторов, необработанные асинхронные TCP-исключения при офлайн-микросервисе и 10-секундные зависания на `SIGTERM`.
 
 ### 1. Лимит коннектов, квоты параллельных потоков и максимальный TTL стрима
-В `TelemetryController` метод `streamEvents()` объединяет `@Throttle({ default: { limit: 5, ttl: 60000 } })` (максимум `5` хэндшейков в минуту на IP) и `@SkipTimeout()` (чтобы 15-секундный `TimeoutInterceptor` не обрывал открытый стрим). В `TelemetryService` каждый поток занимает слот в жёстких границах Free Tier и гарантированно освобождает его через `finalize()`:
+В `TelemetryController` метод `streamEvents()` объединяет `@Throttle({ default: { limit: 15, ttl: 60000 } })` (максимум `15` хэндшейков в минуту на IP) и `@SkipTimeout()` (чтобы 15-секундный `TimeoutInterceptor` не обрывал открытый стрим). В `TelemetryService` каждый поток занимает слот в жёстких границах Free Tier и гарантированно освобождает его через `finalize()`:
 
 ```typescript title="apps/api/src/modules/telemetry/telemetry.service.ts"
 export const MAX_SSE_STREAMS_GLOBAL = 50

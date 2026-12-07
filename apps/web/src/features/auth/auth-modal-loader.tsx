@@ -78,9 +78,13 @@ export function AuthModalLoader() {
     completedRefreshQueryRef.current = null
 
     if (isAuthRedirectTarget(unlockParam)) {
-      // Never re-open AuthModal if the user is already authenticated (e.g. verified in another tab)
+      if (handledUnlockQueryRef.current === querySignature) {
+        return undefined
+      }
+      handledUnlockQueryRef.current = querySignature
+
+      // Never open AuthModal if the user is already authenticated on arrival (e.g. verified in another tab)
       if (isUnlocked) {
-        handledUnlockQueryRef.current = querySignature
         closeAuthModal()
         const nextParams = new URLSearchParams(searchParams.toString())
         nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.unlock)
@@ -90,10 +94,6 @@ export function AuthModalLoader() {
         return undefined
       }
 
-      if (handledUnlockQueryRef.current === querySignature) {
-        return undefined
-      }
-      handledUnlockQueryRef.current = querySignature
       openAuthModal(normalizeAuthRedirectPath(redirectParam), 'signin')
       trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'middleware_redirect' })
     } else {

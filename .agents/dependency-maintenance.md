@@ -40,17 +40,30 @@
 
 ---
 
-### 2. `@nestjs/throttler` CJS/ESM `Reflector` Bridge (`apps/api`)
+### 2. `@nestjs/throttler` CJS/ESM Dual-Package Workarounds (`Reflector` Bridge + `HttpException` Guard, `apps/api`)
 
-- **Добавлено:** `2026-11-28` · **Last Reviewed:** `2026-12-02`
-- **Локация:** `apps/api/src/app.module.ts` (`throttlerParamTypes`, `throttlerReflectorToken`, условный provider `{ provide: throttlerReflectorToken, useExisting: Reflector }`)
-- **Причина:** `@nestjs/core@12.x` работает как нативный ESM (`"type": "module"`), тогда как `@nestjs/throttler@6.7.1` всё ещё публикуется как CommonJS. Под `tsx` в dev-режиме внутренний `require('@nestjs/core')` внутри `@nestjs/throttler` резолвит другой класс `Reflector` (dual-package hazard), из-за чего `ThrottlerGuard` падал при DI-инъекции.
+- **Добавлено:** `2026-11-28` (дополнено `2026-12-07`) · **Last Reviewed:** `2026-12-07`
+- **Локации:**
+  1. `apps/api/src/app.module.ts` (`throttlerParamTypes`, `throttlerReflectorToken`, условный provider `{ provide: throttlerReflectorToken, useExisting: Reflector }`)
+  2. `apps/api/src/common/filters/sentry-exception.filter.ts` (`HttpExceptionLike` + `isHttpExceptionLike()`)
+  3. `apps/api/src/common/filters/__tests__/sentry-exception.filter.spec.ts` (тест `recognizes CJS/ESM dual-package ThrottlerException (429)...`)
+  4. Документация: `apps/web/content/this-project/backend-architecture/nestjs-12-esm-prisma-7-sse-graceful-architecture.{ru,en,uk}.mdx` (упоминание `isHttpExceptionLike()` в TL;DR)
+- **Причина:** `@nestjs/core@12.x` и `@nestjs/common@12.x` работают как нативный ESM (`"type": "module"`), тогда как `@nestjs/throttler@6.7.1` всё ещё публикуется как CommonJS. Из-за CJS/ESM dual-package hazard в Node.js и `tsx` проявлялись две проблемы:
+  1. Внутренний `require('@nestjs/core')` внутри `@nestjs/throttler` резолвил другой класс `Reflector`, из-за чего `ThrottlerGuard` падал при DI-инъекции.
+  2. `ThrottlerException` наследовался от CJS-класса `HttpException`, поэтому проверка `exception instanceof HttpException` в ESM-фильтре `SentryExceptionFilter` возвращала `false`, превращая каждый `429 Too Many Requests` в `500 Internal Server Error` (и отправляя его в Sentry).
 - **Как проверить, можно ли удалить:**
-  1. Проверить `package.json` установленного `@nestjs/throttler` (`node_modules/@nestjs/throttler/package.json`) на наличие `"type": "module"` или нативных ESM `exports`.
-  2. Временно убрать `throttlerParamTypes` / `throttlerReflectorToken` и условный provider из `apps/api/src/app.module.ts`.
-  3. Запустить dev-сервер `apps/api` (`tsx`) и интеграционные тесты (`pnpm --filter @repo/api test` + `test:e2e`), убедившись, что `ThrottlerGuard` стартует без DI-ошибок и лимит `60 req/min` срабатывает.
-- **Критерий снятия:** `@nestjs/throttler` перешёл на нативный ESM, DI работает без моста в `tsx` и `dist/main.js`, все API-тесты зелёные.
-- **Как удалить:** удалить `throttlerParamTypes`, `throttlerReflectorToken`, комментарий `NOTE / TODO` и условный провайдер в `apps/api/src/app.module.ts` (оставить только `APP_GUARD: ThrottlerGuard`).
+  1. Проверить `package.json` установленного `@nestjs/throttler` (`node_modules/@nestjs/throttler/package.json`) на наличие `"type": "module"` или нативных ESM `exports` (`import`).
+  2. Проверить, остались ли другие CJS-пакеты из экосистемы `@nestjs/*` в `apps/api/package.json` (если нет — безопасно убирать и `isHttpExceptionLike()`).
+  3. Временно убрать `throttlerParamTypes` / `throttlerReflectorToken` и условный provider из `apps/api/src/app.module.ts`, а в `apps/api/src/common/filters/sentry-exception.filter.ts` заменить `isHttpExceptionLike(exception)` обратно на `exception instanceof HttpException`.
+  4. Проверить в рантайме (и в `tsx` dev-режиме, и в собранном `dist/main.js`):
+     - `pnpm --filter @repo/api test` и `pnpm --filter @repo/api test:e2e`;
+     - реальный запрос с превышением лимита (например, 6+ запросов подряд на `POST /api/auth/login` или 16+ на `GET /api/telemetry/stream`) — убедиться, что ответ имеет статус **`429 Too Many Requests`** (а не `500`) и заголовок `Retry-After`.
+- **Критерий снятия:** `@nestjs/throttler` перешёл на нативный ESM, `new ThrottlerException() instanceof HttpException === true`, DI работает без моста в `tsx` и `dist/main.js`, превышение лимита возвращает `429`, все API-тесты и Playwright E2E зелёные.
+- **Как удалить (откатить назад):**
+  1. В `apps/api/src/app.module.ts`: удалить `throttlerParamTypes`, `throttlerReflectorToken`, комментарий `NOTE / TODO` и условный провайдер (оставить только `APP_GUARD: ThrottlerGuard`).
+  2. В `apps/api/src/common/filters/sentry-exception.filter.ts`: удалить `HttpExceptionLike` и `isHttpExceptionLike()` и вернуть прямую проверку `exception instanceof HttpException` (при условии, что в `apps/api/package.json` не осталось других CJS `@nestjs/*` пакетов, бросающих `HttpException`; если остались — `isHttpExceptionLike()` стоит оставить).
+  3. В `apps/api/src/common/filters/__tests__/sentry-exception.filter.spec.ts`: заменить симуляцию `foreignThrottlerError` на тест с реальным `new ThrottlerException()` из `@nestjs/throttler` (проверяющий статус `429`, 0 вызовов Sentry и вызов `rate_limit_triggered`).
+  4. Убрать упоминание `dual-package-safe isHttpExceptionLike()` из TL;DR в `apps/web/content/this-project/backend-architecture/nestjs-12-esm-prisma-7-sse-graceful-architecture.{ru,en,uk}.mdx`.
 
 ---
 

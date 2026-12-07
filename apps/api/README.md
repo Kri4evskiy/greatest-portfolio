@@ -124,7 +124,7 @@ apps/api/
        helmet() ➔ cookieParser() ➔ CORS ➔ LoggingMiddleware + CsrfOriginMiddleware ('{*path}')
   │
   ▼ 2. Guards (глобальный APP_GUARD ➔ контроллерный @UseGuards)
-       ThrottlerGuard (60 req/min глобально, общий 5 req/min на auth, 5 req/min на SSE handshake)
+       ThrottlerGuard (60 req/min глобально, общий 5 req/min на auth, 15 req/min на SSE handshake)
        ➔ JwtRolesGuard (читает HttpOnly cookie kb_access_token, проверяет @Public() и @Roles())
   │
   ▼ 3. Interceptors (Before)
@@ -202,7 +202,7 @@ apps/api/
 | `GET /api/knowledge/trending`          | Public (`60/min`, Read-Only, Redis `Sorted Sets` `ZSET`)       | Топ популярных статей в реальном времени (`limit: 1..20`, `views + 5×helpful`, DB fallback)                            |
 | `POST /api/knowledge/:slug/view`       | `@Roles('USER', 'ADMIN')` + slug allowlist                     | Атомарный инкремент просмотров (`404` для неизвестных слагов), `ZINCRBY` + событие в телеметрию                        |
 | `POST /api/knowledge/:slug/helpful`    | `@Roles('USER', 'ADMIN')` + slug allowlist + Redis `SET NX EX` | Атомарный инкремент «полезно» (распределённая дедупликация 24h), `ZINCRBY` + событие в телеметрию                      |
-| `GET /api/telemetry/stream`            | `5/min` handshake, `@SkipTimeout()`                            | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`)                          |
+| `GET /api/telemetry/stream`            | `15/min` handshake, `@SkipTimeout()`                           | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`)                          |
 | `GET /api/telemetry/events`            | Public (`60/min`)                                              | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                                                    |
 | `GET /api/telemetry/stats`             | Public (`60/min`, Redis Cache-Aside `15s ± 10%`)               | Статистика из TCP-микросервиса `apps/telemetry-ms` (сброс кэша при `publishEvent`)                                     |
 | `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                              | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                                                |

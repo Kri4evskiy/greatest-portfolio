@@ -79,15 +79,17 @@ vi.mock('../queries/use-visitor-profile', () => ({
 
 import { AuthModal } from '../auth-modal'
 
-function renderWithProviders(ui: ReactNode) {
-  const queryClient = new QueryClient()
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <NextIntlClientProvider locale="en" messages={{ AuthModal: enMessages.AuthModal }}>
-        {ui}
-      </NextIntlClientProvider>
-    </QueryClientProvider>,
-  )
+function renderWithProviders(ui: ReactNode, queryClient = new QueryClient()) {
+  return {
+    queryClient,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="en" messages={{ AuthModal: enMessages.AuthModal }}>
+          {ui}
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    ),
+  }
 }
 
 describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & Capability-Gated Dev Box)', () => {
@@ -207,5 +209,49 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     await waitFor(() => {
       expect(screen.getByTestId('auth-verify-otp-input')).toBeTruthy()
     })
+  })
+
+  it('preserves pendingRedirectPath during local Sign In even when QueryCache marks session unlocked before onAuthenticated resolves', async () => {
+    const targetPath = '/knowledge-base/react/compiler/auto-memoization-rules'
+    uiStore.getState().actions.openAuthModal(targetPath, 'signin')
+
+    const assignSpy = vi.fn()
+    const originalLocation = window.location
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, assign: assignSpy },
+    })
+
+    try {
+      const { queryClient } = renderWithProviders(<AuthModal />)
+
+      loginMutateAsyncMock.mockImplementationOnce(async () => {
+        // Mirror real useLoginMutation.onSuccess -> applyAuthenticatedProfile() updating QueryCache synchronously
+        queryClient.setQueryData(['auth', 'me'], {
+          id: 'user-1',
+          email: 'demo@workfolio.dev',
+          displayName: 'Demo User',
+          role: 'USER',
+          visitorType: 'RECRUITER',
+          emailVerified: true,
+        })
+        await Promise.resolve()
+        return { role: 'USER' }
+      })
+
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@workfolio.dev' } })
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'WorkfolioDemo2026!' } })
+      fireEvent.click(screen.getByTestId('auth-signin-submit'))
+
+      await waitFor(() => {
+        expect(assignSpy).toHaveBeenCalledWith(targetPath)
+      })
+      expect(uiStore.getState().isAuthModalOpen).toBe(false)
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      })
+    }
   })
 })

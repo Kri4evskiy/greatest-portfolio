@@ -10,6 +10,27 @@ export interface RateLimitEventReporter {
   captureAnonymous(event: typeof SERVER_ANALYTICS_EVENTS.rateLimitTriggered, properties?: Record<string, unknown>): void
 }
 
+interface HttpExceptionLike {
+  getStatus(): number
+  getResponse(): string | object
+}
+
+/**
+ * Dual-package-safe HttpException guard: third-party CJS NestJS packages (e.g. `@nestjs/throttler`)
+ * may construct `ThrottlerException` against a CJS `@nestjs/common` prototype while our native ESM
+ * filter checks `instanceof` against the ESM `HttpException` class.
+ */
+function isHttpExceptionLike(exception: unknown): exception is HttpExceptionLike {
+  if (exception instanceof HttpException) {
+    return true
+  }
+  if (typeof exception !== 'object' || exception === null) {
+    return false
+  }
+  const candidate = exception as Record<string, unknown>
+  return typeof candidate.getStatus === 'function' && typeof candidate.getResponse === 'function'
+}
+
 @Catch()
 export class SentryExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(SentryExceptionFilter.name)
@@ -23,10 +44,10 @@ export class SentryExceptionFilter implements ExceptionFilter {
     const requestId = request.requestId
     const safeUrl = sanitizeLogValue(request.url)
 
-    const status = exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR
+    const isHttp = isHttpExceptionLike(exception)
+    const status = isHttp ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR
 
-    const exceptionResponse =
-      exception instanceof HttpException ? exception.getResponse() : { message: 'Internal server error' }
+    const exceptionResponse = isHttp ? exception.getResponse() : { message: 'Internal server error' }
 
     if (status === HttpStatus.TOO_MANY_REQUESTS) {
       this.rateLimitReporter?.captureAnonymous(SERVER_ANALYTICS_EVENTS.rateLimitTriggered, {

@@ -31,6 +31,7 @@ import {
   usePendingRedirectPath,
   useUIActions,
 } from '@/shared/store/use-ui-store'
+import { subscribeAuthSessionChange } from './lib/auth-cross-tab-sync'
 import { AuthForgotForm } from './ui/forms/auth-forgot-form'
 import { AuthSignInForm } from './ui/forms/auth-signin-form'
 import { AuthSignUpForm } from './ui/forms/auth-signup-form'
@@ -61,9 +62,8 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   const { isUnlocked } = useCachedAuth()
   const { data: capabilities } = useSystemCapabilities()
 
-  const isUnlockedRef = useRef(isUnlocked)
-  isUnlockedRef.current = isUnlocked
-  const wasUnlockedOnOpenRef = useRef(false)
+  // Set strictly by BroadcastChannel / storage events from OTHER tabs (never fires in the origin tab)
+  const crossTabAuthSignalRef = useRef(false)
   // Ref instead of state: carries typed email across Sign In / Sign Up / Forgot views with zero parent re-renders
   const sharedEmailRef = useRef('')
 
@@ -80,10 +80,20 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   // Sync active tab when the modal opens with an explicit initial tab
   useEffect(() => {
     if (isOpen) {
-      wasUnlockedOnOpenRef.current = isUnlockedRef.current
+      crossTabAuthSignalRef.current = false
       setView(initialTab)
     }
   }, [initialTab, isOpen])
+
+  // Listen strictly for auth sync broadcasts originating from OTHER tabs (e.g. Magic Link or OAuth popup)
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined
+    }
+    return subscribeAuthSessionChange(() => {
+      crossTabAuthSignalRef.current = true
+    })
+  }, [isOpen])
 
   const clearUnlockSearchParams = useCallback(() => {
     const hasUnlockParam = isAuthRedirectTarget(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock))
@@ -107,12 +117,13 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     clearUnlockSearchParams()
   }, [clearUnlockSearchParams, closeAuthModal])
 
-  // Cross-tab auto-close: if a guest opened AuthModal (e.g. waiting on Verify Email)
-  // and completed verification or sign-in in another tab, close this modal automatically.
+  // Cross-tab auto-close: close automatically only after another tab authenticated and synced QueryCache.
+  // Never fires during local Sign In / Verify OTP / OAuth submissions in this tab.
   useEffect(() => {
-    if (!isOpen || wasUnlockedOnOpenRef.current || !isUnlocked) {
+    if (!isOpen || !isUnlocked || !crossTabAuthSignalRef.current) {
       return
     }
+    crossTabAuthSignalRef.current = false
     handleCloseModal()
   }, [handleCloseModal, isOpen, isUnlocked])
 
@@ -120,6 +131,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     const stayOnSystemStatus = pendingRedirectPath === APP_ROUTES.systemStatus && pathname === APP_ROUTES.systemStatus
     const redirectTarget = stayOnSystemStatus ? null : normalizeAuthRedirectPath(pendingRedirectPath)
 
+    crossTabAuthSignalRef.current = false
     sharedEmailRef.current = ''
     setPendingEmail('')
     setVerifyInitialCooldown(0)
