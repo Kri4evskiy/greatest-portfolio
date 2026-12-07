@@ -16,6 +16,7 @@ import { ROLES } from '@repo/shared-schemas'
 import type { Request, Response } from 'express'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import { extractCookieString, type RequestWithSession } from '../../common/utils/express-request.util.js'
+import { normalizeUserAgent } from '../../common/utils/log-sanitizer.util.js'
 import { appConfig } from '../../config/app.config.js'
 import {
   AuthService,
@@ -99,7 +100,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SessionProfile> {
-    const userAgent = req.headers['user-agent']
+    const userAgent = normalizeUserAgent(req.headers['user-agent'])
     const { profile, accessToken, refreshToken, sessionMaxAgeMs } = await this.authService.verifyEmail(body, userAgent)
     this.setAuthCookies(res, accessToken, refreshToken, sessionMaxAgeMs)
     return profile
@@ -122,7 +123,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SessionProfile> {
-    const userAgent = req.headers['user-agent']
+    const userAgent = normalizeUserAgent(req.headers['user-agent'])
     const { profile, accessToken, refreshToken, sessionMaxAgeMs } = await this.authService.login(body, userAgent)
     this.setAuthCookies(res, accessToken, refreshToken, sessionMaxAgeMs)
     return profile

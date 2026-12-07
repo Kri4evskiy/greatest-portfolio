@@ -16,6 +16,7 @@ import {
   type Role,
   RoleEnum,
 } from '@repo/shared-schemas'
+import { normalizeUserAgent } from '../../common/utils/log-sanitizer.util.js'
 import { hashPassword } from '../../common/utils/password.util.js'
 import { isValidUuid } from '../../common/utils/uuid.util.js'
 import { appConfig } from '../../config/app.config.js'
@@ -481,6 +482,7 @@ export class AuthRepository {
     expiresAt: Date
   }): Promise<StoredAuthSession> {
     const resolvedId = data.id && isValidUuid(data.id) ? data.id : randomUUID()
+    const normalizedUserAgent = normalizeUserAgent(data.userAgent) ?? null
     const client = this.getClient()
 
     if (client) {
@@ -488,7 +490,7 @@ export class AuthRepository {
         data: {
           id: resolvedId,
           userId: data.userId,
-          userAgent: data.userAgent ?? null,
+          userAgent: normalizedUserAgent,
           refreshTokenHash: data.refreshTokenHash ?? null,
           expiresAt: data.expiresAt,
         },
@@ -500,7 +502,7 @@ export class AuthRepository {
       id: resolvedId,
       userId: data.userId,
       refreshTokenHash: data.refreshTokenHash ?? null,
-      userAgent: data.userAgent ?? null,
+      userAgent: normalizedUserAgent,
       revokedAt: null,
       createdAt: new Date(),
       expiresAt: data.expiresAt,

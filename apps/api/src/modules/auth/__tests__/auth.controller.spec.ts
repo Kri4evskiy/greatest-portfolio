@@ -177,5 +177,21 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
       mockRes,
     )
     expect(resetResult.ok).toBe(true)
+
+    // Oversized & control-character User-Agent headers are sanitized and truncated to <= 256 chars (P3-3)
+    const loginMock = moduleRef.get(AuthService).login as ReturnType<typeof vi.fn>
+    loginMock.mockClear()
+    const oversizedReq = {
+      headers: {
+        'user-agent': `${'AgentToken/1.0 '.repeat(25)}\r\nFakeLogEntry\u001b[31m`,
+      },
+      cookies: {},
+    } as unknown as Request
+    await authController.login({ email: 'reader@example.com', password: 'Password123' }, oversizedReq, mockRes)
+    const passedUserAgent = loginMock.mock.calls[0]?.[1] as string | undefined
+    expect(passedUserAgent).toBeDefined()
+    expect(passedUserAgent?.length).toBeLessThanOrEqual(256)
+    expect(passedUserAgent).not.toMatch(/[\r\n]/)
+    expect(passedUserAgent).not.toContain(String.fromCharCode(0x1b))
   })
 })

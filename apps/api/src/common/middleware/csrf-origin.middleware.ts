@@ -1,7 +1,8 @@
 import { Injectable, Logger, type NestMiddleware } from '@nestjs/common'
-import type { NextFunction, Request, Response } from 'express'
+import type { NextFunction, Response } from 'express'
 import { appConfig } from '../../config/app.config.js'
 import { sanitizeLogValue } from '../utils/log-sanitizer.util.js'
+import type { RequestWithCorrelationId } from '../utils/request-id.util.js'
 
 const MUTATING_HTTP_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -29,25 +30,28 @@ const MUTATING_HTTP_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 export class CsrfOriginMiddleware implements NestMiddleware {
   private readonly logger = new Logger(CsrfOriginMiddleware.name)
 
-  use(req: Request, res: Response, next: NextFunction): void {
+  use(req: RequestWithCorrelationId, res: Response, next: NextFunction): void {
     if (!MUTATING_HTTP_METHODS.has(req.method.toUpperCase())) {
       next()
       return
     }
 
+    const safePath = sanitizeLogValue(req.originalUrl)
     const contentLengthHeader = req.headers['content-length']
     const hasBody =
       (typeof contentLengthHeader === 'string' && Number.parseInt(contentLengthHeader, 10) > 0) ||
       Boolean(req.headers['transfer-encoding'])
 
-    const contentType = req.headers['content-type']?.toLowerCase() ?? ''
-    if (hasBody && !contentType.includes('application/json')) {
+    const contentType = req.headers['content-type']?.trim().toLowerCase() ?? ''
+    if ((hasBody || contentType.length > 0) && !contentType.includes('application/json')) {
       this.logger.warn(
-        `[CSRF] Blocked non-JSON mutation Content-Type "${sanitizeLogValue(contentType, 80)}" on ${req.method} ${sanitizeLogValue(req.originalUrl)}`,
+        `[CSRF] Blocked non-JSON mutation Content-Type "${sanitizeLogValue(contentType, 80)}" on ${req.method} ${safePath}`,
       )
       res.status(415).json({
         statusCode: 415,
         message: 'Unsupported Media Type: JSON payload required for mutating requests.',
+        path: safePath,
+        ...(req.requestId ? { requestId: req.requestId } : {}),
         timestamp: new Date().toISOString(),
       })
       return
@@ -61,11 +65,13 @@ export class CsrfOriginMiddleware implements NestMiddleware {
 
     if (originHeader && !isAllowedOrigin) {
       this.logger.warn(
-        `[CSRF] Blocked disallowed Origin "${sanitizeLogValue(originHeader, 120)}" on ${req.method} ${sanitizeLogValue(req.originalUrl)}`,
+        `[CSRF] Blocked disallowed Origin "${sanitizeLogValue(originHeader, 120)}" on ${req.method} ${safePath}`,
       )
       res.status(403).json({
         statusCode: 403,
         message: 'Forbidden cross-origin mutation request.',
+        path: safePath,
+        ...(req.requestId ? { requestId: req.requestId } : {}),
         timestamp: new Date().toISOString(),
       })
       return
@@ -73,11 +79,13 @@ export class CsrfOriginMiddleware implements NestMiddleware {
 
     if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none' && !isAllowedOrigin) {
       this.logger.warn(
-        `[CSRF] Blocked Sec-Fetch-Site="${sanitizeLogValue(secFetchSite, 40)}" on ${req.method} ${sanitizeLogValue(req.originalUrl)}`,
+        `[CSRF] Blocked Sec-Fetch-Site="${sanitizeLogValue(secFetchSite, 40)}" on ${req.method} ${safePath}`,
       )
       res.status(403).json({
         statusCode: 403,
         message: 'Forbidden cross-site mutation request.',
+        path: safePath,
+        ...(req.requestId ? { requestId: req.requestId } : {}),
         timestamp: new Date().toISOString(),
       })
       return

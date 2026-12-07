@@ -16,6 +16,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: workfolio-postgres-prod
+    init: true
     restart: always
     security_opt:
       - no-new-privileges:true
@@ -37,6 +38,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: workfolio-redis-prod
+    init: true
     restart: always
     user: "redis"
     read_only: true
@@ -72,6 +74,7 @@ services:
       context: .
       dockerfile: docker/telemetry-ms.Dockerfile
     container_name: workfolio-telemetry-ms-prod
+    init: true
     restart: always
     read_only: true
     tmpfs:
@@ -126,6 +129,7 @@ services:
       context: .
       dockerfile: docker/api.Dockerfile
     container_name: workfolio-api-prod
+    init: true
     restart: always
     read_only: true
     tmpfs:
@@ -191,6 +195,7 @@ services:
         NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
         NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://eu.i.posthog.com}
     container_name: workfolio-web-prod
+    init: true
     restart: always
     read_only: true
     tmpfs:

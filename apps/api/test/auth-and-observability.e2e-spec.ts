@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { Test } from '@nestjs/testing'
 import {
   AdminFinopsTabResponseSchema,
@@ -16,7 +16,6 @@ import {
   TelemetryAdminDiagnosticsSchema,
   TrendingArticlesResponseSchema,
 } from '@repo/shared-schemas'
-import cookieParser from 'cookie-parser'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -26,7 +25,7 @@ function extractCookiePair(setCookieHeader: string | string[] | undefined, cooki
 }
 
 describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOnly Cookies + In-Memory Fallback)', () => {
-  let app: INestApplication
+  let app: NestExpressApplication
   let lastVerificationOtp = ''
   let demoAdminEmail = ''
   let demoAdminPassword = ''
@@ -39,19 +38,13 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
     vi.stubEnv('TELEMETRY_MS_PORT', '19401')
     vi.stubEnv('WORKFOLIO_DEMO_MODE', 'true')
 
-    const [
-      { AppModule },
-      { SentryExceptionFilter },
-      { LoggingInterceptor },
-      { MailService },
-      { DEV_DEMO_ADMIN_EMAIL, DEV_DEMO_ADMIN_PASSWORD },
-    ] = await Promise.all([
-      import('../src/app.module.js'),
-      import('../src/common/filters/sentry-exception.filter.js'),
-      import('../src/common/interceptors/logging.interceptor.js'),
-      import('../src/mail/mail.service.js'),
-      import('../src/prisma/prisma.service.js'),
-    ])
+    const [{ configureApp }, { AppModule }, { MailService }, { DEV_DEMO_ADMIN_EMAIL, DEV_DEMO_ADMIN_PASSWORD }] =
+      await Promise.all([
+        import('../src/app.bootstrap.js'),
+        import('../src/app.module.js'),
+        import('../src/mail/mail.service.js'),
+        import('../src/prisma/prisma.service.js'),
+      ])
     demoAdminEmail = DEV_DEMO_ADMIN_EMAIL
     demoAdminPassword = DEV_DEMO_ADMIN_PASSWORD
 
@@ -68,11 +61,11 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
       })
       .compile()
 
-    app = moduleRef.createNestApplication()
-    app.setGlobalPrefix('api')
-    app.use(cookieParser())
-    app.useGlobalFilters(new SentryExceptionFilter())
-    app.useGlobalInterceptors(new LoggingInterceptor())
+    app = moduleRef.createNestApplication<NestExpressApplication>({
+      bodyParser: false,
+      rawBody: true,
+    })
+    configureApp(app)
     await app.init()
   })
 
@@ -84,8 +77,9 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
   it('serves capabilities, enforces CSRF & RBAC, runs full Auth v2 flow + onboarding sync, validates slugs, and gates ADMIN FinOps', async () => {
     const httpServer = app.getHttpServer()
 
-    // 1. Capabilities endpoint conforms to SystemCapabilitiesSchema
+    // 1. Capabilities endpoint conforms to SystemCapabilitiesSchema & Helmet security headers are active
     const capabilitiesRes = await request(httpServer).get('/api/capabilities').expect(200)
+    expect(capabilitiesRes.headers['x-content-type-options']).toBe('nosniff')
     const capabilities = SystemCapabilitiesSchema.parse(capabilitiesRes.body)
     expect(capabilities.persistence).toBe('in-memory-fallback')
     expect(capabilities.telemetryMode).toBe('in-process-fallback')
@@ -103,18 +97,34 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
     await request(httpServer).get('/api/telemetry/admin-diagnostics').expect(403)
     await request(httpServer).get('/api/admin/finops/redis').expect(403)
 
-    // 3. CSRF guards reject urlencoded cross-site forms (415) and disallowed Origins (403)
+    // 3. CSRF guards reject urlencoded cross-site forms (415) and disallowed Origins (403) with requestId/path,
+    //    and JSON parser enforces the shared 100kb payload limit (413)
     await request(httpServer)
       .post('/api/auth/login')
       .set('Content-Type', 'application/x-www-form-urlencoded')
       .send('email=evil@example.com&password=Password123')
       .expect(415)
 
-    await request(httpServer)
+    const emptyTextRes = await request(httpServer)
+      .post('/api/auth/logout')
+      .set('Content-Type', 'text/plain')
+      .expect(415)
+    expect(emptyTextRes.body).toMatchObject({ statusCode: 415, path: '/api/auth/logout' })
+    expect(emptyTextRes.body.requestId).toBeTruthy()
+
+    const csrfForbiddenRes = await request(httpServer)
       .post('/api/auth/logout')
       .set('Origin', 'https://evil-attacker.example')
       .set('Sec-Fetch-Site', 'cross-site')
       .expect(403)
+    expect(csrfForbiddenRes.body).toMatchObject({ statusCode: 403, path: '/api/auth/logout' })
+    expect(csrfForbiddenRes.body.requestId).toBeTruthy()
+
+    await request(httpServer)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'oversized@example.com', password: 'p'.repeat(110_000) }))
+      .expect(413)
 
     // 4. Register new user -> strict email verification gate blocks login until OTP verified
     const registerRes = await request(httpServer)

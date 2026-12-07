@@ -29,10 +29,11 @@ greatest-portfolio/
 ├── apps/api/
 │   ├── vitest.base.ts                          # Общая ESM/SWC-конфигурация + coverage v8 (pool: 'forks', .js -> .ts resolver)
 │   ├── vitest.config.ts                        # [Unit] src/**/*.spec.ts
-│   ├── vitest.e2e.config.ts                    # [Backend E2E] test/**/*.e2e-spec.ts
+│   ├── vitest.e2e.config.ts                    # [Backend E2E] test/**/*.e2e-spec.ts (In-Memory AppModule)
+│   ├── vitest.integration.config.ts            # [Backend Integration] test/**/*.integration-spec.ts (Live Postgres + Redis)
 │   ├── vitest.setup.ts                         # import 'reflect-metadata'
-│   ├── src/**/__tests__/*.spec.ts              # [Unit] PrismaService In-Memory, loadAppConfig, request-id.util, AuthService/Controller/JwtRolesGuard
-│   └── test/*.e2e-spec.ts                      # [Backend HTTP E2E] Реальный AppModule + Supertest + Pipes + Guards + Cookies
+│   ├── src/**/__tests__/*.spec.ts              # [Unit] PrismaService In-Memory, loadAppConfig, request-id.util, AuthService/Controller/JwtRolesGuard, Middleware/Interceptor
+│   └── test/*.{e2e,integration}-spec.ts        # [Backend E2E / Integration] Реальный AppModule + configureApp + Supertest (+ live Postgres/Redis в CI)
 └── apps/telemetry-ms/
     ├── vitest.config.ts                        # [Unit] environment: 'node', pool: 'forks' (обязателен для NestJS ESM + IDE Explorer), coverage: v8
     └── src/__tests__/*.spec.ts                 # [Unit] TelemetryMicroserviceController (TCP @EventPattern / @MessagePattern)
@@ -115,7 +116,8 @@ pnpm run test                         # Все Unit & Integration тесты ч�
 pnpm run test:coverage                # V8 Coverage по воркспейсам через Turborepo (или pnpm exec vitest run --coverage из корня)
 pnpm run test:ui                      # Интерактивный Vitest UI + Coverage на http://localhost:5124/__vitest__/ (порт вне резервов Hyper-V)
 pnpm run test:watch                   # Watch-режим (внутри конкретного воркспейса)
-pnpm --filter @repo/api test:e2e      # Backend HTTP E2E (AppModule + Supertest)
+pnpm --filter @repo/api test:e2e      # Backend HTTP E2E (AppModule + Supertest, In-Memory fallback)
+pnpm --filter @repo/api test:integration # Backend Live Postgres + Redis Integration E2E (CI db-integration job)
 pnpm run build && pnpm run test:e2e   # Full-Stack Playwright E2E против prod-сборок
 ```
 

@@ -8,10 +8,10 @@
    - `decorators/`: `public.decorator.ts` (`@Public()`), `skip-timeout.decorator.ts` (`@SkipTimeout()`).
    - `dto/`: `pagination-query.dto.ts` (реэкспорт `OffsetPaginationQuerySchema` и `CursorPaginationQuerySchema` из `@repo/shared-schemas`).
    - `filters/`: `sentry-exception.filter.ts` (глобальный фильтр 5xx и необработанных исключений с возвратом `requestId`).
-   - `interceptors/`: `logging.interceptor.ts` (глобальное логирование HTTP-времени ответа), `timeout.interceptor.ts` (глобальный таймаут 15с через `APP_INTERCEPTOR` с `408 Request Timeout`; автоматически пропускает `@Sse()` и `@SkipTimeout()`).
-   - `middleware/`: `logging.middleware.ts` (подключён в `AppModule.configure()` для всех маршрутов `'{*path}'`, прокидывает `X-Request-Id`).
+   - `interceptors/`: `logging.interceptor.ts` (глобальное логирование HTTP-времени ответа и `4xx`/`5xx` с `requestId`; подавляет шум покадровых SSE-событий `/telemetry/stream`), `timeout.interceptor.ts` (глобальный таймаут 15с через `APP_INTERCEPTOR` с `408 Request Timeout`; автоматически пропускает `@Sse()` и `@SkipTimeout()`).
+   - `middleware/`: `logging.middleware.ts` (подключён в `AppModule.configure()` для всех маршрутов `'{*path}'`, прокидывает `X-Request-Id`), `csrf-origin.middleware.ts` (строгий JSON `Content-Type` включая `Content-Length: 0`, проверка `Origin`/`Sec-Fetch-Site`, возврат `requestId` и `path` при 415/403).
    - `pipes/`: `zod-validation.pipe.ts` (сквозная валидация через схемы из `@repo/shared-schemas`).
-   - `utils/`: `request-id.util.ts` (`resolveCorrelationRequestId` с защитой `X-Request-Id` от CRLF / Log Injection).
+   - `utils/`: `request-id.util.ts` (`resolveCorrelationRequestId` с защитой `X-Request-Id` от CRLF / Log Injection), `log-sanitizer.util.ts` (`sanitizeLogValue`, `normalizeUserAgent` <= 256 символов, redaction учётных данных).
 2. **`config/` — Централизованная типизированная конфигурация:**
    - `app.config.ts`: Zod-валидация env-переменных при старте процесса (`PORT`, `WEB_ORIGIN`, `WORKFOLIO_DEMO_MODE`, `JWT_SECRET`, `ADMIN_SECRET_PASSCODE`, `TELEMETRY_MS_HOST/PORT`, `SENTRY_DSN`, а также опциональные ключи интеграций `REDIS_URL`, `S3_*`, `TELEGRAM_BOT_TOKEN`, преобразуемые в булевы флаги `integrations` для `GET /api/capabilities`). В режиме `NODE_ENV === 'production'` (при `WORKFOLIO_DEMO_MODE !== 'true'`) запуск блокируется, если `JWT_SECRET` (`< 32` символов) или `ADMIN_SECRET_PASSCODE` не переопределены.
    - `database.config.ts`: валидация `DATABASE_URL` и `DIRECT_URL` (допускает пустые значения для In-Memory fallback).
@@ -46,5 +46,5 @@
 
 ## 4. Тестирование (`Vitest` + `unplugin-swc` + `Supertest`)
 
-- Colocated unit-тесты лежат в `src/**/__tests__/*.spec.ts` (`__tests__/{app.controller,instrument}.spec.ts`, `common/utils/__tests__/request-id.util.spec.ts`, `config/__tests__/app.config.spec.ts`, `prisma/__tests__/prisma.service.spec.ts`, `redis/__tests__/redis-throttler.storage.spec.ts`, `modules/auth/__tests__/{auth.service,auth.controller,jwt-roles.guard}.spec.ts`, `modules/finops/__tests__/finops.service.spec.ts`), а HTTP E2E-тесты полного `AppModule` через `Supertest` — в `test/auth-and-observability.e2e-spec.ts`.
+- Colocated unit-тесты лежат в `src/**/__tests__/*.spec.ts` (`__tests__/{app.controller,instrument}.spec.ts`, `common/interceptors/__tests__/logging.interceptor.spec.ts`, `common/middleware/__tests__/csrf-origin.middleware.spec.ts`, `common/utils/__tests__/request-id.util.spec.ts`, `config/__tests__/app.config.spec.ts`, `prisma/__tests__/prisma.service.spec.ts`, `redis/__tests__/redis-throttler.storage.spec.ts`, `modules/auth/__tests__/{auth.service,auth.controller,jwt-roles.guard}.spec.ts`, `modules/finops/__tests__/finops.service.spec.ts`), HTTP E2E через общий `configureApp` — в `test/auth-and-observability.e2e-spec.ts`, а интеграционный контур против живых PostgreSQL + Redis — в `test/postgres-redis.integration-spec.ts` (`pnpm --filter @repo/api test:integration`).
 - Правила компиляции ESM + `emitDecoratorMetadata` через `unplugin-swc` и `vitest.base.ts` (включая `SWC_NATIVE_BINDING_CACHE`) описаны в `.agents/testing/testing-strategy.md`.

@@ -11,13 +11,16 @@ apps/api/
 ├── vitest.base.ts              # Общая база Vitest + unplugin-swc + ESM (.js->.ts) + SWC_NATIVE_BINDING_CACHE
 ├── vitest.config.ts            # Конфигурация unit-тестов (src/**/*.spec.ts)
 ├── vitest.e2e.config.ts        # Конфигурация HTTP E2E-тестов (test/*.e2e-spec.ts)
+├── vitest.integration.config.ts # Конфигурация Integration E2E против живых PostgreSQL + Redis (test/*.integration-spec.ts)
 ├── vitest.setup.ts             # reflect-metadata для декораторов NestJS
 ├── test/
-│   └── auth-and-observability.e2e-spec.ts # Full AppModule + Supertest E2E
+│   ├── auth-and-observability.e2e-spec.ts    # Full AppModule + Supertest E2E (через общий configureApp)
+│   └── postgres-redis.integration-spec.ts    # Live PostgreSQL + Redis Integration E2E
 │
 └── src/
     ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js) + __tests__/instrument.spec.ts
-    ├── main.ts                     # Bootstrap: ранний import instrument.js, Helmet, CORS, CookieParser, Filters, Interceptors
+    ├── app.bootstrap.ts            # Общий configureApp(app): 100kb JSON parser, Helmet, CORS, CookieParser, TRUST_PROXY_HOPS, Filters, Interceptors
+    ├── main.ts                     # Bootstrap: ранний import instrument.js + вызов configureApp(app)
     ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), MailModule.forRoot(), ThrottlerModule.forRootAsync (RedisThrottlerStorage), TimeoutInterceptor, LoggingMiddleware
     ├── app.controller.ts           # Healthcheck (/api/health — 0 SQL / 0 Redis) и матрица возможностей (/api/capabilities с rateLimiter & telemetryMode) + __tests__/app.controller.spec.ts
     │
@@ -25,11 +28,11 @@ apps/api/
     │   ├── decorators/             # public.decorator.ts (@Public), skip-timeout.decorator.ts (@SkipTimeout)
     │   ├── dto/                    # pagination-query.dto.ts
     │   ├── filters/                # sentry-exception.filter.ts (5xx-only Sentry + headersSent guard + __tests__/sentry-exception.filter.spec.ts)
-    │   ├── interceptors/           # logging.interceptor.ts, timeout.interceptor.ts
-    │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts
+    │   ├── interceptors/           # logging.interceptor.ts (фильтр SSE + 4xx/5xx + __tests__), timeout.interceptor.ts
+    │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts (+ __tests__)
     │   ├── observability/          # observability.module.ts, posthog.service.ts, telegram-notifier.service.ts (+ __tests__)
     │   ├── pipes/                  # zod-validation.pipe.ts
-    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
+    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256), express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
     │
     ├── config/                     # Типизированная конфигурация окружения (Zod)
     │   ├── __tests__/              # app.config.spec.ts

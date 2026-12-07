@@ -86,11 +86,9 @@ concurrency:
 
 ### 3.4. `pnpm 12`, `allowBuilds`, кэши и `security`
 
-- Используются актуальные мажорные версии экшенов с нативным рантаймом Node 24 (`actions/checkout@v6`, `actions/setup-node@v6`, `actions/cache@v5`, `pnpm/action-setup@v5`).
-- `pnpm/action-setup@v5` ставится **до** `actions/setup-node@v6` (`cache: pnpm`) и считывает версию из `"packageManager": "pnpm@12.21.0"` в корневом `package.json`.
-- `pnpm install --frozen-lockfile` запускается **без** `--ignore-scripts`, чтобы срабатывал белый список `allowBuilds` из `pnpm-workspace.yaml`, а переменная `LEFTHOOK: 0` отключает установку git-хуков в CI.
-- **Слои кэша и защита от Cache Poisoning:** в `build` кэшируются `.turbo` и `apps/web/.next/cache` через `actions/cache@v5`. Благодаря политике изоляции кэшей GitHub Actions, PR могут _читать_ кэш `main` через `restore-keys`, но **не могут** перезаписывать кэш базовой ветки. (`storybook` пока не восстанавливает `.turbo` ради простоты конфига; при росте UI-кита туда легко добавить аналогичный шаг или перейти на Turborepo Remote Caching через `TURBO_TOKEN` + `TURBO_TEAM`.)
-- **Порядок шагов в `security`:** сначала офлайн-валидация `docker compose config --quiet`, затем `pnpm audit --prod --audit-level=high` (аудит прод-графа по `pnpm-lock.yaml` без `node_modules` с высоким соотношением сигнал/шум).
+- **`typecheck` & `db-integration` (`unit-tests`):** `unit-tests` запускает `Vitest` + HTTP E2E на in-memory (`test:e2e`), а отдельный job **`db-integration`** поднимает живые сервис-контейнеры `postgres:16-alpine` и `redis:7-alpine`, накатывает `prisma migrate deploy` и прогоняет `pnpm --filter @repo/api test:integration` (`test/postgres-redis.integration-spec.ts`) против реального SQL/Redis;
+- **`security` (`Compose + pnpm audit`):** валидирует **оба** `docker-compose.yml` и `docker-compose.prod.yml` (`config --quiet` с безопасными dummy-переменными для `${VAR:?}`), затем запускает `pnpm audit --prod --audit-level=high` (и еженедельный крон `security-audit.yml`).
+- **Версии экшенов (`@v7` / `@v6`) и Supply Chain:** все workflow и `.github/actions/setup-workspace/action.yml` унифицированы на `actions/checkout@v7`, `actions/setup-node@v7`, `pnpm/action-setup@v6`, `actions/cache@v6`, `actions/upload-artifact@v7` с `persist-credentials: false` и `LEFTHOOK: 0`; `pnpm install --frozen-lockfile` соблюдает белый список `allowBuilds` из `pnpm-workspace.yaml`. (Фиксация сторонних экшенов по commit SHA планируется отдельно при выпуске стабильных SHA-тегов или через Dependabot.)
 - При блокировке `security` новой уязвимостью нужно обновить пакет в `pnpm-lock.yaml`; только как временный документированный компромисс для ложных/недостижимых срабатываний используется блок `audit.ignore` в `pnpm-workspace.yaml` (или `pnpm audit --ignore <GHSA>`).
 
 ---

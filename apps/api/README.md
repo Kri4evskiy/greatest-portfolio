@@ -13,13 +13,16 @@ apps/api/
 ├── vitest.base.ts              # Общая база Vitest + unplugin-swc + ESM (.js->.ts) + SWC_NATIVE_BINDING_CACHE
 ├── vitest.config.ts            # Конфигурация unit-тестов (src/**/*.spec.ts)
 ├── vitest.e2e.config.ts        # Конфигурация HTTP E2E-тестов (test/*.e2e-spec.ts)
+├── vitest.integration.config.ts # Интеграционная конфигурация для живых PostgreSQL + Redis (test/*.integration-spec.ts)
 ├── vitest.setup.ts             # reflect-metadata для декораторов NestJS
 ├── test/
-│   └── auth-and-observability.e2e-spec.ts # Full AppModule + Supertest E2E
+│   ├── auth-and-observability.e2e-spec.ts    # Full AppModule + Supertest E2E (через общий configureApp)
+│   └── postgres-redis.integration-spec.ts    # Live PostgreSQL + Redis Integration E2E (миграции, P2002/P2025, OTP FOR UPDATE, ZSET, webhooks)
 │
 └── src/
     ├── instrument.ts               # Sentry v11 + OpenTelemetry preload entrypoint (node --import ./dist/instrument.js, prismaIntegration, PII scrubbing) + __tests__/instrument.spec.ts
-    ├── main.ts                     # Bootstrap: ранний import instrument.js, JSON-only bodyParser, Helmet (strict CSP), CORS, TRUST_PROXY_HOPS, enableShutdownHooks(), Sentry flush on fatal crash
+    ├── app.bootstrap.ts            # Общий configureApp(app): 100kb JSON parser, Helmet (strict CSP), CORS, CookieParser, TRUST_PROXY_HOPS, Filters, Interceptors, enableShutdownHooks()
+    ├── main.ts                     # Bootstrap: ранний import instrument.js, create(..., { bodyParser: false, rawBody: true }), configureApp(app), Sentry flush on fatal crash
     ├── app.module.ts               # Root Module: SentryModule.forRoot(), ObservabilityModule, RedisModule.forRoot(), MailModule.forRoot(), ThrottlerModule.forRootAsync (Lua RedisThrottlerStorage + In-Memory fallback), APP_GUARD, APP_INTERCEPTOR, LoggingMiddleware + CsrfOriginMiddleware
     ├── app.controller.ts           # Healthcheck (GET /api/health — 0 SQL / 0 Redis) и матрица возможностей (GET /api/capabilities с rateLimiter & telemetryMode) + __tests__/app.controller.spec.ts
     │
@@ -28,11 +31,11 @@ apps/api/
     │   ├── dto/                    # PaginationQuerySchema / PaginationQueryDto (заготовка под пагинацию логов и MCP)
     │   ├── filters/                # SentryExceptionFilter (5xx-only захват в Sentry + requestId/sessionProfile + guard headersSent для SSE + __tests__/sentry-exception.filter.spec.ts)
     │   ├── guards/                 # Директория для общих гардов (.gitkeep)
-    │   ├── interceptors/           # LoggingInterceptor (debug + log-sanitization) и TimeoutInterceptor (15s с обходом SSE)
-    │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type + Origin/Sec-Fetch-Site на мутациях)
+    │   ├── interceptors/           # LoggingInterceptor (пропуск SSE heartbeats + 4xx/5xx error logging + __tests__) и TimeoutInterceptor (15s с обходом SSE)
+    │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type даже при Content-Length: 0 + Origin/Sec-Fetch-Site + requestId/path + __tests__)
     │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService + TelegramNotifierService zero-dep fetch/cooldown + __tests__)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
-    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts, express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
+    │   └── utils/                  # request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256), express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
     │
     ├── config/                     # Типизированная Fail-Fast конфигурация (Zod)
     │   ├── __tests__/              # app.config.spec.ts
