@@ -33,13 +33,13 @@ apps/api/
     │
     ├── config/                     # Типизированная конфигурация окружения (Zod)
     │   ├── __tests__/              # app.config.spec.ts
-    │   ├── app.config.ts           # Порты, TRUST_PROXY_HOPS, URL-ы, MAIL_* (Brevo/Resend HTTPS), FinOps и секреты с production-проверкой JWT_SECRET (>=32)
+    │   ├── app.config.ts           # Порты, TRUST_PROXY_HOPS, URL-ы, MAIL_* (Brevo HTTPS), FinOps и секреты с production-проверкой JWT_SECRET (>=32)
     │   └── database.config.ts      # DATABASE_URL / DIRECT_URL
     │
     ├── migrations/                 # Слой управления миграциями и сидированием БД
     │   └── scripts/                # seed-admin.ts, seed-data.ts (INITIAL_ARTICLE_SEEDS + KNOWN_KNOWLEDGE_SLUGS), seed.ts (pnpm --filter @repo/api prisma:seed)
     │
-    ├── mail/                       # Транзакционная почта строго по HTTPS 443 (ConfigurableModuleBuilder: Brevo / Resend / Dev Console / Prod No-Op)
+    ├── mail/                       # Транзакционная почта строго по HTTPS 443 (ConfigurableModuleBuilder: Brevo / Dev Console / Prod No-Op)
     │   ├── __tests__/              # mail.service.spec.ts
     │   ├── mail.constants.ts
     │   ├── mail.module-definition.ts
@@ -55,7 +55,7 @@ apps/api/
     │   ├── prisma.types.ts
     │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + tryReconnect() + фасад над repositories/*
     │
-    ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, единый redis-keys.ts включая dbHousekeepingLock, Lua ThrottlerStorage)
+    ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, единый redis-keys.ts включая authMailCooldown и dbHousekeepingLock, Lua ThrottlerStorage)
     │   ├── redis-keys.ts
     │   ├── redis.constants.ts
     │   ├── redis.module-definition.ts

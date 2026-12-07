@@ -157,6 +157,21 @@ describe('AuthRepository (Users, AuthSessions, Onboarding, AuthTokens & Dev/Demo
     const lockedOut = await repo.incrementAuthTokenAttempts(secondToken.id)
     expect(lockedOut).toEqual({ attempts: MAX_OTP_ATTEMPTS, invalidated: true })
     expect(await repo.consumeAuthToken(secondToken.id)).toBe(false)
+
+    // Atomic OTP attempt claim reserves attempts cleanly and respects allowAtMaxAttempts on the 5th winning attempt
+    const atomicToken = await repo.createAuthToken({
+      userId: user.id,
+      type: AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+      tokenHash: 'tok-hash-atomic',
+      codeHash: 'code-hash-atomic',
+      expiresAt: new Date(Date.now() + 15 * 60_000),
+    })
+    for (let i = 1; i <= MAX_OTP_ATTEMPTS; i += 1) {
+      const claimed = await repo.claimOtpAuthTokenAttempt(user.id, AUTH_TOKEN_TYPES.EMAIL_VERIFICATION)
+      expect(claimed?.attempts).toBe(i)
+    }
+    expect(await repo.claimOtpAuthTokenAttempt(user.id, AUTH_TOKEN_TYPES.EMAIL_VERIFICATION)).toBeNull()
+    expect(await repo.consumeAuthToken(atomicToken.id, { allowAtMaxAttempts: true })).toBe(true)
   })
 
   it('seeds verified dev/demo accounts strictly in development or demo mode and never in cloud production', async () => {

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BREVO_API_ENDPOINT, RESEND_API_ENDPOINT } from '../mail.constants.js'
+import { BREVO_API_ENDPOINT } from '../mail.constants.js'
 import { MailService, parseMailFrom, resolveMailTransport } from '../mail.service.js'
 import {
   buildPasswordResetEmail,
@@ -38,17 +38,7 @@ describe('MailService & HTTPS transactional email templates', () => {
     expect(parseMailFrom('')).toBeNull()
   })
 
-  it('resolves transport priority (resend > brevo > console/noop) and blocks console mode in production', () => {
-    expect(
-      resolveMailTransport({
-        provider: 'auto',
-        from: 'Workfolio <noreply@example.com>',
-        resendApiKey: 're_live_123456',
-        brevoApiKey: 'xkeysib-123456',
-        isProduction: true,
-      }),
-    ).toBe('resend')
-
+  it('resolves transport priority (brevo > console/noop) and blocks console mode in production', () => {
     expect(
       resolveMailTransport({
         provider: 'auto',
@@ -62,7 +52,6 @@ describe('MailService & HTTPS transactional email templates', () => {
       resolveMailTransport({
         provider: 'brevo',
         from: 'Workfolio <noreply@example.com>',
-        resendApiKey: 're_live_123456',
         brevoApiKey: 'xkeysib-123456',
         isProduction: true,
       }),
@@ -92,13 +81,12 @@ describe('MailService & HTTPS transactional email templates', () => {
       }),
     ).toBe('console')
 
-    // Dev/Demo safety guard: keep console transport even with Brevo/Resend keys unless explicitly opted in
+    // Dev/Demo safety guard: keep console transport even with Brevo keys unless explicitly opted in
     expect(
       resolveMailTransport({
         provider: 'auto',
         from: 'Workfolio <noreply@example.com>',
         brevoApiKey: 'xkeysib-123456',
-        resendApiKey: 're_live_123456',
         isProduction: false,
       }),
     ).toBe('console')
@@ -162,20 +150,20 @@ describe('MailService & HTTPS transactional email templates', () => {
     expect(String(body.textContent)).toContain('https://workfolio.example/ru/auth/verify-email?token=abc123')
   })
 
-  it('delivers password reset email over HTTPS via Resend API with Bearer header', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(mockJsonResponse({ id: 're_msg_999' }, 200))
+  it('delivers password reset email over HTTPS via Brevo API in Ukrainian locale', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(mockJsonResponse({ messageId: '<brevo-msg-999>' }, 201))
 
     const mail = MailService.createForTest(
       {
         provider: 'auto',
         from: 'Workfolio <noreply@workfolio.dev>',
-        resendApiKey: 're_secret_resend_key',
+        brevoApiKey: 'xkeysib-secret-reset-key',
         isProduction: true,
       },
       fetchMock,
     )
 
-    expect(mail.getActiveTransport()).toBe('resend')
+    expect(mail.getActiveTransport()).toBe('brevo')
 
     const result = await mail.sendPasswordResetEmail({
       to: 'engineer@example.com',
@@ -186,24 +174,24 @@ describe('MailService & HTTPS transactional email templates', () => {
 
     expect(result).toEqual({
       delivered: true,
-      provider: 'resend',
-      messageId: 're_msg_999',
+      provider: 'brevo',
+      messageId: '<brevo-msg-999>',
     })
 
     const [url, init] = fetchMock.mock.calls[0] ?? []
-    expect(url).toBe(RESEND_API_ENDPOINT)
+    expect(url).toBe(BREVO_API_ENDPOINT)
     expect(init?.headers).toEqual({
-      Authorization: 'Bearer re_secret_resend_key',
+      'api-key': 'xkeysib-secret-reset-key',
       'Content-Type': 'application/json',
       Accept: 'application/json',
     })
 
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>
-    expect(body.from).toBe('Workfolio <noreply@workfolio.dev>')
-    expect(body.to).toEqual(['engineer@example.com'])
+    expect(body.sender).toEqual({ name: 'Workfolio', email: 'noreply@workfolio.dev' })
+    expect(body.to).toEqual([{ email: 'engineer@example.com' }])
     expect(body.subject).toBe('Скидання пароля в Workfolio')
-    expect(String(body.html)).toContain('https://workfolio.example/ua/auth/reset-password?token=reset987')
-    expect(String(body.text)).toContain('Вітаємо!')
+    expect(String(body.htmlContent)).toContain('https://workfolio.example/ua/auth/reset-password?token=reset987')
+    expect(String(body.textContent)).toContain('Вітаємо!')
   })
 
   it('prints OTP and action URL in local dev console mode when keys are absent', async () => {
@@ -277,7 +265,9 @@ describe('MailService & HTTPS transactional email templates', () => {
 
     const errorFetch = vi
       .fn<typeof fetch>()
-      .mockResolvedValue(new Response(`Unauthorized for key ${apiKey} and Bearer re_another_secret`, { status: 401 }))
+      .mockResolvedValue(
+        new Response(`Unauthorized for key ${apiKey} and Bearer xkeysib-another-secret`, { status: 401 }),
+      )
     const mail = MailService.createForTest(
       {
         provider: 'brevo',
@@ -297,7 +287,7 @@ describe('MailService & HTTPS transactional email templates', () => {
     expect(httpErrorResult.provider).toBe('brevo')
     expect(httpErrorResult.error).toContain('HTTP 401')
     expect(httpErrorResult.error).not.toContain(apiKey)
-    expect(httpErrorResult.error).not.toContain('re_another_secret')
+    expect(httpErrorResult.error).not.toContain('xkeysib-another-secret')
 
     const timeoutFetch = vi.fn<typeof fetch>().mockRejectedValue(new Error(`Timeout while calling ${apiKey}`))
     const timeoutMail = MailService.createForTest(

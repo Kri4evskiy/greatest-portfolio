@@ -177,15 +177,15 @@ export const config = {
 | Вектор угрозы | Механизм защиты в монорепозитории | Статус |
 | :--- | :--- | :--- |
 | **Кража сессии через XSS** | `HttpOnly` cookies (`15m` access + `7d` refresh `Path=/api/auth`) + Zero-Eval HAST + `classifySafeMarkdownLink` | 🛡️ Защищено |
-| **Брутфорс паролей / OTP** | `crypto.scrypt` + dummy timing guard + `maxAttempts: 5` на `AuthToken` + Lua Redis `@Throttle` (`3–10/мин`) | 🛡️ Защищено |
+| **Брутфорс паролей / OTP** | `crypto.scrypt` + dummy timing guard + async отправка писем (перехват `P2002`) + атомарный SQL `FOR UPDATE` (`maxAttempts: 5`) + Lua Redis `@Throttle` (`3–10/мин`) + `SET NX EX 60` cooldown | 🛡️ Защищено |
 | **Утечка токенов сброса / верификации** | `SHA-256` хэш в БД + немедленный `history.replaceState` на `/auth/*` + `noindex` + `data-ph-no-capture` + Sentry scrubbing | 🛡️ Защищено |
 | **CSRF и Clickjacking** | `SameSite=Lax` + `CsrfOriginMiddleware` (`415`/`403`) + `X-Frame-Options: DENY` + `frame-ancestors 'none'` + `COOP`/`CORP` | 🛡️ Защищено |
 | **Утечка dev-кредов в prod** | Строгая изоляция `nodeEnv === 'development' \|\| isDemoMode` в `AuthRepository`, `MailModule`, `AuthModal`, `AdminDiagnosticsCard` | 🛡️ Защищено |
-| **Побег из контейнера / утечка TCP** | Loopback `127.0.0.1:4001` по умолчанию + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`) | 🛡️ Защищено |
+| **Побег из контейнера / утечка TCP** | Loopback `127.0.0.1:4001` по умолчанию + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`, AOF Redis с `noeviction` и `/tmp/redis.conf`) | 🛡️ Защищено |
 
 ### Осознанные архитектурные компромиссы (Engineering Trade-offs)
 1. **Статическая генерация `SSG` (`'unsafe-inline'`) против динамического `CSP Nonce`:** отказ от `'unsafe-inline'` переводит все 243 маршрута из SSG в динамический SSR. Компенсация: zero-UGC (все `.mdx` компилируются Zero-Eval HAST) + изоляция JWT в `HttpOnly` cookies.
-2. **Stateless Edge-проверка `15m` Access JWT + мгновенный Zero-SQL отзыв в API:** Edge Proxy проверяет подпись `HS256` за `< 0.2 мс` без похода в БД, а API (`JwtRolesGuard`) сверяет `auth:revoked:<sid>` и `auth:user:revoked_before:<userId>` в Redis (fail-closed для `ADMIN`). Короткое 15-минутное окно и `7d` rotating refresh полностью закрывают разрыв без деградации TTFB.
+2. **Stateless Edge-проверка `15m` Access JWT (`sub` + `sid`) + мгновенный Zero-SQL отзыв в API:** Edge Proxy проверяет подпись `HS256`, `sub`, `sid`, `role` и `exp` за `< 0.2 мс` без похода в БД (ограничивая окно Edge-доступа 15 минутами TTL), а API-эндпоинты (строго fail-closed `JwtRolesGuard` при отсутствии `@Public()`) сверяют `auth:revoked:<sid>` и миллисекундный `iatMs <= revokedBeforeMs` в Redis (с PostgreSQL-first ротацией и проверкой `passwordChangedAt`).
 
 ---
 

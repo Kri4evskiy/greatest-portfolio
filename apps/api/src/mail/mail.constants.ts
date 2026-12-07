@@ -1,19 +1,17 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
 
 export const MAIL_FETCH_TIMEOUT_MS = 5_000
-export const RESEND_API_ENDPOINT = 'https://api.resend.com/emails'
 export const BREVO_API_ENDPOINT = 'https://api.brevo.com/v3/smtp/email'
 export const DEFAULT_MAIL_SENDER_NAME = 'Workfolio'
 export const DEFAULT_AUTH_TOKEN_TTL_MINUTES = 15
 
-export type MailProviderPreference = 'auto' | 'brevo' | 'resend' | 'console'
-export type MailTransportMode = 'brevo' | 'resend' | 'console' | 'noop'
+export type MailProviderPreference = 'auto' | 'brevo' | 'console'
+export type MailTransportMode = 'brevo' | 'console' | 'noop'
 
 export interface MailModuleOptions {
   provider: MailProviderPreference
   from?: string | undefined
   brevoApiKey?: string | undefined
-  resendApiKey?: string | undefined
   isProduction: boolean
   enableExternalInDev?: boolean | undefined
 }

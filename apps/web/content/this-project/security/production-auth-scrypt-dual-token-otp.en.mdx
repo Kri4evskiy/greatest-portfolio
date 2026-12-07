@@ -53,7 +53,7 @@ Instead of `bcrypt` (which pulls native C++ `node-gyp` addons and complicates `p
 
 | Cookie | TTL | `Path` | Purpose | Contents |
 | :--- | :---: | :--- | :--- | :--- |
-| `kb_access_token` | `15 min` | `/` | API & Edge Proxy auth | `HS256` JWT: `jti`, `sub`, `sid`, `displayName`, `role`, `expiresAt` (**zero `email` PII**) |
+| `kb_access_token` | `15 min` | `/` | API & Edge Proxy auth | `HS256` JWT: `jti`, `sub`, `sid`, `displayName`, `role`, `iatMs`, `expiresAt` (**zero `email` PII**) |
 | `kb_refresh_token` | `7 days` | `/api/auth` | Access token rotation | `<sessionId>.<32-byte-secret>` (only `SHA-256` hash persisted in DB) |
 | `kb_has_refresh` | `7 days` | `/` | Edge Proxy silent-refresh hint | Flag `'1'` allowing Edge to bounce `?refresh=access` |
 
@@ -61,15 +61,15 @@ Instead of `bcrypt` (which pulls native C++ `node-gyp` addons and complicates `p
 The browser physically **never attaches** the long-lived refresh credential to page renders or read endpoints (`/`, `/knowledge-base/*`, `/api/knowledge/*`, `/api/telemetry/stream`). Exposure is strictly narrowed to `/api/auth/refresh`, `/api/auth/logout`, and `/api/auth/logout-all`.
 
 ### Refresh Token Rotation & Reuse Detection
-Every `POST /api/auth/refresh` atomically rotates the secret stored on `AuthSession`. If an attacker replays an already-rotated `kb_refresh_token`:
-1. The backend detects the hash mismatch (`REFRESH_TOKEN_REUSE_DETECTED`).
-2. It immediately revokes the user's **entire session family** in PostgreSQL.
+Every `POST /api/auth/refresh` first performs a read-only reuse/revocation check, commits the new refresh hash in **PostgreSQL CAS FIRST** (`rotateAuthSessionRefreshHash`), and only then synchronizes Redis Lua — preventing transient DB failures from corrupting Redis into false-positive reuse alerts. If an attacker replays an already-rotated `kb_refresh_token`:
+1. The backend detects the hash mismatch or used marker (`REFRESH_TOKEN_REUSE_DETECTED`).
+2. It transactionally revokes the user's **entire session family** in PostgreSQL (`$transaction`).
 3. It writes a global revocation timestamp in Redis and fires a critical Telegram `#alerts` notification.
 
-### Zero-SQL Global Revocation (`auth:user:revoked_before:<userId>`)
-To invalidate every active `15m` access token immediately after `reset-password` or `logout-all` without executing a PostgreSQL `SELECT` per request:
-- `reset-password` and `logout-all` write `auth:user:revoked_before:<userId> = Date.now()` in Redis with a **15-minute TTL** (matching the maximum access token lifetime).
-- `JwtRolesGuard` runs an O(1) Redis check: any token with `jwt.iat * 1000 < revokedBefore` is rejected (`401`). After 15 minutes the Redis key self-expires naturally because every older JWT is already expired.
+### Zero-SQL Global Revocation (`auth:user:revoked-before:<userId>`)
+To invalidate every active `15m` access token immediately on API calls after `reset-password` or `logout-all` without executing a PostgreSQL `SELECT` per request:
+- `reset-password` and `logout-all` write `auth:user:revoked-before:<userId> = Date.now()` in Redis with a **15-minute TTL** (matching the maximum access token lifetime).
+- `JwtRolesGuard` (strictly **fail-closed** whenever `@Public()` is omitted) delegates to `AuthService`, where any token with `iatMs <= revokedBeforeMs` (millisecond-accurate, handling same-second resets safely) is rejected (`401`). After 15 minutes the Redis key self-expires naturally because every older JWT is already expired.
 
 ---
 
@@ -112,7 +112,7 @@ Returning a verbose `200 OK` JSON object filled with `null` fields (`{ id: null,
 ## 5. Strict Email Verification (`OTP` + Magic Link) & HTTPS-Only `MailModule`
 
 - **Why HTTPS (`443`) instead of SMTP (`25`/`465`/`587`)?** Cloud free tiers (including Render) block outbound SMTP ports to curb spam. `MailModule` (built with `ConfigurableModuleBuilder`) sends strictly over HTTPS port `443` via native `fetch`, automatically selecting `Dev Console` (strictly in `development`/`demo` unless `MAIL_ENABLE_IN_DEV=true`, preserving free daily email quota) ➔ `Brevo` (300 emails/day without buying a custom domain) ➔ silent production no-op (never logging OTP codes to stdout).
-- **Dual-channel verification:** every email includes both a **6-digit OTP** (instant entry in the open modal) and a **single-use Magic Link** (`/[locale]/auth/verify-email?token=...`). PostgreSQL (`AuthToken`) stores only `SHA-256` hashes, `15m` TTL, and `attempts <= 5`.
+- **Dual-channel verification, atomic OTP claim & anti-enumeration timing:** every email includes both a **6-digit OTP** (instant entry in the open modal) and a **single-use Magic Link** (`/[locale]/auth/verify-email?token=...`). PostgreSQL (`AuthToken`) stores only `SHA-256` hashes, `15m` TTL, and atomically claims each OTP attempt via SQL `FOR UPDATE` (`attempts < 5`) to block concurrent burst bypasses. Email delivery runs non-blocking asynchronously (logging failures to Sentry) alongside atomic Redis `SET NX EX 60` cooldowns, equalized timing floors, and `P2002` duplicate-registration catch handling so auth endpoints never leak account existence or return HTTP `500` on race conditions.
 - **URL token scrubbing:** `/[locale]/auth/verify-email` and `/[locale]/auth/reset-password` immediately run `window.history.replaceState({}, '', window.location.pathname)` on mount to wipe `?token=` from browser history and `Referer`, carry `robots: noindex, nofollow`, and are wrapped in `data-ph-no-capture="true"`.
 
 ---

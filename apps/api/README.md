@@ -36,7 +36,7 @@ apps/api/
     │
     ├── config/                     # Типизированная Fail-Fast конфигурация (Zod)
     │   ├── __tests__/              # app.config.spec.ts
-    │   ├── app.config.ts           # PORT, TRUST_PROXY_HOPS, WEB_ORIGIN, WORKFOLIO_DEMO_MODE, JWT_SECRET, MAIL_* (Brevo/Resend HTTPS), TELEMETRY_MS_*, SENTRY_DSN, FinOps, integration flags
+    │   ├── app.config.ts           # PORT, TRUST_PROXY_HOPS, WEB_ORIGIN, WORKFOLIO_DEMO_MODE, JWT_SECRET, MAIL_* (Brevo HTTPS), TELEMETRY_MS_*, SENTRY_DSN, FinOps, integration flags
     │   └── database.config.ts      # DATABASE_URL, DIRECT_URL, парсер ?schema=
     │
     ├── generated/prisma/           # Автогенерируемый ESM-клиент Prisma 7 (игнорируется Git и Biome)
@@ -48,11 +48,11 @@ apps/api/
     │       └── seed.ts             # Идемпотентный CLI-скрипт (Pool + PrismaPg, upsert в ArticleMetrics)
     │
     ├── mail/                       # Транзакционная почта строго по HTTPS 443 (@Global() ConfigurableModuleBuilder; Render Free блокирует SMTP)
-    │   ├── __tests__/              # mail.service.spec.ts (Brevo/Resend/Dev Console/Prod No-Op, XSS-экранирование, redaction)
-    │   ├── mail.constants.ts       # Таймауты (5s), эндпоинты Brevo/Resend и типы опций
+    │   ├── __tests__/              # mail.service.spec.ts (Brevo/Dev Console/Prod No-Op, XSS-экранирование, redaction)
+    │   ├── mail.constants.ts       # Таймауты (5s), эндпоинт Brevo и типы опций
     │   ├── mail.module-definition.ts # ConfigurableModuleBuilder (forRoot + isGlobal: true)
     │   ├── mail.module.ts          # Глобальный MailModule
-    │   ├── mail.service.ts         # Zero-dep fetch (Brevo / Resend), dev console preview, silent prod no-op без утечки OTP/токенов
+    │   ├── mail.service.ts         # Zero-dep fetch (Brevo HTTPS), dev console preview, silent prod no-op без утечки OTP/токенов
     │   └── mail-templates.ts       # Адаптивные HTML + text шаблоны (EN/RU/UK) для верификации email и сброса пароля
     │
     ├── prisma/                     # Доступ к данным (@Global() PrismaModule + доменные репозитории + retention housekeeping)
@@ -68,7 +68,7 @@ apps/api/
     │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + троттлируемый tryReconnect() + фасад над repositories/*
     │
     ├── redis/                      # Распределённый кэш, Rate Limiting и сессии (@Global() ConfigurableModuleBuilder)
-    │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth, dbHousekeepingLock)
+    │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth, authMailCooldown, dbHousekeepingLock)
     │   ├── redis.constants.ts      # Таймауты, реэкспорт namespace и интерфейс RedisModuleOptions
     │   ├── redis.module-definition.ts # ConfigurableModuleBuilder (forRoot + isGlobal: true)
     │   ├── redis.module.ts         # Глобальный RedisModule

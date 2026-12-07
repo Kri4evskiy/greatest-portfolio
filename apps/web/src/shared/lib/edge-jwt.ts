@@ -99,6 +99,10 @@ export async function verifyEdgeJwtHs256(token: string | undefined): Promise<boo
       return false
     }
 
+    if (typeof payloadJson.sid !== 'string' || payloadJson.sid.trim().length === 0) {
+      return false
+    }
+
     if (typeof payloadJson.role !== 'string' || !ALLOWED_JWT_ROLES.has(payloadJson.role)) {
       return false
     }

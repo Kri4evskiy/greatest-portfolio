@@ -37,7 +37,6 @@ const SENSITIVE_BODY_KEYS = new Set([
   'vercelapitoken',
   'sentryfinopstoken',
   'posthogpersonalapikey',
-  'resendapikey',
   'brevoapikey',
 ])
 

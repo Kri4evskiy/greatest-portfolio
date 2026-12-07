@@ -283,10 +283,10 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
       emailVerifiedAt: new Date(),
     })
 
-    const evalLua = vi.fn().mockResolvedValueOnce('OK').mockResolvedValueOnce('REUSE')
+    const evalLua = vi.fn().mockResolvedValue('OK')
     const captureForUser = vi.fn()
     const sendNotification = vi.fn().mockResolvedValue(undefined)
-    const setAuthSessionRefreshHashSpy = vi.spyOn(prisma, 'setAuthSessionRefreshHash')
+    const rotateSpy = vi.spyOn(prisma, 'rotateAuthSessionRefreshHash')
 
     const { authService } = await createAuthHarness({
       prisma,
@@ -305,8 +305,17 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
     const rotated = await authService.refreshSession(issued.refreshToken)
 
     expect(rotated.profile.id).toBe(user.id)
+    expect(rotateSpy).toHaveBeenCalledTimes(1)
     expect(evalLua).toHaveBeenCalledWith(ROTATE_REFRESH_TOKEN_LUA_SCRIPT, expect.any(Array), expect.any(Array))
-    expect(setAuthSessionRefreshHashSpy).toHaveBeenCalledTimes(1)
+    expect(rotateSpy.mock.invocationCallOrder[0]).toBeLessThan(
+      evalLua.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
+    )
+
+    // Simulated DB CAS error must NOT touch Redis or trigger false reuse detection
+    rotateSpy.mockRejectedValueOnce(new Error('DB transient failure'))
+    await expect(authService.refreshSession(rotated.refreshToken)).rejects.toThrow('DB transient failure')
+    expect(evalLua).toHaveBeenCalledTimes(1)
+    expect(sendNotification).not.toHaveBeenCalled()
 
     // Replaying an already-used token triggers Reuse Detection & alerts
     await expect(authService.refreshSession(issued.refreshToken)).rejects.toThrow(UnauthorizedException)
@@ -434,5 +443,117 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
     await expect(authService.logout(undefined, dbOnlySession.refreshToken)).resolves.toBe(true)
     expect((await authService.resolveSessionFromToken(dbOnlySession.accessToken)).role).toBe(ROLES.GUEST)
     expect(caller.id).toBeTruthy()
+  })
+
+  it('handles P2002 register race neutrally and keeps async mail failures non-blocking (P1-1 & P2-7)', async () => {
+    const prisma = new PrismaService()
+    vi.spyOn(prisma, 'createUser').mockRejectedValueOnce({ code: 'P2002', message: 'Unique constraint failed' })
+
+    const sendVerificationEmail = vi.fn().mockRejectedValue(new Error('Brevo 502'))
+    const sendPasswordResetEmail = vi.fn().mockResolvedValue({ delivered: true, provider: 'brevo' })
+    const redisCooldowns = new Set<string>()
+    const setIfNotExists = vi.fn(async (key: string) => {
+      if (redisCooldowns.has(key)) {
+        return false
+      }
+      redisCooldowns.add(key)
+      return true
+    })
+
+    const { authService } = await createAuthHarness({
+      prisma,
+      mail: { sendVerificationEmail, sendPasswordResetEmail },
+      redis: {
+        isReady: vi.fn().mockReturnValue(true),
+        get: vi.fn().mockResolvedValue(null),
+        set: vi.fn().mockResolvedValue(true),
+        del: vi.fn().mockResolvedValue(1),
+        setIfNotExists,
+      },
+    })
+
+    // Concurrent P2002 race returns standard neutral 200/201 shape instead of HTTP 500
+    const raced = await authService.register({ email: 'race@example.com', password: 'Password123' })
+    expect(raced.ok).toBe(true)
+    expect(raced.requiresEmailVerification).toBe(true)
+
+    // Verified user forgotPassword burst: async mail rejection does not break response, and Redis NX cooldown blocks parallel burst
+    await prisma.createUser({
+      email: 'burst@example.com',
+      passwordHash: await hashPassword('Password123'),
+      role: ROLES.USER,
+      emailVerifiedAt: new Date(),
+    })
+
+    const burstResults = await Promise.all([
+      authService.forgotPassword({ email: 'burst@example.com' }),
+      authService.forgotPassword({ email: 'burst@example.com' }),
+      authService.forgotPassword({ email: 'burst@example.com' }),
+    ])
+    expect(burstResults.every((r) => r.ok)).toBe(true)
+    expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1)
+
+    // Async mail failure on unverified user verification does not reject register()
+    const failedMailReg = await authService.register({ email: 'async-mail-fail@example.com', password: 'Password123' })
+    expect(failedMailReg.ok).toBe(true)
+    expect(sendVerificationEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it('prevents concurrent OTP burst bypass past 5 attempts and allows valid OTP on the 5th attempt (P1-2)', async () => {
+    const { authService, sendVerificationEmail } = await createAuthHarness()
+
+    await authService.register({ email: 'burst-otp@example.com', password: 'Password123' })
+    const firstOtp = sendVerificationEmail.mock.calls[0]?.[0]?.otpCode ?? ''
+    const wrongCode = firstOtp === '000000' ? '999999' : '000000'
+
+    const burstOutcomes = await Promise.allSettled(
+      Array.from({ length: 4 }, () => authService.verifyEmail({ email: 'burst-otp@example.com', code: wrongCode })),
+    )
+    expect(burstOutcomes.every((res) => res.status === 'rejected')).toBe(true)
+
+    // 5th attempt with the real OTP still succeeds when claimed atomically
+    const fifthSuccess = await authService.verifyEmail({ email: 'burst-otp@example.com', code: firstOtp })
+    expect(fifthSuccess.profile.email).toBe('burst-otp@example.com')
+
+    // Token is now consumed so even an extra concurrent attempt fails
+    await expect(authService.verifyEmail({ email: 'burst-otp@example.com', code: firstOtp })).rejects.toThrow(
+      UnauthorizedException,
+    )
+  })
+
+  it('revokes tokens issued at or before revokedBeforeMs with 1ms precision while keeping subsequent sessions valid (P1-3)', async () => {
+    const prisma = new PrismaService()
+    const redisStore = new Map<string, string>()
+
+    const { authService } = await createAuthHarness({
+      prisma,
+      redis: {
+        isReady: vi.fn().mockReturnValue(true),
+        get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
+        set: vi.fn(async (key: string, value: string) => {
+          redisStore.set(key, value)
+          return true
+        }),
+        del: vi.fn(async (key: string) => {
+          redisStore.delete(key)
+          return 1
+        }),
+      },
+    })
+
+    const user = await prisma.createUser({
+      email: 'ms-revoke@example.com',
+      passwordHash: await hashPassword('Password123'),
+      role: ROLES.USER,
+      emailVerifiedAt: new Date(),
+    })
+
+    const beforeSession = await authService.login({ email: 'ms-revoke@example.com', password: 'Password123' })
+    await authService.revokeAllUserSessions(user.id)
+    expect((await authService.resolveSessionFromToken(beforeSession.accessToken)).role).toBe(ROLES.GUEST)
+
+    // Subsequent login happens milliseconds later in the same second and MUST stay active
+    const afterSession = await authService.login({ email: 'ms-revoke@example.com', password: 'Password123' })
+    expect((await authService.resolveSessionFromToken(afterSession.accessToken)).role).toBe(ROLES.USER)
   })
 })

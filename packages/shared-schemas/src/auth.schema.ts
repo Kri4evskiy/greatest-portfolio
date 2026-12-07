@@ -146,6 +146,7 @@ export const JwtSessionPayloadSchema = z.object({
   displayName: z.string().trim().min(1).max(100),
   role: RoleEnum,
   iat: z.number().int().optional(),
+  iatMs: z.number().int().positive().optional(),
   expiresAt: z.iso.datetime(),
 })
 

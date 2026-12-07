@@ -160,7 +160,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       provider: 'auto',
       from: undefined,
       brevoApiKey: undefined,
-      resendApiKey: undefined,
       isProduction: false,
       enableExternalInDev: false,
     })
@@ -176,7 +175,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       provider: 'auto',
       from: 'Workfolio <noreply@example.com>',
       brevoApiKey: 'xkeysib-test-key',
-      resendApiKey: undefined,
       isProduction: false,
       enableExternalInDev: false,
     })
@@ -193,7 +191,6 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       provider: 'brevo',
       from: 'Workfolio <noreply@example.com>',
       brevoApiKey: 'xkeysib-test-key',
-      resendApiKey: undefined,
       isProduction: true,
       enableExternalInDev: false,
     })

@@ -29,6 +29,7 @@ export const REDIS_KEYS = {
   authRefreshUsed: (sessionId: string, tokenHash: string): string => `auth:rt:used:${sessionId}:${tokenHash}`,
   authSessionRevoked: (sessionId: string): string => `auth:revoked:${sessionId}`,
   authUserRevokedBefore: (userId: string): string => `auth:user:revoked-before:${userId}`,
+  authMailCooldown: (kind: 'verify' | 'reset', emailHash: string): string => `auth:mail:cooldown:${kind}:${emailHash}`,
 
   finopsTabSnapshot: (provider: AdminFinopsProvider): string => `admin:finops:tab:${provider}`,
   finopsRefreshCooldown: (provider: AdminFinopsProvider): string => `admin:finops:refresh-lock:${provider}`,

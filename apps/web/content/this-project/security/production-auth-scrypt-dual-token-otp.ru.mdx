@@ -53,7 +53,7 @@ tldr:
 
 | Кука | TTL | `Path` | Назначение | Содержимое |
 | :--- | :---: | :--- | :--- | :--- |
-| `kb_access_token` | `15 мин` | `/` | Авторизация API и Edge Proxy | `HS256` JWT: `jti`, `sub`, `sid`, `displayName`, `role`, `expiresAt` (**0 `email` PII**) |
+| `kb_access_token` | `15 мин` | `/` | Авторизация API и Edge Proxy | `HS256` JWT: `jti`, `sub`, `sid`, `displayName`, `role`, `iatMs`, `expiresAt` (**0 `email` PII**) |
 | `kb_refresh_token` | `7 дней` | `/api/auth` | Ротация access-токена | `<sessionId>.<32-byte-secret>` (в БД хранится только `SHA-256` хэш) |
 | `kb_has_refresh` | `7 дней` | `/` | Подсказка для Edge Proxy | Флаг `'1'` (чтобы Edge знал, что можно сделать silent bounce `?refresh=access`) |
 
@@ -61,15 +61,15 @@ tldr:
 Браузер физически **не прикладывает** долгоживущий refresh-токен к обычным запросам страниц (`/`, `/knowledge-base/*`, `/api/knowledge/*`, `/api/telemetry/stream`). Поверхность перехвата сужена исключительно до эндпоинтов `/api/auth/refresh`, `/api/auth/logout` и `/api/auth/logout-all`.
 
 ### Refresh Token Rotation & Reuse Detection
-При каждом `POST /api/auth/refresh` старый секрет в таблице `AuthSession` атомарно заменяется новым. Если злоумышленник (или украденный токен) попытается переиспользовать уже ротированный `kb_refresh_token`:
-1. Бэкенд фиксирует несовпадение хэша активной сессии (`REFRESH_TOKEN_REUSE_DETECTED`).
-2. Немедленно отзывает **всю семью сессий** пользователя в PostgreSQL.
+При каждом `POST /api/auth/refresh` бэкенд сначала делает read-only проверку флагов отзыва/повторного использования, **сначала фиксирует новый хэш в PostgreSQL CAS** (`rotateAuthSessionRefreshHash`), и только затем синхронизирует Lua-скрипт в Redis — поэтому сбой БД не способен отравить Redis ложным алертом reuse. Если злоумышленник попытается переиспользовать уже ротированный `kb_refresh_token`:
+1. Бэкенд фиксирует несовпадение хэша или маркер использованного токена (`REFRESH_TOKEN_REUSE_DETECTED`).
+2. Транзакционно отзывает **всю семью сессий** пользователя в PostgreSQL (`$transaction`).
 3. Пишет метку глобальной ревокации в Redis и отправляет критический алерт в Telegram `#alerts`.
 
-### Zero-SQL глобальный отзыв (`auth:user:revoked_before:<userId>`)
-Главная проблема stateless JWT — как мгновенно разлогинить пользователя после `reset-password` или `logout-all`, не делая `SELECT` в PostgreSQL на каждый запрос?
-- При `reset-password` / `logout-all` бэкенд записывает в Redis ключ `auth:user:revoked_before:<userId> = Date.now()` с **TTL = 15 минут** (ровно время жизни максимального валидного access-токена).
-- В `JwtRolesGuard` выполняется O(1) проверка в Redis: если `jwt.iat * 1000 < revokedBefore`, токен мгновенно отклоняется (`401`). Через 15 минут ключ самоуничтожается в Redis, а все старые JWT к этому моменту уже истекли естественным образом.
+### Zero-SQL глобальный отзыв (`auth:user:revoked-before:<userId>`)
+Главная проблема stateless JWT — как мгновенно разлогинить пользователя на API-эндпоинтах после `reset-password` или `logout-all`, не делая `SELECT` в PostgreSQL на каждый запрос?
+- При `reset-password` / `logout-all` бэкенд записывает в Redis ключ `auth:user:revoked-before:<userId> = Date.now()` с **TTL = 15 минут** (ровно время жизни максимального валидного access-токена).
+- `JwtRolesGuard` (строго **fail-closed** на всех маршрутах без `@Public()`) выполняет O(1) проверку в `AuthService`: любой токен с `iatMs <= revokedBeforeMs` (с миллисекундной точностью) мгновенно отклоняется (`401`). Через 15 минут ключ самоуничтожается в Redis, а все старые JWT к этому моменту уже истекли естественным образом.
 
 ---
 
@@ -112,7 +112,7 @@ res.setHeader('Cache-Control', 'no-store, private')
 ## 5. Строгая верификация Email (`OTP` + Magic Link) и HTTPS-only `MailModule`
 
 - **Почему строго HTTPS (`443`), а не SMTP (`25`/`465`/`587`)?** Облачные free-tier платформы (включая Render) блокируют исходящие SMTP-порты против спам-ботов. `MailModule` (построенный на `ConfigurableModuleBuilder`) использует исключительно REST API поверх `fetch` по порту `443` с автовыбором транспорта: `Dev Console` (строго в `development`/`demo`, пока не задано `MAIL_ENABLE_IN_DEV=true`, чтобы не тратить дневную квоту писем) ➔ `Brevo` (300 писем/день без покупки домена) ➔ тихий no-op в production (никогда не пишет OTP в логи!).
-- **Двойной UX верификации:** письмо содержит и **6-значный OTP-код** (удобно ввести прямо в открытой модалке), и **одноразовую Magic Link** (`/[locale]/auth/verify-email?token=...`). В БД (`AuthToken`) хранятся только `SHA-256` хэши токена и кода, `expiresAt = 15m` и счётчик `attempts <= 5`.
+- **Двойной UX верификации, атомарный OTP и защита от timing-oracle:** письмо содержит и **6-значный OTP-код**, и **одноразовую Magic Link** (`/[locale]/auth/verify-email?token=...`). В БД (`AuthToken`) хранятся только `SHA-256` хэши и `15m` TTL, а каждая проверка OTP атомарно резервирует попытку через SQL `FOR UPDATE` (`attempts < 5`), исключая параллельный обход лимита. Отправка писем идёт асинхронно без блокировки HTTP-ответа (ошибки фиксируются в Sentry) под атомарным Redis-кулдауном `SET NX EX 60`, выравниванием латентности и перехватом гонки `P2002` при `register`.
 - **URL Token Scrubbing:** клиентские страницы `/[locale]/auth/verify-email` и `/[locale]/auth/reset-password` в первом же `useEffect` вызывают `window.history.replaceState({}, '', window.location.pathname)`, немедленно стирают `?token=` из истории браузера и `Referer`, закрыты `robots: noindex, nofollow` и обёрнуты в `data-ph-no-capture="true"`.
 
 ---

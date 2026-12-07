@@ -8,7 +8,6 @@ import {
   type MailSendResult,
   type MailTransportMode,
   type ParsedMailSender,
-  RESEND_API_ENDPOINT,
   type SendPasswordResetEmailInput,
   type SendRawEmailInput,
   type SendVerificationEmailInput,
@@ -53,10 +52,6 @@ export function parseMailFrom(rawFrom?: string | null): ParsedMailSender | null 
   return { email: trimmed }
 }
 
-function formatMailFrom(sender: ParsedMailSender): string {
-  return sender.name ? `${sender.name} <${sender.email}>` : sender.email
-}
-
 /**
  * Resolves the active transactional mail transport strictly over HTTPS 443
  * (Render Free blocks outbound SMTP ports 25/465/587).
@@ -64,7 +59,6 @@ function formatMailFrom(sender: ParsedMailSender): string {
  */
 export function resolveMailTransport(options: MailModuleOptions): MailTransportMode {
   const parsedFrom = parseMailFrom(options.from)
-  const hasResend = Boolean(options.resendApiKey?.trim() && parsedFrom)
   const hasBrevo = Boolean(options.brevoApiKey?.trim() && parsedFrom)
   const fallback: MailTransportMode = options.isProduction ? 'noop' : 'console'
   const allowExternalDelivery = options.isProduction || options.enableExternalInDev === true
@@ -74,26 +68,18 @@ export function resolveMailTransport(options: MailModuleOptions): MailTransportM
   }
 
   switch (options.provider) {
-    case 'resend':
-      return hasResend ? 'resend' : fallback
     case 'brevo':
       return hasBrevo ? 'brevo' : fallback
     case 'console':
       return fallback
     default:
-      if (hasResend) {
-        return 'resend'
-      }
-      if (hasBrevo) {
-        return 'brevo'
-      }
-      return fallback
+      return hasBrevo ? 'brevo' : fallback
   }
 }
 
 function scrubMailSecrets(text: string, options: MailModuleOptions): string {
   let scrubbed = redactSensitiveErrorText(text)
-  const secrets = [options.resendApiKey, options.brevoApiKey]
+  const secrets = [options.brevoApiKey]
   for (const secret of secrets) {
     const trimmed = secret?.trim()
     if (trimmed && trimmed.length >= 6) {
@@ -132,7 +118,7 @@ export class MailService {
   }
 
   isDeliveryConfigured(): boolean {
-    return this.activeTransport === 'resend' || this.activeTransport === 'brevo'
+    return this.activeTransport === 'brevo'
   }
 
   async sendVerificationEmail(input: SendVerificationEmailInput): Promise<MailSendResult> {
@@ -179,55 +165,12 @@ export class MailService {
 
   async sendRawEmail(input: SendRawEmailInput): Promise<MailSendResult> {
     switch (this.activeTransport) {
-      case 'resend':
-        return this.sendViaResend(input)
       case 'brevo':
         return this.sendViaBrevo(input)
       case 'console':
         return this.sendViaConsole(input)
       case 'noop':
         return this.handleProdNoop()
-    }
-  }
-
-  private async sendViaResend(input: SendRawEmailInput): Promise<MailSendResult> {
-    const apiKey = this.options.resendApiKey?.trim()
-    if (!apiKey || !this.parsedSender) {
-      return this.handleProdNoop()
-    }
-
-    try {
-      const response = await this.fetchImpl(RESEND_API_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          from: formatMailFrom(this.parsedSender),
-          to: [input.to],
-          subject: input.subject,
-          html: input.html,
-          text: input.text,
-        }),
-        signal: AbortSignal.timeout(MAIL_FETCH_TIMEOUT_MS),
-      })
-
-      if (!response.ok) {
-        const errorBody = await this.readSafeErrorExcerpt(response)
-        const errorMessage = `Resend API returned HTTP ${response.status}${errorBody ? `: ${errorBody}` : ''}`
-        this.logger.warn(errorMessage)
-        return { delivered: false, provider: 'resend', error: errorMessage }
-      }
-
-      const payload = (await response.json().catch(() => null)) as { id?: unknown } | null
-      const messageId = typeof payload?.id === 'string' ? payload.id : undefined
-      return { delivered: true, provider: 'resend', messageId }
-    } catch (error) {
-      const safeError = scrubMailSecrets(error instanceof Error ? error.message : String(error), this.options)
-      this.logger.warn(`Resend API request failed: ${safeError}`)
-      return { delivered: false, provider: 'resend', error: safeError }
     }
   }
 
@@ -304,7 +247,7 @@ export class MailService {
     if (!this.hasWarnedProdNoop) {
       this.hasWarnedProdNoop = true
       this.logger.warn(
-        'Transactional email delivery is disabled in production (configure BREVO_API_KEY or RESEND_API_KEY with MAIL_FROM). Suppressing email payloads to prevent secret leakage.',
+        'Transactional email delivery is disabled in production (configure BREVO_API_KEY with MAIL_FROM). Suppressing email payloads to prevent secret leakage.',
       )
     }
     return {

@@ -397,8 +397,16 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.auth.incrementAuthTokenAttempts(tokenId)
   }
 
-  consumeAuthToken(tokenId: string): Promise<boolean> {
-    return this.auth.consumeAuthToken(tokenId)
+  claimOtpAuthTokenAttempt(userId: string, type?: AuthTokenType): Promise<StoredAuthToken | null> {
+    return this.auth.claimOtpAuthTokenAttempt(userId, type)
+  }
+
+  invalidateAuthToken(tokenId: string): Promise<void> {
+    return this.auth.invalidateAuthToken(tokenId)
+  }
+
+  consumeAuthToken(tokenId: string, options?: { allowAtMaxAttempts?: boolean }): Promise<boolean> {
+    return this.auth.consumeAuthToken(tokenId, options)
   }
 
   // ============================================================================

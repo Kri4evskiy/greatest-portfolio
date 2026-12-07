@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Logger } from '@nestjs/common'
 import {
+  AUTH_TOKEN_TYPES,
   type AuthTokenType,
   AuthTokenTypeEnum,
   createEmptyExplorationProgress,
@@ -618,27 +619,29 @@ export class AuthRepository {
     const client = this.getClient()
 
     if (client) {
-      const activeSessions = await client.authSession.findMany({
-        where: {
-          userId,
-          revokedAt: null,
-        },
-        select: { id: true },
-      })
-      const sessionIds = activeSessions.map((entry) => entry.id)
-      if (sessionIds.length > 0) {
-        await client.authSession.updateMany({
+      return client.$transaction(async (tx) => {
+        const activeSessions = await tx.authSession.findMany({
           where: {
             userId,
             revokedAt: null,
           },
-          data: {
-            revokedAt,
-            refreshTokenHash: null,
-          },
+          select: { id: true },
         })
-      }
-      return sessionIds
+        const sessionIds = activeSessions.map((entry) => entry.id)
+        if (sessionIds.length > 0) {
+          await tx.authSession.updateMany({
+            where: {
+              userId,
+              revokedAt: null,
+            },
+            data: {
+              revokedAt,
+              refreshTokenHash: null,
+            },
+          })
+        }
+        return sessionIds
+      })
     }
 
     const revokedIds: string[] = []
@@ -713,57 +716,59 @@ export class AuthRepository {
     const client = this.getClient()
 
     if (client) {
-      if (input.steps.length > 0) {
-        await client.userOnboardingStep.createMany({
-          data: input.steps.map((step) => ({
-            userId,
-            stepKey: step.stepKey,
-            completedAt: clampOnboardingTimestamp(step.completedAt, now),
-            source,
-          })),
-          skipDuplicates: true,
-        })
-      }
-
-      const [user, allSteps] = await Promise.all([
-        client.user.findUnique({
-          where: { id: userId },
-          select: { firstSeenAt: true, onboardingCompletedAt: true },
-        }),
-        client.userOnboardingStep.findMany({ where: { userId } }),
-      ])
-
-      const completedEntries: Array<{ stepKey: ExplorationMilestone; completedAt: Date }> = []
-      for (const row of allSteps) {
-        const parsed = ExplorationMilestoneSchema.safeParse(row.stepKey)
-        if (parsed.success) {
-          completedEntries.push({ stepKey: parsed.data, completedAt: row.completedAt })
+      return client.$transaction(async (tx) => {
+        if (input.steps.length > 0) {
+          await tx.userOnboardingStep.createMany({
+            data: input.steps.map((step) => ({
+              userId,
+              stepKey: step.stepKey,
+              completedAt: clampOnboardingTimestamp(step.completedAt, now),
+              source,
+            })),
+            skipDuplicates: true,
+          })
         }
-      }
 
-      const { progress, nextFirstSeenAt, nextCompletedAt } = computeOnboardingState({
-        completedEntries,
-        currentFirstSeenAt: user?.firstSeenAt ?? null,
-        currentCompletedAt: user?.onboardingCompletedAt ?? null,
-        clampedStartedAt,
-        now,
-      })
+        const [user, allSteps] = await Promise.all([
+          tx.user.findUnique({
+            where: { id: userId },
+            select: { firstSeenAt: true, onboardingCompletedAt: true },
+          }),
+          tx.userOnboardingStep.findMany({ where: { userId } }),
+        ])
 
-      const needsUserUpdate =
-        nextFirstSeenAt?.getTime() !== user?.firstSeenAt?.getTime() ||
-        nextCompletedAt?.getTime() !== user?.onboardingCompletedAt?.getTime()
+        const completedEntries: Array<{ stepKey: ExplorationMilestone; completedAt: Date }> = []
+        for (const row of allSteps) {
+          const parsed = ExplorationMilestoneSchema.safeParse(row.stepKey)
+          if (parsed.success) {
+            completedEntries.push({ stepKey: parsed.data, completedAt: row.completedAt })
+          }
+        }
 
-      if (user && needsUserUpdate) {
-        await client.user.update({
-          where: { id: userId },
-          data: {
-            firstSeenAt: nextFirstSeenAt,
-            onboardingCompletedAt: nextCompletedAt,
-          },
+        const { progress, nextFirstSeenAt, nextCompletedAt } = computeOnboardingState({
+          completedEntries,
+          currentFirstSeenAt: user?.firstSeenAt ?? null,
+          currentCompletedAt: user?.onboardingCompletedAt ?? null,
+          clampedStartedAt,
+          now,
         })
-      }
 
-      return progress
+        const needsUserUpdate =
+          nextFirstSeenAt?.getTime() !== user?.firstSeenAt?.getTime() ||
+          nextCompletedAt?.getTime() !== user?.onboardingCompletedAt?.getTime()
+
+        if (user && needsUserUpdate) {
+          await tx.user.update({
+            where: { id: userId },
+            data: {
+              firstSeenAt: nextFirstSeenAt,
+              onboardingCompletedAt: nextCompletedAt,
+            },
+          })
+        }
+
+        return progress
+      })
     }
 
     let stepMap = this.memoryOnboardingSteps.get(userId)
@@ -993,14 +998,109 @@ export class AuthRepository {
   }
 
   /**
+   * Atomically reserves 1 OTP verification attempt on the latest active token before checking
+   * the HMAC secret, closing concurrent burst bypasses of `MAX_OTP_ATTEMPTS (5)`.
+   */
+  async claimOtpAuthTokenAttempt(
+    userId: string,
+    type: AuthTokenType = AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
+  ): Promise<StoredAuthToken | null> {
+    if (!isValidUuid(userId)) {
+      return null
+    }
+    const now = new Date()
+    const client = this.getClient()
+
+    if (client) {
+      const rows = await client.$queryRaw<
+        Array<{
+          id: string
+          userId: string
+          type: string
+          tokenHash: string
+          codeHash: string | null
+          attempts: number
+          expiresAt: Date
+          consumedAt: Date | null
+          createdAt: Date
+        }>
+      >`
+        WITH latest AS (
+          SELECT "id"
+          FROM "AuthToken"
+          WHERE "userId" = CAST(${userId} AS text)
+            AND "type" = CAST(${type} AS text)
+            AND "consumedAt" IS NULL
+            AND "expiresAt" > NOW()
+            AND "attempts" < CAST(${MAX_OTP_ATTEMPTS} AS integer)
+          ORDER BY "createdAt" DESC
+          LIMIT 1
+          FOR UPDATE
+        )
+        UPDATE "AuthToken" AS t
+        SET "attempts" = t."attempts" + 1
+        FROM latest
+        WHERE t."id" = latest."id"
+        RETURNING t."id", t."userId", t."type", t."tokenHash", t."codeHash", t."attempts", t."expiresAt", t."consumedAt", t."createdAt"
+      `
+      const row = rows[0]
+      return row ? mapPrismaAuthToken(row, type) : null
+    }
+
+    let latest: StoredAuthToken | null = null
+    for (const token of this.memoryAuthTokens.values()) {
+      if (
+        token.userId === userId &&
+        token.type === type &&
+        token.consumedAt === null &&
+        token.expiresAt.getTime() > now.getTime() &&
+        token.attempts < MAX_OTP_ATTEMPTS
+      ) {
+        if (!latest || token.createdAt.getTime() > latest.createdAt.getTime()) {
+          latest = token
+        }
+      }
+    }
+
+    if (!latest) {
+      return null
+    }
+
+    latest.attempts += 1
+    return { ...latest }
+  }
+
+  async invalidateAuthToken(tokenId: string): Promise<void> {
+    if (!isValidUuid(tokenId)) {
+      return
+    }
+    const now = new Date()
+    const client = this.getClient()
+
+    if (client) {
+      await client.authToken.updateMany({
+        where: { id: tokenId, consumedAt: null },
+        data: { consumedAt: now },
+      })
+      return
+    }
+
+    const existing = this.memoryAuthTokens.get(tokenId)
+    if (existing && existing.consumedAt === null) {
+      existing.consumedAt = now
+    }
+  }
+
+  /**
    * Atomically consumes a valid single-use AuthToken (CAS on `consumedAt: null`),
    * returning `true` only to the single winning request under concurrency.
    */
-  async consumeAuthToken(tokenId: string): Promise<boolean> {
+  async consumeAuthToken(tokenId: string, options?: { allowAtMaxAttempts?: boolean }): Promise<boolean> {
     if (!isValidUuid(tokenId)) {
       return false
     }
     const now = new Date()
+    const allowAtMax = options?.allowAtMaxAttempts === true
     const client = this.getClient()
 
     if (client) {
@@ -1009,7 +1109,7 @@ export class AuthRepository {
           id: tokenId,
           consumedAt: null,
           expiresAt: { gt: now },
-          attempts: { lt: MAX_OTP_ATTEMPTS },
+          attempts: allowAtMax ? { lte: MAX_OTP_ATTEMPTS } : { lt: MAX_OTP_ATTEMPTS },
         },
         data: {
           consumedAt: now,
@@ -1019,11 +1119,16 @@ export class AuthRepository {
     }
 
     const existing = this.memoryAuthTokens.get(tokenId)
+    const attemptsExceeded = existing
+      ? allowAtMax
+        ? existing.attempts > MAX_OTP_ATTEMPTS
+        : existing.attempts >= MAX_OTP_ATTEMPTS
+      : true
     if (
       !existing ||
       existing.consumedAt !== null ||
       existing.expiresAt.getTime() <= now.getTime() ||
-      existing.attempts >= MAX_OTP_ATTEMPTS
+      attemptsExceeded
     ) {
       return false
     }

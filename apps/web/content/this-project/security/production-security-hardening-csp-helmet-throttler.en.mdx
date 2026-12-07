@@ -177,15 +177,15 @@ In `apps/api/src/main.ts`, Express boots with `bodyParser: false`, mounts **only
 | Threat Vector | Defense Mechanism in Monorepo | Status |
 | :--- | :--- | :--- |
 | **Session Theft via XSS** | `HttpOnly` cookies (`15m` access + `7d` refresh `Path=/api/auth`) + Zero-Eval HAST + `classifySafeMarkdownLink` | 🛡️ Mitigated |
-| **Password / OTP Brute-Force** | `crypto.scrypt` + dummy timing guard + `maxAttempts: 5` on `AuthToken` + Lua Redis `@Throttle` (`3–10/min`) | 🛡️ Mitigated |
+| **Password / OTP Brute-Force** | `crypto.scrypt` + dummy timing guard + async mail dispatch (`P2002`-safe) + atomic SQL `FOR UPDATE` OTP claim (`maxAttempts: 5`) + Lua Redis `@Throttle` (`3–10/min`) + `SET NX EX 60` cooldown | 🛡️ Mitigated |
 | **Reset / Verification Token Leakage** | `SHA-256` hash in DB + instant `history.replaceState` on `/auth/*` + `noindex` + `data-ph-no-capture` + Sentry scrubbing | 🛡️ Mitigated |
 | **CSRF & Clickjacking** | `SameSite=Lax` + `CsrfOriginMiddleware` (`415`/`403`) + `X-Frame-Options: DENY` + `frame-ancestors 'none'` + `COOP`/`CORP` | 🛡️ Mitigated |
 | **Dev Credential Leakage in Prod** | Strict `nodeEnv === 'development' \|\| isDemoMode` gating in `AuthRepository`, `MailModule`, `AuthModal`, `AdminDiagnosticsCard` | 🛡️ Mitigated |
-| **Container Escape / TCP Exposure** | Loopback `127.0.0.1:4001` default + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`) | 🛡️ Mitigated |
+| **Container Escape / TCP Exposure** | Loopback `127.0.0.1:4001` default + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`, persistent AOF Redis via `/tmp/redis.conf` with `noeviction`) | 🛡️ Mitigated |
 
 ### Conscious Engineering Trade-offs
 1. **Static `SSG` (`'unsafe-inline'`) vs. Dynamic `CSP Nonce`:** removing `'unsafe-inline'` requires per-request nonces, forcing all 243 static routes into dynamic SSR. Compensation: zero UGC (all `.mdx` compiled via Zero-Eval HAST) + JWTs isolated in `HttpOnly` cookies.
-2. **Stateless Edge `15m` Access Verification + Instant Zero-SQL API Revocation:** Edge Proxy validates `HS256` signatures in `< 0.2ms` without DB queries, while API endpoints (`JwtRolesGuard`) enforce `auth:revoked:<sid>` and `auth:user:revoked_before:<userId>` via Redis (fail-closed for `ADMIN`). The short `15m` window paired with `7d` rotating refresh eliminates TTFB penalties without sacrificing instant revocation.
+2. **Stateless Edge `15m` Access Verification (`sub` + `sid`) + Instant Zero-SQL API Revocation:** Edge Proxy validates `HS256` signatures, `sub`, `sid`, `role`, and `exp` in `< 0.2ms` without DB queries (bounding Edge HTML re-checks to the `15m` access TTL), while API endpoints (strictly fail-closed `JwtRolesGuard` whenever `@Public()` is omitted) enforce `auth:revoked:<sid>` and millisecond `iatMs <= revokedBeforeMs` via Redis (backed by PostgreSQL-first refresh rotation & `passwordChangedAt`).
 
 ---
 

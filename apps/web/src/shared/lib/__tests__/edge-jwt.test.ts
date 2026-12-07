@@ -30,12 +30,18 @@ afterEach(() => {
 describe('verifyEdgeJwtHs256 (Edge Web Crypto JWT guard)', () => {
   it('accepts a valid non-expired HS256 token signed with DEFAULT_DEV_JWT_SECRET or custom JWT_SECRET', async () => {
     const futureExp = Math.floor(Date.now() / 1000) + 3600
-    const defaultToken = await signHs256Jwt({ sub: 'user-1', role: 'USER', exp: futureExp }, DEFAULT_DEV_JWT_SECRET)
+    const defaultToken = await signHs256Jwt(
+      { sub: 'user-1', sid: 'session-1', role: 'USER', exp: futureExp },
+      DEFAULT_DEV_JWT_SECRET,
+    )
     await expect(verifyEdgeJwtHs256(defaultToken)).resolves.toBe(true)
 
     const rotatedSecret = 'rotated-production-edge-jwt-secret-key-2026'
     vi.stubEnv('JWT_SECRET', rotatedSecret)
-    const rotatedToken = await signHs256Jwt({ sub: 'admin-1', role: 'ADMIN', exp: futureExp }, rotatedSecret)
+    const rotatedToken = await signHs256Jwt(
+      { sub: 'admin-1', sid: 'session-2', role: 'ADMIN', exp: futureExp },
+      rotatedSecret,
+    )
     await expect(verifyEdgeJwtHs256(rotatedToken)).resolves.toBe(true)
 
     // Old default-secret token must be rejected once JWT_SECRET rotates
@@ -65,7 +71,10 @@ describe('verifyEdgeJwtHs256 (Edge Web Crypto JWT guard)', () => {
 
   it('rejects tampered payloads, wrong signatures, and malformed token strings', async () => {
     const futureExp = Math.floor(Date.now() / 1000) + 3600
-    const valid = await signHs256Jwt({ sub: 'user-1', role: 'USER', exp: futureExp }, DEFAULT_DEV_JWT_SECRET)
+    const valid = await signHs256Jwt(
+      { sub: 'user-1', sid: 'session-1', role: 'USER', exp: futureExp },
+      DEFAULT_DEV_JWT_SECRET,
+    )
     const [header, , sig] = valid.split('.')
     const tamperedPayload = toBase64Url(
       new TextEncoder().encode(JSON.stringify({ sub: 'user-1', role: 'ADMIN', exp: futureExp })),
@@ -80,20 +89,28 @@ describe('verifyEdgeJwtHs256 (Edge Web Crypto JWT guard)', () => {
     await expect(verifyEdgeJwtHs256('invalid!.base64!.chars!')).resolves.toBe(false)
   })
 
-  it('rejects GUEST role, missing sub, future nbf, and fails closed in production without a strong non-default JWT_SECRET', async () => {
+  it('rejects GUEST role, missing sub, missing sid, future nbf, and fails closed in production without a strong non-default JWT_SECRET', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const futureExp = Math.floor(Date.now() / 1000) + 3600
     const futureNbf = Math.floor(Date.now() / 1000) + 300
 
-    const guestRoleToken = await signHs256Jwt({ sub: 'user-1', role: 'GUEST', exp: futureExp }, DEFAULT_DEV_JWT_SECRET)
-    const missingSubToken = await signHs256Jwt({ role: 'USER', exp: futureExp }, DEFAULT_DEV_JWT_SECRET)
+    const guestRoleToken = await signHs256Jwt(
+      { sub: 'user-1', sid: 'session-1', role: 'GUEST', exp: futureExp },
+      DEFAULT_DEV_JWT_SECRET,
+    )
+    const missingSubToken = await signHs256Jwt(
+      { sid: 'session-1', role: 'USER', exp: futureExp },
+      DEFAULT_DEV_JWT_SECRET,
+    )
+    const missingSidToken = await signHs256Jwt({ sub: 'user-1', role: 'USER', exp: futureExp }, DEFAULT_DEV_JWT_SECRET)
     const futureNbfToken = await signHs256Jwt(
-      { sub: 'user-1', role: 'USER', nbf: futureNbf, exp: futureExp },
+      { sub: 'user-1', sid: 'session-1', role: 'USER', nbf: futureNbf, exp: futureExp },
       DEFAULT_DEV_JWT_SECRET,
     )
 
     await expect(verifyEdgeJwtHs256(guestRoleToken)).resolves.toBe(false)
     await expect(verifyEdgeJwtHs256(missingSubToken)).resolves.toBe(false)
+    await expect(verifyEdgeJwtHs256(missingSidToken)).resolves.toBe(false)
     await expect(verifyEdgeJwtHs256(futureNbfToken)).resolves.toBe(false)
 
     // Fail-closed in NODE_ENV=production when JWT_SECRET is missing or default dev secret
@@ -101,7 +118,10 @@ describe('verifyEdgeJwtHs256 (Edge Web Crypto JWT guard)', () => {
     vi.stubEnv('WORKFOLIO_DEMO_MODE', 'false')
     vi.stubEnv('JWT_SECRET', '')
 
-    const defaultToken = await signHs256Jwt({ sub: 'user-1', role: 'USER', exp: futureExp }, DEFAULT_DEV_JWT_SECRET)
+    const defaultToken = await signHs256Jwt(
+      { sub: 'user-1', sid: 'session-1', role: 'USER', exp: futureExp },
+      DEFAULT_DEV_JWT_SECRET,
+    )
     await expect(verifyEdgeJwtHs256(defaultToken)).resolves.toBe(false)
     expect(errorSpy).toHaveBeenCalled()
 
@@ -113,7 +133,10 @@ describe('verifyEdgeJwtHs256 (Edge Web Crypto JWT guard)', () => {
     vi.stubEnv('WORKFOLIO_DEMO_MODE', 'false')
     const prodSecret = 'prod-strong-edge-jwt-secret-key-2026-min-32-chars'
     vi.stubEnv('JWT_SECRET', prodSecret)
-    const prodToken = await signHs256Jwt({ sub: 'admin-1', role: 'ADMIN', exp: futureExp }, prodSecret)
+    const prodToken = await signHs256Jwt(
+      { sub: 'admin-1', sid: 'session-2', role: 'ADMIN', exp: futureExp },
+      prodSecret,
+    )
     await expect(verifyEdgeJwtHs256(prodToken)).resolves.toBe(true)
 
     errorSpy.mockRestore()

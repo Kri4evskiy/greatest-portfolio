@@ -42,7 +42,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /data
+    volumes:
+      - redis_prod_data:/data
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -53,7 +54,10 @@ services:
     command:
       - sh
       - -c
-      - exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+      - |
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        chmod 600 /tmp/redis.conf
+        exec redis-server /tmp/redis.conf --dir /data --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
     # Fully isolated inside backend-network: zero host port exposure
     networks:
       - backend-network
@@ -232,3 +236,4 @@ networks:
 
 volumes:
   postgres_prod_data:
+  redis_prod_data:

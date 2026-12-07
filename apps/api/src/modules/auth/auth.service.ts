@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { ForbiddenException, Inject, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import {
@@ -32,6 +32,7 @@ import {
   type SupportedLocale,
   type VerifyEmailInput,
 } from '@repo/shared-schemas'
+import * as Sentry from '@sentry/nestjs'
 import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
 import { getDummyPasswordHash, hashPassword, verifyPassword } from '../../common/utils/password.util.js'
@@ -40,6 +41,7 @@ import { appConfig } from '../../config/app.config.js'
 import { MailService } from '../../mail/mail.service.js'
 import {
   formatUserDisplayName,
+  MAX_OTP_ATTEMPTS,
   PrismaService,
   type StoredAuthSession,
   type StoredUser,
@@ -78,9 +80,20 @@ export {
 const MAX_LOCAL_REVOKED_SESSIONS = 2_000
 const MAX_LOCAL_REVOKED_USERS = 1_000
 const MAX_LOCAL_USED_REFRESH_HASHES = 2_000
+const MAX_LOCAL_MAIL_COOLDOWNS = 2_000
 
 const AUTH_TOKEN_TTL_MS = 15 * 60 * 1_000 // 15 minutes
 const EMAIL_RESEND_COOLDOWN_MS = 60 * 1_000 // 60 seconds
+const EMAIL_RESEND_COOLDOWN_SECONDS = 60
+const MIN_NEUTRAL_AUTH_RESPONSE_MS = 60
+
+function getPrismaErrorCode(error: unknown): string | null {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code
+    return typeof code === 'string' ? code : null
+  }
+  return null
+}
 
 const NEUTRAL_VERIFICATION_MESSAGE =
   'If this email is eligible, a 6-digit verification code and confirmation link have been sent.'
@@ -99,8 +112,9 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name)
   // Bounded local fallback stores when Redis is not configured or temporarily unreachable
   private readonly localRevokedSessions = new Map<string, number>()
-  private readonly localRevokedUsers = new Map<string, { revokedBeforeSec: number; expiresAtMs: number }>()
+  private readonly localRevokedUsers = new Map<string, { revokedBeforeMs: number; expiresAtMs: number }>()
   private readonly localUsedRefreshHashes = new Set<string>()
+  private readonly localMailCooldowns = new Map<string, number>()
 
   constructor(
     @Inject(JwtService) private readonly jwtService: JwtService,
@@ -120,6 +134,7 @@ export class AuthService {
       sid: session.id,
       displayName: formatUserDisplayName(user),
       role: user.role,
+      iatMs: Date.now(),
       expiresAt: session.expiresAt.toISOString(),
     }
 
@@ -147,7 +162,7 @@ export class AuthService {
     this.localRevokedSessions.set(sessionId, now + KB_ACCESS_COOKIE_MAX_AGE_MS)
   }
 
-  private rememberLocalUserRevocation(userId: string, revokedBeforeSec: number): void {
+  private rememberLocalUserRevocation(userId: string, revokedBeforeMs: number): void {
     const now = Date.now()
     if (this.localRevokedUsers.size >= MAX_LOCAL_REVOKED_USERS) {
       for (const [id, entry] of this.localRevokedUsers) {
@@ -163,7 +178,7 @@ export class AuthService {
       }
     }
     this.localRevokedUsers.set(userId, {
-      revokedBeforeSec,
+      revokedBeforeMs,
       expiresAtMs: now + KB_ACCESS_COOKIE_MAX_AGE_MS,
     })
   }
@@ -191,7 +206,7 @@ export class AuthService {
     return true
   }
 
-  private isLocallyRevokedUser(userId: string, issuedAtSeconds: number): boolean {
+  private isLocallyRevokedUser(userId: string, issuedAtMs: number): boolean {
     const entry = this.localRevokedUsers.get(userId)
     if (!entry) {
       return false
@@ -200,16 +215,16 @@ export class AuthService {
       this.localRevokedUsers.delete(userId)
       return false
     }
-    return issuedAtSeconds < entry.revokedBeforeSec
+    return issuedAtMs <= entry.revokedBeforeMs
   }
 
   private async isSessionOrUserRevoked(
     userId: string,
     sessionId: string,
     role: Role,
-    issuedAtSeconds: number,
+    issuedAtMs: number,
   ): Promise<boolean> {
-    if (this.isLocallyRevoked(sessionId) || this.isLocallyRevokedUser(userId, issuedAtSeconds)) {
+    if (this.isLocallyRevoked(sessionId) || this.isLocallyRevokedUser(userId, issuedAtMs)) {
       return true
     }
 
@@ -223,11 +238,8 @@ export class AuthService {
       }
       if (revokedBeforeRaw !== null) {
         const revokedBeforeMs = Number.parseInt(revokedBeforeRaw, 10)
-        if (Number.isFinite(revokedBeforeMs)) {
-          const revokedBeforeSec = Math.floor(revokedBeforeMs / 1_000)
-          if (issuedAtSeconds < revokedBeforeSec) {
-            return true
-          }
+        if (Number.isFinite(revokedBeforeMs) && issuedAtMs <= revokedBeforeMs) {
+          return true
         }
       }
       // Zero Neon SQL queries on valid requests when Redis is healthy
@@ -249,11 +261,8 @@ export class AuthService {
         if (!user.emailVerifiedAt) {
           return true
         }
-        if (user.passwordChangedAt) {
-          const changedAtSec = Math.floor(user.passwordChangedAt.getTime() / 1_000)
-          if (issuedAtSeconds < changedAtSec) {
-            return true
-          }
+        if (user.passwordChangedAt && issuedAtMs <= user.passwordChangedAt.getTime()) {
+          return true
         }
       }
       if (role === ROLES.ADMIN && (!session || !user) && this.prisma.isDatabaseConnected?.()) {
@@ -267,11 +276,87 @@ export class AuthService {
     return false
   }
 
+  private dispatchMailAsync(label: 'verification' | 'password_reset', promise: Promise<unknown> | undefined): void {
+    if (!promise) {
+      return
+    }
+    void promise.catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      this.logger.warn(`Async ${label} email delivery failed: ${message}`)
+      Sentry.captureException(error, {
+        tags: { area: 'mail', mailKind: label },
+      })
+    })
+  }
+
+  private async equalizeNeutralResponseTiming(startedAtMs: number): Promise<void> {
+    if (process.env.NODE_ENV === 'test') {
+      return
+    }
+    const targetMs = MIN_NEUTRAL_AUTH_RESPONSE_MS + randomInt(0, 21)
+    const remainingMs = targetMs - (Date.now() - startedAtMs)
+    if (remainingMs > 0) {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, remainingMs)
+        timer.unref()
+      })
+    }
+  }
+
+  private async claimEmailSendCooldown(kind: 'verify' | 'reset', email: string): Promise<boolean> {
+    const emailHash = sha256Hex(email.trim().toLowerCase())
+    const redisKey = REDIS_KEYS.authMailCooldown(kind, emailHash)
+
+    if (this.redis?.isReady() && typeof this.redis.setIfNotExists === 'function') {
+      const claimed = await this.redis.setIfNotExists(redisKey, '1', EMAIL_RESEND_COOLDOWN_SECONDS)
+      if (claimed !== null) {
+        return claimed
+      }
+    }
+
+    const nowMs = Date.now()
+    const mapKey = `${kind}:${emailHash}`
+    if (this.localMailCooldowns.size >= MAX_LOCAL_MAIL_COOLDOWNS) {
+      for (const [key, expiresAt] of this.localMailCooldowns) {
+        if (expiresAt <= nowMs) {
+          this.localMailCooldowns.delete(key)
+        }
+      }
+      if (this.localMailCooldowns.size >= MAX_LOCAL_MAIL_COOLDOWNS) {
+        const oldest = this.localMailCooldowns.keys().next().value
+        if (oldest !== undefined) {
+          this.localMailCooldowns.delete(oldest)
+        }
+      }
+    }
+
+    const activeUntil = this.localMailCooldowns.get(mapKey)
+    if (activeUntil !== undefined && activeUntil > nowMs) {
+      return false
+    }
+
+    this.localMailCooldowns.set(mapKey, nowMs + EMAIL_RESEND_COOLDOWN_MS)
+    return true
+  }
+
+  private async releaseEmailSendCooldown(kind: 'verify' | 'reset', email: string): Promise<void> {
+    const emailHash = sha256Hex(email.trim().toLowerCase())
+    this.localMailCooldowns.delete(`${kind}:${emailHash}`)
+    if (this.redis?.isReady() && typeof this.redis.del === 'function') {
+      await this.redis.del(REDIS_KEYS.authMailCooldown(kind, emailHash))
+    }
+  }
+
   /**
    * Issues a single-use verification token (URL token + 6-digit OTP) and sends the email unless
-   * a fresh active token was issued within `EMAIL_RESEND_COOLDOWN_MS`. Returns `true` if sent.
+   * an atomic cooldown lock (`SET NX EX 60`) blocks concurrent sends. Returns `true` if queued.
    */
   private async issueVerificationTokenAndSendEmail(user: StoredUser, locale: SupportedLocale): Promise<boolean> {
+    const claimed = await this.claimEmailSendCooldown('verify', user.email)
+    if (!claimed) {
+      return false
+    }
+
     const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(
       user.id,
       AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
@@ -294,14 +379,17 @@ export class AuthService {
     })
 
     const verifyUrl = buildLocalizedAuthUrl(appConfig.publicWebOrigin, '/auth/verify-email', rawToken, locale)
-    await this.mail?.sendVerificationEmail({
-      to: user.email,
-      locale,
-      displayName: user.firstName,
-      otpCode,
-      verifyUrl,
-      expiresMinutes: Math.round(AUTH_TOKEN_TTL_MS / 60_000),
-    })
+    this.dispatchMailAsync(
+      'verification',
+      this.mail?.sendVerificationEmail({
+        to: user.email,
+        locale,
+        displayName: user.firstName,
+        otpCode,
+        verifyUrl,
+        expiresMinutes: Math.round(AUTH_TOKEN_TTL_MS / 60_000),
+      }),
+    )
     return true
   }
 
@@ -382,6 +470,7 @@ export class AuthService {
    * Never issues auth cookies until email verification succeeds.
    */
   async register(input: RegisterInput): Promise<AuthActionMessageResponse> {
+    const startedAtMs = Date.now()
     const locale: SupportedLocale = input.locale ?? DEFAULT_LOCALE
     const existing = await this.prisma.findUserByEmail(input.email)
 
@@ -389,6 +478,7 @@ export class AuthService {
       if (existing.emailVerifiedAt !== null) {
         // Equalize timing to avoid email-existence side channels
         await hashPassword(input.password)
+        await this.equalizeNeutralResponseTiming(startedAtMs)
         return {
           ok: true,
           requiresEmailVerification: true,
@@ -406,6 +496,7 @@ export class AuthService {
         })
       }
       await this.issueVerificationTokenAndSendEmail(existing, locale)
+      await this.equalizeNeutralResponseTiming(startedAtMs)
       return {
         ok: true,
         requiresEmailVerification: true,
@@ -414,14 +505,28 @@ export class AuthService {
     }
 
     const passwordHash = await hashPassword(input.password)
-    const user = await this.prisma.createUser({
-      email: input.email,
-      passwordHash,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      role: ROLES.USER,
-      emailVerifiedAt: null,
-    })
+    let user: StoredUser
+    try {
+      user = await this.prisma.createUser({
+        email: input.email,
+        passwordHash,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        role: ROLES.USER,
+        emailVerifiedAt: null,
+      })
+    } catch (error: unknown) {
+      // Handle concurrent duplicate registration race (P2002 unique violation on email) gracefully
+      if (getPrismaErrorCode(error) === 'P2002') {
+        await this.equalizeNeutralResponseTiming(startedAtMs)
+        return {
+          ok: true,
+          requiresEmailVerification: true,
+          message: NEUTRAL_VERIFICATION_MESSAGE,
+        }
+      }
+      throw error
+    }
 
     if (input.onboarding) {
       await this.prisma.syncUserOnboardingSteps(user.id, {
@@ -437,6 +542,7 @@ export class AuthService {
       hasPreSignupOnboarding: Boolean(input.onboarding && input.onboarding.steps.length > 0),
     })
 
+    await this.equalizeNeutralResponseTiming(startedAtMs)
     return {
       ok: true,
       requiresEmailVerification: true,
@@ -451,6 +557,7 @@ export class AuthService {
   async verifyEmail(input: VerifyEmailInput, userAgent?: string | undefined): Promise<IssuedAuthSession> {
     let tokenId: string
     let userId: string
+    let usedAtomicOtpClaim = false
 
     if ('token' in input) {
       const tokenHash = sha256Hex(input.token)
@@ -466,25 +573,30 @@ export class AuthService {
         throw new UnauthorizedException('Invalid or expired verification code')
       }
 
-      const tokenRecord = await this.prisma.findLatestActiveAuthTokenForUser(
-        candidateUser.id,
-        AUTH_TOKEN_TYPES.EMAIL_VERIFICATION,
-      )
-      if (!tokenRecord?.codeHash) {
+      const claimed = await this.prisma.claimOtpAuthTokenAttempt(candidateUser.id, AUTH_TOKEN_TYPES.EMAIL_VERIFICATION)
+      if (!claimed?.codeHash) {
         throw new UnauthorizedException('Invalid or expired verification code')
       }
 
       const expectedCodeHash = hmacOtpHex(appConfig.jwtSecret, candidateUser.id, input.code)
-      if (!timingSafeHexEqual(expectedCodeHash, tokenRecord.codeHash)) {
-        await this.prisma.incrementAuthTokenAttempts(tokenRecord.id)
+      if (!timingSafeHexEqual(expectedCodeHash, claimed.codeHash)) {
+        if (claimed.attempts >= MAX_OTP_ATTEMPTS) {
+          await Promise.all([
+            this.prisma.invalidateAuthToken(claimed.id),
+            this.releaseEmailSendCooldown('verify', candidateUser.email),
+          ])
+        }
         throw new UnauthorizedException('Invalid or expired verification code')
       }
 
-      tokenId = tokenRecord.id
+      usedAtomicOtpClaim = true
+      tokenId = claimed.id
       userId = candidateUser.id
     }
 
-    const consumed = await this.prisma.consumeAuthToken(tokenId)
+    const consumed = await this.prisma.consumeAuthToken(tokenId, {
+      allowAtMaxAttempts: usedAtomicOtpClaim,
+    })
     if (!consumed) {
       throw new UnauthorizedException('Invalid or expired verification token')
     }
@@ -535,6 +647,7 @@ export class AuthService {
    * Always returns a neutral response to prevent User Enumeration.
    */
   async resendVerification(input: ResendVerificationInput): Promise<AuthActionMessageResponse> {
+    const startedAtMs = Date.now()
     const locale: SupportedLocale = input.locale ?? DEFAULT_LOCALE
     const user = await this.prisma.findUserByEmail(input.email)
 
@@ -545,6 +658,7 @@ export class AuthService {
       }
     }
 
+    await this.equalizeNeutralResponseTiming(startedAtMs)
     return {
       ok: true,
       requiresEmailVerification: true,
@@ -621,36 +735,47 @@ export class AuthService {
    * Always returns a neutral response to prevent User Enumeration.
    */
   async forgotPassword(input: ForgotPasswordInput): Promise<AuthActionMessageResponse> {
+    const startedAtMs = Date.now()
     const locale: SupportedLocale = input.locale ?? DEFAULT_LOCALE
     const user = await this.prisma.findUserByEmail(input.email)
 
     if (user && user.emailVerifiedAt !== null) {
-      const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(user.id, AUTH_TOKEN_TYPES.PASSWORD_RESET)
-      if (!latestActive || Date.now() - latestActive.createdAt.getTime() >= EMAIL_RESEND_COOLDOWN_MS) {
-        const { rawToken, tokenHash } = generateUrlTokenPair()
-        const expiresAt = new Date(Date.now() + AUTH_TOKEN_TTL_MS)
+      const claimedCooldown = await this.claimEmailSendCooldown('reset', user.email)
+      if (claimedCooldown) {
+        const latestActive = await this.prisma.findLatestActiveAuthTokenForUser(
+          user.id,
+          AUTH_TOKEN_TYPES.PASSWORD_RESET,
+        )
+        if (!latestActive || Date.now() - latestActive.createdAt.getTime() >= EMAIL_RESEND_COOLDOWN_MS) {
+          const { rawToken, tokenHash } = generateUrlTokenPair()
+          const expiresAt = new Date(Date.now() + AUTH_TOKEN_TTL_MS)
 
-        await this.prisma.createAuthToken({
-          userId: user.id,
-          type: AUTH_TOKEN_TYPES.PASSWORD_RESET,
-          tokenHash,
-          codeHash: null,
-          expiresAt,
-        })
+          await this.prisma.createAuthToken({
+            userId: user.id,
+            type: AUTH_TOKEN_TYPES.PASSWORD_RESET,
+            tokenHash,
+            codeHash: null,
+            expiresAt,
+          })
 
-        const resetUrl = buildLocalizedAuthUrl(appConfig.publicWebOrigin, '/auth/reset-password', rawToken, locale)
-        await this.mail?.sendPasswordResetEmail({
-          to: user.email,
-          locale,
-          displayName: user.firstName,
-          resetUrl,
-          expiresMinutes: Math.round(AUTH_TOKEN_TTL_MS / 60_000),
-        })
+          const resetUrl = buildLocalizedAuthUrl(appConfig.publicWebOrigin, '/auth/reset-password', rawToken, locale)
+          this.dispatchMailAsync(
+            'password_reset',
+            this.mail?.sendPasswordResetEmail({
+              to: user.email,
+              locale,
+              displayName: user.firstName,
+              resetUrl,
+              expiresMinutes: Math.round(AUTH_TOKEN_TTL_MS / 60_000),
+            }),
+          )
 
-        this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.passwordResetRequested, { locale })
+          this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.passwordResetRequested, { locale })
+        }
       }
     }
 
+    await this.equalizeNeutralResponseTiming(startedAtMs)
     return {
       ok: true,
       message: NEUTRAL_PASSWORD_RESET_MESSAGE,
@@ -708,7 +833,7 @@ export class AuthService {
       throw new UnauthorizedException('Session expired or revoked')
     }
 
-    if (user.passwordChangedAt && session.createdAt.getTime() < user.passwordChangedAt.getTime()) {
+    if (user.passwordChangedAt && session.createdAt.getTime() <= user.passwordChangedAt.getTime()) {
       throw new UnauthorizedException('Session expired or revoked')
     }
 
@@ -716,7 +841,42 @@ export class AuthService {
     const remainingTtlSec = Math.max(1, Math.ceil(remainingMs / 1_000))
     const { refreshToken: nextRefreshToken, refreshTokenHash: nextHash } = generateOpaqueRefreshTokenPair(sessionId)
 
-    let rotatedInRedis = false
+    // Pre-check read-only reuse/revocation markers before committing rotation in PostgreSQL
+    const localUsedKey = `${sessionId}:${presentedHash}`
+    if (this.localUsedRefreshHashes.has(localUsedKey)) {
+      await this.handleRefreshReuseDetected(sessionId, user.id)
+      throw new UnauthorizedException('Refresh token reuse detected — session revoked')
+    }
+
+    if (this.redis?.isReady()) {
+      try {
+        const [revokedFlag, usedFlag] = await Promise.all([
+          this.redis.get(REDIS_KEYS.authSessionRevoked(sessionId)),
+          this.redis.get(REDIS_KEYS.authRefreshUsed(sessionId, presentedHash)),
+        ])
+        if (revokedFlag !== null) {
+          throw new UnauthorizedException('Session expired or revoked')
+        }
+        if (usedFlag !== null) {
+          await this.handleRefreshReuseDetected(sessionId, user.id)
+          throw new UnauthorizedException('Refresh token reuse detected — session revoked')
+        }
+      } catch (error: unknown) {
+        if (error instanceof UnauthorizedException) {
+          throw error
+        }
+        this.logger.warn(`Redis refresh pre-check unavailable — proceeding to Prisma CAS: ${String(error)}`)
+      }
+    }
+
+    // Commit rotation in PostgreSQL FIRST so DB failures never poison Redis into false reuse alerts
+    const rotatedInDb = await this.prisma.rotateAuthSessionRefreshHash(sessionId, presentedHash, nextHash)
+    if (!rotatedInDb) {
+      throw new UnauthorizedException('Invalid or expired refresh token')
+    }
+
+    this.rememberLocalUsedRefreshHash(sessionId, presentedHash)
+
     if (this.redis?.isReady()) {
       try {
         const luaOutcome = await this.redis.evalLua(
@@ -733,41 +893,20 @@ export class AuthService {
           await this.handleRefreshReuseDetected(sessionId, user.id)
           throw new UnauthorizedException('Refresh token reuse detected — session revoked')
         }
-        if (luaOutcome === 'REVOKED' || luaOutcome === 'MISMATCH') {
+        if (luaOutcome === 'REVOKED') {
           throw new UnauthorizedException('Session expired or revoked')
         }
-        if (luaOutcome === 'OK') {
-          rotatedInRedis = true
-          if (typeof this.prisma.setAuthSessionRefreshHash === 'function') {
-            await this.prisma.setAuthSessionRefreshHash(sessionId, nextHash)
-          }
+        if (luaOutcome !== 'OK') {
+          await Promise.all([
+            this.redis.set(REDIS_KEYS.authRefreshActive(sessionId), nextHash, remainingTtlSec),
+            this.redis.set(REDIS_KEYS.authRefreshUsed(sessionId, presentedHash), '1', remainingTtlSec),
+          ])
         }
       } catch (error: unknown) {
         if (error instanceof UnauthorizedException) {
           throw error
         }
-        this.logger.warn(`Redis refresh rotation unavailable — falling back to Prisma CAS: ${String(error)}`)
-      }
-    }
-
-    if (!rotatedInRedis) {
-      const localUsedKey = `${sessionId}:${presentedHash}`
-      if (this.localUsedRefreshHashes.has(localUsedKey)) {
-        await this.handleRefreshReuseDetected(sessionId, user.id)
-        throw new UnauthorizedException('Refresh token reuse detected — session revoked')
-      }
-
-      const rotatedInDb = await this.prisma.rotateAuthSessionRefreshHash(sessionId, presentedHash, nextHash)
-      if (!rotatedInDb) {
-        throw new UnauthorizedException('Invalid or expired refresh token')
-      }
-
-      this.rememberLocalUsedRefreshHash(sessionId, presentedHash)
-      if (this.redis?.isReady()) {
-        await Promise.all([
-          this.redis.set(REDIS_KEYS.authRefreshActive(sessionId), nextHash, remainingTtlSec),
-          this.redis.set(REDIS_KEYS.authRefreshUsed(sessionId, presentedHash), '1', remainingTtlSec),
-        ])
+        this.logger.warn(`Redis refresh sync warning (DB CAS already succeeded): ${String(error)}`)
       }
     }
 
@@ -811,9 +950,8 @@ export class AuthService {
       return 0
     }
 
-    const revokedBeforeSec = Math.floor(Date.now() / 1_000)
-    const revokedBeforeMs = revokedBeforeSec * 1_000
-    this.rememberLocalUserRevocation(userId, revokedBeforeSec)
+    const revokedBeforeMs = Date.now()
+    this.rememberLocalUserRevocation(userId, revokedBeforeMs)
 
     const revokedSessionIds = await this.prisma.revokeAllUserSessions(userId)
     for (const sid of revokedSessionIds) {
@@ -939,9 +1077,9 @@ export class AuthService {
 
       const userId = parsed.data.sub
       const sessionId = parsed.data.sid ?? parsed.data.sub
-      const issuedAtSeconds = parsed.data.iat ?? 0
+      const issuedAtMs = parsed.data.iatMs ?? (parsed.data.iat ?? 0) * 1_000
 
-      const revoked = await this.isSessionOrUserRevoked(userId, sessionId, parsed.data.role, issuedAtSeconds)
+      const revoked = await this.isSessionOrUserRevoked(userId, sessionId, parsed.data.role, issuedAtMs)
       if (revoked) {
         return this.getGuestProfile()
       }

@@ -30,7 +30,10 @@ describe('GET /search-index/[locale] (P2-2 Protected Metadata Trimming)', () => 
 
   it('returns full summaries and headings when a valid HS256 access cookie is presented', async () => {
     const futureExp = Math.floor(Date.now() / 1000) + 900
-    const token = await signHs256Jwt({ sub: 'user-1', role: 'USER', exp: futureExp }, DEFAULT_DEV_JWT_SECRET)
+    const token = await signHs256Jwt(
+      { sub: 'user-1', sid: 'session-1', role: 'USER', exp: futureExp },
+      DEFAULT_DEV_JWT_SECRET,
+    )
     const req = new NextRequest('http://localhost:3000/search-index/en', {
       headers: {
         cookie: `${KB_ACCESS_COOKIE_NAME}=${token}`,

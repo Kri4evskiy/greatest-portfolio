@@ -55,23 +55,39 @@ async function createGuardWithProfile(profile: SessionProfile) {
   }
 }
 
-describe('JwtRolesGuard (RBAC enforcement & @Public bypass)', () => {
-  it('bypasses authentication checks when @Public() metadata is present or no @Roles are required', async () => {
+describe('JwtRolesGuard (Fail-Closed RBAC enforcement & @Public bypass)', () => {
+  it('bypasses authentication strictly when @Public() is set, and fails closed when @Roles() is omitted', async () => {
     const guestProfile: SessionProfile = {
       id: null,
       displayName: null,
       role: 'GUEST',
       expiresAt: null,
     }
-    const { guard, resolveSessionFromToken } = await createGuardWithProfile(guestProfile)
+    const { guard: guestGuard, resolveSessionFromToken: guestResolve } = await createGuardWithProfile(guestProfile)
 
     const publicCtx = createExecutionContext({}, { isPublic: true, roles: ['ADMIN'] })
-    await expect(guard.canActivate(publicCtx.context)).resolves.toBe(true)
+    await expect(guestGuard.canActivate(publicCtx.context)).resolves.toBe(true)
+    expect(guestResolve).not.toHaveBeenCalled()
 
-    const openCtx = createExecutionContext({}, {})
-    await expect(guard.canActivate(openCtx.context)).resolves.toBe(true)
+    // Missing @Roles() on a non-@Public route MUST fail closed for anonymous guests
+    const openAnonCtx = createExecutionContext({}, {})
+    await expect(guestGuard.canActivate(openAnonCtx.context)).rejects.toThrow(ForbiddenException)
 
-    expect(resolveSessionFromToken).not.toHaveBeenCalled()
+    // Missing @Roles() with expired access token + kb_has_refresh=1 must return 401 for silent refresh
+    const openRefreshCtx = createExecutionContext({ [KB_HAS_REFRESH_COOKIE_NAME]: KB_HAS_REFRESH_COOKIE_VALUE }, {})
+    await expect(guestGuard.canActivate(openRefreshCtx.context)).rejects.toThrow(UnauthorizedException)
+
+    // Missing @Roles() permits authenticated USER/ADMIN sessions and populates request.sessionProfile
+    const userProfile: SessionProfile = {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      displayName: 'Demo User',
+      role: ROLES.USER,
+      expiresAt: '2026-11-30T09:00:00.000Z',
+    }
+    const { guard: userGuard } = await createGuardWithProfile(userProfile)
+    const openAuthCtx = createExecutionContext({ [KB_ACCESS_COOKIE_NAME]: 'valid-user-jwt' }, {})
+    await expect(userGuard.canActivate(openAuthCtx.context)).resolves.toBe(true)
+    expect(openAuthCtx.request.sessionProfile).toEqual(userProfile)
   })
 
   it('throws ForbiddenException when resolved role does not satisfy @Roles requirement', async () => {

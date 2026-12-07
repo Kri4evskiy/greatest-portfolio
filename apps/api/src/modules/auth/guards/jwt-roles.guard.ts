@@ -40,17 +40,18 @@ export class JwtRolesGuard implements CanActivate {
       context.getClass(),
     ])
 
-    if (!requiredRoles || requiredRoles.length === 0) {
-      return true
-    }
-
     const request = context.switchToHttp().getRequest<RequestWithSession>()
     const token = extractCookieString(request, KB_ACCESS_COOKIE_NAME)
     const profile = await this.authService.resolveSessionFromToken(token)
 
-    if (!requiredRoles.includes(profile.role)) {
+    const isUnauthenticated = profile.role === ROLES.GUEST
+    const hasInsufficientRole = Boolean(
+      requiredRoles && requiredRoles.length > 0 && !requiredRoles.includes(profile.role),
+    )
+
+    if (isUnauthenticated || hasInsufficientRole) {
       if (
-        profile.role === ROLES.GUEST &&
+        isUnauthenticated &&
         extractCookieString(request, KB_HAS_REFRESH_COOKIE_NAME) === KB_HAS_REFRESH_COOKIE_VALUE
       ) {
         throw new UnauthorizedException({
@@ -63,7 +64,7 @@ export class JwtRolesGuard implements CanActivate {
       throw new ForbiddenException({
         message: 'Protected resource. Issue an authorized session pass first.',
         currentRole: profile.role,
-        ...(exposeRoleHints ? { requiredRoles } : {}),
+        ...(exposeRoleHints && requiredRoles && requiredRoles.length > 0 ? { requiredRoles } : {}),
       })
     }
 
