@@ -9,9 +9,9 @@ readingTime: "7 min"
 publishedAt: "2026-11-10"
 order: 2
 tldr:
-  - "Splits each service build (`web`, `api`, `telemetry-ms`) into 3 isolated stages `pruner -> builder -> runner` on top of `node:24-alpine` using `turbo prune @repo/<app> --docker` and a shared BuildKit cache mount (`/root/.local/share/pnpm/store`)."
-  - "`api` and `telemetry-ms` strip dev tooling via `pnpm prune --prod --ignore-scripts` (with Rust-free Prisma 7 Wasm inside `@prisma/client`), while `web` relies on Next.js `DOCKER_STANDALONE=true` (`output: 'standalone'`) tracing with no `pnpm prune` step."
-  - "Separates `docker-compose.yml` (zero-friction local reviewer demo with `WORKFOLIO_DEMO_MODE=true` on `api` and `web` + loopback `127.0.0.1:${*_HOST_PORT}` bindings) from `docker-compose.prod.yml` (`read_only`, `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `pids_limit: 256`, `TRUST_PROXY_HOPS`, and healthchecks on all 4 services)."
+  - "Splits each service build (`web`, `api`, `telemetry-ms`) into isolated stages (`pruner -> builder -> [prod-deps ->] runner`) on top of `node:24-alpine` using `turbo prune @repo/<app> --docker` and a shared BuildKit cache mount (`/root/.local/share/pnpm/store`)."
+  - "`api` separates `builder` (retained as the `target: builder` for the one-shot `db-migrate` `prisma migrate deploy` service) from `prod-deps` (`pnpm prune --prod --ignore-scripts`, with Rust-free Prisma 7 Wasm inside `@prisma/client`), while `web` relies on Next.js `DOCKER_STANDALONE=true` (`output: 'standalone'`) tracing."
+  - "Separates `docker-compose.yml` (zero-friction local reviewer demo with `WORKFOLIO_DEMO_MODE=true`, safe console mail fallback, `redis:7-alpine`, `db-migrate`, and loopback `127.0.0.1:${*_HOST_PORT}` bindings) from `docker-compose.prod.yml` (`read_only`, `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `pids_limit: 256`, `TRUST_PROXY_HOPS`, and healthchecks across all services)."
 ---
 
 ## 1. Multi-Stage Build Pipeline (`pruner -> builder -> runner`)
@@ -61,7 +61,11 @@ In `docker/api.Dockerfile` (and identically without `openssl` in `docker/telemet
 
 ```dockerfile title="docker/api.Dockerfile"
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm turbo run build --filter=@repo/api... && \
+    pnpm turbo run build --filter=@repo/api...
+
+# Stage 2b: Strip devDependencies for minimal runtime image (keeps `builder` intact for `db-migrate`)
+FROM builder AS prod-deps
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm prune --prod --ignore-scripts
 
 # Stage 3: Production non-root runner
@@ -104,7 +108,7 @@ CMD ["node", "apps/web/server.js"]
 | `workfolio-web` | `node:24-alpine` | `turbo prune` + Next.js `output: 'standalone'` | `3000` | `nextjs` (`UID 1001`) |
 
 > [!TIP]
-> Because the production `api` image excludes `Prisma CLI`, database schema migrations (`prisma migrate deploy`) run as a dedicated CI/CD step before rolling out new containers.
+> Because the production `api` `runner` image excludes `Prisma CLI`, both `docker-compose.yml` and `docker-compose.prod.yml` run a one-shot `db-migrate` service (`target: builder` of `docker/api.Dockerfile`) executing `pnpm --filter @repo/api exec prisma migrate deploy` after `postgres: service_healthy`, and `api` waits on `db-migrate: service_completed_successfully`. Furthermore, `PrismaService.onModuleInit()` checks `to_regclass('...User')` so the API never falsely reports `dbConnected = true` on an unmigrated database.
 
 ---
 
@@ -116,14 +120,14 @@ Orchestration is deliberately split so a reviewing Team Lead or CTO can launch t
 | :--- | :--- | :--- |
 | **Launch Command** | `docker compose up --build -d` | `docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d` |
 | **`WORKFOLIO_DEMO_MODE`** | `${WORKFOLIO_DEMO_MODE:-true}` on **both `api` and `web`** (shared fallback to `DEFAULT_DEV_JWT_SECRET` + warning) | Omitted (`"false"` — fail-fast validation in `loadAppConfig`) |
-| **Host Port Bindings** | Loopback-only & overridable: `127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432`, `127.0.0.1:${API_HOST_PORT:-4000}:4000`, `127.0.0.1:${WEB_HOST_PORT:-3000}:3000` | `postgres` & `telemetry-ms` **unpublished** (`backend-network` only); `api` (`127.0.0.1:4000:4000`) & `web` (`127.0.0.1:3000:3000`) loopback-only behind reverse proxy |
-| **Secret & Origin Enforcement** | `${JWT_SECRET:-}` (auto-resolved via `resolveJwtSecret()` without `.env`) | Hard fail-fast `${POSTGRES_PASSWORD:?}`, `${JWT_SECRET:?}` (on `api` & `web`), `${ADMIN_SECRET_PASSCODE:?}`, `${WEB_ORIGIN:?}`, `${NEXT_PUBLIC_SITE_URL:?}` |
+| **Host Port Bindings** | Loopback-only & overridable: `127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432`, `127.0.0.1:${REDIS_HOST_PORT:-6379}:6379`, `127.0.0.1:${API_HOST_PORT:-4000}:4000`, `127.0.0.1:${WEB_HOST_PORT:-3000}:3000` | `postgres`, `redis`, `db-migrate`, & `telemetry-ms` **unpublished** (`backend-network` only); `api` (`127.0.0.1:4000:4000`) & `web` (`127.0.0.1:3000:3000`) loopback-only behind reverse proxy |
+| **Secret & Origin Enforcement** | `${JWT_SECRET:-}` (auto-resolved via `resolveJwtSecret()` without `.env`) & safe `console` mail transport (`0` external emails unless `MAIL_ENABLE_IN_DEV=true`) | Hard fail-fast `${POSTGRES_PASSWORD:?}`, `${REDIS_PASSWORD:?}`, `${JWT_SECRET:?}` (on `api` & `web`), `${WEB_ORIGIN:?}`, `${NEXT_PUBLIC_SITE_URL:?}` |
 | **Reverse Proxy Trust** | Direct localhost (`TRUST_PROXY_HOPS` unset) | `TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}` on `api` for accurate client IP rate limiting behind Nginx/Caddy/ALB |
 | **`Secure` Flag on `kb_access_token`** | `false` (`isProduction && !isDemoMode` — works on `http://localhost:3000`) | `true` (enforced strictly over HTTPS / TLS) |
 
 ### Production Container Hardening & Healthcheck Matrix (`docker-compose.prod.yml`)
 
-Every production service applies least-privilege Linux kernel constraints and explicit readiness probes (`depends_on` uses `condition: service_healthy` across `postgres -> api`, `telemetry-ms -> api`, and `api -> web`):
+Every production service applies least-privilege Linux kernel constraints and explicit readiness probes (`depends_on` uses `service_healthy` for `postgres`/`redis`/`telemetry-ms -> api`, `service_completed_successfully` for `db-migrate -> api`, and `service_healthy` for `api -> web`):
 
 ```yaml title="docker-compose.prod.yml (excerpt)"
   web:
@@ -144,6 +148,8 @@ Every production service applies least-privilege Linux kernel constraints and ex
 | Service | Kernel Hardening Directives | Read-Only Root FS + `tmpfs` | Healthcheck Probe |
 | :--- | :--- | :--- | :--- |
 | **`postgres`** | `no-new-privileges:true`, `pids_limit: 256` | Data persisted in `postgres_prod_data` volume | `pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-workfolio_db}` |
+| **`redis`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 128` | `read_only: true`, `tmpfs: [/tmp, /data]` | `REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping` |
+| **`db-migrate`** | `no-new-privileges:true`, `pids_limit: 256` | Ephemeral one-shot container (`restart: "no"`) | Exits `0` after `prisma migrate deploy` |
 | **`telemetry-ms`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | Node `node:net` TCP socket connect to `127.0.0.1:4001` |
 | **`api`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | `wget -qO- http://127.0.0.1:4000/api/health \|\| exit 1` |
 | **`web`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp, /app/apps/web/.next/cache]` | Node `fetch('http://127.0.0.1:3000/robots.txt')` |

@@ -246,7 +246,8 @@
     "forgotSentNotice": "If an account exists for that email address, a single-use password reset link has been sent. Please check your inbox.",
     "localDev": {
       "title": "Local Dev / Demo Mode",
-      "hint": "Verified local accounts are pre-seeded for testing (disabled in production). New sign-ups print their 6-digit OTP in the apps/api terminal.",
+      "hint": "Verified local accounts are pre-seeded for testing (disabled in production).",
+      "mailNote": "Email delivery is disabled locally — OTP codes & verification links print in the API console (docker compose logs api).",
       "fillUser": "Fill Demo User",
       "fillAdmin": "Fill Local Admin"
     },

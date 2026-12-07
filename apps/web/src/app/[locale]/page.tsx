@@ -1,19 +1,13 @@
 import { DEFAULT_LOCALE, SupportedLocaleEnum } from '@repo/shared-schemas'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
-import { getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
+import { DEFAULT_TRENDING_SLUGS, getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { WorkfolioClosingCta } from '@/entities/workfolio-profile/workfolio-client-islands'
 import { WorkfolioExperienceSection, WorkfolioHeroSection } from '@/entities/workfolio-profile/workfolio-sections'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildProfilePageJsonLd } from '@/shared/lib/seo'
 import { type BentoArticleProjection, LiveSystemBentoCard } from '@/widgets/hero-bento/live-system-bento-card'
-
-const DEFAULT_TRENDING_SLUGS: readonly string[] = [
-  'this-project--knowledge-engine--server-mdx-ast-dual-theme-shiki',
-  'this-project--backend-architecture--redis-rate-limiting-cache-and-session-revocation',
-  'this-project--observability--sentry-posthog-telegram-production-monitoring',
-]
 
 export default async function WorkfolioHomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params

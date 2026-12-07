@@ -88,22 +88,45 @@ function getBrowserPersister(): Persister {
       storage: {
         getItem: async (key: string) => {
           if (typeof window === 'undefined' || typeof window.indexedDB === 'undefined') return null
-          const val = await get<string>(key)
-          return val ?? null
+          try {
+            const val = await get<string>(key)
+            return val ?? null
+          } catch {
+            return null
+          }
         },
         setItem: async (key: string, value: string) => {
           if (typeof window === 'undefined' || typeof window.indexedDB === 'undefined') return
-          await set(key, value)
+          try {
+            await set(key, value)
+          } catch {
+            // Ignore storage quota or private browsing IndexedDB failures
+          }
         },
         removeItem: async (key: string) => {
           if (typeof window === 'undefined' || typeof window.indexedDB === 'undefined') return
-          await del(key)
+          try {
+            await del(key)
+          } catch {
+            // Ignore private browsing IndexedDB failures
+          }
         },
       },
       throttleTime: 1000,
     })
   }
   return browserPersister
+}
+
+export async function clearPersistedQueryCache(): Promise<void> {
+  if (typeof window === 'undefined' || typeof window.indexedDB === 'undefined') {
+    return
+  }
+  try {
+    await getBrowserPersister().removeClient()
+  } catch {
+    // Ignore IndexedDB cleanup errors in restricted browser modes
+  }
 }
 
 function ensureBrowserCacheRestored(client: QueryClient): Promise<void> {

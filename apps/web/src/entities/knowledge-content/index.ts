@@ -1,3 +1,4 @@
+export * from './lib/default-trending-slugs'
 export * from './lib/link-sanitizer'
 export * from './lib/mdx-ast-parser'
 export * from './lib/mdx-fs-loader'

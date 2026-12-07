@@ -22,7 +22,7 @@ tldr:
 ```text
 [ Браузер (Next.js 16) ]
    │  POST /api/auth/register ──▶ scrypt(password) ──▶ Prisma User + AuthToken (SHA-256)
-   │                                                      └──▶ HTTPS MailModule (Brevo/Resend, :443)
+   │                                                      └──▶ HTTPS MailModule (Brevo/Dev Console, :443)
    │                                                            └──▶ 6-digit OTP + одноразовый Magic Link
    │
    │  POST /api/auth/verify-email (или /login)
@@ -111,7 +111,7 @@ res.setHeader('Cache-Control', 'no-store, private')
 
 ## 5. Строгая верификация Email (`OTP` + Magic Link) и HTTPS-only `MailModule`
 
-- **Почему строго HTTPS (`443`), а не SMTP (`25`/`465`/`587`)?** Облачные free-tier платформы (включая Render) блокируют исходящие SMTP-порты против спам-ботов. `MailModule` (построенный на `ConfigurableModuleBuilder`) использует исключительно REST API поверх `fetch` по порту `443` с автовыбором провайдера: `Brevo` (300 писем/день без покупки домена) ➔ `Resend` ➔ `Dev Console` (строго в `development`/`demo`) ➔ тихий no-op в production (никогда не пишет OTP в логи!).
+- **Почему строго HTTPS (`443`), а не SMTP (`25`/`465`/`587`)?** Облачные free-tier платформы (включая Render) блокируют исходящие SMTP-порты против спам-ботов. `MailModule` (построенный на `ConfigurableModuleBuilder`) использует исключительно REST API поверх `fetch` по порту `443` с автовыбором транспорта: `Dev Console` (строго в `development`/`demo`, пока не задано `MAIL_ENABLE_IN_DEV=true`, чтобы не тратить дневную квоту писем) ➔ `Brevo` (300 писем/день без покупки домена) ➔ тихий no-op в production (никогда не пишет OTP в логи!).
 - **Двойной UX верификации:** письмо содержит и **6-значный OTP-код** (удобно ввести прямо в открытой модалке), и **одноразовую Magic Link** (`/[locale]/auth/verify-email?token=...`). В БД (`AuthToken`) хранятся только `SHA-256` хэши токена и кода, `expiresAt = 15m` и счётчик `attempts <= 5`.
 - **URL Token Scrubbing:** клиентские страницы `/[locale]/auth/verify-email` и `/[locale]/auth/reset-password` в первом же `useEffect` вызывают `window.history.replaceState({}, '', window.location.pathname)`, немедленно стирают `?token=` из истории браузера и `Referer`, закрыты `robots: noindex, nofollow` и обёрнуты в `data-ph-no-capture="true"`.
 
@@ -171,5 +171,5 @@ export function useCachedAuth() {
 ## 7. Модульная декомпозиция `AuthModal` и Defense-in-Depth PII Scrubbing
 
 - **Модульный FSD `features/auth/ui/*` + `@repo/ui` Zero Re-render Forms:** вместо одного 870-строчного компонента `AuthModal` разбит на тонкий контейнер (`auth-modal.tsx` на Radix `Tabs` с `sharedEmailRef` вместо `useState`, что даёт **0 ререндеров** всей модалки при вводе email) и 6 сфокусированных подкомпонентов (`ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx`, `local-dev-demo-box.tsx`, `social-auth-divider.tsx`). Формы собраны на примитивах `@repo/ui` (`FieldGroup`, `Field`, `FieldLabel`, `FieldError`, `PasswordInput`, `Button`) с полным WCAG ARIA-контрактом (`aria-invalid`, `aria-describedby`, `role="alert"`), а `useWatch` изолирован внутри листовых компонентов `SignUpPasswordFields` и `ResetPasswordFields`.
-- **Очистка URL/PII в Sentry и PostHog (Backend + Frontend):** `apps/api/src/instrument.ts` вырезает `cookies`, auth-заголовки и `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`, `resendapikey`), а общий модуль `apps/web/src/shared/lib/url-redaction.ts` используется и в Sentry (`instrumentation-client.ts`), и в PostHog (`PostHogProvider` `before_send` + `PostHogPageView`), полностью отбрасывая query-параметры на `/auth/reset-password` и `/auth/verify-email` и маскируя `?token=` / `?code=` во всех URL и breadcrumbs.
+- **Очистка URL/PII в Sentry и PostHog (Backend + Frontend):** `apps/api/src/instrument.ts` вырезает `cookies`, auth-заголовки и `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`), а общий модуль `apps/web/src/shared/lib/url-redaction.ts` используется и в Sentry (`instrumentation-client.ts`), и в PostHog (`PostHogProvider` `before_send` + `PostHogPageView`), полностью отбрасывая query-параметры на `/auth/reset-password` и `/auth/verify-email` и маскируя `?token=` / `?code=` во всех URL и breadcrumbs.
 - **PostHog & Per-IP Rate Limiting:** `maskAllInputs: true`, `data-ph-no-capture="true"` на всех auth-экранах, анонимное событие `rate_limit_triggered` (`distinctId: 'system:anonymous'`, `$process_person_profile: false`) и `TRUST_PROXY_HOPS=2` (Vercel ➔ Render ➔ NestJS), чтобы каждый посетитель получал свой независимый IP-бакет в Redis.

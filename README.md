@@ -117,7 +117,7 @@ docker compose up --build -d
 
 #### 2B. Strict Production (`docker-compose.prod.yml` — Fail-Fast Secrets & Isolated DB/Redis)
 
-Enforces non-default secrets (`JWT_SECRET >= 32` chars, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, optional `BREVO_API_KEY` / `RESEND_API_KEY` + `MAIL_FROM`, configurable `TRUST_PROXY_HOPS`) at both Docker Compose parse time (`${VAR:?error}`) and NestJS startup (`WORKFOLIO_DEMO_MODE` disabled), applies container hardening (`no-new-privileges`, `cap_drop: ALL`, `read_only` + `tmpfs`, `pids_limit`, healthchecks), and completely unpublishes PostgreSQL (`5432`) and Redis (`6379`) ports from the host machine:
+Enforces non-default secrets (`JWT_SECRET >= 32` chars, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `WEB_ORIGIN`, `NEXT_PUBLIC_SITE_URL`, optional `BREVO_API_KEY` + `MAIL_FROM`, configurable `TRUST_PROXY_HOPS`) at both Docker Compose parse time (`${VAR:?error}`) and NestJS startup (`WORKFOLIO_DEMO_MODE` disabled), applies container hardening (`no-new-privileges`, `cap_drop: ALL`, `read_only` + `tmpfs`, `pids_limit`, healthchecks), and completely unpublishes PostgreSQL (`5432`) and Redis (`6379`) ports from the host machine:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
@@ -137,13 +137,13 @@ When running locally (`pnpm run dev` or `docker compose up --build -d` with `WOR
 | **`ADMIN`** | `admin@workfolio.dev` | `WorkfolioAdmin2026!` | Everything in `USER` **plus** Admin-Only Diagnostics (`/api/telemetry/admin-diagnostics`) and the Cloud FinOps Control Plane (`@Roles('ADMIN')`). |
 
 > [!NOTE]
-> **Strict Production Isolation:** Local demo accounts, quick-fill buttons inside `AuthModal`, and `[DEV MAIL]` console OTP printing are **strictly disabled in cloud production** (`NODE_ENV=production` without `WORKFOLIO_DEMO_MODE=true`). In production, new accounts verify via HTTPS transactional email (**Brevo** or **Resend**), and the owner `ADMIN` account is provisioned out-of-band via `ADMIN_EMAIL=... ADMIN_PASSWORD=... pnpm --filter @repo/api seed:admin`.
+> **Strict Production Isolation:** Local demo accounts, quick-fill buttons inside `AuthModal`, and `[DEV MAIL]` console OTP printing are **strictly disabled in cloud production** (`NODE_ENV=production` without `WORKFOLIO_DEMO_MODE=true`). In production, new accounts verify via HTTPS transactional email (**Brevo**), and the owner `ADMIN` account is provisioned out-of-band via `ADMIN_EMAIL=... ADMIN_PASSWORD=... pnpm --filter @repo/api seed:admin`.
 
 ### Testing New Account Sign-Up Locally (Zero SMTP Required)
 
 1. Open [http://localhost:3000](http://localhost:3000) and click **`Base of Knowledge`** (or **`Live Status`**) in the header — Edge Proxy redirects to `/?unlock=access&redirect=...` and opens the minimalist Privacy-First **`AuthModal`**.
 2. Either sign in instantly using the local dev quick-fill buttons / table credentials above, **or** switch to **`Sign Up`**, enter any email + password (`>= 5` chars with live 4-bar strength meter), and submit.
-3. Without `BREVO_API_KEY` / `RESEND_API_KEY`, `MailModule` prints the **6-digit verification OTP** and **single-use verification URL** directly into the `apps/api` terminal (`[DEV MAIL]`). Enter the 6-digit code in the modal (or open the link) to verify, receive `HttpOnly` JWT cookies, and land on your requested route.
+3. Without `BREVO_API_KEY` (or when `MAIL_ENABLE_IN_DEV` is `false`, the local dev / Docker demo default), `MailModule` prints the **6-digit verification OTP** and **single-use verification URL** directly into the `apps/api` terminal (`[DEV MAIL]`). Enter the 6-digit code in the modal (or open the link) to verify, receive `HttpOnly` JWT cookies, and land on your requested route.
 
 ---
 

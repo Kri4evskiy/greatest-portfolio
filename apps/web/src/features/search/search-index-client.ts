@@ -7,20 +7,30 @@ const EMPTY_PAYLOAD: KnowledgeSearchPayload = {
   topTags: [],
 }
 
-const resolvedCache = new Map<SupportedLocale, KnowledgeSearchPayload>()
-const inflightCache = new Map<SupportedLocale, Promise<KnowledgeSearchPayload>>()
+type SearchIndexCacheKey = `${SupportedLocale}:${'auth' | 'guest'}`
 
-export function getCachedKnowledgeSearchIndex(locale: SupportedLocale): KnowledgeSearchPayload | null {
-  return resolvedCache.get(locale) ?? null
+const resolvedCache = new Map<SearchIndexCacheKey, KnowledgeSearchPayload>()
+const inflightCache = new Map<SearchIndexCacheKey, Promise<KnowledgeSearchPayload>>()
+
+function buildCacheKey(locale: SupportedLocale, isUnlocked: boolean): SearchIndexCacheKey {
+  return `${locale}:${isUnlocked ? 'auth' : 'guest'}`
 }
 
-export function loadKnowledgeSearchIndex(locale: SupportedLocale): Promise<KnowledgeSearchPayload> {
-  const existingResolved = resolvedCache.get(locale)
+export function getCachedKnowledgeSearchIndex(
+  locale: SupportedLocale,
+  isUnlocked = false,
+): KnowledgeSearchPayload | null {
+  return resolvedCache.get(buildCacheKey(locale, isUnlocked)) ?? null
+}
+
+export function loadKnowledgeSearchIndex(locale: SupportedLocale, isUnlocked = false): Promise<KnowledgeSearchPayload> {
+  const cacheKey = buildCacheKey(locale, isUnlocked)
+  const existingResolved = resolvedCache.get(cacheKey)
   if (existingResolved) {
     return Promise.resolve(existingResolved)
   }
 
-  const existingInflight = inflightCache.get(locale)
+  const existingInflight = inflightCache.get(cacheKey)
   if (existingInflight) {
     return existingInflight
   }
@@ -50,7 +60,7 @@ export function loadKnowledgeSearchIndex(locale: SupportedLocale): Promise<Knowl
       }
 
       const payload: KnowledgeSearchPayload = parsed.data
-      resolvedCache.set(locale, payload)
+      resolvedCache.set(cacheKey, payload)
       return payload
     })
     .catch((error: unknown): KnowledgeSearchPayload => {
@@ -60,14 +70,14 @@ export function loadKnowledgeSearchIndex(locale: SupportedLocale): Promise<Knowl
       return EMPTY_PAYLOAD
     })
     .finally(() => {
-      inflightCache.delete(locale)
+      inflightCache.delete(cacheKey)
     })
 
-  inflightCache.set(locale, requestPromise)
+  inflightCache.set(cacheKey, requestPromise)
   return requestPromise
 }
 
-export function prefetchKnowledgeSearchIndex(locale: SupportedLocale): void {
+export function prefetchKnowledgeSearchIndex(locale: SupportedLocale, isUnlocked = false): void {
   if (typeof window === 'undefined') return
-  void loadKnowledgeSearchIndex(locale)
+  void loadKnowledgeSearchIndex(locale, isUnlocked)
 }

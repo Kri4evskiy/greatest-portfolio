@@ -22,7 +22,7 @@ tldr:
 ```text
 [ Браузер (Next.js 16) ]
    │  POST /api/auth/register ──▶ scrypt(password) ──▶ Prisma User + AuthToken (SHA-256)
-   │                                                      └──▶ HTTPS MailModule (Brevo/Resend, :443)
+   │                                                      └──▶ HTTPS MailModule (Brevo/Dev Console, :443)
    │                                                            └──▶ 6-значний OTP + одноразовий Magic Link
    │
    │  POST /api/auth/verify-email (або /login)
@@ -111,7 +111,7 @@ res.setHeader('Cache-Control', 'no-store, private')
 
 ## 5. Сувора верифікація Email (`OTP` + Magic Link) та HTTPS-only `MailModule`
 
-- **Чому строго HTTPS (`443`), а не SMTP (`25`/`465`/`587`)?** Хмарні free-tier платформи (включно з Render) блокують вихідні SMTP-порти. `MailModule` (`ConfigurableModuleBuilder`) працює виключно через REST API по порту `443` із автовибором провайдера: `Brevo` (300 листів/день без власного домену) ➔ `Resend` ➔ `Dev Console` (тільки в `development`/`demo`) ➔ тихий no-op у production (жодного OTP у логах).
+- **Чому строго HTTPS (`443`), а не SMTP (`25`/`465`/`587`)?** Хмарні free-tier платформи (включно з Render) блокують вихідні SMTP-порти. `MailModule` (`ConfigurableModuleBuilder`) працює виключно через REST API по порту `443` із автовибором транспорту: `Dev Console` (тільки в `development`/`demo`, доки не встановлено `MAIL_ENABLE_IN_DEV=true`, щоб не витрачати денну квоту) ➔ `Brevo` (300 листів/день без власного домену) ➔ тихий no-op у production (жодного OTP у логах).
 - **Подвійний UX верифікації:** лист містить і **6-значний OTP-код**, і **одноразовий Magic Link** (`/[locale]/auth/verify-email?token=...`). У БД (`AuthToken`) зберігаються лише `SHA-256` хеші, `15m` TTL та `attempts <= 5`.
 - **URL Token Scrubbing:** сторінки `/[locale]/auth/verify-email` і `/[locale]/auth/reset-password` у першому `useEffect` викликають `window.history.replaceState({}, '', window.location.pathname)`, очищають `?token=` з історії та `Referer`, мають `robots: noindex, nofollow` і `data-ph-no-capture="true"`.
 
@@ -171,5 +171,5 @@ export function useCachedAuth() {
 ## 7. Модульна декомпозиція `AuthModal` та Defense-in-Depth PII Scrubbing
 
 - **Модульний FSD `features/auth/ui/*` + `@repo/ui` Zero Re-render Forms:** `AuthModal` розбито на тонкий контейнер (`auth-modal.tsx` на Radix `Tabs` із `sharedEmailRef` замість `useState`, що дає **0 ререндерів** модалки під час введення email) та 6 ізольованих підкомпонентів (`ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx`, `local-dev-demo-box.tsx`, `social-auth-divider.tsx`). Усі форми зібрано на примітивах `@repo/ui` (`FieldGroup`, `Field`, `FieldLabel`, `FieldError`, `PasswordInput`, `Button`) із повним WCAG ARIA-контрактом (`aria-invalid`, `aria-describedby`, `role="alert"`), а `useWatch` ізольовано в листових компонентах `SignUpPasswordFields` та `ResetPasswordFields`.
-- **Очищення URL/PII у Sentry та PostHog (Backend + Frontend):** `apps/api/src/instrument.ts` вирізає куки, auth-заголовки та `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`, `resendapikey`), а спільний модуль `apps/web/src/shared/lib/url-redaction.ts` використовується і в Sentry (`instrumentation-client.ts`), і в PostHog (`PostHogProvider` `before_send` + `PostHogPageView`), повністю прибираючи query-параметри на `/auth/reset-password` і `/auth/verify-email` та маскуючи `?token=` / `?code=` у всіх URL і breadcrumbs.
+- **Очищення URL/PII у Sentry та PostHog (Backend + Frontend):** `apps/api/src/instrument.ts` вирізає куки, auth-заголовки та `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`), а спільний модуль `apps/web/src/shared/lib/url-redaction.ts` використовується і в Sentry (`instrumentation-client.ts`), і в PostHog (`PostHogProvider` `before_send` + `PostHogPageView`), повністю прибираючи query-параметри на `/auth/reset-password` і `/auth/verify-email` та маскуючи `?token=` / `?code=` у всіх URL і breadcrumbs.
 - **PostHog і Per-IP Rate Limiting:** `maskAllInputs: true`, `data-ph-no-capture="true"` на всіх auth-екранах, анонімна подія `rate_limit_triggered` (`distinctId: 'system:anonymous'`, `$process_person_profile: false`) і `TRUST_PROXY_HOPS=2` (Vercel ➔ Render ➔ NestJS) для ізольованого IP-ліміту кожного відвідувача.

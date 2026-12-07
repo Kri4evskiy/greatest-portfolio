@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
 import { broadcastAuthSessionChange, subscribeAuthSessionChange } from './lib/auth-cross-tab-sync'
+import { clearClientAuthState } from './lib/clear-client-auth-state'
 import { useVisitorProfile, VISITOR_PROFILE_QUERY_KEY } from './queries/use-visitor-profile'
 
 // Proactively rotate the 15m access cookie every 12 minutes while the user is active
@@ -24,8 +25,11 @@ export function AuthCrossTabSyncBridge() {
   const isAuthenticated = Boolean(profile && profile.role !== ROLES.GUEST)
 
   useEffect(() => {
-    return subscribeAuthSessionChange(() => {
+    return subscribeAuthSessionChange((reason) => {
       lastActivityRefreshAtRef.current = Date.now()
+      if (reason === 'logout') {
+        clearClientAuthState(queryClient, { skipProfileReset: true })
+      }
       void queryClient.invalidateQueries({ queryKey: VISITOR_PROFILE_QUERY_KEY })
       void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
     })

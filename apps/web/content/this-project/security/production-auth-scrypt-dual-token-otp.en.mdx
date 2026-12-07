@@ -22,7 +22,7 @@ Workfolio's authentication follows a **Zero-Trust, minimal-client-exposure** arc
 ```text
 [ Browser (Next.js 16) ]
    │  POST /api/auth/register ──▶ scrypt(password) ──▶ Prisma User + AuthToken (SHA-256)
-   │                                                      └──▶ HTTPS MailModule (Brevo/Resend, :443)
+   │                                                      └──▶ HTTPS MailModule (Brevo/Dev Console, :443)
    │                                                            └──▶ 6-digit OTP + single-use Magic Link
    │
    │  POST /api/auth/verify-email (or /login)
@@ -111,7 +111,7 @@ Returning a verbose `200 OK` JSON object filled with `null` fields (`{ id: null,
 
 ## 5. Strict Email Verification (`OTP` + Magic Link) & HTTPS-Only `MailModule`
 
-- **Why HTTPS (`443`) instead of SMTP (`25`/`465`/`587`)?** Cloud free tiers (including Render) block outbound SMTP ports to curb spam. `MailModule` (built with `ConfigurableModuleBuilder`) sends strictly over HTTPS port `443` via native `fetch`, automatically selecting `Brevo` (300 emails/day without buying a custom domain) ➔ `Resend` ➔ `Dev Console` (strictly in `development`/`demo`) ➔ silent production no-op (never logging OTP codes to stdout).
+- **Why HTTPS (`443`) instead of SMTP (`25`/`465`/`587`)?** Cloud free tiers (including Render) block outbound SMTP ports to curb spam. `MailModule` (built with `ConfigurableModuleBuilder`) sends strictly over HTTPS port `443` via native `fetch`, automatically selecting `Dev Console` (strictly in `development`/`demo` unless `MAIL_ENABLE_IN_DEV=true`, preserving free daily email quota) ➔ `Brevo` (300 emails/day without buying a custom domain) ➔ silent production no-op (never logging OTP codes to stdout).
 - **Dual-channel verification:** every email includes both a **6-digit OTP** (instant entry in the open modal) and a **single-use Magic Link** (`/[locale]/auth/verify-email?token=...`). PostgreSQL (`AuthToken`) stores only `SHA-256` hashes, `15m` TTL, and `attempts <= 5`.
 - **URL token scrubbing:** `/[locale]/auth/verify-email` and `/[locale]/auth/reset-password` immediately run `window.history.replaceState({}, '', window.location.pathname)` on mount to wipe `?token=` from browser history and `Referer`, carry `robots: noindex, nofollow`, and are wrapped in `data-ph-no-capture="true"`.
 
@@ -171,5 +171,5 @@ Additionally, post-login and Magic Link redirects perform full document navigati
 ## 7. Modular `AuthModal` FSD Architecture & Defense-in-Depth PII Scrubbing
 
 - **Modular `features/auth/ui/*` + `@repo/ui` Zero Re-render Forms:** `AuthModal` is decomposed into a thin dialog shell (`auth-modal.tsx` using Radix `Tabs` and `sharedEmailRef` instead of `useState` for **zero parent re-renders** while typing email) plus 6 focused subcomponents (`ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx`, `local-dev-demo-box.tsx`, and `social-auth-divider.tsx` ready for Google / GitHub / Telegram OAuth). Every form composes `@repo/ui` primitives (`FieldGroup`, `Field`, `FieldLabel`, `FieldError`, `PasswordInput`, `Button`) with full WCAG ARIA linkage (`aria-invalid`, `aria-describedby`, `role="alert"`), while `useWatch` is isolated inside leaf `SignUpPasswordFields` and `ResetPasswordFields` components.
-- **Full-stack Sentry & PostHog URL/PII scrubbing:** `apps/api/src/instrument.ts` strips cookies, auth headers, and `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`, `resendapikey`), while `apps/web/src/shared/lib/url-redaction.ts` powers both Sentry (`instrumentation-client.ts`) and PostHog (`PostHogProvider` `before_send` + `PostHogPageView`) to strip query strings on `/auth/reset-password` and `/auth/verify-email` and redact `?token=` / `?code=` across all URLs and breadcrumbs.
+- **Full-stack Sentry & PostHog URL/PII scrubbing:** `apps/api/src/instrument.ts` strips cookies, auth headers, and `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`), while `apps/web/src/shared/lib/url-redaction.ts` powers both Sentry (`instrumentation-client.ts`) and PostHog (`PostHogProvider` `before_send` + `PostHogPageView`) to strip query strings on `/auth/reset-password` and `/auth/verify-email` and redact `?token=` / `?code=` across all URLs and breadcrumbs.
 - **PostHog & Per-IP Rate Limiting:** `maskAllInputs: true`, `data-ph-no-capture="true"` across all auth views, anonymous `rate_limit_triggered` tracking (`distinctId: 'system:anonymous'`, `$process_person_profile: false`), and `TRUST_PROXY_HOPS=2` (Vercel ➔ Render ➔ NestJS) so every visitor gets an isolated Redis rate-limit bucket.

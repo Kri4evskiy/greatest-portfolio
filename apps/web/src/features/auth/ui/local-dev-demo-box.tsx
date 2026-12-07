@@ -44,6 +44,7 @@ export function LocalDevDemoBox({ disabled, onFillCredentials }: LocalDevDemoBox
           {t('localDev.fillAdmin')}
         </Button>
       </div>
+      <p className="mt-2 font-mono text-[10px] leading-relaxed text-muted-foreground/90">{t('localDev.mailNote')}</p>
     </div>
   )
 }

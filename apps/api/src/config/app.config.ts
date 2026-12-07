@@ -89,6 +89,7 @@ const AppEnvSchema = z.object({
   MAIL_FROM: z.string().trim().optional(),
   BREVO_API_KEY: z.string().trim().optional(),
   RESEND_API_KEY: z.string().trim().optional(),
+  MAIL_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
   // Optional Read-Only Cloud FinOps credentials (strictly ADMIN-only, 15m Redis cache, 0 idle polling)
   UPSTASH_EMAIL: z.string().trim().optional(),
   UPSTASH_API_KEY: z.string().trim().optional(),
@@ -113,6 +114,7 @@ export interface MailConfig {
   brevoApiKey: string | undefined
   resendApiKey: string | undefined
   isProduction: boolean
+  enableExternalInDev: boolean
 }
 
 export interface FinopsCloudConfig {
@@ -260,7 +262,8 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       from: data.MAIL_FROM || undefined,
       brevoApiKey: data.BREVO_API_KEY || undefined,
       resendApiKey: data.RESEND_API_KEY || undefined,
-      isProduction,
+      isProduction: isProduction && !isDemoMode,
+      enableExternalInDev: data.MAIL_ENABLE_IN_DEV === 'true',
     },
     finops: {
       upstashEmail: data.UPSTASH_EMAIL || undefined,

@@ -162,7 +162,25 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       brevoApiKey: undefined,
       resendApiKey: undefined,
       isProduction: false,
+      enableExternalInDev: false,
     })
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const demoModeWithKeys = loadAppConfig({
+      NODE_ENV: 'production',
+      WORKFOLIO_DEMO_MODE: 'true',
+      MAIL_FROM: 'Workfolio <noreply@example.com>',
+      BREVO_API_KEY: 'xkeysib-test-key',
+    })
+    expect(demoModeWithKeys.mail).toEqual({
+      provider: 'auto',
+      from: 'Workfolio <noreply@example.com>',
+      brevoApiKey: 'xkeysib-test-key',
+      resendApiKey: undefined,
+      isProduction: false,
+      enableExternalInDev: false,
+    })
+    warnSpy.mockRestore()
 
     const brevoProd = loadAppConfig({
       NODE_ENV: 'production',
@@ -177,6 +195,13 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       brevoApiKey: 'xkeysib-test-key',
       resendApiKey: undefined,
       isProduction: true,
+      enableExternalInDev: false,
     })
+
+    const devOptIn = loadAppConfig({
+      NODE_ENV: 'development',
+      MAIL_ENABLE_IN_DEV: 'true',
+    })
+    expect(devOptIn.mail.enableExternalInDev).toBe(true)
   })
 })

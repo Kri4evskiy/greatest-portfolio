@@ -90,8 +90,10 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     if (!isOpen) {
       return undefined
     }
-    return subscribeAuthSessionChange(() => {
-      crossTabAuthSignalRef.current = true
+    return subscribeAuthSessionChange((reason) => {
+      if (reason !== 'logout') {
+        crossTabAuthSignalRef.current = true
+      }
     })
   }, [isOpen])
 

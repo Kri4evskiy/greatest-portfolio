@@ -22,6 +22,7 @@ import { z } from 'zod'
 import { ApiClientError, apiClient } from '@/shared/lib/api-client'
 import { explorationStore } from '@/shared/store/use-exploration-store'
 import { broadcastAuthSessionChange } from '../lib/auth-cross-tab-sync'
+import { clearClientAuthState } from '../lib/clear-client-auth-state'
 
 export const VISITOR_PROFILE_QUERY_KEY = ['auth', 'me'] as const
 
@@ -43,7 +44,7 @@ function applyAuthenticatedProfile(queryClient: QueryClient, profile: SessionPro
     explorationStore.getState().actions.hydrateFromServer(profile.onboarding)
   }
   void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
-  broadcastAuthSessionChange()
+  broadcastAuthSessionChange('login')
 }
 
 export async function fetchVisitorProfile(signal?: AbortSignal): Promise<SessionProfile> {
@@ -161,8 +162,11 @@ export function useResetPasswordMutation() {
   return useMutation({
     mutationFn: resetAccountPassword,
     onSuccess: () => {
-      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, FALLBACK_GUEST_PROFILE)
-      broadcastAuthSessionChange()
+      clearClientAuthState(queryClient, {
+        profileQueryKey: VISITOR_PROFILE_QUERY_KEY,
+        fallbackGuestProfile: FALLBACK_GUEST_PROFILE,
+      })
+      broadcastAuthSessionChange('logout')
     },
   })
 }
@@ -182,12 +186,12 @@ export function useLogoutMutation() {
   return useMutation({
     mutationFn: async (_options?: LogoutMutationOptions) => logoutVisitorSession(),
     onSuccess: (_data, options) => {
-      broadcastAuthSessionChange()
-      if (options?.skipCacheUpdate) {
-        return
-      }
-      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, FALLBACK_GUEST_PROFILE)
-      void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
+      clearClientAuthState(queryClient, {
+        skipProfileReset: options?.skipCacheUpdate,
+        profileQueryKey: VISITOR_PROFILE_QUERY_KEY,
+        fallbackGuestProfile: FALLBACK_GUEST_PROFILE,
+      })
+      broadcastAuthSessionChange('logout')
     },
   })
 }
@@ -198,9 +202,11 @@ export function useLogoutAllMutation() {
   return useMutation({
     mutationFn: logoutAllUserSessions,
     onSuccess: () => {
-      queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, FALLBACK_GUEST_PROFILE)
-      void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
-      broadcastAuthSessionChange()
+      clearClientAuthState(queryClient, {
+        profileQueryKey: VISITOR_PROFILE_QUERY_KEY,
+        fallbackGuestProfile: FALLBACK_GUEST_PROFILE,
+      })
+      broadcastAuthSessionChange('logout')
     },
   })
 }

@@ -206,21 +206,21 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
       ru: 'Внедрена автоматизированная пирамида QA в монорепозитории: unit- и MSW integration-тесты на Vitest (shared-schemas, web, api через SWC ESM), NestJS Supertest HTTP E2E, Playwright POM E2E (data-testid + test.step) против prod-сборок и джобы Stage 1/2 в CI.',
     },
     rationale: {
-      en: 'Replaces Jest/ts-jest (incompatible with TypeScript 7 & NestJS 12 ESM) with Vitest + unplugin-swc, pairs network-boundary MSW mocking with real NestJS Supertest HTTP checks, and locks in RBAC Guest Pass & /system-status pagination via Playwright.',
-      uk: 'Замінює Jest/ts-jest (несумісні з TypeScript 7 та NestJS 12 ESM) на Vitest + unplugin-swc, поєднує мережеві моки MSW із живими Supertest HTTP-перевірками та фіксує RBAC Guest Pass і пагінацію /system-status через Playwright.',
-      ru: 'Заменяет Jest/ts-jest (несовместимые с TypeScript 7 и NestJS 12 ESM) на связку Vitest + unplugin-swc, соединяет сетевые моки MSW с реальными Supertest HTTP-проверками и защищает RBAC Guest Pass и пагинацию /system-status через Playwright.',
+      en: 'Replaces Jest/ts-jest (incompatible with TypeScript 7 & NestJS 12 ESM) with Vitest + unplugin-swc, pairs network-boundary MSW mocking with real NestJS Supertest HTTP checks, and locks in RBAC Auth Gate & /system-status pagination via Playwright.',
+      uk: 'Замінює Jest/ts-jest (несумісні з TypeScript 7 та NestJS 12 ESM) на Vitest + unplugin-swc, поєднує мережеві моки MSW із живими Supertest HTTP-перевірками та фіксує RBAC Auth Gate і пагінацію /system-status через Playwright.',
+      ru: 'Заменяет Jest/ts-jest (несовместимые с TypeScript 7 и NestJS 12 ESM) на связку Vitest + unplugin-swc, соединяет сетевые моки MSW с реальными Supertest HTTP-проверками и защищает RBAC Auth Gate и пагинацию /system-status через Playwright.',
     },
     pros: {
       en: [
-        '56 Vitest unit/integration tests + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E wired into GitHub Actions (--affected on PR)',
+        'Full Vitest unit & MSW integration suite across all workspaces + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E wired into GitHub Actions (--affected on PR)',
         'Strict zero-cruft data-testid policy, Radix UI Portal handling, and 10-article INITIAL_ARTICLE_SEEDS parity out of the box',
       ],
       uk: [
-        '56 Vitest unit/integration тестів + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E інтегровані в GitHub Actions (--affected на PR)',
+        'Повний набір Vitest unit та MSW integration тестів по всіх воркспейсах + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E інтегровані в GitHub Actions (--affected на PR)',
         'Суворе правило data-testid без сміття, робота з Radix UI Portals та 10 сід-статей для пагінації «з коробки»',
       ],
       ru: [
-        '56 Vitest unit/integration тестов + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E встроены в GitHub Actions (--affected на PR)',
+        'Полный набор Vitest unit- и MSW integration-тестов по всем воркспейсам + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E встроены в GitHub Actions (--affected на PR)',
         'Строгое правило data-testid без лишнего мусора, поддержка Radix UI Portals и 10 стартовых seed-статей для пагинации «из коробки»',
       ],
     },
@@ -238,7 +238,7 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
   },
   {
     id: 'jwt-access-refresh-rotation',
-    status: 'planned',
+    status: 'shipped',
     kind: 'architecture',
     priority: 'P2',
     effort: 'M',
@@ -248,24 +248,36 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
       ru: 'Ротация короткоживущих Access (15m) + Refresh (7d) JWT и отзыв сессий',
     },
     summary: {
-      en: 'Complement Edge HS256 signature verification with short-lived Access cookies and rotating HttpOnly Refresh tokens backed by VisitorSession in PostgreSQL.',
-      uk: 'Доповнити Edge HS256 верифікацію короткоживучим Access-токеном та ротацією HttpOnly Refresh-токенів із записом у PostgreSQL.',
-      ru: 'Дополнить крипто-проверку HS256 на Edge связкой короткоживущего Access-токена (15 мин) и ротируемого HttpOnly Refresh-токена с хранением сессии в PostgreSQL.',
+      en: 'Shipped dual-token authentication combining Edge Web Crypto HS256 verification (15m kb_access_token) with atomic Lua-rotated 7d HttpOnly Refresh tokens backed by AuthSession in PostgreSQL & Redis.',
+      uk: 'Реалізовано dual-token автентифікацію: Edge Web Crypto HS256 верифікація (15m kb_access_token) у парі з атомарною Lua-ротацією 7d HttpOnly Refresh-токенів із AuthSession у PostgreSQL та Redis.',
+      ru: 'Реализована dual-token аутентификация: Edge Web Crypto HS256 проверка (15m kb_access_token) в связке с атомарной Lua-ротацией 7d HttpOnly Refresh-токенов на AuthSession в PostgreSQL и Redis.',
     },
     rationale: {
-      en: 'Stateless 7-day JWTs verify cryptographically in <0.2ms at the Edge without DB latency, whereas adding Refresh rotation in the Backend Milestone enables instant session revocation.',
-      uk: 'Stateless JWT перевіряється на Edge за <0.2 мс без запитів у БД, а ротація Refresh-токенів на етапі бекенду дасть миттєве відкликання сесій.',
-      ru: 'Stateless JWT проверяется на Edge за <0.2 мс без похода в БД, а ротация Refresh-токенов на бэкенд-этапе позволит мгновенно отзывать выданные доступы.',
+      en: 'Stateless 15m Access JWTs verify in <0.2ms at the Edge without DB latency, while path-scoped (/api/auth) 7d Refresh rotation with Reuse Detection and Zero-SQL Redis revocation markers enables instant logout & password-reset invalidation.',
+      uk: 'Короткоживучий 15m Access JWT перевіряється на Edge за <0.2 мс без запитів до БД, а ротація 7d Refresh (/api/auth) із Reuse Detection та Zero-SQL мітками в Redis забезпечує миттєве відкликання сесій.',
+      ru: 'Короткоживущий 15m Access JWT проверяется на Edge за <0.2 мс без походов в БД, а ротация 7d Refresh (/api/auth) с Reuse Detection и Zero-SQL метками в Redis обеспечивает мгновенный отзыв сессий.',
     },
     pros: {
-      en: ['Sub-millisecond Edge checks + server-controlled revocation window of <=15 minutes'],
-      uk: ['Субмілісекундна перевірка на Edge + контрольоване вікно відкликання <=15 хвилин'],
-      ru: ['Субмиллисекундная проверка на Edge + управляемое окно отзыва доступа не более 15 минут'],
+      en: [
+        'Sub-millisecond Edge checks + single-flight navigator.locks silent refresh + instant server-side revocation across devices',
+      ],
+      uk: [
+        'Субмілісекундна перевірка на Edge + single-flight navigator.locks silent refresh + миттєве відкликання сесій на всіх пристроях',
+      ],
+      ru: [
+        'Субмиллисекундная проверка на Edge + single-flight navigator.locks silent refresh + мгновенный отзыв сессий на всех устройствах',
+      ],
     },
     constraints: {
-      en: ['Requires silent token refresh interceptor on 401 responses without race conditions across parallel tabs'],
-      uk: ['Потребує безшовного перехоплення 401 із захистом від гонитви запитів між відкритими вкладками'],
-      ru: ['Требует аккуратного бесшовного обновления по 401 с защитой от гонки запросов из соседних вкладок'],
+      en: [
+        'Edge Proxy verifies HS256 signature & expiry locally, leaving up to a 15m window unless Redis/API revocation is checked on protected API calls',
+      ],
+      uk: [
+        'Edge Proxy перевіряє підпис HS256 і exp локально (до 15 хв до протухання Access JWT), тоді як захищені API-виклики одразу перевіряють відкликання в Redis',
+      ],
+      ru: [
+        'Edge Proxy проверяет подпись HS256 и exp локально (окно до 15 мин для RSC-страниц), тогда как защищённые API-вызовы мгновенно проверяют отзыв в Redis',
+      ],
     },
   },
   {

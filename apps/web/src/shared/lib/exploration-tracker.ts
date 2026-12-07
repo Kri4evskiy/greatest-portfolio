@@ -1,16 +1,13 @@
 import {
   createEmptyExplorationProgress,
   EXPLORATION_MILESTONES,
-  EXPLORATION_STEPS,
   type ExplorationMilestone,
   ExplorationMilestoneSchema,
   type ExplorationProgress,
   ExplorationProgressSchema,
-  markExplorationStep,
 } from '@repo/shared-schemas'
 
-export const EXPLORATION_STORAGE_KEY = 'workfolio-explored-systems-v2'
-const LEGACY_EXPLORATION_STORAGE_KEY = 'workfolio-explored-systems-v1'
+export const EXPLORATION_STORAGE_KEY = 'workfolio-explored-systems'
 
 export function isExplorationMilestone(value: unknown): value is ExplorationMilestone {
   return ExplorationMilestoneSchema.safeParse(value).success
@@ -70,69 +67,20 @@ export function mergeExplorationProgress(
   }
 }
 
-function normalizeLegacyMilestone(value: unknown): ExplorationMilestone | null {
-  if (value === 'guest_pass_auth') {
-    return EXPLORATION_STEPS.ACCOUNT_AUTH
-  }
-  const parsed = ExplorationMilestoneSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
-}
-
 export function readExplorationProgressFromSession(): ExplorationProgress {
   if (typeof window === 'undefined') {
     return createEmptyExplorationProgress()
   }
 
   try {
-    const rawV2 = window.sessionStorage.getItem(EXPLORATION_STORAGE_KEY)
-    if (rawV2) {
-      const parsed: unknown = JSON.parse(rawV2)
-      const validated = ExplorationProgressSchema.safeParse(parsed)
-      if (validated.success) {
-        return validated.data
-      }
-      // Migrate v2 records persisted under the previous `guest_pass_auth` step key
-      if (typeof parsed === 'object' && parsed !== null && 'steps' in parsed) {
-        const record = parsed as { startedAt?: unknown; completedAt?: unknown; steps?: Record<string, unknown> }
-        if (record.steps && typeof record.steps === 'object' && 'guest_pass_auth' in record.steps) {
-          const migratedSteps: Record<string, unknown> = {
-            ...record.steps,
-            [EXPLORATION_STEPS.ACCOUNT_AUTH]: record.steps.guest_pass_auth ?? null,
-          }
-          delete migratedSteps.guest_pass_auth
-          const migrated = ExplorationProgressSchema.safeParse({
-            startedAt: record.startedAt ?? null,
-            completedAt: record.completedAt ?? null,
-            steps: migratedSteps,
-          })
-          if (migrated.success) {
-            persistExplorationProgressToSession(migrated.data)
-            return migrated.data
-          }
-        }
-      }
+    const raw = window.sessionStorage.getItem(EXPLORATION_STORAGE_KEY)
+    if (!raw) {
+      return createEmptyExplorationProgress()
     }
 
-    // Graceful one-time migration from legacy v1 string[] storage format
-    const rawLegacy = window.sessionStorage.getItem(LEGACY_EXPLORATION_STORAGE_KEY)
-    if (rawLegacy) {
-      const parsed: unknown = JSON.parse(rawLegacy)
-      if (Array.isArray(parsed)) {
-        const nowIso = new Date().toISOString()
-        let migrated = createEmptyExplorationProgress()
-        for (const entry of parsed) {
-          const normalized = normalizeLegacyMilestone(entry)
-          if (normalized) {
-            migrated = markExplorationStep(migrated, normalized, nowIso)
-          }
-        }
-        persistExplorationProgressToSession(migrated)
-        window.sessionStorage.removeItem(LEGACY_EXPLORATION_STORAGE_KEY)
-        return migrated
-      }
-    }
-
-    return createEmptyExplorationProgress()
+    const parsed: unknown = JSON.parse(raw)
+    const validated = ExplorationProgressSchema.safeParse(parsed)
+    return validated.success ? validated.data : createEmptyExplorationProgress()
   } catch {
     return createEmptyExplorationProgress()
   }
@@ -145,6 +93,18 @@ export function persistExplorationProgressToSession(progress: ExplorationProgres
 
   try {
     window.sessionStorage.setItem(EXPLORATION_STORAGE_KEY, JSON.stringify(progress))
+  } catch {
+    // Ignore storage quota or private browsing restrictions
+  }
+}
+
+export function clearExplorationProgressFromSession(): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  try {
+    window.sessionStorage.removeItem(EXPLORATION_STORAGE_KEY)
   } catch {
     // Ignore storage quota or private browsing restrictions
   }

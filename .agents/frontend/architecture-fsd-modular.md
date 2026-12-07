@@ -73,7 +73,7 @@ apps/web/
     │
     ├── features/               # [Слой 3: User Scenarios & Interactions]
     │   │                       # Интерактивные фичи с действиями пользователя
-    │   ├── auth/               # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,onboarding-sync}.ts + queries/use-visitor-profile
+    │   ├── auth/               # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,clear-client-auth-state,onboarding-sync}.ts + queries/use-visitor-profile
     │   ├── search/             # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod),
     │   │                       # lib/filter-command-entries.ts (MiniSearch), ui/{command-palette-modal,command-palette-item},
     │   │                       # + __tests__/filter-command-entries.test.ts
@@ -92,7 +92,7 @@ apps/web/
     │   │                       # ui/directory/{knowledge-directory-explorer,directory-filter-bar,filtered-article-card,topic-directory-section,subtopic-preview-card},
     │   │                       # queries/use-knowledge-metrics (metrics, paginated metrics, mutations)
     │   ├── knowledge-content/  # mdx-fs-loader (primitive React.cache), mdx-ast-parser (remark/rehype HAST), mdx-search-index,
-    │   │                       # link-sanitizer, shiki-highlighter (FIFO), mdx-types
+    │   │                       # link-sanitizer, shiki-highlighter (FIFO), default-trending-slugs, mdx-types
     │   ├── workfolio-profile/  # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
     │   └── engineering-roadmap/# engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}
     │

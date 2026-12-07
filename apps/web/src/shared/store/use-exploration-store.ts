@@ -6,6 +6,7 @@ import {
 } from '@repo/shared-schemas'
 import { create, type StoreApi } from 'zustand'
 import {
+  clearExplorationProgressFromSession,
   mergeExplorationProgress,
   persistExplorationProgressToSession,
   readExplorationProgressFromSession,
@@ -20,6 +21,7 @@ export interface ExplorationActions {
   hydrateFromSession: () => void
   hydrateFromServer: (serverProgress: ExplorationProgress) => void
   markExplored: (milestone: ExplorationMilestone) => void
+  reset: () => void
 }
 
 export type ExplorationStore = ExplorationState & {
@@ -71,6 +73,13 @@ const useExplorationStoreBase = create<ExplorationStore>((set) => ({
           hasHydrated: true,
         }
       }),
+    reset: () => {
+      clearExplorationProgressFromSession()
+      set({
+        progress: createEmptyExplorationProgress(),
+        hasHydrated: false,
+      })
+    },
   },
 }))
 

@@ -13,10 +13,13 @@ function createTabSenderId(): string {
 // only invalidates OTHER browser tabs and never triggers redundant same-tab refetches.
 const CURRENT_TAB_SENDER_ID = createTabSenderId()
 
+export type AuthSyncReason = 'login' | 'logout' | 'refresh'
+
 interface AuthSyncMessage {
   type: 'AUTH_SESSION_CHANGED'
   senderId: string
   timestamp: number
+  reason?: AuthSyncReason | undefined
 }
 
 function isForeignAuthSyncMessage(data: unknown): data is AuthSyncMessage {
@@ -31,7 +34,7 @@ function isForeignAuthSyncMessage(data: unknown): data is AuthSyncMessage {
   )
 }
 
-export function broadcastAuthSessionChange(): void {
+export function broadcastAuthSessionChange(reason: AuthSyncReason = 'refresh'): void {
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
     return
   }
@@ -41,6 +44,7 @@ export function broadcastAuthSessionChange(): void {
       type: 'AUTH_SESSION_CHANGED',
       senderId: CURRENT_TAB_SENDER_ID,
       timestamp: Date.now(),
+      reason,
     }
     channel.postMessage(message)
     channel.close()
@@ -49,7 +53,7 @@ export function broadcastAuthSessionChange(): void {
   }
 }
 
-export function subscribeAuthSessionChange(onSessionChange: () => void): () => void {
+export function subscribeAuthSessionChange(onSessionChange: (reason: AuthSyncReason) => void): () => void {
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
     return () => {}
   }
@@ -59,7 +63,7 @@ export function subscribeAuthSessionChange(onSessionChange: () => void): () => v
     channel = new BroadcastChannel(AUTH_SYNC_CHANNEL_NAME)
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (isForeignAuthSyncMessage(event.data)) {
-        onSessionChange()
+        onSessionChange(event.data.reason ?? 'refresh')
       }
     }
   } catch {

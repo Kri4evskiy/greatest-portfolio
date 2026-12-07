@@ -118,6 +118,15 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
       await client.$connect()
       await client.$queryRaw`SELECT 1`
+      const targetSchema = schema ?? 'public'
+      const schemaRows = await client.$queryRaw<Array<{ user_table: string | null }>>`
+        SELECT to_regclass(format('%I.%I', ${targetSchema}, 'User'))::text AS user_table
+      `
+      if (!schemaRows[0]?.user_table) {
+        throw new Error(
+          `PostgreSQL schema "${targetSchema}" is not migrated ("User" table missing — run prisma migrate deploy)`,
+        )
+      }
       this.dbConnected = true
       this.logger.log('Connected to PostgreSQL via Prisma 7 ORM (pg adapter)')
     } catch (error) {

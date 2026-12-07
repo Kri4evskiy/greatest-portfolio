@@ -67,6 +67,11 @@ export function resolveMailTransport(options: MailModuleOptions): MailTransportM
   const hasResend = Boolean(options.resendApiKey?.trim() && parsedFrom)
   const hasBrevo = Boolean(options.brevoApiKey?.trim() && parsedFrom)
   const fallback: MailTransportMode = options.isProduction ? 'noop' : 'console'
+  const allowExternalDelivery = options.isProduction || options.enableExternalInDev === true
+
+  if (!allowExternalDelivery) {
+    return fallback
+  }
 
   switch (options.provider) {
     case 'resend':

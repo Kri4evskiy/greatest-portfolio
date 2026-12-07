@@ -24,7 +24,11 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
 COPY --from=pruner /app/out/full/ .
 COPY tsconfig.base.json ./tsconfig.base.json
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm turbo run build --filter=@repo/api... && \
+    pnpm turbo run build --filter=@repo/api...
+
+# Stage 2b: Strip devDependencies for minimal runtime image (keeps `builder` intact for `db-migrate`)
+FROM builder AS prod-deps
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm prune --prod --ignore-scripts
 
 # Stage 3: Production non-root runner
@@ -33,11 +37,11 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
 
-COPY --from=builder --chown=node:node /app/node_modules ./node_modules
-COPY --from=builder --chown=node:node /app/packages/shared-schemas ./packages/shared-schemas
-COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
-COPY --from=builder --chown=node:node /app/apps/api/package.json ./apps/api/package.json
-COPY --from=builder --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=prod-deps --chown=node:node /app/packages/shared-schemas ./packages/shared-schemas
+COPY --from=prod-deps --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=prod-deps --chown=node:node /app/apps/api/package.json ./apps/api/package.json
+COPY --from=prod-deps --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
 
 USER node
 EXPOSE 4000

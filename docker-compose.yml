@@ -63,6 +63,23 @@ services:
     networks:
       - backend-network
 
+  db-migrate:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: builder
+    container_name: workfolio-db-migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/workfolio_db?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@postgres:5432/workfolio_db?schema=public
+    command: [ "pnpm", "--filter", "@repo/api", "exec", "prisma", "migrate", "deploy" ]
+    networks:
+      - backend-network
+
   api:
     build:
       context: .
@@ -72,6 +89,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       telemetry-ms:

@@ -9,9 +9,9 @@ readingTime: "7 хв"
 publishedAt: "2026-11-10"
 order: 2
 tldr:
-  - "Збірка кожного сервісу (`web`, `api`, `telemetry-ms`) розділена на 3 ізольовані стадії `pruner -> builder -> runner` на базі `node:24-alpine` із `turbo prune @repo/<app> --docker` і спільним кешем BuildKit (`/root/.local/share/pnpm/store`)."
-  - "`api` та `telemetry-ms` очищають dev-інструменти через `pnpm prune --prod --ignore-scripts` (із Rust-free Prisma 7 Wasm у `@prisma/client`), тоді як `web` використовує Next.js `DOCKER_STANDALONE=true` (`output: 'standalone'`) без `pnpm prune`."
-  - "`docker-compose.yml` дає zero-friction демо (`WORKFOLIO_DEMO_MODE=true` на `api` та `web` + loopback-порти `127.0.0.1:${*_HOST_PORT}`), а `docker-compose.prod.yml` вмикає `read_only`, `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `pids_limit: 256`, `TRUST_PROXY_HOPS` і healthcheck для всіх 4 сервісів."
+  - "Збірка кожного сервісу (`web`, `api`, `telemetry-ms`) розділена на ізольовані стадії (`pruner -> builder -> [prod-deps ->] runner`) на базі `node:24-alpine` із `turbo prune @repo/<app> --docker` і спільним кешем BuildKit (`/root/.local/share/pnpm/store`)."
+  - "`api` відділяє `builder` (використовується як `target: builder` для one-shot мігратора `db-migrate` із `prisma migrate deploy`) від `prod-deps` (`pnpm prune --prod --ignore-scripts` із Rust-free Prisma 7 Wasm у `@prisma/client`), тоді як `web` використовує Next.js `DOCKER_STANDALONE=true` (`output: 'standalone'`)."
+  - "`docker-compose.yml` дає zero-friction демо (`WORKFOLIO_DEMO_MODE=true` на `api` та `web`, безпечний console-режим листів, `redis:7-alpine`, `db-migrate` + loopback-порти `127.0.0.1:${*_HOST_PORT}`), а `docker-compose.prod.yml` вмикає `read_only`, `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `pids_limit: 256`, `TRUST_PROXY_HOPS` і healthcheck для всіх сервісів."
 ---
 
 ## 1. Тристадійний конвеєр збірки (`pruner -> builder -> runner`)
@@ -61,7 +61,11 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
 
 ```dockerfile title="docker/api.Dockerfile"
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm turbo run build --filter=@repo/api... && \
+    pnpm turbo run build --filter=@repo/api...
+
+# Stage 2b: Strip devDependencies for minimal runtime image (keeps `builder` intact for `db-migrate`)
+FROM builder AS prod-deps
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm prune --prod --ignore-scripts
 
 # Stage 3: Production non-root runner
@@ -104,7 +108,7 @@ CMD ["node", "apps/web/server.js"]
 | `workfolio-web` | `node:24-alpine` | `turbo prune` + Next.js `output: 'standalone'` | `3000` | `nextjs` (`UID 1001`) |
 
 > [!TIP]
-> Оскільки продакшен-образ `api` не містить `Prisma CLI`, міграції схеми БД (`prisma migrate deploy`) виконуються окремим кроком у CI/CD перед перемиканням трафіку.
+> Оскільки фінальний `runner`-образ `api` не містить `Prisma CLI`, обидва файли `docker-compose.yml` і `docker-compose.prod.yml` запускають one-shot сервіс `db-migrate` (`target: builder` із `docker/api.Dockerfile`) з командою `pnpm --filter @repo/api exec prisma migrate deploy` одразу після `postgres: service_healthy`, а `api` чекає на `db-migrate: service_completed_successfully`. Крім того, `PrismaService.onModuleInit()` перевіряє `to_regclass('...User')`, щоб API ніколи не стартував із хибним `dbConnected = true` на немігрованій БД.
 
 ---
 
@@ -116,14 +120,14 @@ CMD ["node", "apps/web/server.js"]
 | :--- | :--- | :--- |
 | **Команда запуску** | `docker compose up --build -d` | `docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d` |
 | **`WORKFOLIO_DEMO_MODE`** | `${WORKFOLIO_DEMO_MODE:-true}` на **обох сервісах `api` і `web`** (спільний fallback на `DEFAULT_DEV_JWT_SECRET` + попередження) | Не заданий (`"false"` — жорсткий fail-fast у `loadAppConfig`) |
-| **Публікація портів хоста** | Лише loopback + змінювані порти: `127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432`, `127.0.0.1:${API_HOST_PORT:-4000}:4000`, `127.0.0.1:${WEB_HOST_PORT:-3000}:3000` | `postgres` і `telemetry-ms` **не опубліковані** (лише `backend-network`); `api` (`127.0.0.1:4000:4000`) та `web` (`127.0.0.1:3000:3000`) суворо на loopback за reverse proxy |
-| **Перевірка секретів та origin** | `${JWT_SECRET:-}` (авто-резолв через `resolveJwtSecret()` без `.env`) | Обов'язкова інтерполяція `${POSTGRES_PASSWORD:?}`, `${JWT_SECRET:?}` (на `api` і `web`), `${ADMIN_SECRET_PASSCODE:?}`, `${WEB_ORIGIN:?}`, `${NEXT_PUBLIC_SITE_URL:?}` |
+| **Публікація портів хоста** | Лише loopback + змінювані порти: `127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432`, `127.0.0.1:${REDIS_HOST_PORT:-6379}:6379`, `127.0.0.1:${API_HOST_PORT:-4000}:4000`, `127.0.0.1:${WEB_HOST_PORT:-3000}:3000` | `postgres`, `redis`, `db-migrate` і `telemetry-ms` **не опубліковані** (лише `backend-network`); `api` (`127.0.0.1:4000:4000`) та `web` (`127.0.0.1:3000:3000`) суворо на loopback за reverse proxy |
+| **Перевірка секретів та origin** | `${JWT_SECRET:-}` (авто-резолв через `resolveJwtSecret()` без `.env`) + безпечний `console`-транспорт листів (`0` зовнішніх листів без `MAIL_ENABLE_IN_DEV=true`) | Обов'язкова інтерполяція `${POSTGRES_PASSWORD:?}`, `${REDIS_PASSWORD:?}`, `${JWT_SECRET:?}` (на `api` і `web`), `${WEB_ORIGIN:?}`, `${NEXT_PUBLIC_SITE_URL:?}` |
 | **Довіра reverse proxy** | Прямий localhost (`TRUST_PROXY_HOPS` не заданий) | `TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}` на `api` для коректного IP клієнта в rate limiter за Nginx/Caddy/ALB |
 | **Прапорець `Secure` у `kb_access_token`** | `false` (`isProduction && !isDemoMode` — працює по `http://localhost:3000`) | `true` (суворо поверх HTTPS / TLS) |
 
 ### Матриця hardening і healthcheck у `docker-compose.prod.yml`
 
-Кожен продакшен-контейнер працює з обмеженнями ядра Linux і явними перевірками готовності (`depends_on` очікує `condition: service_healthy` за ланцюжком `postgres -> api`, `telemetry-ms -> api`, `api -> web`):
+Кожен продакшен-контейнер працює з обмеженнями ядра Linux і явними перевірками готовності (`depends_on` очікує `service_healthy` для `postgres`/`redis`/`telemetry-ms -> api`, `service_completed_successfully` для `db-migrate -> api` та `service_healthy` для `api -> web`):
 
 ```yaml title="docker-compose.prod.yml (фрагмент)"
   web:
@@ -144,6 +148,8 @@ CMD ["node", "apps/web/server.js"]
 | Сервіс | Директиви hardening ядра | Read-Only ФС + `tmpfs` | Healthcheck-проба |
 | :--- | :--- | :--- | :--- |
 | **`postgres`** | `no-new-privileges:true`, `pids_limit: 256` | Дані у volume `postgres_prod_data` | `pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-workfolio_db}` |
+| **`redis`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 128` | `read_only: true`, `tmpfs: [/tmp, /data]` | `REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping` |
+| **`db-migrate`** | `no-new-privileges:true`, `pids_limit: 256` | Ефемерний one-shot контейнер (`restart: "no"`) | Завершується з кодом `0` після `prisma migrate deploy` |
 | **`telemetry-ms`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | Node `node:net` TCP-підключення до `127.0.0.1:4001` |
 | **`api`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp]` | `wget -qO- http://127.0.0.1:4000/api/health \|\| exit 1` |
 | **`web`** | `no-new-privileges:true`, `cap_drop: [ALL]`, `pids_limit: 256` | `read_only: true`, `tmpfs: [/tmp, /app/apps/web/.next/cache]` | Node `fetch('http://127.0.0.1:3000/robots.txt')` |

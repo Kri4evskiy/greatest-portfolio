@@ -64,8 +64,8 @@ export function KnowledgeSidebarPanel({
           type="button"
           variant="outline"
           size="sm"
-          onMouseEnter={() => prefetchKnowledgeSearchIndex(locale)}
-          onFocus={() => prefetchKnowledgeSearchIndex(locale)}
+          onMouseEnter={() => prefetchKnowledgeSearchIndex(locale, true)}
+          onFocus={() => prefetchKnowledgeSearchIndex(locale, true)}
           onClick={onOpenSearch}
           className="h-auto w-full justify-between gap-2 rounded-lg border-border/80 bg-muted/30 px-2.5 py-1.5 text-left text-xs font-normal text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-foreground"
         >

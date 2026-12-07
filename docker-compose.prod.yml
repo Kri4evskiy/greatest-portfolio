@@ -96,6 +96,26 @@ services:
     networks:
       - backend-network
 
+  db-migrate:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: builder
+    container_name: workfolio-db-migrate-prod
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workfolio_db}?schema=public}
+      DIRECT_URL: ${DIRECT_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-workfolio_db}?schema=public}
+    command: [ "pnpm", "--filter", "@repo/api", "exec", "prisma", "migrate", "deploy" ]
+    networks:
+      - backend-network
+
   api:
     build:
       context: .
@@ -113,6 +133,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       telemetry-ms:
@@ -127,7 +149,6 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (>=32 chars, non-default) in environment or .env.prod}
       MAIL_FROM: ${MAIL_FROM:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
       TELEMETRY_MS_HOST: telemetry-ms
       TELEMETRY_MS_PORT: 4001
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN (e.g. https://your-domain.com) in environment or .env.prod}

@@ -103,8 +103,8 @@ export function WorkfolioHeader() {
                 variant="ghost"
                 size="sm"
                 aria-label={t('searchAria')}
-                onMouseEnter={() => prefetchKnowledgeSearchIndex(locale)}
-                onFocus={() => prefetchKnowledgeSearchIndex(locale)}
+                onMouseEnter={() => prefetchKnowledgeSearchIndex(locale, isUnlocked)}
+                onFocus={() => prefetchKnowledgeSearchIndex(locale, isUnlocked)}
                 onClick={() => openCommandPalette('')}
                 className="h-8 w-8 px-0 font-normal text-muted-foreground hover:text-foreground xl:w-auto xl:gap-1.5 xl:border xl:border-border/70 xl:bg-surface-subtle/60 xl:px-2.5"
               >

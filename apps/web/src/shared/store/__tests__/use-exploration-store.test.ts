@@ -40,21 +40,24 @@ describe('use-exploration-store', () => {
     expect(parsed.steps[EXPLORATION_STEPS.TECH_RADAR_ADR]).not.toBeNull()
   })
 
-  it('migrates legacy v1 sessionStorage array and ignores invalid entries', () => {
-    window.sessionStorage.setItem(
-      'workfolio-explored-systems-v1',
-      JSON.stringify([EXPLORATION_STEPS.CV_VIEW, EXPLORATION_STEPS.SYSTEM_STATUS, 'unknown_key', 123]),
-    )
+  it('hydrates valid persisted sessionStorage progress and falls back cleanly on invalid data', () => {
+    let seeded = createEmptyExplorationProgress()
+    seeded = markExplorationStep(seeded, EXPLORATION_STEPS.CV_VIEW, '2026-12-05T10:00:00.000Z')
+    seeded = markExplorationStep(seeded, EXPLORATION_STEPS.SYSTEM_STATUS, '2026-12-05T10:01:00.000Z')
+    window.sessionStorage.setItem(EXPLORATION_STORAGE_KEY, JSON.stringify(seeded))
 
     explorationStore.getState().actions.hydrateFromSession()
 
-    const { progress, hasHydrated } = explorationStore.getState()
-    expect(hasHydrated).toBe(true)
-    expect(progress.steps[EXPLORATION_STEPS.CV_VIEW]).not.toBeNull()
-    expect(progress.steps[EXPLORATION_STEPS.SYSTEM_STATUS]).not.toBeNull()
-    expect(progress.steps[EXPLORATION_STEPS.CMD_K]).toBeNull()
-    expect(window.sessionStorage.getItem('workfolio-explored-systems-v1')).toBeNull()
-    expect(window.sessionStorage.getItem(EXPLORATION_STORAGE_KEY)).not.toBeNull()
+    expect(explorationStore.getState().hasHydrated).toBe(true)
+    expect(explorationStore.getState().progress.steps[EXPLORATION_STEPS.CV_VIEW]).toBe('2026-12-05T10:00:00.000Z')
+    expect(explorationStore.getState().progress.steps[EXPLORATION_STEPS.SYSTEM_STATUS]).toBe('2026-12-05T10:01:00.000Z')
+    expect(explorationStore.getState().progress.steps[EXPLORATION_STEPS.CMD_K]).toBeNull()
+
+    explorationStore.getState().actions.reset()
+    window.sessionStorage.setItem(EXPLORATION_STORAGE_KEY, '{invalid-json')
+    explorationStore.getState().actions.hydrateFromSession()
+
+    expect(explorationStore.getState().progress).toEqual(createEmptyExplorationProgress())
   })
 
   it('stamps completedAt and computes Time-to-Complete once every milestone is finished', () => {

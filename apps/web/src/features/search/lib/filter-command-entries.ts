@@ -1,8 +1,7 @@
 import MiniSearch from 'minisearch'
 import type { KnowledgeSearchItem } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 
-export type PaletteSection = 'quick-actions' | 'articles' | 'public-articles' | 'protected-articles'
+export type PaletteSection = 'quick-actions' | 'articles' | 'protected-articles'
 
 export type QuickActionType = 'cv-home' | 'cv-pdf' | 'system-status' | 'tech-radar' | 'roadmap' | 'kb-overview'
 
@@ -130,17 +129,17 @@ export function filterCommandPaletteEntries({
       ]
     }
 
-    const publicEntries: ArticlePaletteEntry[] = []
-    const protectedEntries: ArticlePaletteEntry[] = []
-    for (const item of engine.items) {
-      const isPublic = !isProtectedRoutePath(buildKnowledgeBasePath(item.routePath))
-      if (isPublic) {
-        publicEntries.push({ kind: 'article', section: 'public-articles', id: item.routePath, item })
-      } else {
-        protectedEntries.push({ kind: 'article', section: 'protected-articles', id: item.routePath, item })
-      }
-    }
-    return [...quickActions, ...publicEntries, ...protectedEntries]
+    return [
+      ...quickActions,
+      ...engine.items.map(
+        (item): ArticlePaletteEntry => ({
+          kind: 'article',
+          section: 'protected-articles',
+          id: item.routePath,
+          item,
+        }),
+      ),
+    ]
   }
 
   // Dedicated #tag mode (exact + substring tag matching)

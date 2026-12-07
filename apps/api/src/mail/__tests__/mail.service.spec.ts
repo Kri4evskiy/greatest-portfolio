@@ -91,6 +91,27 @@ describe('MailService & HTTPS transactional email templates', () => {
         isProduction: false,
       }),
     ).toBe('console')
+
+    // Dev/Demo safety guard: keep console transport even with Brevo/Resend keys unless explicitly opted in
+    expect(
+      resolveMailTransport({
+        provider: 'auto',
+        from: 'Workfolio <noreply@example.com>',
+        brevoApiKey: 'xkeysib-123456',
+        resendApiKey: 're_live_123456',
+        isProduction: false,
+      }),
+    ).toBe('console')
+
+    expect(
+      resolveMailTransport({
+        provider: 'brevo',
+        from: 'Workfolio <noreply@example.com>',
+        brevoApiKey: 'xkeysib-123456',
+        isProduction: false,
+        enableExternalInDev: true,
+      }),
+    ).toBe('brevo')
   })
 
   it('delivers verification email over HTTPS via Brevo API with parsed sender and HTML/text payloads', async () => {

@@ -38,41 +38,42 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
 
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
+  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
   const [indexState, setIndexState] = useState<{
     locale: SupportedLocale
+    isUnlocked: boolean
     payload: KnowledgeSearchPayload
   } | null>(() => {
-    const cached = getCachedKnowledgeSearchIndex(locale)
-    return cached ? { locale, payload: cached } : null
+    const cached = getCachedKnowledgeSearchIndex(locale, isUnlocked)
+    return cached ? { locale, isUnlocked, payload: cached } : null
   })
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listContainerRef = useRef<HTMLDivElement | null>(null)
   const shouldScrollActiveRef = useRef(false)
 
-  // Match payload strictly against active locale to prevent stale-locale flashes & missing spinner
-  const indexPayload = indexState?.locale === locale ? indexState.payload : null
+  // Match payload strictly against active locale and auth state to prevent stale-locale or guest/auth leaks
+  const indexPayload = indexState?.locale === locale && indexState.isUnlocked === isUnlocked ? indexState.payload : null
   const items = indexPayload?.items ?? []
   const topTags = indexPayload?.topTags ?? []
   const isLoadingIndex = isOpen && indexPayload === null
-  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
 
-  // Lazy-fetch static search index on first palette open (0 KB in initial page HTML)
+  // Lazy-fetch search index on first palette open (0 KB in initial page HTML)
   useEffect(() => {
-    const cached = getCachedKnowledgeSearchIndex(locale)
+    const cached = getCachedKnowledgeSearchIndex(locale, isUnlocked)
     if (cached) {
-      setIndexState({ locale, payload: cached })
+      setIndexState({ locale, isUnlocked, payload: cached })
       return
     }
     if (!isOpen) return
 
     let active = true
-    void loadKnowledgeSearchIndex(locale).then((payload) => {
-      if (active) setIndexState({ locale, payload })
+    void loadKnowledgeSearchIndex(locale, isUnlocked).then((payload) => {
+      if (active) setIndexState({ locale, isUnlocked, payload })
     })
     return () => {
       active = false
     }
-  }, [isOpen, locale])
+  }, [isOpen, isUnlocked, locale])
 
   useEffect(() => {
     if (!isOpen) return

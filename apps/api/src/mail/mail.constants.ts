@@ -15,6 +15,7 @@ export interface MailModuleOptions {
   brevoApiKey?: string | undefined
   resendApiKey?: string | undefined
   isProduction: boolean
+  enableExternalInDev?: boolean | undefined
 }
 
 export interface ParsedMailSender {

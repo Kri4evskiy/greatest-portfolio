@@ -21,12 +21,7 @@ export function PaletteSectionHeader({ section }: { section: PaletteSection }) {
     )
   }
 
-  const headingLabel =
-    section === 'quick-actions'
-      ? t('cmdQuickActionsHeading')
-      : section === 'public-articles'
-        ? t('cmdPublicArticlesHeading')
-        : t('cmdArticlesHeading')
+  const headingLabel = section === 'quick-actions' ? t('cmdQuickActionsHeading') : t('cmdArticlesHeading')
 
   return (
     <div className="px-2.5 pt-2 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
