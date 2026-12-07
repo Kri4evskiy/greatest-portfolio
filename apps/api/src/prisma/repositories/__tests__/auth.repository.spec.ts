@@ -150,12 +150,7 @@ describe('AuthRepository (Users, AuthSessions, Onboarding, AuthTokens & Dev/Demo
       secondToken.id,
     )
 
-    for (let attempt = 1; attempt < MAX_OTP_ATTEMPTS; attempt += 1) {
-      const res = await repo.incrementAuthTokenAttempts(secondToken.id)
-      expect(res.invalidated).toBe(false)
-    }
-    const lockedOut = await repo.incrementAuthTokenAttempts(secondToken.id)
-    expect(lockedOut).toEqual({ attempts: MAX_OTP_ATTEMPTS, invalidated: true })
+    await repo.invalidateAuthToken(secondToken.id)
     expect(await repo.consumeAuthToken(secondToken.id)).toBe(false)
 
     // Atomic OTP attempt claim reserves attempts cleanly and respects allowAtMaxAttempts on the 5th winning attempt

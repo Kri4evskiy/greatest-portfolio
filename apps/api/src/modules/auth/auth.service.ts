@@ -37,6 +37,7 @@ import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
 import { BoundedTtlStore } from '../../common/utils/bounded-ttl-store.util.js'
 import { getDummyPasswordHash, hashPassword, verifyPassword } from '../../common/utils/password.util.js'
+import { getPrismaErrorCode } from '../../common/utils/prisma-error.util.js'
 import { isValidUuid } from '../../common/utils/uuid.util.js'
 import { appConfig } from '../../config/app.config.js'
 import { MailService } from '../../mail/mail.service.js'
@@ -84,17 +85,9 @@ const MAX_LOCAL_USED_REFRESH_HASHES = 2_000
 const MAX_LOCAL_MAIL_COOLDOWNS = 2_000
 
 const AUTH_TOKEN_TTL_MS = 15 * 60 * 1_000 // 15 minutes
-const EMAIL_RESEND_COOLDOWN_MS = 60 * 1_000 // 60 seconds
 const EMAIL_RESEND_COOLDOWN_SECONDS = 60
+const EMAIL_RESEND_COOLDOWN_MS = EMAIL_RESEND_COOLDOWN_SECONDS * 1_000
 const MIN_NEUTRAL_AUTH_RESPONSE_MS = 60
-
-function getPrismaErrorCode(error: unknown): string | null {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code?: unknown }).code
-    return typeof code === 'string' ? code : null
-  }
-  return null
-}
 
 const NEUTRAL_VERIFICATION_MESSAGE =
   'If this email is eligible, a 6-digit verification code and confirmation link have been sent.'
@@ -112,7 +105,7 @@ export interface IssuedAuthSession {
 export class AuthService {
   private readonly logger = new Logger(AuthService.name)
   // Bounded local fallback stores when Redis is not configured or temporarily unreachable
-  private readonly localRevokedSessions = new Map<string, number>()
+  private readonly localRevokedSessions = new BoundedTtlStore(MAX_LOCAL_REVOKED_SESSIONS)
   private readonly localRevokedUsers = new Map<string, { revokedBeforeMs: number; expiresAtMs: number }>()
   private readonly localUsedRefreshHashes = new Set<string>()
   private readonly localMailCooldowns = new BoundedTtlStore(MAX_LOCAL_MAIL_COOLDOWNS)
@@ -143,24 +136,6 @@ export class AuthService {
       algorithm: 'HS256',
       expiresIn: KB_ACCESS_TOKEN_TTL_SECONDS,
     })
-  }
-
-  private rememberLocalRevocation(sessionId: string): void {
-    const now = Date.now()
-    if (this.localRevokedSessions.size >= MAX_LOCAL_REVOKED_SESSIONS) {
-      for (const [id, expiresAt] of this.localRevokedSessions) {
-        if (expiresAt <= now) {
-          this.localRevokedSessions.delete(id)
-        }
-      }
-      if (this.localRevokedSessions.size >= MAX_LOCAL_REVOKED_SESSIONS) {
-        const oldest = this.localRevokedSessions.keys().next().value
-        if (oldest !== undefined) {
-          this.localRevokedSessions.delete(oldest)
-        }
-      }
-    }
-    this.localRevokedSessions.set(sessionId, now + KB_ACCESS_COOKIE_MAX_AGE_MS)
   }
 
   private rememberLocalUserRevocation(userId: string, revokedBeforeMs: number): void {
@@ -195,18 +170,6 @@ export class AuthService {
     this.localUsedRefreshHashes.add(key)
   }
 
-  private isLocallyRevoked(sessionId: string): boolean {
-    const expiresAt = this.localRevokedSessions.get(sessionId)
-    if (expiresAt === undefined) {
-      return false
-    }
-    if (expiresAt <= Date.now()) {
-      this.localRevokedSessions.delete(sessionId)
-      return false
-    }
-    return true
-  }
-
   private isLocallyRevokedUser(userId: string, issuedAtMs: number): boolean {
     const entry = this.localRevokedUsers.get(userId)
     if (!entry) {
@@ -225,7 +188,7 @@ export class AuthService {
     role: Role,
     issuedAtMs: number,
   ): Promise<boolean> {
-    if (this.isLocallyRevoked(sessionId) || this.isLocallyRevokedUser(userId, issuedAtMs)) {
+    if (this.localRevokedSessions.isActive(sessionId) || this.isLocallyRevokedUser(userId, issuedAtMs)) {
       return true
     }
 
@@ -803,7 +766,7 @@ export class AuthService {
       throw new UnauthorizedException('Session expired or revoked')
     }
 
-    if (this.isLocallyRevoked(sessionId)) {
+    if (this.localRevokedSessions.isActive(sessionId)) {
       throw new UnauthorizedException('Session expired or revoked')
     }
 
@@ -907,7 +870,7 @@ export class AuthService {
       return
     }
 
-    this.rememberLocalRevocation(sessionId)
+    this.localRevokedSessions.set(sessionId, KB_ACCESS_COOKIE_MAX_AGE_MS)
 
     await Promise.all([
       this.redis?.del(REDIS_KEYS.authRefreshActive(sessionId)),
@@ -934,7 +897,7 @@ export class AuthService {
 
     const revokedSessionIds = await this.prisma.revokeAllUserSessions(userId)
     for (const sid of revokedSessionIds) {
-      this.rememberLocalRevocation(sid)
+      this.localRevokedSessions.set(sid, KB_ACCESS_COOKIE_MAX_AGE_MS)
     }
 
     await Promise.all([

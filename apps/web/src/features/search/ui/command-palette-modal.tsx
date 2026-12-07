@@ -6,6 +6,11 @@ import { Hash, Loader2, Lock, Search, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
+import {
+  getCachedKnowledgeSearchIndex,
+  type KnowledgeSearchPayload,
+  loadKnowledgeSearchIndex,
+} from '@/shared/api/search-index-client'
 import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -16,11 +21,6 @@ import {
   type PaletteEntry,
   type QuickActionPaletteEntry,
 } from '../lib/filter-command-entries'
-import {
-  getCachedKnowledgeSearchIndex,
-  type KnowledgeSearchPayload,
-  loadKnowledgeSearchIndex,
-} from '../search-index-client'
 import { ArticlePaletteRow, PaletteSectionHeader, QuickActionPaletteRow } from './command-palette-item'
 
 interface CommandPaletteModalProps {

@@ -7,6 +7,7 @@ import {
   type SystemEventsQuery,
   TelemetryEventTypeEnum,
 } from '@repo/shared-schemas'
+import { getPrismaErrorCode } from '../../common/utils/prisma-error.util.js'
 import { isValidUuid } from '../../common/utils/uuid.util.js'
 import type { Prisma } from '../../generated/prisma/client.js'
 import type { PrismaClientAccessor } from '../prisma.types.js'
@@ -43,14 +44,6 @@ function toPublicSystemEventItem(
     ...(slug ? { slug } : {}),
     createdAt: createdAt.toISOString(),
   }
-}
-
-function getPrismaErrorCode(error: unknown): string | null {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code?: unknown }).code
-    return typeof code === 'string' ? code : null
-  }
-  return null
 }
 
 /**

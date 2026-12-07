@@ -61,7 +61,7 @@ apps/web/
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
     │   ├── auth/                         # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,auth-session-effects,clear-client-auth-state,onboarding-sync}.ts + queries/use-visitor-profile.ts
-    │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod)
+    │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic)
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx (IME guard + WAI-ARIA combobox/listbox + #hash auth redirect)
     │   │                                 # + __tests__/filter-command-entries.test.ts
     │   ├── telemetry-stream/             # FooterSseStatus + use-telemetry-stream.ts (single ref-counted EventSource + visibilitychange + backoff + __tests__) + queries/use-system-observability.ts
@@ -80,7 +80,7 @@ apps/web/
     │                                     # + queries/use-knowledge-metrics.ts
     │
     └── shared/                           # [Слой 5: Infrastructure & Common Tools]
-        ├── api/                          # use-system-capabilities.ts (shared SYSTEM_CAPABILITIES_QUERY_KEY + useSystemCapabilities)
+        ├── api/                          # use-system-capabilities.ts (shared SYSTEM_CAPABILITIES_QUERY_KEY + useSystemCapabilities), search-index-client.ts (Zod + in-flight dedup)
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/                        # Read-only auth cache subscriber (use-cached-auth.ts на useSyncExternalStore) и декларативный use-track-exploration.ts
         ├── i18n/                         # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts

@@ -393,10 +393,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.auth.findLatestActiveAuthTokenForUser(userId, type)
   }
 
-  incrementAuthTokenAttempts(tokenId: string): Promise<{ attempts: number; invalidated: boolean }> {
-    return this.auth.incrementAuthTokenAttempts(tokenId)
-  }
-
   claimOtpAuthTokenAttempt(userId: string, type?: AuthTokenType): Promise<StoredAuthToken | null> {
     return this.auth.claimOtpAuthTokenAttempt(userId, type)
   }

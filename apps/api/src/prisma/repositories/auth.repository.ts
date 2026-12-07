@@ -961,45 +961,6 @@ export class AuthRepository {
   }
 
   /**
-   * Increments OTP verification failure counter and auto-invalidates (`consumedAt = now`)
-   * once `attempts >= MAX_OTP_ATTEMPTS (5)`.
-   */
-  async incrementAuthTokenAttempts(tokenId: string): Promise<{ attempts: number; invalidated: boolean }> {
-    if (!isValidUuid(tokenId)) {
-      return { attempts: MAX_OTP_ATTEMPTS, invalidated: true }
-    }
-    const now = new Date()
-    const client = this.getClient()
-
-    if (client) {
-      const updated = await client.authToken.update({
-        where: { id: tokenId },
-        data: { attempts: { increment: 1 } },
-        select: { attempts: true },
-      })
-      const invalidated = updated.attempts >= MAX_OTP_ATTEMPTS
-      if (invalidated) {
-        await client.authToken.updateMany({
-          where: { id: tokenId, consumedAt: null },
-          data: { consumedAt: now },
-        })
-      }
-      return { attempts: updated.attempts, invalidated }
-    }
-
-    const existing = this.memoryAuthTokens.get(tokenId)
-    if (!existing) {
-      return { attempts: MAX_OTP_ATTEMPTS, invalidated: true }
-    }
-    existing.attempts += 1
-    const invalidated = existing.attempts >= MAX_OTP_ATTEMPTS
-    if (invalidated && existing.consumedAt === null) {
-      existing.consumedAt = now
-    }
-    return { attempts: existing.attempts, invalidated }
-  }
-
-  /**
    * Atomically reserves 1 OTP verification attempt on the latest active token before checking
    * the HMAC secret, closing concurrent burst bypasses of `MAX_OTP_ATTEMPTS (5)`.
    */

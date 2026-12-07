@@ -32,7 +32,7 @@ apps/api/
     │   ├── middleware/             # logging.middleware.ts, csrf-origin.middleware.ts (+ __tests__)
     │   ├── observability/          # observability.module.ts, posthog.service.ts, telegram-notifier.service.ts (+ __tests__)
     │   ├── pipes/                  # zod-validation.pipe.ts
-    │   └── utils/                  # bounded-ttl-store.util.ts (+ __tests__), request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256), express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
+    │   └── utils/                  # bounded-ttl-store.util.ts (+ __tests__), request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256), express-request.util.ts, prisma-error.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
     │
     ├── config/                     # Типизированная конфигурация окружения (Zod)
     │   ├── __tests__/              # app.config.spec.ts

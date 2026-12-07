@@ -16,8 +16,9 @@ import {
 } from '@repo/ui'
 import { Bot, Cpu, Database, HardDrive, Lock, Network, RefreshCw, Server, ShieldCheck, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { type ArchitectureNodeId, buildArchitectureNodes, formatSystemTimestamp } from '../lib/system-status-helpers'
-import { useSystemCapabilities, useTelemetryStats } from '../queries/use-system-observability'
+import { useTelemetryStats } from '../queries/use-system-observability'
 
 const NODE_ICONS: Record<ArchitectureNodeId, typeof Server> = {
   'edge-proxy': ShieldCheck,

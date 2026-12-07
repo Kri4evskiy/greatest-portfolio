@@ -74,7 +74,7 @@ apps/web/
     ├── features/               # [Слой 3: User Scenarios & Interactions]
     │   │                       # Интерактивные фичи с действиями пользователя
     │   ├── auth/               # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,auth-session-effects,clear-client-auth-state,onboarding-sync}.ts + queries/use-visitor-profile
-    │   ├── search/             # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod),
+    │   ├── search/             # CommandPaletteLoader (Cmd+K, next/dynamic),
     │   │                       # lib/filter-command-entries.ts (MiniSearch), ui/{command-palette-modal,command-palette-item},
     │   │                       # + __tests__/filter-command-entries.test.ts
     │   ├── telemetry-stream/   # FooterSseStatus, useTelemetryStream (ref-counted singleton SSE + visibilitychange + __tests__),
@@ -98,7 +98,7 @@ apps/web/
     │
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
         │                       # Фундамент, не знающий о специфике бизнес-фичей
-        ├── api/                # use-system-capabilities.ts (shared capabilities TanStack Query без cross-feature связей)
+        ├── api/                # use-system-capabilities.ts, search-index-client.ts (shared TanStack/fetch helpers без cross-feature связей)
         ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/* + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/              # Read-only auth subscriber (use-cached-auth.ts) и декларативный use-track-exploration.ts
         ├── i18n/               # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts

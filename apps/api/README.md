@@ -35,7 +35,7 @@ apps/api/
     │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type даже при Content-Length: 0 + Origin/Sec-Fetch-Site + requestId/path + __tests__)
     │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService + TelegramNotifierService zero-dep fetch/cooldown + __tests__)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
-    │   └── utils/                  # bounded-ttl-store.util.ts (+ __tests__), request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256), express-request.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
+    │   └── utils/                  # bounded-ttl-store.util.ts (+ __tests__), request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256), express-request.util.ts, prisma-error.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
     │
     ├── config/                     # Типизированная Fail-Fast конфигурация (Zod)
     │   ├── __tests__/              # app.config.spec.ts

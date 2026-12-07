@@ -336,21 +336,6 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async expire(key: string, ttlSeconds: number): Promise<boolean> {
-    const client = this.getClient()
-    if (!client || ttlSeconds <= 0) {
-      return false
-    }
-
-    try {
-      const updated = await client.expire(this.prefixKey(key), Math.ceil(ttlSeconds))
-      return updated === 1
-    } catch (error: unknown) {
-      this.logThrottledError(`Redis EXPIRE failed for key "${key}"`, error)
-      return false
-    }
-  }
-
   async zAddBatch(key: string, entries: ReadonlyArray<RedisLeaderboardEntry>, ttlSeconds?: number): Promise<boolean> {
     const client = this.getClient()
     if (!client || entries.length === 0) {

@@ -21,15 +21,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import {
-  fetchSystemCapabilities,
-  SYSTEM_CAPABILITIES_QUERY_KEY,
-  systemCapabilitiesQueryOptions,
-  useSystemCapabilities,
-} from '@/shared/api/use-system-capabilities'
 import { apiClient } from '@/shared/lib/api-client'
 
-export { fetchSystemCapabilities, SYSTEM_CAPABILITIES_QUERY_KEY, systemCapabilitiesQueryOptions, useSystemCapabilities }
 export const TELEMETRY_STATS_QUERY_KEY = ['telemetry', 'stats'] as const
 export const TELEMETRY_EVENTS_QUERY_KEY = ['telemetry', 'events'] as const
 export const TELEMETRY_ADMIN_DIAGNOSTICS_QUERY_KEY = ['telemetry', 'admin-diagnostics'] as const
