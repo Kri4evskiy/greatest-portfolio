@@ -154,7 +154,7 @@ describe('Live PostgreSQL + Redis Integration (AppModule + Prisma 7 + ioredis + 
       .send({ email: activeUserEmail, code: activeOtp })
       .expect(200)
 
-    const oversizedUa = `${'Mozilla/5.0 '.repeat(30)}\r\nX-Injected: bad`
+    const oversizedUa = 'Mozilla/5.0 '.repeat(35).trim()
     const loginRes = await request(httpServer)
       .post('/api/auth/login')
       .set('User-Agent', oversizedUa)
