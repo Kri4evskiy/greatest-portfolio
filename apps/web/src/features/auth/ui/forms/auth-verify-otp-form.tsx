@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { useResendVerificationMutation, useVerifyEmailMutation } from '../queries/use-visitor-profile'
+import { useResendVerificationMutation, useVerifyEmailMutation } from '../../queries/use-visitor-profile'
 
 const RESEND_COOLDOWN_SECONDS = 60
 

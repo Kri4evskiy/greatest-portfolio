@@ -21,10 +21,10 @@ import {
   usePendingRedirectPath,
   useUIActions,
 } from '@/shared/store/use-ui-store'
-import { AuthForgotForm } from './ui/auth-forgot-form'
-import { AuthSignInForm } from './ui/auth-signin-form'
-import { AuthSignUpForm } from './ui/auth-signup-form'
-import { AuthVerifyOtpForm } from './ui/auth-verify-otp-form'
+import { AuthForgotForm } from './ui/forms/auth-forgot-form'
+import { AuthSignInForm } from './ui/forms/auth-signin-form'
+import { AuthSignUpForm } from './ui/forms/auth-signup-form'
+import { AuthVerifyOtpForm } from './ui/forms/auth-verify-otp-form'
 import { SocialAuthDivider } from './ui/social-auth-divider'
 
 type AuthModalView = 'signin' | 'signup' | 'verify' | 'forgot'

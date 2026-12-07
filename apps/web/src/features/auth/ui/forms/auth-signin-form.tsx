@@ -11,10 +11,10 @@ import { z } from 'zod'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { ApiClientError } from '@/shared/lib/api-client'
 import { explorationStore } from '@/shared/store/use-exploration-store'
-import { buildOnboardingSyncPayload } from '../lib/onboarding-sync'
-import { useLoginMutation } from '../queries/use-visitor-profile'
-import { LocalDevDemoBox } from './local-dev-demo-box'
-import { PasswordField } from './password-field'
+import { buildOnboardingSyncPayload } from '../../lib/onboarding-sync'
+import { useLoginMutation } from '../../queries/use-visitor-profile'
+import { LocalDevDemoBox } from '../local-dev-demo-box'
+import { PasswordField } from '../password-field'
 
 const SignInFormSchema = z.object({
   email: NormalizedEmailSchema,

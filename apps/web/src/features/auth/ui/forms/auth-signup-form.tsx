@@ -10,10 +10,10 @@ import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { explorationStore } from '@/shared/store/use-exploration-store'
-import { buildOnboardingSyncPayload } from '../lib/onboarding-sync'
-import { useRegisterMutation } from '../queries/use-visitor-profile'
-import { PasswordField } from './password-field'
-import { PasswordStrengthMeter } from './password-strength-meter'
+import { buildOnboardingSyncPayload } from '../../lib/onboarding-sync'
+import { useRegisterMutation } from '../../queries/use-visitor-profile'
+import { PasswordField } from '../password-field'
+import { PasswordStrengthMeter } from '../password-strength-meter'
 
 interface SignUpFormValues {
   email: string

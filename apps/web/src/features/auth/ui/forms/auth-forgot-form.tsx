@@ -9,7 +9,7 @@ import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import { useForgotPasswordMutation } from '../queries/use-visitor-profile'
+import { useForgotPasswordMutation } from '../../queries/use-visitor-profile'
 
 const ForgotFormSchema = z.object({
   email: ForgotPasswordSchema.shape.email,
