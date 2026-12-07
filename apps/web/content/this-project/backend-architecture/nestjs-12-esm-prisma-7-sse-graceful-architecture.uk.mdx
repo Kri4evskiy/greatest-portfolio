@@ -11,7 +11,7 @@ order: 1
 tldr:
   - "Вихідний код `apps/api/src` розділено на 4 ізольовані шари (`common`, `config`, `migrations`, `modules`) із відмовою від `class-validator` на користь єдиних контрактів `Zod v4` із `@repo/shared-schemas`, JSON-only лімітом `100kb` і параметром `TRUST_PROXY_HOPS` (`0..5`, за замовчуванням `1`)."
   - "Кожен HTTP-запит отримує CRLF-безпечний `X-Request-Id` (`resolveCorrelationRequestId`), проходить `CsrfOriginMiddleware`, глобальний/спільний `ThrottlerGuard` (`60/хв` база, `5/хв` на auth, `15/хв` на SSE-хендшейки) і `SentryExceptionFilter` (із dual-package-safe `isHttpExceptionLike()` для CJS `@nestjs/throttler`, захистом `headersSent` та `sanitizeLogValue`)."
-  - "`PrismaService` побудовано на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) із перевіркою схеми через `to_regclass`, тротлінгом `tryReconnect()`, сервісом очищення `DatabaseHousekeepingService` під Redis-локом та обмеженим `In-Memory` фолбеком (`200` записів)."
+  - "`PrismaService` побудовано на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) із перевіркою схеми через `pg_catalog.pg_tables`, тротлінгом `tryReconnect()`, сервісом очищення `DatabaseHousekeepingService` під Redis-локом та обмеженим `In-Memory` фолбеком (`200` записів)."
   - "`TelemetryService` обмежує SSE-ресурси (`2/IP`, `50` глобально, `3 хв` макс. TTL + звільнення слота по `res.once('close')` і `finalize()`), веде монотонний `localEventsCounter`, безпечно підписується на `emit().pipe(takeUntil(this.shutdown$))`, надає `@Roles('ADMIN')` діагностику, а `apps/telemetry-ms` слухає loopback `127.0.0.1:4001`."
 ---
 
@@ -105,8 +105,8 @@ export function resolveCorrelationRequestId(incomingHeaderValue?: string): strin
 
 У `Prisma 7.10.1` ми відмовилися від бінарного Rust-рушія (`query-engine`), перейшовши на Wasm-компілятор запитів та адаптер `@prisma/adapter-pg` поверх `pg.Pool`:
 
-1. **Перевірка `to_regclass` під час старту, тротлінг реконекту та In-Memory Fallback (`PrismaService`):**
-   На старті `PrismaService` виконує `SELECT 1` і перевіряє `to_regclass()` для таблиці `User`, щоб немігрована схема не ламала API помилками `P2021`, а подальший `tryReconnect()` захищений `60s`-кулдауном. За активної PostgreSQL порожні таблиці повертають чесний порожній результат без підміни сідами з пам’яті:
+1. **Перевірка `pg_catalog.pg_tables` під час старту, тротлінг реконекту та In-Memory Fallback (`PrismaService`):**
+   На старті `PrismaService` виконує `SELECT 1` і перевіряє наявність таблиці `User` у `pg_catalog.pg_tables` (`CAST($1 AS text)`), щоб немігрована схема не ламала API помилками `P2021`, а подальший `tryReconnect()` захищений `60s`-кулдауном. За активної PostgreSQL порожні таблиці повертають чесний порожній результат без підміни сідами з пам’яті:
    - `MAX_MEMORY_SESSIONS = 200` — спершу очищає прострочені сесії, потім витісняє найстаріший запис, унеможливлюючи витік RAM при масових гостьових входах.
    - `MAX_MEMORY_METRICS = 200` — витісняє незасідовані записи, зберігаючи `SEEDED_METRIC_SLUGS`.
    - `MAX_MEMORY_SYSTEM_EVENTS = 200` — обмежує стрічку подій для cursor-пагінації.

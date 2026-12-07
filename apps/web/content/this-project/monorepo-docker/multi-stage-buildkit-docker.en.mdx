@@ -108,7 +108,7 @@ CMD ["node", "apps/web/server.js"]
 | `workfolio-web` | `node:24-alpine` | `turbo prune` + Next.js `output: 'standalone'` | `3000` | `nextjs` (`UID 1001`) |
 
 > [!TIP]
-> Because the production `api` `runner` image excludes `Prisma CLI`, both `docker-compose.yml` and `docker-compose.prod.yml` run a one-shot `db-migrate` service (`target: builder` of `docker/api.Dockerfile`) executing `pnpm --filter @repo/api exec prisma migrate deploy` after `postgres: service_healthy`, and `api` waits on `db-migrate: service_completed_successfully`. Furthermore, `PrismaService.onModuleInit()` checks `to_regclass('...User')` so the API never falsely reports `dbConnected = true` on an unmigrated database.
+> Because the production `api` `runner` image excludes `Prisma CLI`, both `docker-compose.yml` and `docker-compose.prod.yml` run a one-shot `db-migrate` service (`target: builder` of `docker/api.Dockerfile`) executing `pnpm --filter @repo/api exec prisma migrate deploy` after `postgres: service_healthy`, and `api` waits on `db-migrate: service_completed_successfully`. Furthermore, `PrismaService.onModuleInit()` checks `pg_catalog.pg_tables` (`User`) so the API never falsely reports `dbConnected = true` on an unmigrated database.
 
 ---
 

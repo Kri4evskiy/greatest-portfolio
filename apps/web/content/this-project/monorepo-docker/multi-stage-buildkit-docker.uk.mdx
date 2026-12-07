@@ -108,7 +108,7 @@ CMD ["node", "apps/web/server.js"]
 | `workfolio-web` | `node:24-alpine` | `turbo prune` + Next.js `output: 'standalone'` | `3000` | `nextjs` (`UID 1001`) |
 
 > [!TIP]
-> Оскільки фінальний `runner`-образ `api` не містить `Prisma CLI`, обидва файли `docker-compose.yml` і `docker-compose.prod.yml` запускають one-shot сервіс `db-migrate` (`target: builder` із `docker/api.Dockerfile`) з командою `pnpm --filter @repo/api exec prisma migrate deploy` одразу після `postgres: service_healthy`, а `api` чекає на `db-migrate: service_completed_successfully`. Крім того, `PrismaService.onModuleInit()` перевіряє `to_regclass('...User')`, щоб API ніколи не стартував із хибним `dbConnected = true` на немігрованій БД.
+> Оскільки фінальний `runner`-образ `api` не містить `Prisma CLI`, обидва файли `docker-compose.yml` і `docker-compose.prod.yml` запускають one-shot сервіс `db-migrate` (`target: builder` із `docker/api.Dockerfile`) з командою `pnpm --filter @repo/api exec prisma migrate deploy` одразу після `postgres: service_healthy`, а `api` чекає на `db-migrate: service_completed_successfully`. Крім того, `PrismaService.onModuleInit()` перевіряє наявність таблиці `User` у `pg_catalog.pg_tables`, щоб API ніколи не стартував із хибним `dbConnected = true` на немігрованій БД.
 
 ---
 

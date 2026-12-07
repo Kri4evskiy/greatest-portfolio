@@ -60,7 +60,7 @@ export {
  */
 export const PG_POOL_MAX_CONNECTIONS = 5
 export const PG_POOL_IDLE_TIMEOUT_MS = 30_000
-export const PG_POOL_CONNECTION_TIMEOUT_MS = 10_000
+export const PG_POOL_CONNECTION_TIMEOUT_MS = 15_000
 export const DB_RECONNECT_COOLDOWN_MS = 60_000
 
 /**
@@ -173,7 +173,11 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       await client.$queryRaw`SELECT 1`
       const targetSchema = schema ?? 'public'
       const schemaRows = await client.$queryRaw<Array<{ user_table: string | null }>>`
-        SELECT to_regclass(format('%I.%I', ${targetSchema}, 'User'))::text AS user_table
+        SELECT tablename AS user_table
+        FROM pg_catalog.pg_tables
+        WHERE schemaname = CAST(${targetSchema} AS text)
+          AND tablename = 'User'
+        LIMIT 1
       `
       if (!schemaRows[0]?.user_table) {
         throw new Error(
@@ -310,7 +314,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.auth.createUser(data)
   }
 
-  findUserByEmail(email: string): Promise<StoredUser | null> {
+  async findUserByEmail(email: string): Promise<StoredUser | null> {
+    if (!this.dbConnected && this.isDatabaseConfigured()) {
+      await this.tryReconnect()
+    }
     return this.auth.findUserByEmail(email)
   }
 
