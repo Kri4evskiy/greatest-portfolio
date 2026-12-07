@@ -2,19 +2,102 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { PasswordSchema } from '@repo/shared-schemas'
-import { Button } from '@repo/ui'
+import { Button, Field, FieldError, FieldGroup, FieldLabel, PasswordInput } from '@repo/ui'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { type Control, type FieldErrors, type UseFormRegister, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useResetPasswordMutation } from '../queries/use-visitor-profile'
-import { PasswordField } from './password-field'
 import { PasswordStrengthMeter } from './password-strength-meter'
+
+interface ResetPasswordValues {
+  newPassword: string
+  confirmPassword: string
+}
+
+interface ResetPasswordFieldsProps {
+  readonly control: Control<ResetPasswordValues>
+  readonly register: UseFormRegister<ResetPasswordValues>
+  readonly errors: FieldErrors<ResetPasswordValues>
+  readonly disabled: boolean
+  readonly newPasswordLabel: string
+  readonly confirmPasswordLabel: string
+  readonly newPasswordPlaceholder: string
+  readonly confirmPasswordPlaceholder: string
+  readonly showPasswordLabel: string
+  readonly hidePasswordLabel: string
+  readonly strengthLabels: { readonly weak: string; readonly medium: string; readonly strong: string }
+}
+
+/**
+ * Isolated leaf subscriber: scopes `useWatch` strictly to password fields so header
+ * and submit button stay untouched on every keystroke.
+ */
+function ResetPasswordFields({
+  control,
+  register,
+  errors,
+  disabled,
+  newPasswordLabel,
+  confirmPasswordLabel,
+  newPasswordPlaceholder,
+  confirmPasswordPlaceholder,
+  showPasswordLabel,
+  hidePasswordLabel,
+  strengthLabels,
+}: ResetPasswordFieldsProps) {
+  const newPasswordValue = useWatch({ control, name: 'newPassword' }) ?? ''
+  const confirmPasswordValue = useWatch({ control, name: 'confirmPassword' }) ?? ''
+  const passwordsMatchValid =
+    newPasswordValue.length >= 5 && confirmPasswordValue.length >= 5 && newPasswordValue === confirmPasswordValue
+
+  const newPasswordError = errors.newPassword
+  const confirmError = errors.confirmPassword
+
+  return (
+    <>
+      <Field invalid={Boolean(newPasswordError)}>
+        <FieldLabel htmlFor="reset-new-password">{newPasswordLabel}</FieldLabel>
+        <PasswordInput
+          id="reset-new-password"
+          autoComplete="new-password"
+          disabled={disabled}
+          aria-invalid={Boolean(newPasswordError) || undefined}
+          aria-describedby={newPasswordError ? 'reset-new-password-error' : undefined}
+          placeholder={newPasswordPlaceholder}
+          showPasswordLabel={showPasswordLabel}
+          hidePasswordLabel={hidePasswordLabel}
+          isValid={passwordsMatchValid}
+          {...register('newPassword')}
+        />
+        <PasswordStrengthMeter password={newPasswordValue} labels={strengthLabels} />
+        <FieldError id="reset-new-password-error" errors={[newPasswordError]} />
+      </Field>
+
+      <Field invalid={Boolean(confirmError)}>
+        <FieldLabel htmlFor="reset-confirm-password">{confirmPasswordLabel}</FieldLabel>
+        <PasswordInput
+          id="reset-confirm-password"
+          autoComplete="new-password"
+          disabled={disabled}
+          aria-invalid={Boolean(confirmError) || undefined}
+          aria-describedby={confirmError ? 'reset-confirm-password-error' : undefined}
+          placeholder={confirmPasswordPlaceholder}
+          showPasswordLabel={showPasswordLabel}
+          hidePasswordLabel={hidePasswordLabel}
+          isValid={passwordsMatchValid}
+          {...register('confirmPassword')}
+        />
+        <FieldError id="reset-confirm-password-error" errors={[confirmError]} />
+      </Field>
+    </>
+  )
+}
 
 export function ResetPasswordClient() {
   const t = useTranslations('AuthPages.resetPassword')
@@ -58,15 +141,11 @@ export function ResetPasswordClient() {
     [t],
   )
 
-  const form = useForm<{ newPassword: string; confirmPassword: string }>({
+  const form = useForm<ResetPasswordValues>({
     resolver: zodResolver(schema),
     defaultValues: { newPassword: '', confirmPassword: '' },
   })
 
-  const newPasswordValue = useWatch({ control: form.control, name: 'newPassword' }) ?? ''
-  const confirmPasswordValue = useWatch({ control: form.control, name: 'confirmPassword' }) ?? ''
-  const passwordsMatchValid =
-    newPasswordValue.length >= 5 && confirmPasswordValue.length >= 5 && newPasswordValue === confirmPasswordValue
   const passwordStrengthLabels = useMemo(
     () => ({
       weak: t('passwordStrength.weak'),
@@ -76,7 +155,7 @@ export function ResetPasswordClient() {
     [t],
   )
 
-  const onSubmit = async (values: { newPassword: string; confirmPassword: string }) => {
+  const onSubmit = async (values: ResetPasswordValues) => {
     if (!token || resetMutation.isPending) {
       return
     }
@@ -135,59 +214,36 @@ export function ResetPasswordClient() {
               <p className="text-xs leading-relaxed text-muted-foreground">{t('subtitle')}</p>
             </div>
 
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
-              <div className="space-y-1.5">
-                <label htmlFor="reset-new-password" className="text-xs font-medium">
-                  {t('newPasswordLabel')}
-                </label>
-                <PasswordField
-                  id="reset-new-password"
-                  autoComplete="new-password"
+            <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+              <FieldGroup>
+                <ResetPasswordFields
+                  control={form.control}
+                  register={form.register}
+                  errors={form.formState.errors}
                   disabled={resetMutation.isPending}
-                  placeholder={t('newPasswordPlaceholder')}
+                  newPasswordLabel={t('newPasswordLabel')}
+                  confirmPasswordLabel={t('confirmPasswordLabel')}
+                  newPasswordPlaceholder={t('newPasswordPlaceholder')}
+                  confirmPasswordPlaceholder={t('confirmPasswordPlaceholder')}
                   showPasswordLabel={t('showPassword')}
                   hidePasswordLabel={t('hidePassword')}
-                  isMatchedValid={passwordsMatchValid}
-                  {...form.register('newPassword')}
+                  strengthLabels={passwordStrengthLabels}
                 />
-                <PasswordStrengthMeter password={newPasswordValue} labels={passwordStrengthLabels} />
-                {form.formState.errors.newPassword ? (
-                  <p className="text-xs text-destructive">{form.formState.errors.newPassword.message}</p>
+
+                {resetMutation.error ? (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                  >
+                    {resetMutation.error instanceof Error ? resetMutation.error.message : t('errorFallback')}
+                  </p>
                 ) : null}
-              </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="reset-confirm-password" className="text-xs font-medium">
-                  {t('confirmPasswordLabel')}
-                </label>
-                <PasswordField
-                  id="reset-confirm-password"
-                  autoComplete="new-password"
-                  disabled={resetMutation.isPending}
-                  placeholder={t('confirmPasswordPlaceholder')}
-                  showPasswordLabel={t('showPassword')}
-                  hidePasswordLabel={t('hidePassword')}
-                  isMatchedValid={passwordsMatchValid}
-                  {...form.register('confirmPassword')}
-                />
-                {form.formState.errors.confirmPassword ? (
-                  <p className="text-xs text-destructive">{form.formState.errors.confirmPassword.message}</p>
-                ) : null}
-              </div>
-
-              {resetMutation.error ? (
-                <p
-                  role="alert"
-                  className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                >
-                  {resetMutation.error instanceof Error ? resetMutation.error.message : t('errorFallback')}
-                </p>
-              ) : null}
-
-              <Button type="submit" disabled={resetMutation.isPending} className="w-full gap-2">
-                {resetMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {resetMutation.isPending ? t('submitting') : t('submit')}
-              </Button>
+                <Button type="submit" disabled={resetMutation.isPending} className="w-full gap-2">
+                  {resetMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {resetMutation.isPending ? t('submitting') : t('submit')}
+                </Button>
+              </FieldGroup>
             </form>
           </div>
         )}

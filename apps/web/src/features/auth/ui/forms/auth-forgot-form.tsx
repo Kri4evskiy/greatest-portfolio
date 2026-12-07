@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ForgotPasswordSchema, type SupportedLocale } from '@repo/shared-schemas'
-import { Button, Input } from '@repo/ui'
+import { Button, Field, FieldError, FieldGroup, FieldLabel, Input } from '@repo/ui'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRef, useState } from 'react'
@@ -68,43 +68,45 @@ export function AuthForgotForm({ initialEmail, locale, onEmailChange, onBackToSi
     )
   }
 
+  const emailError = form.formState.errors.email
+
   return (
-    <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-3.5" noValidate>
-      <div className="space-y-1.5">
-        <label htmlFor="auth-forgot-email" className="text-xs font-medium">
-          {t('fields.email')}
-        </label>
-        <Input
-          id="auth-forgot-email"
-          type="email"
-          autoComplete="email"
-          disabled={forgotMutation.isPending}
-          placeholder={t('fields.emailPlaceholder')}
-          {...emailField}
-        />
-        {form.formState.errors.email ? (
-          <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+    <form onSubmit={form.handleSubmit(handleSubmit)} noValidate>
+      <FieldGroup>
+        <Field invalid={Boolean(emailError)}>
+          <FieldLabel htmlFor="auth-forgot-email">{t('fields.email')}</FieldLabel>
+          <Input
+            id="auth-forgot-email"
+            type="email"
+            autoComplete="email"
+            disabled={forgotMutation.isPending}
+            aria-invalid={Boolean(emailError) || undefined}
+            aria-describedby={emailError ? 'auth-forgot-email-error' : undefined}
+            placeholder={t('fields.emailPlaceholder')}
+            {...emailField}
+          />
+          <FieldError id="auth-forgot-email-error" errors={[emailError]} />
+        </Field>
+
+        {forgotMutation.error ? (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          >
+            {forgotMutation.error instanceof Error ? forgotMutation.error.message : t('errors.fallback')}
+          </p>
         ) : null}
-      </div>
 
-      {forgotMutation.error ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        <Button
+          type="submit"
+          data-testid="auth-forgot-submit"
+          disabled={forgotMutation.isPending}
+          className="w-full gap-2"
         >
-          {forgotMutation.error instanceof Error ? forgotMutation.error.message : t('errors.fallback')}
-        </p>
-      ) : null}
-
-      <Button
-        type="submit"
-        data-testid="auth-forgot-submit"
-        disabled={forgotMutation.isPending}
-        className="w-full gap-2"
-      >
-        {forgotMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {forgotMutation.isPending ? t('actions.sendingReset') : t('actions.sendResetLink')}
-      </Button>
+          {forgotMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {forgotMutation.isPending ? t('actions.sendingReset') : t('actions.sendResetLink')}
+        </Button>
+      </FieldGroup>
     </form>
   )
 }

@@ -1,7 +1,17 @@
 'use client'
 
 import { type SupportedLocale, SupportedLocaleEnum } from '@repo/shared-schemas'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@repo/ui'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@repo/ui'
 import { ArrowLeft } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
@@ -54,13 +64,18 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   const isUnlockedRef = useRef(isUnlocked)
   isUnlockedRef.current = isUnlocked
   const wasUnlockedOnOpenRef = useRef(false)
+  // Ref instead of state: carries typed email across Sign In / Sign Up / Forgot views with zero parent re-renders
+  const sharedEmailRef = useRef('')
 
   const [view, setView] = useState<AuthModalView>(initialTab)
-  const [sharedEmail, setSharedEmail] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
   const [verifyInitialCooldown, setVerifyInitialCooldown] = useState(0)
 
   const showLocalDevDemoBox = capabilities?.mode === 'development' || capabilities?.mode === 'demo'
+
+  const handleEmailChange = useCallback((email: string) => {
+    sharedEmailRef.current = email
+  }, [])
 
   // Sync active tab when the modal opens with an explicit initial tab
   useEffect(() => {
@@ -85,7 +100,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   }, [pathname, router, searchParams])
 
   const handleCloseModal = useCallback(() => {
-    setSharedEmail('')
+    sharedEmailRef.current = ''
     setPendingEmail('')
     setVerifyInitialCooldown(0)
     closeAuthModal()
@@ -105,7 +120,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     const stayOnSystemStatus = pendingRedirectPath === APP_ROUTES.systemStatus && pathname === APP_ROUTES.systemStatus
     const redirectTarget = stayOnSystemStatus ? null : normalizeAuthRedirectPath(pendingRedirectPath)
 
-    setSharedEmail('')
+    sharedEmailRef.current = ''
     setPendingEmail('')
     setVerifyInitialCooldown(0)
     closeAuthModal()
@@ -123,10 +138,33 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   }, [clearUnlockSearchParams, closeAuthModal, locale, pathname, pendingRedirectPath, router])
 
   const openVerificationView = useCallback((normalizedEmail: string, initialCooldown: number) => {
-    setSharedEmail(normalizedEmail)
+    sharedEmailRef.current = normalizedEmail
     setPendingEmail(normalizedEmail)
     setVerifyInitialCooldown(initialCooldown)
     setView('verify')
+  }, [])
+
+  const handleSwitchToForgot = useCallback((email: string) => {
+    sharedEmailRef.current = email
+    setView('forgot')
+  }, [])
+
+  const handleRequireVerification = useCallback(
+    (email: string) => {
+      openVerificationView(email, 0)
+    },
+    [openVerificationView],
+  )
+
+  const handleRegistered = useCallback(
+    (email: string) => {
+      openVerificationView(email, RESEND_COOLDOWN_SECONDS)
+    },
+    [openVerificationView],
+  )
+
+  const handleBackToSignIn = useCallback(() => {
+    setView('signin')
   }, [])
 
   const isPrimaryView = view === 'signin' || view === 'signup'
@@ -140,14 +178,16 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
       >
         <DialogHeader className="items-center space-y-1 px-6 text-center">
           {!isPrimaryView ? (
-            <button
+            <Button
               type="button"
-              onClick={() => setView('signin')}
-              className="mb-1 inline-flex w-fit items-center gap-1.5 self-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              variant="link"
+              size="inline"
+              onClick={handleBackToSignIn}
+              className="mb-1 self-start gap-1.5 text-muted-foreground hover:text-foreground hover:no-underline"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {t('backToSignIn')}
-            </button>
+            </Button>
           ) : null}
 
           <DialogTitle className="text-lg font-semibold leading-snug tracking-tight">
@@ -170,64 +210,37 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
           </DialogDescription>
         </DialogHeader>
 
-        {/* Minimalist Segmented Mode Switch: Sign In | Sign Up */}
+        {/* Radix Tabs Mode Switch: Sign In | Sign Up */}
         {isPrimaryView ? (
-          <div
-            role="tablist"
-            aria-label={t('modeSwitchAria')}
-            className="grid grid-cols-2 rounded-lg border border-border/70 bg-muted/45 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'signin'}
-              data-testid="auth-tab-signin"
-              onClick={() => setView('signin')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                view === 'signin'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t('tabs.signIn')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'signup'}
-              data-testid="auth-tab-signup"
-              onClick={() => setView('signup')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                view === 'signup'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t('tabs.signUp')}
-            </button>
-          </div>
+          <Tabs value={view} onValueChange={(nextValue) => setView(nextValue as 'signin' | 'signup')}>
+            <TabsList aria-label={t('modeSwitchAria')} className="grid w-full grid-cols-2">
+              <TabsTrigger value="signin" data-testid="auth-tab-signin">
+                {t('tabs.signIn')}
+              </TabsTrigger>
+              <TabsTrigger value="signup" data-testid="auth-tab-signup">
+                {t('tabs.signUp')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         ) : null}
 
         {view === 'signin' ? (
           <AuthSignInForm
-            initialEmail={sharedEmail}
+            initialEmail={sharedEmailRef.current}
             showLocalDevDemoBox={showLocalDevDemoBox}
-            onEmailChange={setSharedEmail}
-            onSwitchToForgot={(email) => {
-              setSharedEmail(email)
-              setView('forgot')
-            }}
-            onRequireVerification={(email) => openVerificationView(email, 0)}
+            onEmailChange={handleEmailChange}
+            onSwitchToForgot={handleSwitchToForgot}
+            onRequireVerification={handleRequireVerification}
             onAuthenticated={completeAuthRedirect}
           />
         ) : null}
 
         {view === 'signup' ? (
           <AuthSignUpForm
-            initialEmail={sharedEmail}
+            initialEmail={sharedEmailRef.current}
             locale={locale}
-            onEmailChange={setSharedEmail}
-            onRegistered={(email) => openVerificationView(email, RESEND_COOLDOWN_SECONDS)}
+            onEmailChange={handleEmailChange}
+            onRegistered={handleRegistered}
           />
         ) : null}
 
@@ -242,10 +255,10 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
 
         {view === 'forgot' ? (
           <AuthForgotForm
-            initialEmail={sharedEmail}
+            initialEmail={sharedEmailRef.current}
             locale={locale}
-            onEmailChange={setSharedEmail}
-            onBackToSignIn={() => setView('signin')}
+            onEmailChange={handleEmailChange}
+            onBackToSignIn={handleBackToSignIn}
           />
         ) : null}
 

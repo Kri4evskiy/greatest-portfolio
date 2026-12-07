@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoginSchema, NormalizedEmailSchema } from '@repo/shared-schemas'
-import { Button, Input } from '@repo/ui'
+import { Button, Field, FieldError, FieldGroup, FieldLabel, Input, PasswordInput } from '@repo/ui'
 import { Loader2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRef } from 'react'
@@ -14,7 +14,6 @@ import { explorationStore } from '@/shared/store/use-exploration-store'
 import { buildOnboardingSyncPayload } from '../../lib/onboarding-sync'
 import { useLoginMutation } from '../../queries/use-visitor-profile'
 import { LocalDevDemoBox } from '../local-dev-demo-box'
-import { PasswordField } from '../password-field'
 
 const SignInFormSchema = z.object({
   email: NormalizedEmailSchema,
@@ -84,69 +83,73 @@ export function AuthSignInForm({
   }
 
   const isBusy = loginMutation.isPending
+  const emailError = form.formState.errors.email
+  const passwordError = form.formState.errors.password
 
   return (
-    <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-3.5" noValidate>
-      <div className="space-y-1.5">
-        <label htmlFor="auth-signin-email" className="text-xs font-medium">
-          {t('fields.email')}
-        </label>
-        <Input
-          id="auth-signin-email"
-          type="email"
-          autoComplete="email"
-          disabled={isBusy}
-          placeholder={t('fields.emailPlaceholder')}
-          {...emailField}
-        />
-        {form.formState.errors.email ? (
-          <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
-        ) : null}
-      </div>
+    <form onSubmit={form.handleSubmit(handleSubmit)} noValidate>
+      <FieldGroup>
+        <Field invalid={Boolean(emailError)}>
+          <FieldLabel htmlFor="auth-signin-email">{t('fields.email')}</FieldLabel>
+          <Input
+            id="auth-signin-email"
+            type="email"
+            autoComplete="email"
+            disabled={isBusy}
+            aria-invalid={Boolean(emailError) || undefined}
+            aria-describedby={emailError ? 'auth-signin-email-error' : undefined}
+            placeholder={t('fields.emailPlaceholder')}
+            {...emailField}
+          />
+          <FieldError id="auth-signin-email-error" errors={[emailError]} />
+        </Field>
 
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label htmlFor="auth-signin-password" className="text-xs font-medium">
-            {t('fields.password')}
-          </label>
-          <button
-            type="button"
-            onClick={() => onSwitchToForgot(form.getValues('email'))}
-            className="text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary"
+        <Field invalid={Boolean(passwordError)}>
+          <div className="flex items-center justify-between">
+            <FieldLabel htmlFor="auth-signin-password">{t('fields.password')}</FieldLabel>
+            <Button
+              type="button"
+              variant="link"
+              size="inline"
+              onClick={() => onSwitchToForgot(form.getValues('email'))}
+              className="text-[11px] text-muted-foreground hover:text-primary"
+            >
+              {t('forgotLink')}
+            </Button>
+          </div>
+          <PasswordInput
+            id="auth-signin-password"
+            autoComplete="current-password"
+            disabled={isBusy}
+            aria-invalid={Boolean(passwordError) || undefined}
+            aria-describedby={passwordError ? 'auth-signin-password-error' : undefined}
+            placeholder={t('fields.passwordPlaceholder')}
+            showPasswordLabel={t('fields.showPassword')}
+            hidePasswordLabel={t('fields.hidePassword')}
+            {...form.register('password')}
+          />
+          <FieldError id="auth-signin-password-error" errors={[passwordError]} />
+        </Field>
+
+        {loginMutation.error ? (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
           >
-            {t('forgotLink')}
-          </button>
-        </div>
-        <PasswordField
-          id="auth-signin-password"
-          autoComplete="current-password"
-          disabled={isBusy}
-          placeholder={t('fields.passwordPlaceholder')}
-          showPasswordLabel={t('fields.showPassword')}
-          hidePasswordLabel={t('fields.hidePassword')}
-          {...form.register('password')}
-        />
-        {form.formState.errors.password ? (
-          <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+            {loginMutation.error instanceof Error ? loginMutation.error.message : t('errors.fallback')}
+          </p>
         ) : null}
-      </div>
 
-      {loginMutation.error ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-        >
-          {loginMutation.error instanceof Error ? loginMutation.error.message : t('errors.fallback')}
-        </p>
-      ) : null}
+        <Button type="submit" data-testid="auth-signin-submit" disabled={isBusy} className="w-full gap-2">
+          {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {isBusy ? t('actions.signingIn') : t('actions.signIn')}
+        </Button>
 
-      <Button type="submit" data-testid="auth-signin-submit" disabled={isBusy} className="w-full gap-2">
-        {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {isBusy ? t('actions.signingIn') : t('actions.signIn')}
-      </Button>
-
-      {/* Capability-Gated Local Dev / Demo Hint — strictly hidden in cloud production */}
-      {showLocalDevDemoBox ? <LocalDevDemoBox disabled={isBusy} onFillCredentials={fillLocalDemoCredentials} /> : null}
+        {/* Capability-Gated Local Dev / Demo Hint — strictly hidden in cloud production */}
+        {showLocalDevDemoBox ? (
+          <LocalDevDemoBox disabled={isBusy} onFillCredentials={fillLocalDemoCredentials} />
+        ) : null}
+      </FieldGroup>
     </form>
   )
 }

@@ -112,9 +112,11 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     expect(screen.getByRole('button', { name: 'GitHub' })).toHaveProperty('disabled', true)
     expect(screen.getByRole('button', { name: 'Telegram' })).toHaveProperty('disabled', true)
 
-    // Type email on Sign In -> switches to Sign Up and carries email over
+    // Type email on Sign In -> switches to Sign Up via Radix TabsTrigger (mousedown + click) and carries email over
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.com' } })
-    fireEvent.click(screen.getByTestId('auth-tab-signup'))
+    const signUpTab = screen.getByTestId('auth-tab-signup')
+    fireEvent.mouseDown(signUpTab, { button: 0 })
+    fireEvent.click(signUpTab)
 
     expect(screen.getByTestId('auth-privacy-notice')).toBeTruthy()
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('reader@example.com')
@@ -159,7 +161,10 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     fireEvent.click(screen.getByTestId('auth-signup-submit'))
 
     await waitFor(() => {
-      expect(screen.getByText('Passwords do not match')).toBeTruthy()
+      const errorAlert = screen.getByText('Passwords do not match')
+      expect(errorAlert).toBeTruthy()
+      expect(errorAlert).toHaveAttribute('role', 'alert')
+      expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true')
     })
     expect(registerMutateAsyncMock).not.toHaveBeenCalled()
 

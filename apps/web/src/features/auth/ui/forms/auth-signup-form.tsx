@@ -2,23 +2,101 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { NormalizedEmailSchema, PasswordSchema, type SupportedLocale } from '@repo/shared-schemas'
-import { Button, Input } from '@repo/ui'
+import { Button, Field, FieldError, FieldGroup, FieldLabel, Input, PasswordInput } from '@repo/ui'
 import { Loader2, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useMemo, useRef } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { type Control, type FieldErrors, type UseFormRegister, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { explorationStore } from '@/shared/store/use-exploration-store'
 import { buildOnboardingSyncPayload } from '../../lib/onboarding-sync'
 import { useRegisterMutation } from '../../queries/use-visitor-profile'
-import { PasswordField } from '../password-field'
 import { PasswordStrengthMeter } from '../password-strength-meter'
 
 interface SignUpFormValues {
   email: string
   password: string
   confirmPassword: string
+}
+
+interface SignUpPasswordFieldsProps {
+  readonly control: Control<SignUpFormValues>
+  readonly register: UseFormRegister<SignUpFormValues>
+  readonly errors: FieldErrors<SignUpFormValues>
+  readonly disabled: boolean
+  readonly passwordLabel: string
+  readonly confirmPasswordLabel: string
+  readonly passwordPlaceholder: string
+  readonly confirmPasswordPlaceholder: string
+  readonly showPasswordLabel: string
+  readonly hidePasswordLabel: string
+  readonly strengthLabels: { readonly weak: string; readonly medium: string; readonly strong: string }
+}
+
+/**
+ * Isolated leaf subscriber: `useWatch` runs strictly inside this component so typing
+ * in Password / Confirm Password never re-renders Privacy Notice, Email, or Submit.
+ */
+function SignUpPasswordFields({
+  control,
+  register,
+  errors,
+  disabled,
+  passwordLabel,
+  confirmPasswordLabel,
+  passwordPlaceholder,
+  confirmPasswordPlaceholder,
+  showPasswordLabel,
+  hidePasswordLabel,
+  strengthLabels,
+}: SignUpPasswordFieldsProps) {
+  const passwordValue = useWatch({ control, name: 'password' }) ?? ''
+  const confirmPasswordValue = useWatch({ control, name: 'confirmPassword' }) ?? ''
+  const passwordsMatchValid =
+    passwordValue.length >= 5 && confirmPasswordValue.length >= 5 && passwordValue === confirmPasswordValue
+
+  const passwordError = errors.password
+  const confirmError = errors.confirmPassword
+
+  return (
+    <>
+      <Field invalid={Boolean(passwordError)}>
+        <FieldLabel htmlFor="auth-signup-password">{passwordLabel}</FieldLabel>
+        <PasswordInput
+          id="auth-signup-password"
+          autoComplete="new-password"
+          disabled={disabled}
+          aria-invalid={Boolean(passwordError) || undefined}
+          aria-describedby={passwordError ? 'auth-signup-password-error' : undefined}
+          placeholder={passwordPlaceholder}
+          showPasswordLabel={showPasswordLabel}
+          hidePasswordLabel={hidePasswordLabel}
+          isValid={passwordsMatchValid}
+          {...register('password')}
+        />
+        <PasswordStrengthMeter password={passwordValue} labels={strengthLabels} />
+        <FieldError id="auth-signup-password-error" errors={[passwordError]} />
+      </Field>
+
+      <Field invalid={Boolean(confirmError)}>
+        <FieldLabel htmlFor="auth-signup-confirm-password">{confirmPasswordLabel}</FieldLabel>
+        <PasswordInput
+          id="auth-signup-confirm-password"
+          autoComplete="new-password"
+          disabled={disabled}
+          aria-invalid={Boolean(confirmError) || undefined}
+          aria-describedby={confirmError ? 'auth-signup-confirm-error' : undefined}
+          placeholder={confirmPasswordPlaceholder}
+          showPasswordLabel={showPasswordLabel}
+          hidePasswordLabel={hidePasswordLabel}
+          isValid={passwordsMatchValid}
+          {...register('confirmPassword')}
+        />
+        <FieldError id="auth-signup-confirm-error" errors={[confirmError]} />
+      </Field>
+    </>
+  )
 }
 
 export interface AuthSignUpFormProps {
@@ -57,11 +135,6 @@ export function AuthSignUpForm({ initialEmail, locale, onEmailChange, onRegister
     onChange: (event: { target: { value: string } }) => onEmailChange(event.target.value),
   })
 
-  const passwordValue = useWatch({ control: form.control, name: 'password' }) ?? ''
-  const confirmPasswordValue = useWatch({ control: form.control, name: 'confirmPassword' }) ?? ''
-  const passwordsMatchValid =
-    passwordValue.length >= 5 && confirmPasswordValue.length >= 5 && passwordValue === confirmPasswordValue
-
   const passwordStrengthLabels = useMemo(
     () => ({
       weak: t('fields.passwordStrength.weak'),
@@ -94,6 +167,7 @@ export function AuthSignUpForm({ initialEmail, locale, onEmailChange, onRegister
   }
 
   const isBusy = registerMutation.isPending
+  const emailError = form.formState.errors.email
 
   return (
     <div className="space-y-3.5">
@@ -113,76 +187,51 @@ export function AuthSignUpForm({ initialEmail, locale, onEmailChange, onRegister
         </ul>
       </div>
 
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-3.5" noValidate>
-        <div className="space-y-1.5">
-          <label htmlFor="auth-signup-email" className="text-xs font-medium">
-            {t('fields.email')}
-          </label>
-          <Input
-            id="auth-signup-email"
-            type="email"
-            autoComplete="email"
-            disabled={isBusy}
-            placeholder={t('fields.emailPlaceholder')}
-            {...emailField}
-          />
-          {form.formState.errors.email ? (
-            <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
-          ) : null}
-        </div>
+      <form onSubmit={form.handleSubmit(handleSubmit)} noValidate>
+        <FieldGroup>
+          <Field invalid={Boolean(emailError)}>
+            <FieldLabel htmlFor="auth-signup-email">{t('fields.email')}</FieldLabel>
+            <Input
+              id="auth-signup-email"
+              type="email"
+              autoComplete="email"
+              disabled={isBusy}
+              aria-invalid={Boolean(emailError) || undefined}
+              aria-describedby={emailError ? 'auth-signup-email-error' : undefined}
+              placeholder={t('fields.emailPlaceholder')}
+              {...emailField}
+            />
+            <FieldError id="auth-signup-email-error" errors={[emailError]} />
+          </Field>
 
-        <div className="space-y-1.5">
-          <label htmlFor="auth-signup-password" className="text-xs font-medium">
-            {t('fields.password')}
-          </label>
-          <PasswordField
-            id="auth-signup-password"
-            autoComplete="new-password"
+          <SignUpPasswordFields
+            control={form.control}
+            register={form.register}
+            errors={form.formState.errors}
             disabled={isBusy}
-            placeholder={t('fields.newPasswordPlaceholder')}
+            passwordLabel={t('fields.password')}
+            confirmPasswordLabel={t('fields.confirmPassword')}
+            passwordPlaceholder={t('fields.newPasswordPlaceholder')}
+            confirmPasswordPlaceholder={t('fields.confirmPasswordPlaceholder')}
             showPasswordLabel={t('fields.showPassword')}
             hidePasswordLabel={t('fields.hidePassword')}
-            isMatchedValid={passwordsMatchValid}
-            {...form.register('password')}
+            strengthLabels={passwordStrengthLabels}
           />
-          <PasswordStrengthMeter password={passwordValue} labels={passwordStrengthLabels} />
-          {form.formState.errors.password ? (
-            <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+
+          {registerMutation.error ? (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              {registerMutation.error instanceof Error ? registerMutation.error.message : t('errors.fallback')}
+            </p>
           ) : null}
-        </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="auth-signup-confirm-password" className="text-xs font-medium">
-            {t('fields.confirmPassword')}
-          </label>
-          <PasswordField
-            id="auth-signup-confirm-password"
-            autoComplete="new-password"
-            disabled={isBusy}
-            placeholder={t('fields.confirmPasswordPlaceholder')}
-            showPasswordLabel={t('fields.showPassword')}
-            hidePasswordLabel={t('fields.hidePassword')}
-            isMatchedValid={passwordsMatchValid}
-            {...form.register('confirmPassword')}
-          />
-          {form.formState.errors.confirmPassword ? (
-            <p className="text-xs text-destructive">{form.formState.errors.confirmPassword.message}</p>
-          ) : null}
-        </div>
-
-        {registerMutation.error ? (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            {registerMutation.error instanceof Error ? registerMutation.error.message : t('errors.fallback')}
-          </p>
-        ) : null}
-
-        <Button type="submit" data-testid="auth-signup-submit" disabled={isBusy} className="w-full gap-2">
-          {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {isBusy ? t('actions.creatingAccount') : t('actions.createAccount')}
-        </Button>
+          <Button type="submit" data-testid="auth-signup-submit" disabled={isBusy} className="w-full gap-2">
+            {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {isBusy ? t('actions.creatingAccount') : t('actions.createAccount')}
+          </Button>
+        </FieldGroup>
       </form>
     </div>
   )
