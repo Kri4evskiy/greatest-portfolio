@@ -126,19 +126,20 @@ describe('Live PostgreSQL + Redis Integration (AppModule + Prisma 7 + ioredis + 
 
     const capturedLockedOtp = otpByEmail.get(lockedUserEmail)
     expect(capturedLockedOtp).toMatch(/^\d{6}$/)
+    const wrongOtp = capturedLockedOtp === '000000' ? '111111' : '000000'
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await request(httpServer)
         .post('/api/auth/verify-email')
-        .send({ email: lockedUserEmail, code: '000000' })
-        .expect(400)
+        .send({ email: lockedUserEmail, code: wrongOtp })
+        .expect(401)
     }
 
     // 6th attempt using the real OTP must still fail because attempts >= 5 invalidated the token atomically
     await request(httpServer)
       .post('/api/auth/verify-email')
       .send({ email: lockedUserEmail, code: capturedLockedOtp })
-      .expect(400)
+      .expect(401)
 
     // 3. Verified flow + User-Agent sanitization/cap (<= 256 chars) in PostgreSQL AuthSession
     await request(httpServer)

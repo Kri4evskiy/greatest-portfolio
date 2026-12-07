@@ -105,6 +105,15 @@ export class SystemEventsRepository {
           take: query.limit + 1,
           ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
         })
+        if (query.cursor && rows.length === 0) {
+          const cursorExists = await client.systemEventLog.findUnique({
+            where: { id: query.cursor },
+            select: { id: true },
+          })
+          if (!cursorExists) {
+            throw new BadRequestException('Invalid or expired pagination cursor')
+          }
+        }
         const hasMore = rows.length > query.limit
         const pageRows = hasMore ? rows.slice(0, query.limit) : rows
         const items = pageRows
@@ -118,6 +127,9 @@ export class SystemEventsRepository {
           nextCursor: hasMore && lastRow ? lastRow.id : null,
         }
       } catch (err) {
+        if (err instanceof BadRequestException) {
+          throw err
+        }
         if (getPrismaErrorCode(err) === 'P2025') {
           throw new BadRequestException('Invalid or expired pagination cursor')
         }

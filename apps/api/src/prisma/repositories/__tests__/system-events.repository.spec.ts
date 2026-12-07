@@ -44,10 +44,14 @@ describe('SystemEventsRepository (Cursor pagination & bounded memory cap)', () =
     ).rejects.toThrow(BadRequestException)
   })
 
-  it('throws BadRequestException on Prisma P2025 invalid cursor instead of masking with memory fallback', async () => {
+  it('throws BadRequestException on Prisma P2025 or missing cursor instead of masking with memory fallback', async () => {
     const mockClient = {
       systemEventLog: {
-        findMany: vi.fn().mockRejectedValue({ code: 'P2025', message: 'Record to query does not exist' }),
+        findMany: vi
+          .fn()
+          .mockRejectedValueOnce({ code: 'P2025', message: 'Record to query does not exist' })
+          .mockResolvedValueOnce([]),
+        findUnique: vi.fn().mockResolvedValueOnce(null),
       },
     }
     const repo = new SystemEventsRepository(() => mockClient as never)
@@ -58,6 +62,15 @@ describe('SystemEventsRepository (Cursor pagination & bounded memory cap)', () =
         cursor: randomUUID(),
       }),
     ).rejects.toThrow(BadRequestException)
+
+    // Prisma 7 returns [] when findMany({ cursor }) points to a non-existent row
+    await expect(
+      repo.getCursorPaginatedSystemEvents({
+        limit: 10,
+        cursor: randomUUID(),
+      }),
+    ).rejects.toThrow(BadRequestException)
+    expect(mockClient.systemEventLog.findUnique).toHaveBeenCalledTimes(1)
   })
 
   it('prunes aged and overflow events in both In-Memory and Prisma modes', async () => {
