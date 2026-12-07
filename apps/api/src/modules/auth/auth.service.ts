@@ -716,7 +716,7 @@ export class AuthService {
 
     await this.telemetry.publishEvent({
       type: 'USER_AUTHENTICATED',
-      message: freshUser.role === ROLES.ADMIN ? 'Admin session authenticated' : 'Member signed in',
+      message: 'Member signed in',
     })
 
     this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userLoginSucceeded, {

@@ -1,9 +1,12 @@
 import { createHmac } from 'node:crypto'
+import { BadRequestException } from '@nestjs/common'
 import { describe, expect, it, vi } from 'vitest'
 import type {
   TelegramNotificationInput,
   TelegramNotifierService,
 } from '../../../common/observability/telegram-notifier.service.js'
+import type { RedisService } from '../../../redis/redis.service.js'
+import { REDIS_KEYS } from '../../../redis/redis-keys.js'
 import { WebhooksService } from '../webhooks.service.js'
 
 describe('WebhooksService (HMAC-SHA256 Sentry & constant-time PostHog webhook verification)', () => {
@@ -74,5 +77,38 @@ describe('WebhooksService (HMAC-SHA256 Sentry & constant-time PostHog webhook ve
     )
     const secondCallArg = sendNotification.mock.calls[1]?.[0]
     expect(secondCallArg?.actionButton).toBeUndefined()
+  })
+
+  it('enforces replay window, Zod record validation, Redis delivery deduplication, and non-blocking Telegram dispatch', async () => {
+    const sendNotification = vi.fn<(input: TelegramNotificationInput) => Promise<boolean>>(async () => {
+      throw new Error('Telegram network error')
+    })
+    const setIfNotExists = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const redis = {
+      isReady: vi.fn().mockReturnValue(true),
+      setIfNotExists,
+    } as unknown as RedisService
+
+    const service = new WebhooksService({ sendNotification } as unknown as TelegramNotifierService, redis)
+
+    // Replay tolerance (+/- 5 minutes)
+    const fixedNow = 1_700_000_000_000
+    expect(service.verifyReplayWindow(undefined, fixedNow)).toBe(true)
+    expect(service.verifyReplayWindow(String(Math.floor(fixedNow / 1000) - 60), fixedNow)).toBe(true)
+    expect(service.verifyReplayWindow(new Date(fixedNow - 120_000).toISOString(), fixedNow)).toBe(true)
+    expect(service.verifyReplayWindow(String(Math.floor(fixedNow / 1000) - 400), fixedNow)).toBe(false)
+    expect(service.verifyReplayWindow('not-a-timestamp', fixedNow)).toBe(false)
+
+    // Non-object payloads fail Zod validation
+    await expect(service.handleSentryWebhook(['invalid'])).rejects.toThrow(BadRequestException)
+    await expect(service.handlePosthogWebhook('invalid')).rejects.toThrow(BadRequestException)
+
+    // Delivery dedup via Redis SET NX EX 600 + non-blocking dispatch handles async rejection safely
+    await expect(service.handleSentryWebhook({ action: 'created' }, 'issue', 'deliv-1')).resolves.toBeUndefined()
+    expect(setIfNotExists).toHaveBeenCalledWith(REDIS_KEYS.webhookDeliveryDedup('sentry', 'deliv-1'), '1', 600)
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+
+    await expect(service.handleSentryWebhook({ action: 'created' }, 'issue', 'deliv-1')).resolves.toBeUndefined()
+    expect(sendNotification).toHaveBeenCalledTimes(1)
   })
 })

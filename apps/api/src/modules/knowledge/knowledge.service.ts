@@ -12,7 +12,7 @@ import {
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
-import { KNOWN_KNOWLEDGE_SLUGS } from '../../migrations/scripts/seed-data.js'
+import { KNOWN_KNOWLEDGE_SLUGS, resolveAuthoritativeArticleCategory } from '../../migrations/scripts/seed-data.js'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { RedisService } from '../../redis/redis.service.js'
 import { REDIS_KEYS } from '../../redis/redis-keys.js'
@@ -20,6 +20,9 @@ import { TelemetryService } from '../telemetry/telemetry.service.js'
 
 const MAX_HELPFUL_DEDUP_KEYS = 2_000
 const HELPFUL_DEDUP_TTL_SECONDS = 24 * 60 * 60 // 24 hours (matches 1d session lifetime)
+const MAX_VIEW_DEDUP_KEYS = 2_000
+const VIEW_DEDUP_TTL_SECONDS = 5 * 60 // 5 minutes per viewer/article
+const TRENDING_LEADERBOARD_TTL_SECONDS = 3_600 // 1 hour self-healing leaderboard TTL
 const METRICS_CACHE_BASE_TTL_SECONDS = 60
 const MAX_CACHEABLE_OFFSET = 200
 const TRENDING_VIEW_WEIGHT = 1
@@ -50,10 +53,61 @@ export class KnowledgeService {
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
 
+  private readonly localViewDedup = new Map<string, number>()
+
   private assertKnownArticleSlug(slug: string): void {
     if (!KNOWN_KNOWLEDGE_SLUGS.has(slug)) {
       throw new NotFoundException(`Unknown knowledge article slug: "${slug}"`)
     }
+  }
+
+  private async incrementTrendingLeaderboardIfWarm(slug: string, weight: number): Promise<void> {
+    if (!this.redis?.isReady()) {
+      return
+    }
+    const isWarm = await this.redis.exists(REDIS_KEYS.knowledgeTrendingLeaderboard)
+    if (!isWarm) {
+      return
+    }
+    await this.redis.zIncrBy(REDIS_KEYS.knowledgeTrendingLeaderboard, weight, slug)
+  }
+
+  private async claimArticleView(viewerKey: string, slug: string): Promise<boolean> {
+    if (this.redis?.isReady()) {
+      const redisClaimed = await this.redis.setIfNotExists(
+        REDIS_KEYS.knowledgeViewDedup(viewerKey, slug),
+        '1',
+        VIEW_DEDUP_TTL_SECONDS,
+      )
+      if (redisClaimed !== null) {
+        return redisClaimed
+      }
+    }
+
+    const now = Date.now()
+    const compositeKey = `${viewerKey}:${slug}`
+    const existingExpiry = this.localViewDedup.get(compositeKey)
+    if (existingExpiry !== undefined && existingExpiry > now) {
+      return false
+    }
+
+    if (this.localViewDedup.size >= MAX_VIEW_DEDUP_KEYS) {
+      for (const [key, expiresAt] of this.localViewDedup.entries()) {
+        if (expiresAt <= now) {
+          this.localViewDedup.delete(key)
+        }
+      }
+      while (this.localViewDedup.size >= MAX_VIEW_DEDUP_KEYS) {
+        const oldestKey = this.localViewDedup.keys().next().value
+        if (oldestKey === undefined) {
+          break
+        }
+        this.localViewDedup.delete(oldestKey)
+      }
+    }
+
+    this.localViewDedup.set(compositeKey, now + VIEW_DEDUP_TTL_SECONDS * 1_000)
+    return true
   }
 
   private rememberHelpfulReaction(dedupKey: string): void {
@@ -138,7 +192,11 @@ export class KnowledgeService {
             member: metric.slug,
             score: computeTrendingScore(metric.viewsCount, metric.helpfulCount),
           }))
-          await this.redis.zAddBatch(REDIS_KEYS.knowledgeTrendingLeaderboard, seedEntries)
+          await this.redis.zAddBatch(
+            REDIS_KEYS.knowledgeTrendingLeaderboard,
+            seedEntries,
+            TRENDING_LEADERBOARD_TTL_SECONDS,
+          )
           zsetEntries = [...seedEntries]
             .sort((a, b) => b.score - a.score || a.member.localeCompare(b.member))
             .slice(0, limit)
@@ -190,14 +248,25 @@ export class KnowledgeService {
     slug: string,
     category: KnowledgeCategory,
     actor?: SessionProfile | undefined,
+    viewerKey?: string | undefined,
   ): Promise<ArticleMeta> {
     this.assertKnownArticleSlug(slug)
-    const updated = await this.prisma.incrementArticleView(slug, category)
+    const authoritativeCategory = resolveAuthoritativeArticleCategory(slug, category)
+
+    const resolvedViewerKey = viewerKey ?? actor?.id
+    if (resolvedViewerKey) {
+      const claimed = await this.claimArticleView(resolvedViewerKey, slug)
+      if (!claimed) {
+        return this.prisma.getArticleMetricBySlug(slug, authoritativeCategory)
+      }
+    }
+
+    const updated = await this.prisma.incrementArticleView(slug, authoritativeCategory)
 
     if (this.redis?.isReady()) {
       await Promise.all([
         this.redis.bumpNamespaceVersion(REDIS_KEYS.knowledgeMetricsVersion),
-        this.redis.zIncrBy(REDIS_KEYS.knowledgeTrendingLeaderboard, TRENDING_VIEW_WEIGHT, slug),
+        this.incrementTrendingLeaderboardIfWarm(slug, TRENDING_VIEW_WEIGHT),
       ])
     }
 
@@ -220,21 +289,22 @@ export class KnowledgeService {
     actor?: SessionProfile | undefined,
   ): Promise<ArticleMeta> {
     this.assertKnownArticleSlug(slug)
+    const authoritativeCategory = resolveAuthoritativeArticleCategory(slug, category)
 
     const sessionId = actor?.id
     if (sessionId) {
       const claimed = await this.claimHelpfulReaction(sessionId, slug)
       if (!claimed) {
-        return this.prisma.getArticleMetricBySlug(slug, category)
+        return this.prisma.getArticleMetricBySlug(slug, authoritativeCategory)
       }
     }
 
-    const updated = await this.prisma.incrementArticleHelpful(slug, category)
+    const updated = await this.prisma.incrementArticleHelpful(slug, authoritativeCategory)
 
     if (this.redis?.isReady()) {
       await Promise.all([
         this.redis.bumpNamespaceVersion(REDIS_KEYS.knowledgeMetricsVersion),
-        this.redis.zIncrBy(REDIS_KEYS.knowledgeTrendingLeaderboard, TRENDING_HELPFUL_WEIGHT, slug),
+        this.incrementTrendingLeaderboardIfWarm(slug, TRENDING_HELPFUL_WEIGHT),
       ])
     }
 

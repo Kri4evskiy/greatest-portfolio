@@ -1,7 +1,15 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
-import { Inject, Injectable, Logger } from '@nestjs/common'
+import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common'
+import { z } from 'zod'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
 import { sanitizeLogValue } from '../../common/utils/log-sanitizer.util.js'
+import { RedisService } from '../../redis/redis.service.js'
+import { REDIS_KEYS } from '../../redis/redis-keys.js'
+
+const WebhookRecordSchema = z.record(z.string(), z.unknown())
+const WEBHOOK_REPLAY_WINDOW_MS = 5 * 60 * 1000 // +/- 5 minutes
+const WEBHOOK_DELIVERY_DEDUP_TTL_SECONDS = 10 * 60 // 10 minutes
+const MAX_LOCAL_DELIVERY_DEDUP_ENTRIES = 2_000
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -33,11 +41,87 @@ function isAllowedHostUrl(rawUrl: string | undefined, allowedSuffixes: readonly 
 @Injectable()
 export class WebhooksService {
   private readonly logger = new Logger(WebhooksService.name)
+  private readonly localDeliveryDedup = new Map<string, number>()
 
   constructor(
     @Inject(TelegramNotifierService)
     private readonly telegram: TelegramNotifierService,
+    @Optional()
+    @Inject(RedisService)
+    private readonly redis?: RedisService,
   ) {}
+
+  /**
+   * Enforces a +/- 5 minute replay tolerance when a webhook timestamp header is provided.
+   * Accepts Unix timestamps (seconds or milliseconds) or ISO-8601 strings; invalid headers fail closed.
+   */
+  verifyReplayWindow(timestampHeader: string | undefined, nowMs = Date.now()): boolean {
+    if (timestampHeader === undefined) {
+      return true
+    }
+
+    const trimmed = timestampHeader.trim()
+    if (!trimmed) {
+      return false
+    }
+
+    let parsedMs = Number.NaN
+    if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+      const numeric = Number(trimmed)
+      parsedMs = numeric < 1e12 ? numeric * 1_000 : numeric
+    } else {
+      parsedMs = Date.parse(trimmed)
+    }
+
+    if (!Number.isFinite(parsedMs)) {
+      return false
+    }
+
+    return Math.abs(nowMs - parsedMs) <= WEBHOOK_REPLAY_WINDOW_MS
+  }
+
+  private async claimWebhookDelivery(provider: 'sentry' | 'posthog', deliveryId: string | undefined): Promise<boolean> {
+    const cleanId = deliveryId?.trim().slice(0, 128)
+    if (!cleanId) {
+      return true
+    }
+
+    if (this.redis?.isReady()) {
+      const redisClaimed = await this.redis.setIfNotExists(
+        REDIS_KEYS.webhookDeliveryDedup(provider, cleanId),
+        '1',
+        WEBHOOK_DELIVERY_DEDUP_TTL_SECONDS,
+      )
+      if (redisClaimed !== null) {
+        return redisClaimed
+      }
+    }
+
+    const now = Date.now()
+    const compositeKey = `${provider}:${cleanId}`
+    const existingExpiry = this.localDeliveryDedup.get(compositeKey)
+    if (existingExpiry !== undefined && existingExpiry > now) {
+      return false
+    }
+
+    if (this.localDeliveryDedup.size >= MAX_LOCAL_DELIVERY_DEDUP_ENTRIES) {
+      for (const [key, exp] of this.localDeliveryDedup.entries()) {
+        if (exp <= now) {
+          this.localDeliveryDedup.delete(key)
+        }
+      }
+      while (this.localDeliveryDedup.size >= MAX_LOCAL_DELIVERY_DEDUP_ENTRIES) {
+        const oldestKey = this.localDeliveryDedup.keys().next().value
+        if (oldestKey === undefined) {
+          break
+        }
+        this.localDeliveryDedup.delete(oldestKey)
+      }
+    }
+
+    this.localDeliveryDedup.set(compositeKey, now + WEBHOOK_DELIVERY_DEDUP_TTL_SECONDS * 1_000)
+    return true
+  }
 
   /**
    * Verifies incoming Sentry webhook HMAC-SHA256 signature against the exact raw request body.
@@ -77,13 +161,24 @@ export class WebhooksService {
     return timingSafeEqual(candidateHash, expectedHash)
   }
 
-  async handleSentryWebhook(payload: unknown, resourceHeader?: string): Promise<void> {
-    const root = asRecord(payload)
-    const data = asRecord(root?.data)
+  async handleSentryWebhook(payload: unknown, resourceHeader?: string, deliveryId?: string): Promise<void> {
+    const parsed = WebhookRecordSchema.safeParse(payload)
+    if (!parsed.success) {
+      throw new BadRequestException('Invalid Sentry webhook payload')
+    }
+
+    const claimed = await this.claimWebhookDelivery('sentry', deliveryId)
+    if (!claimed) {
+      this.logger.debug(`Duplicate Sentry webhook delivery ignored: ${sanitizeLogValue(deliveryId ?? '', 64)}`)
+      return
+    }
+
+    const root = parsed.data
+    const data = asRecord(root.data)
     const issue = asRecord(data?.issue)
     const eventObj = asRecord(data?.event)
 
-    const action = asNonEmptyString(root?.action) ?? 'triggered'
+    const action = asNonEmptyString(root.action) ?? 'triggered'
     const resource = asNonEmptyString(resourceHeader) ?? 'issue'
     const title =
       asNonEmptyString(issue?.title) ??
@@ -95,7 +190,7 @@ export class WebhooksService {
     const projectName =
       asNonEmptyString(projectObj?.slug) ??
       asNonEmptyString(projectObj?.name) ??
-      asNonEmptyString(root?.project_slug) ??
+      asNonEmptyString(root.project_slug) ??
       'workfolio'
     const level = asNonEmptyString(issue?.level) ?? asNonEmptyString(eventObj?.level) ?? 'error'
     const issueId =
@@ -121,33 +216,50 @@ export class WebhooksService {
       lines.push(`Location: <code>${escapeTelegramHtml(culprit.slice(0, 200))}</code>`)
     }
 
-    await this.telegram.sendNotification({
-      topic: 'errors',
-      dedupKey: `sentry:${projectName}:${issueId}:${action}`,
-      cooldownMs: 60_000,
-      html: lines.join('\n'),
-      ...(safeUrl ? { actionButton: { text: 'Open in Sentry', url: safeUrl } } : {}),
-    })
+    void this.telegram
+      .sendNotification({
+        topic: 'errors',
+        dedupKey: `sentry:${projectName}:${issueId}:${action}`,
+        cooldownMs: 60_000,
+        html: lines.join('\n'),
+        ...(safeUrl ? { actionButton: { text: 'Open in Sentry', url: safeUrl } } : {}),
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        this.logger.warn(`Async Sentry Telegram dispatch failed: ${sanitizeLogValue(message, 160)}`)
+      })
   }
 
-  async handlePosthogWebhook(payload: unknown): Promise<void> {
-    const root = asRecord(payload)
-    const eventObj = asRecord(root?.event)
-    const personObj = asRecord(root?.person)
+  async handlePosthogWebhook(payload: unknown, deliveryId?: string): Promise<void> {
+    const parsed = WebhookRecordSchema.safeParse(payload)
+    if (!parsed.success) {
+      throw new BadRequestException('Invalid PostHog webhook payload')
+    }
+
+    const root = parsed.data
+    const eventObj = asRecord(root.event)
+    const resolvedDeliveryId = deliveryId ?? asNonEmptyString(root.uuid) ?? asNonEmptyString(eventObj?.uuid)
+    const claimed = await this.claimWebhookDelivery('posthog', resolvedDeliveryId)
+    if (!claimed) {
+      this.logger.debug(`Duplicate PostHog webhook delivery ignored: ${sanitizeLogValue(resolvedDeliveryId ?? '', 64)}`)
+      return
+    }
+
+    const personObj = asRecord(root.person)
     const personProps = asRecord(personObj?.properties)
 
     const eventName =
       asNonEmptyString(eventObj?.event) ??
-      asNonEmptyString(root?.event) ??
-      asNonEmptyString(root?.name) ??
+      asNonEmptyString(root.event) ??
+      asNonEmptyString(root.name) ??
       'PostHog Alert'
     const actorName =
       asNonEmptyString(personProps?.name) ??
       asNonEmptyString(personObj?.name) ??
       asNonEmptyString(eventObj?.distinct_id) ??
-      asNonEmptyString(root?.distinct_id)
-    const summaryText = asNonEmptyString(root?.text) ?? asNonEmptyString(root?.message)
-    const rawUrl = asNonEmptyString(eventObj?.url) ?? asNonEmptyString(personObj?.url) ?? asNonEmptyString(root?.url)
+      asNonEmptyString(root.distinct_id)
+    const summaryText = asNonEmptyString(root.text) ?? asNonEmptyString(root.message)
+    const rawUrl = asNonEmptyString(eventObj?.url) ?? asNonEmptyString(personObj?.url) ?? asNonEmptyString(root.url)
     const safeUrl = isAllowedHostUrl(rawUrl, ['posthog.com'])
 
     this.logger.log(`[Webhook:PostHog] event=${sanitizeLogValue(eventName, 64)}`)
@@ -160,12 +272,17 @@ export class WebhooksService {
       lines.push(escapeTelegramHtml(summaryText.slice(0, 300)))
     }
 
-    await this.telegram.sendNotification({
-      topic: 'alerts',
-      dedupKey: `posthog:${eventName}:${actorName ?? 'anon'}`,
-      cooldownMs: 30_000,
-      html: lines.join('\n'),
-      ...(safeUrl ? { actionButton: { text: 'Open in PostHog', url: safeUrl } } : {}),
-    })
+    void this.telegram
+      .sendNotification({
+        topic: 'alerts',
+        dedupKey: `posthog:${eventName}:${actorName ?? 'anon'}`,
+        cooldownMs: 30_000,
+        html: lines.join('\n'),
+        ...(safeUrl ? { actionButton: { text: 'Open in PostHog', url: safeUrl } } : {}),
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        this.logger.warn(`Async PostHog Telegram dispatch failed: ${sanitizeLogValue(message, 160)}`)
+      })
   }
 }

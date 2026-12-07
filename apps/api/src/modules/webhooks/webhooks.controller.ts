@@ -28,6 +28,10 @@ export class WebhooksController {
     @Req() req: RequestWithSession,
     @Headers('sentry-hook-signature') signature: string | undefined,
     @Headers('sentry-hook-resource') resource: string | undefined,
+    @Headers('request-timestamp') requestTimestamp: string | undefined,
+    @Headers('sentry-hook-timestamp') sentryTimestamp: string | undefined,
+    @Headers('request-id') requestId: string | undefined,
+    @Headers('sentry-hook-id') sentryHookId: string | undefined,
     @Body() payload: unknown,
   ): Promise<{ received: true }> {
     const isValid = this.webhooksService.verifySentrySignature(req.rawBody, signature, appConfig.sentryWebhookSecret)
@@ -35,7 +39,11 @@ export class WebhooksController {
       throw new UnauthorizedException('Invalid Sentry webhook signature')
     }
 
-    await this.webhooksService.handleSentryWebhook(payload, resource)
+    if (!this.webhooksService.verifyReplayWindow(requestTimestamp ?? sentryTimestamp)) {
+      throw new UnauthorizedException('Sentry webhook timestamp outside allowed replay window')
+    }
+
+    await this.webhooksService.handleSentryWebhook(payload, resource, requestId ?? sentryHookId)
     return { received: true }
   }
 
@@ -44,6 +52,8 @@ export class WebhooksController {
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   async handlePosthog(
     @Headers('x-posthog-webhook-secret') secretHeader: string | undefined,
+    @Headers('x-posthog-timestamp') posthogTimestamp: string | undefined,
+    @Headers('x-posthog-delivery-id') deliveryId: string | undefined,
     @Body() payload: unknown,
   ): Promise<{ received: true }> {
     const isValid = this.webhooksService.verifyPosthogSecret(secretHeader, appConfig.posthogWebhookSecret)
@@ -51,7 +61,11 @@ export class WebhooksController {
       throw new UnauthorizedException('Invalid PostHog webhook secret')
     }
 
-    await this.webhooksService.handlePosthogWebhook(payload)
+    if (!this.webhooksService.verifyReplayWindow(posthogTimestamp)) {
+      throw new UnauthorizedException('PostHog webhook timestamp outside allowed replay window')
+    }
+
+    await this.webhooksService.handlePosthogWebhook(payload, deliveryId)
     return { received: true }
   }
 }

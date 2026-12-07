@@ -34,6 +34,9 @@ export class TelemetryController {
       return EMPTY
     }
 
+    res?.setHeader('X-Accel-Buffering', 'no')
+    res?.setHeader('Cache-Control', 'no-cache, no-transform')
+
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown'
     const disconnect$ = new Subject<void>()
     const onResponseClose = (): void => {

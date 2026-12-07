@@ -78,14 +78,16 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
     const telemetry = { publishEvent: vi.fn().mockResolvedValue(undefined) } as unknown as TelemetryService
     const redis = {
       isReady: vi.fn().mockReturnValue(true),
+      exists: vi.fn().mockResolvedValue(true),
       bumpNamespaceVersion: vi.fn().mockResolvedValue(undefined),
       zIncrBy: vi.fn().mockResolvedValue(201),
-      setIfNotExists: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+      setIfNotExists: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false),
     } as unknown as RedisService
 
     const service = new KnowledgeService(prisma, telemetry, undefined, undefined, redis)
 
-    await service.recordView('adr-full-stack-catalog', 'typescript', SAMPLE_ACTOR)
+    await service.recordView('adr-full-stack-catalog', 'others', SAMPLE_ACTOR)
+    expect(prisma.incrementArticleView).toHaveBeenCalledWith('adr-full-stack-catalog', 'typescript')
     expect(redis.bumpNamespaceVersion).toHaveBeenCalledWith(REDIS_KEYS.knowledgeMetricsVersion)
     expect(redis.zIncrBy).toHaveBeenCalledWith(REDIS_KEYS.knowledgeTrendingLeaderboard, 1, 'adr-full-stack-catalog')
     expect(telemetry.publishEvent).toHaveBeenCalledWith(
@@ -123,10 +125,14 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
     const trending = await service.getTrendingArticles(2)
 
     expect(trending.source).toBe('redis-zset')
-    expect(redis.zAddBatch).toHaveBeenCalledWith(REDIS_KEYS.knowledgeTrendingLeaderboard, [
-      { member: 'adr-full-stack-catalog', score: computeTrendingScore(100, 20) },
-      { member: 'react-18-vs-19-compiler-d3', score: computeTrendingScore(250, 10) },
-    ])
+    expect(redis.zAddBatch).toHaveBeenCalledWith(
+      REDIS_KEYS.knowledgeTrendingLeaderboard,
+      [
+        { member: 'adr-full-stack-catalog', score: computeTrendingScore(100, 20) },
+        { member: 'react-18-vs-19-compiler-d3', score: computeTrendingScore(250, 10) },
+      ],
+      3_600,
+    )
     expect(trending.items.map((item) => item.slug)).toEqual(['react-18-vs-19-compiler-d3', 'adr-full-stack-catalog'])
     expect(trending.items[0]?.score).toBe(300)
   })
@@ -143,5 +149,31 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
     expect(trending.source).toBe('database-fallback')
     expect(trending.items).toHaveLength(1)
     expect(trending.items[0]?.slug).toBe('react-18-vs-19-compiler-d3')
+  })
+
+  it('skips ZINCRBY on cold Redis leaderboard and deduplicates repeated views within 5 minutes', async () => {
+    const prisma = {
+      incrementArticleView: vi.fn().mockResolvedValue(FIRST_METRIC),
+      getArticleMetricBySlug: vi.fn().mockResolvedValue(FIRST_METRIC),
+    } as unknown as PrismaService
+    const telemetry = { publishEvent: vi.fn().mockResolvedValue(undefined) } as unknown as TelemetryService
+    const redis = {
+      isReady: vi.fn().mockReturnValue(true),
+      exists: vi.fn().mockResolvedValue(false),
+      bumpNamespaceVersion: vi.fn().mockResolvedValue(undefined),
+      zIncrBy: vi.fn(),
+      setIfNotExists: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+    } as unknown as RedisService
+
+    const service = new KnowledgeService(prisma, telemetry, undefined, undefined, redis)
+
+    await service.recordView('adr-full-stack-catalog', 'typescript', SAMPLE_ACTOR, 'viewer-1')
+    expect(prisma.incrementArticleView).toHaveBeenCalledTimes(1)
+    expect(redis.exists).toHaveBeenCalledWith(REDIS_KEYS.knowledgeTrendingLeaderboard)
+    expect(redis.zIncrBy).not.toHaveBeenCalled()
+
+    await service.recordView('adr-full-stack-catalog', 'typescript', SAMPLE_ACTOR, 'viewer-1')
+    expect(prisma.incrementArticleView).toHaveBeenCalledTimes(1)
+    expect(prisma.getArticleMetricBySlug).toHaveBeenCalledWith('adr-full-stack-catalog', 'typescript')
   })
 })

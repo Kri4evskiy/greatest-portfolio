@@ -33,6 +33,93 @@ export function escapeTelegramHtml(raw: string): string {
   return raw.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }
 
+export function redactTelegramBotToken(message: string, knownToken?: string | undefined): string {
+  let sanitized = message.replace(/bot\d+:[A-Za-z0-9_-]+/gi, 'bot[REDACTED]')
+  if (knownToken && knownToken.trim().length > 0) {
+    sanitized = sanitized.split(knownToken).join('[REDACTED]')
+  }
+  return sanitized
+}
+
+function closingTagsForStack(openTags: readonly string[]): string {
+  let closing = ''
+  for (let i = openTags.length - 1; i >= 0; i -= 1) {
+    closing += `</${openTags[i]}>`
+  }
+  return closing
+}
+
+/**
+ * Truncates Telegram HTML safely within `maxLength`, avoiding broken tags/entities
+ * and closing any unclosed formatting tags in LIFO order before appending `…`.
+ */
+export function truncateTelegramHtmlSafe(html: string, maxLength = MAX_TELEGRAM_MESSAGE_LENGTH): string {
+  if (html.length <= maxLength) {
+    return html
+  }
+  if (maxLength <= 1) {
+    return '…'.slice(0, Math.max(0, maxLength))
+  }
+
+  const tokenPattern = /<\/?([a-zA-Z0-9-]+)(?:\s+[^>]*)?\/?>|&[a-zA-Z0-9#]+;|[\s\S]/g
+  const openTags: string[] = []
+  let output = ''
+
+  for (const match of html.matchAll(tokenPattern)) {
+    const raw = match[0]
+    const tagName = match[1]
+
+    if (tagName) {
+      const normalizedTag = tagName.toLowerCase()
+      const isSelfClosing = raw.endsWith('/>') || normalizedTag === 'br'
+      const isClosing = raw.startsWith('</')
+
+      if (isSelfClosing) {
+        const closingLen = closingTagsForStack(openTags).length
+        if (output.length + raw.length + 1 + closingLen > maxLength) {
+          break
+        }
+        output += raw
+        continue
+      }
+
+      if (isClosing) {
+        const nextOpenTags = [...openTags]
+        const idx = nextOpenTags.lastIndexOf(normalizedTag)
+        if (idx !== -1) {
+          nextOpenTags.splice(idx, 1)
+        }
+        const closingLen = closingTagsForStack(nextOpenTags).length
+        if (output.length + raw.length + 1 + closingLen > maxLength) {
+          break
+        }
+        if (idx !== -1) {
+          openTags.splice(idx, 1)
+        }
+        output += raw
+        continue
+      }
+
+      const nextOpenTags = [...openTags, normalizedTag]
+      const closingLen = closingTagsForStack(nextOpenTags).length
+      if (output.length + raw.length + 1 + closingLen > maxLength) {
+        break
+      }
+      openTags.push(normalizedTag)
+      output += raw
+      continue
+    }
+
+    const closingLen = closingTagsForStack(openTags).length
+    if (output.length + raw.length + 1 + closingLen > maxLength) {
+      break
+    }
+    output += raw
+  }
+
+  return `${output}…${closingTagsForStack(openTags)}`
+}
+
 function isSafeHttpsUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw)
@@ -74,13 +161,14 @@ export class TelegramNotifierService {
     return Boolean(this.config.botToken && this.config.adminChatId)
   }
 
-  private shouldSuppressByCooldown(dedupKey: string, cooldownMs: number): boolean {
+  private isSuppressedByCooldown(dedupKey: string): boolean {
     const now = (this.config.nowMs ?? Date.now)()
     const expiresAt = this.cooldownByKey.get(dedupKey)
-    if (expiresAt !== undefined && expiresAt > now) {
-      return true
-    }
+    return expiresAt !== undefined && expiresAt > now
+  }
 
+  private recordCooldown(dedupKey: string, cooldownMs: number): void {
+    const now = (this.config.nowMs ?? Date.now)()
     if (this.cooldownByKey.size >= MAX_DEDUP_ENTRIES) {
       for (const [key, exp] of this.cooldownByKey) {
         if (exp <= now) {
@@ -96,7 +184,6 @@ export class TelegramNotifierService {
     }
 
     this.cooldownByKey.set(dedupKey, now + cooldownMs)
-    return false
   }
 
   async sendNotification(input: TelegramNotificationInput): Promise<boolean> {
@@ -104,18 +191,13 @@ export class TelegramNotifierService {
       return false
     }
 
-    if (input.dedupKey) {
-      const cooldownMs = input.cooldownMs ?? DEFAULT_COOLDOWN_MS
-      if (cooldownMs > 0 && this.shouldSuppressByCooldown(input.dedupKey, cooldownMs)) {
-        return false
-      }
+    const cooldownMs = input.cooldownMs ?? DEFAULT_COOLDOWN_MS
+    if (input.dedupKey && cooldownMs > 0 && this.isSuppressedByCooldown(input.dedupKey)) {
+      return false
     }
 
     const threadId = this.config.threads[input.topic]
-    const safeHtml =
-      input.html.length > MAX_TELEGRAM_MESSAGE_LENGTH
-        ? `${input.html.slice(0, MAX_TELEGRAM_MESSAGE_LENGTH)}…`
-        : input.html
+    const safeHtml = truncateTelegramHtmlSafe(input.html, MAX_TELEGRAM_MESSAGE_LENGTH)
 
     const payload: Record<string, unknown> = {
       chat_id: this.config.adminChatId,
@@ -150,10 +232,15 @@ export class TelegramNotifierService {
         return false
       }
 
+      if (input.dedupKey && cooldownMs > 0) {
+        this.recordCooldown(input.dedupKey, cooldownMs)
+      }
+
       return true
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      this.logger.warn(`Telegram notification skipped (${input.topic}): ${message}`)
+      const rawMessage = error instanceof Error ? error.message : 'Unknown error'
+      const safeMessage = redactTelegramBotToken(rawMessage, this.config.botToken)
+      this.logger.warn(`Telegram notification skipped (${input.topic}): ${safeMessage}`)
       return false
     }
   }

@@ -20,6 +20,7 @@ export const REDIS_KEYS = {
   knowledgeMetricsAll: (version: string): string => `kb:metrics:v${version}:all`,
   knowledgeMetricsPage: (version: string, query: PaginatedArticleMetricsQuery): string =>
     `kb:metrics:v${version}:p:o${query.offset}:l${query.limit}:c${query.category ?? 'all'}:s${query.sortBy}`,
+  knowledgeViewDedup: (viewerKey: string, slug: string): string => `kb:view:dedup:${viewerKey}:${slug}`,
   knowledgeHelpfulDedup: (sessionId: string, slug: string): string => `kb:helpful:dedup:${sessionId}:${slug}`,
   knowledgeTrendingLeaderboard: 'kb:leaderboard:trending',
 
@@ -33,6 +34,9 @@ export const REDIS_KEYS = {
 
   finopsTabSnapshot: (provider: AdminFinopsProvider): string => `admin:finops:tab:${provider}`,
   finopsRefreshCooldown: (provider: AdminFinopsProvider): string => `admin:finops:refresh-lock:${provider}`,
+
+  webhookDeliveryDedup: (provider: 'sentry' | 'posthog', deliveryId: string): string =>
+    `webhook:delivery:${provider}:${deliveryId}`,
 
   dbHousekeepingLock: 'db:housekeeping:lock',
 } as const

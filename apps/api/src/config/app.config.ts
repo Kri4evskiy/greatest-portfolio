@@ -67,6 +67,7 @@ const AppEnvSchema = z.object({
   JWT_SECRET: z.string().trim().optional(),
   TELEMETRY_MS_HOST: z.string().trim().min(1).default('127.0.0.1'),
   TELEMETRY_MS_PORT: z.coerce.number().int().min(1).max(65535).default(4001),
+  TELEMETRY_MS_AUTH_TOKEN: z.string().trim().optional(),
   SENTRY_DSN: OptionalUrlSchema,
   SENTRY_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
   SENTRY_WEBHOOK_SECRET: z.string().trim().optional(),
@@ -149,6 +150,7 @@ export interface AppConfig {
   jwtSecret: string
   telemetryMsHost: string
   telemetryMsPort: number
+  telemetryMsAuthToken: string | undefined
   sentryDsn: string | undefined
   sentryEnabled: boolean
   sentryWebhookSecret: string | undefined
@@ -240,6 +242,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jwtSecret: resolveJwtSecret(data.JWT_SECRET),
     telemetryMsHost: data.TELEMETRY_MS_HOST,
     telemetryMsPort: data.TELEMETRY_MS_PORT,
+    telemetryMsAuthToken: data.TELEMETRY_MS_AUTH_TOKEN || undefined,
     sentryDsn,
     sentryEnabled,
     sentryWebhookSecret: data.SENTRY_WEBHOOK_SECRET || undefined,

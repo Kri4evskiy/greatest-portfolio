@@ -85,6 +85,7 @@ services:
       NODE_ENV: production
       TELEMETRY_MS_HOST: 0.0.0.0
       TELEMETRY_MS_PORT: 4001
+      TELEMETRY_MS_AUTH_TOKEN: ${TELEMETRY_MS_AUTH_TOKEN:-}
     healthcheck:
       test:
         [
@@ -155,6 +156,7 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       TELEMETRY_MS_HOST: telemetry-ms
       TELEMETRY_MS_PORT: 4001
+      TELEMETRY_MS_AUTH_TOKEN: ${TELEMETRY_MS_AUTH_TOKEN:-}
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN (e.g. https://your-domain.com) in environment or .env.prod}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_WEBHOOK_SECRET: ${SENTRY_WEBHOOK_SECRET:-}

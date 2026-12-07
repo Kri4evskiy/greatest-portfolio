@@ -321,7 +321,37 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return client.eval(script, prefixedKeys.length, ...prefixedKeys, ...args)
   }
 
-  async zAddBatch(key: string, entries: ReadonlyArray<RedisLeaderboardEntry>): Promise<boolean> {
+  async exists(key: string): Promise<boolean> {
+    const client = this.getClient()
+    if (!client) {
+      return false
+    }
+
+    try {
+      const count = await client.exists(this.prefixKey(key))
+      return count > 0
+    } catch (error: unknown) {
+      this.logThrottledError(`Redis EXISTS failed for key "${key}"`, error)
+      return false
+    }
+  }
+
+  async expire(key: string, ttlSeconds: number): Promise<boolean> {
+    const client = this.getClient()
+    if (!client || ttlSeconds <= 0) {
+      return false
+    }
+
+    try {
+      const updated = await client.expire(this.prefixKey(key), Math.ceil(ttlSeconds))
+      return updated === 1
+    } catch (error: unknown) {
+      this.logThrottledError(`Redis EXPIRE failed for key "${key}"`, error)
+      return false
+    }
+  }
+
+  async zAddBatch(key: string, entries: ReadonlyArray<RedisLeaderboardEntry>, ttlSeconds?: number): Promise<boolean> {
     const client = this.getClient()
     if (!client || entries.length === 0) {
       return false
@@ -332,7 +362,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       for (const entry of entries) {
         scoreMemberArgs.push(entry.score, entry.member)
       }
-      await client.zadd(this.prefixKey(key), ...scoreMemberArgs)
+      const prefixedKey = this.prefixKey(key)
+      await client.zadd(prefixedKey, ...scoreMemberArgs)
+      if (ttlSeconds !== undefined && ttlSeconds > 0) {
+        await client.expire(prefixedKey, Math.ceil(ttlSeconds))
+      }
       return true
     } catch (error: unknown) {
       this.logThrottledError(`Redis ZADD batch failed for key "${key}"`, error)

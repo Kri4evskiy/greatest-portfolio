@@ -8,11 +8,13 @@ const TelemetryMsEnvSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.coerce.number().int().min(1).max(65535).default(4001),
   ),
+  TELEMETRY_MS_AUTH_TOKEN: z.string().trim().optional(),
 })
 
 export interface TelemetryMsConfig {
   host: string
   port: number
+  authToken?: string | undefined
 }
 
 /**
@@ -28,5 +30,6 @@ export function loadTelemetryMsConfig(env: NodeJS.ProcessEnv = process.env): Tel
   return {
     host: parsed.data.TELEMETRY_MS_HOST,
     port: parsed.data.TELEMETRY_MS_PORT,
+    authToken: parsed.data.TELEMETRY_MS_AUTH_TOKEN || undefined,
   }
 }

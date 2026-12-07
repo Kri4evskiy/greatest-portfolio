@@ -6,23 +6,27 @@ describe('loadTelemetryMsConfig (Zod env validation & loopback default)', () => 
     expect(loadTelemetryMsConfig({})).toEqual({
       host: '127.0.0.1',
       port: 4001,
+      authToken: undefined,
     })
 
     expect(loadTelemetryMsConfig({ TELEMETRY_MS_PORT: '   ' })).toEqual({
       host: '127.0.0.1',
       port: 4001,
+      authToken: undefined,
     })
   })
 
-  it('accepts explicit host and numeric port overrides (e.g. Docker backend-network)', () => {
+  it('accepts explicit host, port, and TELEMETRY_MS_AUTH_TOKEN overrides (e.g. Docker backend-network)', () => {
     expect(
       loadTelemetryMsConfig({
         TELEMETRY_MS_HOST: '0.0.0.0',
         TELEMETRY_MS_PORT: '4050',
+        TELEMETRY_MS_AUTH_TOKEN: 'tcp-shared-secret',
       }),
     ).toEqual({
       host: '0.0.0.0',
       port: 4050,
+      authToken: 'tcp-shared-secret',
     })
   })
 

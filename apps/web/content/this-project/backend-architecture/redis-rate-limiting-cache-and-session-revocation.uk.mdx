@@ -90,12 +90,12 @@ end
 Щоб розвантажити Neon.tech Free (`0.25–0.5 CU`, Scale-to-Zero) на ~95% і не відкрити вектор DoS на пам'ять Redis:
 
 1. **Cache-Aside + TTL Jitter `±10%` (`knowledge.service.ts`, `telemetry.service.ts`):**
-   - `GET /api/knowledge/metrics*` кешується на `60s ± 10%` (`54–66s`), розмазуючи момент протухання проти **Cache Stampede**. `GET /api/telemetry/stats` використовує короткий TTL `15s ± 10%` (скидання при `publishEvent`), тоді як `checkMicroserviceConnected()` явно передає `{ bypassCache: true }` заради точного статусу в `/api/capabilities`.
+   - `GET /api/knowledge/metrics*` кешується на `60s ± 10%` (`54–66s`), розмазуючи момент протухання проти **Cache Stampede**. `GET /api/telemetry/stats` і `checkMicroserviceConnected()` спільно використовують single-flight `10s` in-memory + `15s ± 10%` Redis-кеш (скидання при `publishEvent`) з `3`-failure / `30s` Circuit Breaker, захищаючи TCP-канал `/api/capabilities` від каскадних затримок.
 2. **Захист від Cache Flooding та `O(1)` версійна інвалідація:**
    - Ключ будується суворо з валідованих Zod-полів (`kb:metrics:v<ver>:p:o<offset>:l<limit>:c<category>:s<sortBy>`), а глибокі сторінки (`offset > 200`) не пишуться в Redis — зловмисник не зможе забити RAM сміттєвими зміщеннями.
-   - При мутаціях (`recordView` / `recordHelpful`) виконується `Promise.all([bumpNamespaceVersion('kb:metrics:ver'), zIncrBy(...)])` — миттєва **`O(1)` інвалідація** без блокуючої команди `KEYS *`.
-3. **Розподілена дедуплікація `helpful` (`SET NX EX 86400`):**
-   - Атомарний `SET kb:helpful:dedup:<sid>:<slug> 1 EX 86400 NX` переживає перезапуски контейнера та зберігає локальний fallback `Set` за відсутності Redis.
+   - При мутаціях (`recordView` / `recordHelpful`) виконується `bumpNamespaceVersion('kb:metrics:ver')` — миттєва **`O(1)` інвалідація** без блокуючої команди `KEYS *`, а `zIncrBy` у `kb:leaderboard:trending` (з 1-годинним TTL) спрацьовує лише після `EXISTS`, щоб холодний старт Redis не спотворював топ.
+3. **Розподілена дедуплікація переглядів (`5m`) та `helpful` (`24h`):**
+   - Атомарний `SET kb:view:dedup:<viewerKey>:<slug> 1 EX 300 NX` обмежує накрутку переглядів у межах `5m`, а `SET kb:helpful:dedup:<sid>:<slug> 1 EX 86400 NX` запобігає повторним голосам `helpful` із bounded fallback у пам'яті за відсутності Redis; категорії статей визначаються авторитетно на сервері.
 4. **Живий рейтинг статей (`GET /api/knowledge/trending`, Redis `Sorted Sets`):**
    - Нативний `ZSET` (`kb:leaderboard:trending`) зі зваженим скорингом (`views × 1 + helpful × 5`). Холодний Redis авто-гідратується за один батч `ZADD` (`zAddBatch`) із кешованих метрик, мутації оновлюють бал за `O(log N)` (`ZINCRBY`), а читання віддає `{ source: 'redis-zset' | 'database-fallback', items, generatedAt }` без жодного SQL-запиту.
 

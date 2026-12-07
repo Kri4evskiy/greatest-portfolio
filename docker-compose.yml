@@ -99,6 +99,7 @@ services:
       NODE_ENV: production
       WORKFOLIO_DEMO_MODE: ${WORKFOLIO_DEMO_MODE:-true}
       PORT: 4000
+      TRUST_PROXY_HOPS: 0
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/workfolio_db?schema=public
       DIRECT_URL: postgresql://postgres:postgres@postgres:5432/workfolio_db?schema=public
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}

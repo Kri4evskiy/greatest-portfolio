@@ -1,4 +1,4 @@
-import type { KnowledgeCategory } from '@repo/shared-schemas'
+import { type KnowledgeCategory, KnowledgeCategoryEnum } from '@repo/shared-schemas'
 
 export interface ArticleMetricSeed {
   slug: string
@@ -104,3 +104,34 @@ export const KNOWN_KNOWLEDGE_SLUGS: ReadonlySet<string> = new Set([
   'this-project--security--production-security-hardening-csp-helmet-throttler',
   'this-project--testing-qa--vitest-playwright-enterprise-testing-pyramid',
 ])
+
+export const KNOWN_KNOWLEDGE_CATEGORY_BY_SLUG: ReadonlyMap<string, KnowledgeCategory> = (() => {
+  const categoryMap = new Map<string, KnowledgeCategory>()
+
+  for (const seed of INITIAL_ARTICLE_SEEDS) {
+    categoryMap.set(seed.slug, seed.category)
+  }
+
+  // Legacy flat slug outside INITIAL_ARTICLE_SEEDS
+  categoryMap.set('gof-design-patterns-in-typescript-and-nestjs', 'typescript')
+
+  for (const slug of KNOWN_KNOWLEDGE_SLUGS) {
+    if (categoryMap.has(slug)) {
+      continue
+    }
+    const prefix = slug.split('--')[0]
+    const parsed = KnowledgeCategoryEnum.safeParse(prefix)
+    if (parsed.success) {
+      categoryMap.set(slug, parsed.data)
+    }
+  }
+
+  return categoryMap
+})()
+
+export function resolveAuthoritativeArticleCategory(
+  slug: string,
+  fallbackCategory: KnowledgeCategory,
+): KnowledgeCategory {
+  return KNOWN_KNOWLEDGE_CATEGORY_BY_SLUG.get(slug) ?? fallbackCategory
+}

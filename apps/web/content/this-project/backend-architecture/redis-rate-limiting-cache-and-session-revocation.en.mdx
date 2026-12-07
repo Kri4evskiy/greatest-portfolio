@@ -90,12 +90,12 @@ Because Upstash bills each internal `redis.call(...)` inside a Lua script, skipp
 To protect Neon.tech Free Tier (`0.25–0.5 CU`, Scale-to-Zero) from repetitive reads without risking memory exhaustion:
 
 1. **Cache-Aside with `±10%` TTL Jitter (`knowledge.service.ts`, `telemetry.service.ts`):**
-   - `GET /api/knowledge/metrics*` caches for `60s ± 10%` (`54–66s`), spreading expirations to eliminate synchronized **Cache Stampedes**. `GET /api/telemetry/stats` uses a shorter `15s ± 10%` TTL (invalidated on `publishEvent`), while `checkMicroserviceConnected()` explicitly passes `{ bypassCache: true }` for truthful `/api/capabilities` TCP probes.
+   - `GET /api/knowledge/metrics*` caches for `60s ± 10%` (`54–66s`), spreading expirations to eliminate synchronized **Cache Stampedes**. `GET /api/telemetry/stats` and `checkMicroserviceConnected()` share single-flight coalescing over a `10s` in-memory + `15s ± 10%` Redis cache (invalidated on `publishEvent`) backed by a `3`-failure / `30s` Circuit Breaker to keep `/api/capabilities` fast when telemetry TCP degrades.
 2. **Anti-Cache-Flooding Guard & `O(1)` Versioned Invalidation:**
    - Keys are built strictly from Zod-validated parameters (`kb:metrics:v<ver>:p:o<offset>:l<limit>:c<category>:s<sortBy>`), and deep offsets (`offset > 200`) skip Redis writes so attackers cannot evict security keys by probing random offsets.
-   - On `recordView` / `recordHelpful`, we run `Promise.all([bumpNamespaceVersion('kb:metrics:ver'), zIncrBy(...)])` — **`O(1)` instant invalidation** without ever calling blocking `KEYS *` or `SCAN`.
-3. **Distributed `helpful` Deduplication (`SET NX EX 86400`):**
-   - Replaces the volatile process-local `Set` with atomic `SET kb:helpful:dedup:<sid>:<slug> 1 EX 86400 NX`, ensuring container restarts cannot be exploited to inflate helpful counts.
+   - On `recordView` / `recordHelpful`, we run `bumpNamespaceVersion('kb:metrics:ver')` — **`O(1)` instant invalidation** without ever calling blocking `KEYS *` or `SCAN` — and guard `zIncrBy` on `kb:leaderboard:trending` (hydrated with a 1-hour TTL) behind `EXISTS` so cold Redis restarts never create partial single-entry leaderboards.
+3. **Distributed View (`5m`) & `helpful` (`24h`) Deduplication:**
+   - Atomic `SET kb:view:dedup:<viewerKey>:<slug> 1 EX 300 NX` caps repeated views per viewer, and `SET kb:helpful:dedup:<sid>:<slug> 1 EX 86400 NX` prevents duplicate helpful votes across container restarts with bounded in-memory fallbacks, while article categories are resolved authoritatively on the server.
 4. **Real-Time Trending Articles Leaderboard (`GET /api/knowledge/trending`, Redis `Sorted Sets`):**
    - Uses native `ZSET` (`kb:leaderboard:trending`) with weighted engagement scoring (`views × 1 + helpful × 5`). Cold Redis self-hydrates once via a single batched `ZADD` (`zAddBatch`) from cached metrics, mutations bump scores in `O(log N)` (`ZINCRBY`), and reads return `{ source: 'redis-zset' | 'database-fallback', items, generatedAt }` with zero Neon SQL queries on warm hits.
 

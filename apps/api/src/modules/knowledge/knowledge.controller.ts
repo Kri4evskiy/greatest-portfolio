@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Query, Req, UseGuards } from '@nestjs/common'
 import { ROLES, type SessionProfile } from '@repo/shared-schemas'
 import type { Request } from 'express'
@@ -64,7 +65,12 @@ export class KnowledgeController {
     @Req() req: Request & { sessionProfile?: SessionProfile },
   ): Promise<ArticleMeta> {
     const category: KnowledgeCategory = body.category
-    return this.knowledgeService.recordView(slug, category, req.sessionProfile)
+    const fallbackIpHash = createHash('sha256')
+      .update(req.ip || req.socket.remoteAddress || 'anonymous')
+      .digest('hex')
+      .slice(0, 16)
+    const viewerKey = req.sessionProfile?.id ?? `ip:${fallbackIpHash}`
+    return this.knowledgeService.recordView(slug, category, req.sessionProfile, viewerKey)
   }
 
   @Post(':slug/helpful')
