@@ -32,4 +32,6 @@ export const REDIS_KEYS = {
 
   finopsTabSnapshot: (provider: AdminFinopsProvider): string => `admin:finops:tab:${provider}`,
   finopsRefreshCooldown: (provider: AdminFinopsProvider): string => `admin:finops:refresh-lock:${provider}`,
+
+  dbHousekeepingLock: 'db:housekeeping:lock',
 } as const

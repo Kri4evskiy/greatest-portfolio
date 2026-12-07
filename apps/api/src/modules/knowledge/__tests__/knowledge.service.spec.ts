@@ -88,10 +88,17 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
     await service.recordView('adr-full-stack-catalog', 'typescript', SAMPLE_ACTOR)
     expect(redis.bumpNamespaceVersion).toHaveBeenCalledWith(REDIS_KEYS.knowledgeMetricsVersion)
     expect(redis.zIncrBy).toHaveBeenCalledWith(REDIS_KEYS.knowledgeTrendingLeaderboard, 1, 'adr-full-stack-catalog')
+    expect(telemetry.publishEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'ARTICLE_VIEWED', slug: 'adr-full-stack-catalog' }),
+      { persistToDb: false },
+    )
 
     // First helpful vote succeeds & increments ZSET by +5
     await service.recordHelpful('adr-full-stack-catalog', 'typescript', SAMPLE_ACTOR)
     expect(redis.zIncrBy).toHaveBeenCalledWith(REDIS_KEYS.knowledgeTrendingLeaderboard, 5, 'adr-full-stack-catalog')
+    expect(telemetry.publishEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'ARTICLE_HELPFUL', slug: 'adr-full-stack-catalog' }),
+    )
 
     // Second helpful vote for the same session is blocked by Redis SET NX EX
     await service.recordHelpful('adr-full-stack-catalog', 'typescript', SAMPLE_ACTOR)

@@ -92,9 +92,7 @@ export class KnowledgeMetricsRepository {
         const rows = await client.articleMetrics.findMany({
           orderBy: { slug: 'asc' },
         })
-        if (rows.length > 0) {
-          return rows.map((row) => mapArticleMetricRow(row))
-        }
+        return rows.map((row) => mapArticleMetricRow(row))
       } catch (err) {
         this.logger.warn(`Prisma getAllArticleMetrics fallback: ${String(err)}`)
       }
@@ -108,9 +106,15 @@ export class KnowledgeMetricsRepository {
     if (client) {
       try {
         const row = await client.articleMetrics.findUnique({ where: { slug } })
-        if (row) {
-          return mapArticleMetricRow(row, fallbackCategory)
-        }
+        return (
+          (row ? mapArticleMetricRow(row, fallbackCategory) : null) ?? {
+            slug,
+            category: fallbackCategory,
+            viewsCount: 0,
+            helpfulCount: 0,
+            updatedAt: new Date().toISOString(),
+          }
+        )
       } catch (err) {
         this.logger.warn(`Prisma getArticleMetricBySlug fallback: ${String(err)}`)
       }
@@ -140,7 +144,7 @@ export class KnowledgeMetricsRepository {
             ? [{ helpfulCount: 'desc' as const }, { viewsCount: 'desc' as const }, { slug: 'asc' as const }]
             : [{ viewsCount: 'desc' as const }, { helpfulCount: 'desc' as const }, { slug: 'asc' as const }]
 
-        const [rows, total, allRowsCount] = await Promise.all([
+        const [rows, total] = await Promise.all([
           client.articleMetrics.findMany({
             where,
             orderBy,
@@ -148,12 +152,9 @@ export class KnowledgeMetricsRepository {
             skip: query.offset,
           }),
           client.articleMetrics.count({ where }),
-          query.category ? client.articleMetrics.count() : Promise.resolve(1),
         ])
-        if (total > 0 || (query.category && allRowsCount > 0)) {
-          const items = rows.map((row) => mapArticleMetricRow(row))
-          return buildOffsetMetricsPage(items, total, query)
-        }
+        const items = rows.map((row) => mapArticleMetricRow(row))
+        return buildOffsetMetricsPage(items, total, query)
       } catch (err) {
         this.logger.warn(`Prisma getPaginatedArticleMetrics fallback: ${String(err)}`)
       }

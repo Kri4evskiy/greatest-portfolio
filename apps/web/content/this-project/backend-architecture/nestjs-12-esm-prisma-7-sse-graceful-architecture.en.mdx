@@ -11,7 +11,7 @@ order: 1
 tldr:
   - "Source code in `apps/api/src` is organized into 4 isolated tiers (`common`, `config`, `migrations`, `modules`), replacing `class-validator` with shared `Zod v4` contracts from `@repo/shared-schemas`, enforcing a JSON-only `100kb` body limit, and configuring `TRUST_PROXY_HOPS` (`0..5`, default `1`)."
   - "Every HTTP request receives a CRLF-safe `X-Request-Id` header (`resolveCorrelationRequestId`), passes `CsrfOriginMiddleware`, global/shared `ThrottlerGuard` (`60/min` base, `5/min` auth, `15/min` SSE handshakes), and `SentryExceptionFilter` (with dual-package-safe `isHttpExceptionLike()` for CJS `@nestjs/throttler`, `headersSent` guard, and `sanitizeLogValue`)."
-  - "`PrismaService` runs on Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) with a bounded `In-Memory` fallback (`MAX_MEMORY_SESSIONS = 200`, `MAX_MEMORY_METRICS = 200`, `200` events) and explicit `id: eventId` UUID persistence for SSE/REST deduplication."
+  - "`PrismaService` runs on Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) with `to_regclass` schema readiness checks, throttled `tryReconnect()`, Redis-locked `DatabaseHousekeepingService` retention pruning, and bounded `In-Memory` fallback (`200` sessions/metrics/events)."
   - "`TelemetryService` enforces strict SSE bounds (`2/IP`, `50` global, `3m` max stream TTL + `res.once('close')` & `finalize()` slot release), monotonic `localEventsCounter`, async RxJS `emit().pipe(takeUntil(this.shutdown$))`, `@Roles('ADMIN')` diagnostics, and loopback `127.0.0.1:4001` in `apps/telemetry-ms`."
 ---
 
@@ -95,7 +95,7 @@ Instead of duplicating validation across backend `class-validator` classes and f
 - **`GET /api/knowledge/metrics/paginated` (Offset Pagination):**
   Public read-only leaderboard (`@Public()`, global `ThrottlerGuard` `60 req/min`) validated with `OffsetPaginationQuerySchema` (`limit: 1..100`, `offset: 0..500`, optional `category`, `sortBy: 'viewsCount' | 'helpfulCount'`). Returns `{ items, total, limit, offset, hasMore, nextOffset }`, where `nextOffset` is `offset + items.length` when `hasMore` is `true` and `null` on the final page.
 - **`GET /api/telemetry/events` (Cursor Pagination):**
-  Validated with `CursorPaginationQuerySchema` (`limit: 1..50`, optional UUID `cursor`, optional `eventType`) using `take: limit + 1` and `orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]`, returning `{ items, limit, hasMore, nextCursor }` with zero page drift under live telemetry writes.
+  Validated with `CursorPaginationQuerySchema` (`limit: 1..50`, optional UUID `cursor`, optional `eventType`) using `take: limit + 1` and composite index `@@index([createdAt(sort: Desc), id(sort: Desc)])` (`orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]`), returning `{ items, limit, hasMore, nextCursor }` with zero page drift and explicit `400 Bad Request` (`P2025`) for unknown/pruned cursors.
 - **`GET /api/telemetry/admin-diagnostics` (`@Roles('ADMIN')` Operational Stub):**
   Protected by `@UseGuards(JwtRolesGuard)` and `@Roles('ADMIN')`, validating its output against `TelemetryAdminDiagnosticsSchema` (`activeSseStreams`, `maxSseStreamsGlobal`, `maxSseStreamsPerIp`, `trackedSessionsInMemory`, `trackedMetricsInMemory`, `totalEventsProcessed`, `databaseConnected`, `uptimeSeconds`, `timestamp`). It serves as the verified RBAC anchor for future operational endpoints such as Redis cache flush or moderation controls.
 
@@ -105,13 +105,13 @@ Instead of duplicating validation across backend `class-validator` classes and f
 
 In `Prisma 7.10.1`, we replaced the legacy Rust binary query engine with the Wasm query compiler and `@prisma/adapter-pg` over `pg.Pool`:
 
-1. **Startup `SELECT 1` Probe & Bounded In-Memory Fallback (`PrismaService`):**
-   When `DATABASE_URL` is unset or PostgreSQL is unreachable, `PrismaService` cleanly closes `pg.Pool` and operates on a deterministic, memory-bounded fallback store seeded with `INITIAL_ARTICLE_SEEDS`:
-   - `MAX_MEMORY_SESSIONS = 200` — prunes expired sessions first, then evicts the oldest map entry so high-churn guest passes cannot leak heap memory.
+1. **Startup `to_regclass` Probe, Throttled Reconnect & Bounded In-Memory Fallback (`PrismaService`):**
+   On boot, `PrismaService` runs `SELECT 1` and verifies `to_regclass()` on the `User` table so unmigrated schemas fail safely into In-Memory fallback instead of HTTP 500 `P2021` errors; later calls to `tryReconnect()` obey a `60s` cooldown. When `DATABASE_URL` is configured and reachable, empty tables return true empty/zero database results rather than seeded mock rows:
+   - `MAX_MEMORY_SESSIONS = 200` — prunes expired sessions first, then evicts the oldest map entry in fallback mode.
    - `MAX_MEMORY_METRICS = 200` — evicts non-seeded entries first while preserving `SEEDED_METRIC_SLUGS`.
    - `MAX_MEMORY_SYSTEM_EVENTS = 200` — maintains a bounded FIFO window for cursor pagination.
-2. **Explicit `id: eventId` Persistence for SSE/REST Deduplication:**
-   In `PrismaService.logSystemEvent()`, `systemEventLog.create` persists the exact UUID broadcast over SSE (`data: { id: eventId, eventType, payload: jsonPayload }`). Because both the live SSE push and `GET /api/telemetry/events` carry the identical `id`, client-side `seenIds` deduplication eliminates duplicate timeline rows seamlessly.
+2. **Free-Tier Retention (`DatabaseHousekeepingService`) & Event Aggregation:**
+   Article views (`ARTICLE_VIEWED`) increment `ArticleMetrics.viewsCount` + Redis ZSET and stream over live SSE/TCP with `{ persistToDb: false }` rather than bloating `SystemEventLog`. Every `6h` under a `1h` Redis distributed lock (`workfolio:db:housekeeping:lock`), `DatabaseHousekeepingService` prunes `AuthToken` (`> 24h`), `AuthSession` (`> 7d`), unverified `USER` accounts (`> 3d`, preserving `ADMIN` & verified users), and `SystemEventLog` (`> 7d` or beyond `5,000` rows). Persistent audit events keep explicit `id: eventId` UUID parity with SSE streams for client `seenIds` deduplication.
 3. **Docker Build Optimization (`docker/api.Dockerfile`):**
    The generated ESM client compiles via `tsc` directly into `apps/api/dist/generated/prisma/`, letting `pnpm prune --prod --ignore-scripts` strip dev dependencies cleanly without runtime `openssl` packages.
 

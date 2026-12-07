@@ -11,7 +11,7 @@ order: 1
 tldr:
   - "Вихідний код `apps/api/src` розділено на 4 ізольовані шари (`common`, `config`, `migrations`, `modules`) із відмовою від `class-validator` на користь єдиних контрактів `Zod v4` із `@repo/shared-schemas`, JSON-only лімітом `100kb` і параметром `TRUST_PROXY_HOPS` (`0..5`, за замовчуванням `1`)."
   - "Кожен HTTP-запит отримує CRLF-безпечний `X-Request-Id` (`resolveCorrelationRequestId`), проходить `CsrfOriginMiddleware`, глобальний/спільний `ThrottlerGuard` (`60/хв` база, `5/хв` на auth, `15/хв` на SSE-хендшейки) і `SentryExceptionFilter` (із dual-package-safe `isHttpExceptionLike()` для CJS `@nestjs/throttler`, захистом `headersSent` та `sanitizeLogValue`)."
-  - "`PrismaService` побудовано на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) з обмеженим за пам’яттю `In-Memory` фолбеком (`MAX_MEMORY_SESSIONS = 200`, `MAX_MEMORY_METRICS = 200`, `200` подій) та явним записом `id: eventId` для дедуплікації SSE/REST."
+  - "`PrismaService` побудовано на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) із перевіркою схеми через `to_regclass`, тротлінгом `tryReconnect()`, сервісом очищення `DatabaseHousekeepingService` під Redis-локом та обмеженим `In-Memory` фолбеком (`200` записів)."
   - "`TelemetryService` обмежує SSE-ресурси (`2/IP`, `50` глобально, `3 хв` макс. TTL + звільнення слота по `res.once('close')` і `finalize()`), веде монотонний `localEventsCounter`, безпечно підписується на `emit().pipe(takeUntil(this.shutdown$))`, надає `@Roles('ADMIN')` діагностику, а `apps/telemetry-ms` слухає loopback `127.0.0.1:4001`."
 ---
 
@@ -95,7 +95,7 @@ export function resolveCorrelationRequestId(incomingHeaderValue?: string): strin
 - **`GET /api/knowledge/metrics/paginated` (Offset-пагінація):**
   Публічне Read-Only читання (`@Public()`, глобальний `ThrottlerGuard` `60 req/min`) із валідацією `OffsetPaginationQuerySchema` (`limit: 1..100`, `offset: 0..500`, опційні `category` та `sortBy: 'viewsCount' | 'helpfulCount'`). Повертає `{ items, total, limit, offset, hasMore, nextOffset }`, де `nextOffset` дорівнює `offset + items.length` при `hasMore: true` і `null` на останній сторінці.
 - **`GET /api/telemetry/events` (Cursor-пагінація):**
-  Валідується через `CursorPaginationQuerySchema` (`limit: 1..50`, опційний UUID `cursor`, фільтр `eventType`), використовує `take: limit + 1` та `orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]`, повертаючи `{ items, limit, hasMore, nextCursor }` без зміщення сторінок при потоковому записі подій.
+  Валідується через `CursorPaginationQuerySchema` (`limit: 1..50`, опційний UUID `cursor`, фільтр `eventType`), використовує `take: limit + 1` і складений індекс `@@index([createdAt(sort: Desc), id(sort: Desc)])` (`orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]`), повертаючи `{ items, limit, hasMore, nextCursor }` без зміщення сторінок і з явним `400 Bad Request` (`P2025`) на невідомий/видалений курсор.
 - **`GET /api/telemetry/admin-diagnostics` (`@Roles('ADMIN')` операційна точка):**
   Захищений `@UseGuards(JwtRolesGuard)` та `@Roles('ADMIN')`, валідує відповідь за `TelemetryAdminDiagnosticsSchema` (`activeSseStreams`, `maxSseStreamsGlobal`, `maxSseStreamsPerIp`, `trackedSessionsInMemory`, `trackedMetricsInMemory`, `totalEventsProcessed`, `databaseConnected`, `uptimeSeconds`, `timestamp`). Виступає перевіреним RBAC-плацдармом для майбутніх адміністративних операцій (скидання Redis-кешу, модерація).
 
@@ -105,13 +105,13 @@ export function resolveCorrelationRequestId(incomingHeaderValue?: string): strin
 
 У `Prisma 7.10.1` ми відмовилися від бінарного Rust-рушія (`query-engine`), перейшовши на Wasm-компілятор запитів та адаптер `@prisma/adapter-pg` поверх `pg.Pool`:
 
-1. **Проба `SELECT 1` під час старту та обмежений In-Memory Fallback (`PrismaService`):**
-   Якщо `DATABASE_URL` не заданий або PostgreSQL недоступний, `PrismaService` закриває `pg.Pool` і переходить на детерміноване сховище в пам’яті із жорсткими лімітами (засідоване `INITIAL_ARTICLE_SEEDS`):
+1. **Перевірка `to_regclass` під час старту, тротлінг реконекту та In-Memory Fallback (`PrismaService`):**
+   На старті `PrismaService` виконує `SELECT 1` і перевіряє `to_regclass()` для таблиці `User`, щоб немігрована схема не ламала API помилками `P2021`, а подальший `tryReconnect()` захищений `60s`-кулдауном. За активної PostgreSQL порожні таблиці повертають чесний порожній результат без підміни сідами з пам’яті:
    - `MAX_MEMORY_SESSIONS = 200` — спершу очищає прострочені сесії, потім витісняє найстаріший запис, унеможливлюючи витік RAM при масових гостьових входах.
    - `MAX_MEMORY_METRICS = 200` — витісняє незасідовані записи, зберігаючи `SEEDED_METRIC_SLUGS`.
    - `MAX_MEMORY_SYSTEM_EVENTS = 200` — обмежує стрічку подій для cursor-пагінації.
-2. **Явний запис `id: eventId` для дедуплікації SSE та REST:**
-   У `PrismaService.logSystemEvent()` виклик `systemEventLog.create` зберігає в БД той самий UUID, що пішов у SSE (`data: { id: eventId, eventType, payload: jsonPayload }`). Завдяки збігу `id` клієнтська дедуплікація `seenIds` на `/system-status` повністю унеможливлює дублі рядків при злитті live-стріму та `GET /api/telemetry/events`.
+2. **Retention Free Tier (`DatabaseHousekeepingService`) та агрегація переглядів:**
+   Перегляди статей (`ARTICLE_VIEWED`) інкрементують `ArticleMetrics.viewsCount` + Redis ZSET і йдуть в SSE/TCP із `{ persistToDb: false }`, не роздуваючи `SystemEventLog`. Кожні `6` годин під `1`-годинним Redis-локом (`workfolio:db:housekeeping:lock`) `DatabaseHousekeepingService` видаляє застарілі `AuthToken` (`> 24год`), `AuthSession` (`> 7д`), непідтверджених `USER` (`> 3д`, зберігаючи `ADMIN` і verified-акаунти) та `SystemEventLog` (`> 7д` або понад `5 000` рядків). Персистентні події аудиту зберігають збіг UUID з SSE для дедуплікації `seenIds`.
 3. **Перевага для Docker (`docker/api.Dockerfile`):**
    Згенерований ESM-клієнт компілюється `tsc` напряму в `apps/api/dist/generated/prisma/`, тому `pnpm prune --prod --ignore-scripts` видаляє dev-залежності без костилів і без пакета `openssl` у рантайм-образі.
 

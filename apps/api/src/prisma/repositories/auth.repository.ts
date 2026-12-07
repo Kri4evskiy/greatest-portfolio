@@ -1030,4 +1030,108 @@ export class AuthRepository {
     existing.consumedAt = now
     return true
   }
+
+  /**
+   * Enforces PostgreSQL Free-Tier retention: deletes expired/consumed AuthTokens,
+   * stale/revoked AuthSessions, and unverified USER accounts past the grace window
+   * (verified users and ADMIN accounts are never deleted).
+   */
+  async pruneExpiredAuthRecords(options: {
+    expiredTokensBefore: Date
+    staleSessionsBefore: Date
+    unverifiedUsersBefore: Date
+  }): Promise<{
+    deletedTokens: number
+    deletedSessions: number
+    deletedUnverifiedUsers: number
+  }> {
+    const client = this.getClient()
+
+    if (client) {
+      const tokensResult = await client.authToken.deleteMany({
+        where: {
+          OR: [{ expiresAt: { lt: options.expiredTokensBefore } }, { consumedAt: { lt: options.expiredTokensBefore } }],
+        },
+      })
+
+      const sessionsResult = await client.authSession.deleteMany({
+        where: {
+          OR: [{ expiresAt: { lt: options.staleSessionsBefore } }, { revokedAt: { lt: options.staleSessionsBefore } }],
+        },
+      })
+
+      const usersResult = await client.user.deleteMany({
+        where: {
+          role: ROLES.USER,
+          emailVerifiedAt: null,
+          createdAt: { lt: options.unverifiedUsersBefore },
+        },
+      })
+
+      return {
+        deletedTokens: tokensResult.count,
+        deletedSessions: sessionsResult.count,
+        deletedUnverifiedUsers: usersResult.count,
+      }
+    }
+
+    const expiredTokensBeforeMs = options.expiredTokensBefore.getTime()
+    const staleSessionsBeforeMs = options.staleSessionsBefore.getTime()
+    const unverifiedUsersBeforeMs = options.unverifiedUsersBefore.getTime()
+
+    let deletedTokens = 0
+    for (const [id, token] of this.memoryAuthTokens) {
+      const isExpired = token.expiresAt.getTime() < expiredTokensBeforeMs
+      const isConsumed = token.consumedAt !== null && token.consumedAt.getTime() < expiredTokensBeforeMs
+      if (isExpired || isConsumed) {
+        this.memoryAuthTokens.delete(id)
+        deletedTokens += 1
+      }
+    }
+
+    let deletedSessions = 0
+    for (const [id, session] of this.memoryAuthSessions) {
+      const isExpired = session.expiresAt.getTime() < staleSessionsBeforeMs
+      const isRevoked = session.revokedAt !== null && session.revokedAt.getTime() < staleSessionsBeforeMs
+      if (isExpired || isRevoked) {
+        this.memoryAuthSessions.delete(id)
+        deletedSessions += 1
+      }
+    }
+
+    let deletedUnverifiedUsers = 0
+    const deletedUserIds = new Set<string>()
+    for (const [id, user] of this.memoryUsers) {
+      if (
+        user.role === ROLES.USER &&
+        user.emailVerifiedAt === null &&
+        user.createdAt.getTime() < unverifiedUsersBeforeMs
+      ) {
+        this.memoryUsers.delete(id)
+        this.memoryUserIdByEmail.delete(user.email)
+        this.memoryOnboardingSteps.delete(id)
+        deletedUserIds.add(id)
+        deletedUnverifiedUsers += 1
+      }
+    }
+
+    if (deletedUserIds.size > 0) {
+      for (const [id, session] of this.memoryAuthSessions) {
+        if (deletedUserIds.has(session.userId)) {
+          this.memoryAuthSessions.delete(id)
+        }
+      }
+      for (const [id, token] of this.memoryAuthTokens) {
+        if (deletedUserIds.has(token.userId)) {
+          this.memoryAuthTokens.delete(id)
+        }
+      }
+    }
+
+    return {
+      deletedTokens,
+      deletedSessions,
+      deletedUnverifiedUsers,
+    }
+  }
 }

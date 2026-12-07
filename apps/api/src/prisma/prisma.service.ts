@@ -61,6 +61,7 @@ export {
 export const PG_POOL_MAX_CONNECTIONS = 5
 export const PG_POOL_IDLE_TIMEOUT_MS = 30_000
 export const PG_POOL_CONNECTION_TIMEOUT_MS = 10_000
+export const DB_RECONNECT_COOLDOWN_MS = 60_000
 
 /**
  * Manages the Prisma 7 + `@prisma/adapter-pg` connection lifecycle and composes focused domain repositories
@@ -72,6 +73,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private client: PrismaClient | null = null
   private pool: Pool | null = null
   private dbConnected = false
+  private isShuttingDown = false
+  private lastReconnectAttemptAt = 0
+  private reconnectInFlight: Promise<boolean> | null = null
 
   readonly auth: AuthRepository
   readonly knowledge: KnowledgeMetricsRepository
@@ -89,15 +93,64 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   // ============================================================================
 
   async onModuleInit(): Promise<void> {
-    if (!databaseConfig.isConfigured || !databaseConfig.databaseUrl) {
+    if (!this.isDatabaseConfigured()) {
       this.logger.warn('DATABASE_URL not set — using resilient in-memory store with Prisma schema contract')
       await this.auth.seedDevDemoAccountsIfAllowed()
       return
     }
 
+    await this.connectAndVerify()
+    await this.auth.seedDevDemoAccountsIfAllowed()
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    this.isShuttingDown = true
+    await this.disconnectClient()
+  }
+
+  isDatabaseConfigured(): boolean {
+    return Boolean(databaseConfig.isConfigured && databaseConfig.databaseUrl)
+  }
+
+  async tryReconnect(options?: { force?: boolean }): Promise<boolean> {
+    if (this.dbConnected) {
+      return true
+    }
+    if (this.isShuttingDown || !this.isDatabaseConfigured()) {
+      return false
+    }
+    if (this.reconnectInFlight) {
+      return this.reconnectInFlight
+    }
+
+    const nowMs = Date.now()
+    if (!options?.force && nowMs - this.lastReconnectAttemptAt < DB_RECONNECT_COOLDOWN_MS) {
+      return false
+    }
+
+    this.lastReconnectAttemptAt = nowMs
+    this.reconnectInFlight = (async () => {
+      const connected = await this.connectAndVerify()
+      if (connected) {
+        await this.auth.seedDevDemoAccountsIfAllowed()
+      }
+      return connected
+    })().finally(() => {
+      this.reconnectInFlight = null
+    })
+
+    return this.reconnectInFlight
+  }
+
+  private async connectAndVerify(): Promise<boolean> {
+    const databaseUrl = databaseConfig.databaseUrl
+    if (!databaseConfig.isConfigured || !databaseUrl) {
+      return false
+    }
+
     try {
       const pool = new Pool({
-        connectionString: databaseConfig.databaseUrl,
+        connectionString: databaseUrl,
         max: PG_POOL_MAX_CONNECTIONS,
         idleTimeoutMillis: PG_POOL_IDLE_TIMEOUT_MS,
         connectionTimeoutMillis: PG_POOL_CONNECTION_TIMEOUT_MS,
@@ -106,7 +159,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         this.logger.warn(`PostgreSQL pool error: ${error.message}`)
       })
 
-      const schema = extractPostgresSchema(databaseConfig.databaseUrl)
+      const schema = extractPostgresSchema(databaseUrl)
       const adapter = schema ? new PrismaPg(pool, { schema }) : new PrismaPg(pool)
       const client = new PrismaClient({
         adapter,
@@ -129,17 +182,13 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       }
       this.dbConnected = true
       this.logger.log('Connected to PostgreSQL via Prisma 7 ORM (pg adapter)')
+      return true
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error'
       this.logger.warn(`PostgreSQL connection unavailable (${message}) — falling back to resilient in-memory store`)
       await this.disconnectClient()
+      return false
     }
-
-    await this.auth.seedDevDemoAccountsIfAllowed()
-  }
-
-  async onModuleDestroy(): Promise<void> {
-    await this.disconnectClient()
   }
 
   private async disconnectClient(): Promise<void> {
@@ -183,6 +232,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getAdminDatabaseStats(): Promise<AdminDatabaseStats> {
+    if (!this.dbConnected && this.isDatabaseConfigured()) {
+      await this.tryReconnect()
+    }
     if (this.dbConnected && this.client) {
       try {
         const now = new Date()
@@ -376,5 +428,21 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
   getCursorPaginatedSystemEvents(query: SystemEventsQuery): Promise<PaginatedSystemEventsResponse> {
     return this.events.getCursorPaginatedSystemEvents(query)
+  }
+
+  pruneSystemEvents(options: { olderThan: Date; maxRows: number }): Promise<number> {
+    return this.events.pruneSystemEvents(options)
+  }
+
+  pruneExpiredAuthRecords(options: {
+    expiredTokensBefore: Date
+    staleSessionsBefore: Date
+    unverifiedUsersBefore: Date
+  }): Promise<{
+    deletedTokens: number
+    deletedSessions: number
+    deletedUnverifiedUsers: number
+  }> {
+    return this.auth.pruneExpiredAuthRecords(options)
   }
 }

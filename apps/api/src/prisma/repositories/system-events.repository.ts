@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { Logger } from '@nestjs/common'
+import { BadRequestException, Logger } from '@nestjs/common'
 import {
   type PaginatedSystemEventsResponse,
   RoleEnum,
@@ -43,6 +43,14 @@ function toPublicSystemEventItem(
     ...(slug ? { slug } : {}),
     createdAt: createdAt.toISOString(),
   }
+}
+
+function getPrismaErrorCode(error: unknown): string | null {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code
+    return typeof code === 'string' ? code : null
+  }
+  return null
 }
 
 /**
@@ -110,6 +118,9 @@ export class SystemEventsRepository {
           nextCursor: hasMore && lastRow ? lastRow.id : null,
         }
       } catch (err) {
+        if (getPrismaErrorCode(err) === 'P2025') {
+          throw new BadRequestException('Invalid or expired pagination cursor')
+        }
         this.logger.warn(`Prisma getCursorPaginatedSystemEvents fallback: ${String(err)}`)
       }
     }
@@ -122,12 +133,7 @@ export class SystemEventsRepository {
     if (query.cursor) {
       const cursorIndex = filteredEvents.findIndex((item) => item.id === query.cursor)
       if (cursorIndex === -1) {
-        return {
-          items: [],
-          limit: query.limit,
-          hasMore: false,
-          nextCursor: null,
-        }
+        throw new BadRequestException('Invalid or expired pagination cursor')
       }
       startIndex = cursorIndex + 1
     }
@@ -141,5 +147,47 @@ export class SystemEventsRepository {
       hasMore,
       nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
     }
+  }
+
+  async pruneSystemEvents(options: { olderThan: Date; maxRows: number }): Promise<number> {
+    const client = this.getClient()
+    const safeMaxRows = Math.max(0, options.maxRows)
+
+    if (client) {
+      const aged = await client.systemEventLog.deleteMany({
+        where: {
+          createdAt: { lt: options.olderThan },
+        },
+      })
+
+      let overflowCount = 0
+      const boundaryRows = await client.systemEventLog.findMany({
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: safeMaxRows,
+        take: 1,
+        select: { id: true, createdAt: true },
+      })
+      const boundary = boundaryRows[0]
+      if (boundary) {
+        const overflow = await client.systemEventLog.deleteMany({
+          where: {
+            OR: [
+              { createdAt: { lt: boundary.createdAt } },
+              { createdAt: boundary.createdAt, id: { lte: boundary.id } },
+            ],
+          },
+        })
+        overflowCount = overflow.count
+      }
+
+      return aged.count + overflowCount
+    }
+
+    const initialLength = this.memoryEvents.length
+    const cutoffMs = options.olderThan.getTime()
+    const retained = this.memoryEvents.filter((item) => Date.parse(item.createdAt) >= cutoffMs).slice(0, safeMaxRows)
+    this.memoryEvents.length = 0
+    this.memoryEvents.push(...retained)
+    return Math.max(0, initialLength - this.memoryEvents.length)
   }
 }

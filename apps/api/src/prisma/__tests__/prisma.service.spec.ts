@@ -28,5 +28,9 @@ describe('PrismaService (Lifecycle & Domain Repository Facade)', () => {
       articleMetricsCount: INITIAL_ARTICLE_SEEDS.length,
       systemEventsCount: 1,
     })
+
+    expect(await prisma.tryReconnect()).toBe(false)
+    await prisma.onModuleDestroy()
+    expect(await prisma.tryReconnect({ force: true })).toBe(false)
   })
 })

@@ -79,12 +79,15 @@ export class TelemetryService implements OnModuleDestroy {
     }
   }
 
-  async publishEvent(input: {
-    type: TelemetryEventType
-    message: string
-    actorRole?: Role | undefined
-    slug?: string | undefined
-  }): Promise<TelemetryEvent> {
+  async publishEvent(
+    input: {
+      type: TelemetryEventType
+      message: string
+      actorRole?: Role | undefined
+      slug?: string | undefined
+    },
+    options?: { persistToDb?: boolean },
+  ): Promise<TelemetryEvent> {
     const rawEvent: TelemetryEvent = TelemetryEventSchema.parse({
       id: randomUUID(),
       type: input.type,
@@ -101,7 +104,9 @@ export class TelemetryService implements OnModuleDestroy {
     }
 
     this.events$.next(rawEvent)
-    await this.prisma.logSystemEvent(rawEvent.type, rawEvent)
+    if (options?.persistToDb !== false) {
+      await this.prisma.logSystemEvent(rawEvent.type, rawEvent)
+    }
     if (this.redis?.isReady()) {
       void this.redis.del(REDIS_KEYS.telemetryStats)
     }

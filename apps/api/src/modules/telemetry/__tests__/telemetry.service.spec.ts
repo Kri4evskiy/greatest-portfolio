@@ -107,4 +107,30 @@ describe('TelemetryService (SSE capacity limits, async emit safety & monotonic c
 
     await service.onModuleDestroy()
   })
+
+  it('skips DB logSystemEvent persistence when publishEvent is called with { persistToDb: false }', async () => {
+    const mockClient = {
+      emit: vi.fn(() => throwError(() => new Error('offline'))),
+      send: vi.fn(() => throwError(() => new Error('offline'))),
+      close: vi.fn(async () => undefined),
+    } as unknown as ClientProxy
+
+    const prisma = new PrismaService()
+    const logSpy = vi.spyOn(prisma, 'logSystemEvent')
+    const service = new TelemetryService(mockClient, prisma)
+
+    await service.publishEvent(
+      {
+        type: 'ARTICLE_VIEWED',
+        message: 'Reader opened article',
+        slug: 'adr-full-stack-catalog',
+      },
+      { persistToDb: false },
+    )
+
+    expect(logSpy).not.toHaveBeenCalled()
+    expect(service.getAdminDiagnostics().totalEventsProcessed).toBe(1)
+
+    await service.onModuleDestroy()
+  })
 })

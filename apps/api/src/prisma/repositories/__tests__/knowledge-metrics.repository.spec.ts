@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { INITIAL_ARTICLE_SEEDS } from '../../../migrations/scripts/seed-data.js'
 import { KnowledgeMetricsRepository } from '../knowledge-metrics.repository.js'
 
@@ -74,5 +74,27 @@ describe('KnowledgeMetricsRepository (In-Memory fallback parity)', () => {
 
     const helpful = await repo.incrementArticleHelpful('adr-full-stack-catalog', 'typescript')
     expect(helpful.helpfulCount).toBe(39)
+  })
+
+  it('returns real empty/zero database results instead of fake in-memory rows when PostgreSQL is connected', async () => {
+    const mockClient = {
+      articleMetrics: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
+      },
+    }
+    const repo = new KnowledgeMetricsRepository(() => mockClient as never)
+
+    const all = await repo.getAllArticleMetrics()
+    expect(all).toEqual([])
+
+    const single = await repo.getArticleMetricBySlug('adr-full-stack-catalog', 'typescript')
+    expect(single.viewsCount).toBe(0)
+    expect(single.helpfulCount).toBe(0)
+
+    const page = await repo.getPaginatedArticleMetrics({ limit: 5, offset: 0, sortBy: 'viewsCount' })
+    expect(page.items).toEqual([])
+    expect(page.total).toBe(0)
   })
 })

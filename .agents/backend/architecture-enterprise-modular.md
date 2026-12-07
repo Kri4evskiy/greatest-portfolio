@@ -47,14 +47,15 @@ apps/api/
     │   ├── mail.service.ts
     │   └── mail-templates.ts
     │
-    ├── prisma/                     # Слой доступа к данным (Database Persistence + доменные репозитории)
-    │   ├── __tests__/              # prisma.service.spec.ts (lifecycle & facade)
+    ├── prisma/                     # Слой доступа к данным (Database Persistence + доменные репозитории + retention housekeeping)
+    │   ├── __tests__/              # prisma.service.spec.ts, database-housekeeping.service.spec.ts
     │   ├── repositories/           # auth.repository.ts, knowledge-metrics.repository.ts, system-events.repository.ts (+ __tests__/*)
+    │   ├── database-housekeeping.service.ts # Периодическая (6ч) очистка БД под Redis-локом (Free-Tier retention)
     │   ├── prisma.module.ts
     │   ├── prisma.types.ts
-    │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + тонкий фасад над repositories/*
+    │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + tryReconnect() + фасад над repositories/*
     │
-    ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, единый redis-keys.ts, Lua ThrottlerStorage)
+    ├── redis/                      # Слой Redis (ioredis, ConfigurableModuleBuilder, единый redis-keys.ts включая dbHousekeepingLock, Lua ThrottlerStorage)
     │   ├── redis-keys.ts
     │   ├── redis.constants.ts
     │   ├── redis.module-definition.ts

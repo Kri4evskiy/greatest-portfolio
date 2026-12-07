@@ -201,12 +201,15 @@ export class KnowledgeService {
       ])
     }
 
-    await this.telemetry.publishEvent({
-      type: 'ARTICLE_VIEWED',
-      message: `${resolvePublicActorLabel(actor)} opened article "${slug}" (${updated.viewsCount} views)`,
-      actorRole: actor?.role === ROLES.USER ? ROLES.USER : undefined,
-      slug,
-    })
+    await this.telemetry.publishEvent(
+      {
+        type: 'ARTICLE_VIEWED',
+        message: `${resolvePublicActorLabel(actor)} opened article "${slug}" (${updated.viewsCount} views)`,
+        actorRole: actor?.role === ROLES.USER ? ROLES.USER : undefined,
+        slug,
+      },
+      { persistToDb: false },
+    )
 
     return updated
   }

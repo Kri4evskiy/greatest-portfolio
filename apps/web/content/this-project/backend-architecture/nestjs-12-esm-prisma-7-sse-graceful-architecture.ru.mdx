@@ -11,7 +11,7 @@ order: 1
 tldr:
   - "Исходный код `apps/api/src` разделён на 4 изолированных слоя (`common`, `config`, `migrations`, `modules`) с отказом от `class-validator` в пользу единых контрактов `Zod v4` из `@repo/shared-schemas`, JSON-only лимитом `100kb` и параметром `TRUST_PROXY_HOPS` (`0..5`, по умолчанию `1`)."
   - "Каждый HTTP-запрос получает CRLF-безопасный `X-Request-Id` (`resolveCorrelationRequestId`), проходит `CsrfOriginMiddleware`, глобальный/общий `ThrottlerGuard` (`60/мин` база, `5/мин` на auth, `15/мин` на SSE-хэндшейки) и `SentryExceptionFilter` (с dual-package-safe `isHttpExceptionLike()` для CJS `@nestjs/throttler`, защитой `headersSent` и `sanitizeLogValue`)."
-  - "`PrismaService` построен на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) с ограниченным по памяти `In-Memory` фолбэком (`MAX_MEMORY_SESSIONS = 200`, `MAX_MEMORY_METRICS = 200`, `200` событий) и явной записью `id: eventId` для дедупликации SSE/REST."
+  - "`PrismaService` построен на Rust-free `Prisma 7` (`@prisma/adapter-pg` + `pg.Pool`) с проверкой схемы через `to_regclass`, троттлируемым `tryReconnect()`, сервисом очистки `DatabaseHousekeepingService` под Redis-локом и ограниченным `In-Memory` фолбэком (`200` записей)."
   - "`TelemetryService` ограничивает SSE-ресурсы (`2/IP`, `50` глобально, `3 мин` макс. TTL + освобождение слота по `res.once('close')` и `finalize()`), ведёт монотонный `localEventsCounter`, безопасно подписывается на `emit().pipe(takeUntil(this.shutdown$))`, предоставляет `@Roles('ADMIN')` диагностику, а `apps/telemetry-ms` слушает loopback `127.0.0.1:4001`."
 ---
 
@@ -95,7 +95,7 @@ export function resolveCorrelationRequestId(incomingHeaderValue?: string): strin
 - **`GET /api/knowledge/metrics/paginated` (Offset-пагинация):**
   Публичное Read-Only чтение (`@Public()`, глобальный `ThrottlerGuard` `60 req/min`) с валидацией `OffsetPaginationQuerySchema` (`limit: 1..100`, `offset: 0..500`, опциональные `category` и `sortBy: 'viewsCount' | 'helpfulCount'`). Возвращает `{ items, total, limit, offset, hasMore, nextOffset }`, где `nextOffset` равен `offset + items.length` при `hasMore: true` и `null` на последней странице.
 - **`GET /api/telemetry/events` (Cursor-пагинация):**
-  Валидируется через `CursorPaginationQuerySchema` (`limit: 1..50`, опциональный UUID `cursor`, фильтр `eventType`), использует `take: limit + 1` и `orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]`, возвращая `{ items, limit, hasMore, nextCursor }` без смещения страниц при потоковой записи событий.
+  Валидируется через `CursorPaginationQuerySchema` (`limit: 1..50`, опциональный UUID `cursor`, фильтр `eventType`), использует `take: limit + 1` и составной индекс `@@index([createdAt(sort: Desc), id(sort: Desc)])` (`orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]`), возвращая `{ items, limit, hasMore, nextCursor }` без смещения страниц и с явным `400 Bad Request` (`P2025`) на несуществующий/удалённый курсор.
 - **`GET /api/telemetry/admin-diagnostics` (`@Roles('ADMIN')` операционная точка):**
   Защищён `@UseGuards(JwtRolesGuard)` и `@Roles('ADMIN')`, валидирует ответ по `TelemetryAdminDiagnosticsSchema` (`activeSseStreams`, `maxSseStreamsGlobal`, `maxSseStreamsPerIp`, `trackedSessionsInMemory`, `trackedMetricsInMemory`, `totalEventsProcessed`, `databaseConnected`, `uptimeSeconds`, `timestamp`). Выступает проверенным RBAC-плацдармом для будущих административных операций (сброс Redis-кэша, модерация).
 
@@ -105,13 +105,13 @@ export function resolveCorrelationRequestId(incomingHeaderValue?: string): strin
 
 В `Prisma 7.10.1` мы отказались от бинарного Rust-движка (`query-engine`), перейдя на Wasm-компилятор запросов и адаптер `@prisma/adapter-pg` поверх `pg.Pool`:
 
-1. **Проба `SELECT 1` при старте и ограниченный In-Memory Fallback (`PrismaService`):**
-   Если `DATABASE_URL` не задан или PostgreSQL недоступен, `PrismaService` закрывает `pg.Pool` и переходит на детерминированное хранилище в памяти с жёсткими лимитами (засидированное `INITIAL_ARTICLE_SEEDS`):
-   - `MAX_MEMORY_SESSIONS = 200` — сначала очищает просроченные сессии, затем вытесняет самую старую запись, исключая утечку RAM при массовых гостевых входах.
+1. **Проверка `to_regclass` при старте, троттлинг реконнекта и In-Memory Fallback (`PrismaService`):**
+   На старте `PrismaService` выполняет `SELECT 1` и проверяет `to_regclass()` для таблицы `User`, чтобы немигрированная схема не ломала API ошибками `P2021`, а последующий `tryReconnect()` защищён `60s`-кулдауном. При активной PostgreSQL пустые таблицы возвращают честный пустой результат без подмены сидами из памяти:
+   - `MAX_MEMORY_SESSIONS = 200` — очищает просроченные сессии и вытесняет самую старую запись в fallback-режиме.
    - `MAX_MEMORY_METRICS = 200` — вытесняет незасидированные записи, сохраняя `SEEDED_METRIC_SLUGS`.
    - `MAX_MEMORY_SYSTEM_EVENTS = 200` — ограничивает ленту событий для cursor-пагинации.
-2. **Явная запись `id: eventId` для дедупликации SSE и REST:**
-   В `PrismaService.logSystemEvent()` вызов `systemEventLog.create` сохраняет в БД тот же UUID, который ушёл в SSE (`data: { id: eventId, eventType, payload: jsonPayload }`). Благодаря совпадению `id` клиентская дедупликация `seenIds` на `/system-status` полностью исключает дубли строк при слиянии live-стрима и `GET /api/telemetry/events`.
+2. **Retention Free Tier (`DatabaseHousekeepingService`) и агрегация просмотров:**
+   Просмотры статей (`ARTICLE_VIEWED`) инкрементируют `ArticleMetrics.viewsCount` + Redis ZSET и идут в SSE/TCP с `{ persistToDb: false }`, не раздувая `SystemEventLog`. Каждые `6` часов под `1`-часовым Redis-локом (`workfolio:db:housekeeping:lock`) `DatabaseHousekeepingService` удаляет устаревшие `AuthToken` (`> 24ч`), `AuthSession` (`> 7д`), неподтверждённых `USER` (`> 3д`, не затрагивая `ADMIN` и verified-аккаунты) и `SystemEventLog` (`> 7д` или сверх `5 000` строк). Персистентные события аудита сохраняют совпадение UUID с SSE для дедупликации `seenIds`.
 3. **Преимущество для Docker (`docker/api.Dockerfile`):**
    Сгенерированный ESM-клиент компилируется `tsc` напрямую в `apps/api/dist/generated/prisma/`, поэтому `pnpm prune --prod --ignore-scripts` удаляет dev-зависимости без костылей и без пакета `openssl` в рантайм-образе.
 

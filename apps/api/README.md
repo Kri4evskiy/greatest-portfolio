@@ -55,19 +55,20 @@ apps/api/
     │   ├── mail.service.ts         # Zero-dep fetch (Brevo / Resend), dev console preview, silent prod no-op без утечки OTP/токенов
     │   └── mail-templates.ts       # Адаптивные HTML + text шаблоны (EN/RU/UK) для верификации email и сброса пароля
     │
-    ├── prisma/                     # Доступ к данным (@Global() PrismaModule + доменные репозитории)
-    │   ├── __tests__/              # prisma.service.spec.ts (lifecycle + фасад getAdminDatabaseStats)
+    ├── prisma/                     # Доступ к данным (@Global() PrismaModule + доменные репозитории + retention housekeeping)
+    │   ├── __tests__/              # prisma.service.spec.ts, database-housekeeping.service.spec.ts
     │   ├── repositories/           # Изолированные доменные репозитории с 100% Postgres + In-Memory паритетом
     │   │   ├── __tests__/          # auth.repository.spec.ts, knowledge-metrics.repository.spec.ts, system-events.repository.spec.ts
-    │   │   ├── auth.repository.ts  # User, AuthSession, UserOnboardingStep, AuthToken + dev/demo auto-seed
+    │   │   ├── auth.repository.ts  # User, AuthSession, UserOnboardingStep, AuthToken + dev/demo auto-seed + pruneExpiredAuthRecords
     │   │   ├── knowledge-metrics.repository.ts # ArticleMetrics, пагинация и счётчики просмотров/лайков
-    │   │   └── system-events.repository.ts     # SystemEventLog (cap 200) и курсорная пагинация
+    │   │   └── system-events.repository.ts     # SystemEventLog (cap 200 / pruneSystemEvents) и курсорная пагинация
+    │   ├── database-housekeeping.service.ts # Периодическая (6ч) очистка БД под Redis-локом (tokens>24h, sessions>7d, unverified USER>3d, logs>7d/5k)
     │   ├── prisma.module.ts
     │   ├── prisma.types.ts         # Типы доменных моделей, formatUserDisplayName(), toSessionProfile() без passwordHash
-    │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + тонкий фасад над repositories/*
+    │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + троттлируемый tryReconnect() + фасад над repositories/*
     │
     ├── redis/                      # Распределённый кэш, Rate Limiting и сессии (@Global() ConfigurableModuleBuilder)
-    │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth)
+    │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth, dbHousekeepingLock)
     │   ├── redis.constants.ts      # Таймауты, реэкспорт namespace и интерфейс RedisModuleOptions
     │   ├── redis.module-definition.ts # ConfigurableModuleBuilder (forRoot + isGlobal: true)
     │   ├── redis.module.ts         # Глобальный RedisModule

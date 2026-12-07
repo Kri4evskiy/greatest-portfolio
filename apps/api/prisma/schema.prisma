@@ -36,6 +36,7 @@ model User {
 
   @@index([lastLoginAt])
   @@index([createdAt])
+  @@index([emailVerifiedAt, createdAt])
 }
 
 model AuthSession {
@@ -50,7 +51,8 @@ model AuthSession {
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-  @@index([expiresAt])
+  @@index([expiresAt, revokedAt])
+  @@index([revokedAt])
 }
 
 model UserOnboardingStep {
@@ -79,6 +81,8 @@ model AuthToken {
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, type, consumedAt])
+  @@index([expiresAt])
+  @@index([consumedAt])
 }
 
 model ArticleMetrics {
@@ -98,4 +102,5 @@ model SystemEventLog {
   createdAt DateTime @default(now())
 
   @@index([eventType, createdAt])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
 }

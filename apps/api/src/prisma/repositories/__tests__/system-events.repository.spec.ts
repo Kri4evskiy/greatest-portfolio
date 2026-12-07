@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { BadRequestException } from '@nestjs/common'
+import { describe, expect, it, vi } from 'vitest'
 import { MAX_MEMORY_SYSTEM_EVENTS, SystemEventsRepository } from '../system-events.repository.js'
 
 describe('SystemEventsRepository (Cursor pagination & bounded memory cap)', () => {
@@ -35,15 +36,74 @@ describe('SystemEventsRepository (Cursor pagination & bounded memory cap)', () =
     expect(viewedOnly.items).toHaveLength(10)
     expect(viewedOnly.items.every((item) => item.type === 'ARTICLE_VIEWED')).toBe(true)
 
-    const unknownCursor = await repo.getCursorPaginatedSystemEvents({
-      limit: 10,
-      cursor: randomUUID(),
+    await expect(
+      repo.getCursorPaginatedSystemEvents({
+        limit: 10,
+        cursor: randomUUID(),
+      }),
+    ).rejects.toThrow(BadRequestException)
+  })
+
+  it('throws BadRequestException on Prisma P2025 invalid cursor instead of masking with memory fallback', async () => {
+    const mockClient = {
+      systemEventLog: {
+        findMany: vi.fn().mockRejectedValue({ code: 'P2025', message: 'Record to query does not exist' }),
+      },
+    }
+    const repo = new SystemEventsRepository(() => mockClient as never)
+
+    await expect(
+      repo.getCursorPaginatedSystemEvents({
+        limit: 10,
+        cursor: randomUUID(),
+      }),
+    ).rejects.toThrow(BadRequestException)
+  })
+
+  it('prunes aged and overflow events in both In-Memory and Prisma modes', async () => {
+    vi.useFakeTimers()
+    try {
+      const repo = new SystemEventsRepository(() => null)
+      const oldDate = new Date('2026-11-20T10:00:00.000Z')
+      const recentDate = new Date('2026-12-06T10:00:00.000Z')
+
+      vi.setSystemTime(oldDate)
+      await repo.logSystemEvent('USER_AUTHENTICATED', { message: 'Old event 1' })
+      await repo.logSystemEvent('USER_AUTHENTICATED', { message: 'Old event 2' })
+
+      vi.setSystemTime(recentDate)
+      await repo.logSystemEvent('USER_AUTHENTICATED', { message: 'Recent event 1' })
+      await repo.logSystemEvent('USER_AUTHENTICATED', { message: 'Recent event 2' })
+      await repo.logSystemEvent('USER_AUTHENTICATED', { message: 'Recent event 3' })
+
+      const removed = await repo.pruneSystemEvents({
+        olderThan: new Date('2026-12-01T00:00:00.000Z'),
+        maxRows: 2,
+      })
+
+      expect(removed).toBe(3)
+      const remaining = await repo.getCursorPaginatedSystemEvents({ limit: 10 })
+      expect(remaining.items.map((item) => item.message)).toEqual(['Recent event 3', 'Recent event 2'])
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const boundaryDate = new Date('2026-12-04T00:00:00.000Z')
+    const deleteMany = vi.fn().mockResolvedValueOnce({ count: 4 }).mockResolvedValueOnce({ count: 2 })
+    const findMany = vi.fn().mockResolvedValue([{ id: 'boundary-id', createdAt: boundaryDate }])
+    const prismaRepo = new SystemEventsRepository(
+      () =>
+        ({
+          systemEventLog: { deleteMany, findMany },
+        }) as never,
+    )
+
+    const prismaRemoved = await prismaRepo.pruneSystemEvents({
+      olderThan: new Date('2026-12-01T00:00:00.000Z'),
+      maxRows: 5_000,
     })
-    expect(unknownCursor).toEqual({
-      items: [],
-      limit: 10,
-      hasMore: false,
-      nextCursor: null,
-    })
+    expect(prismaRemoved).toBe(6)
+    expect(deleteMany).toHaveBeenCalledTimes(2)
+    expect(findMany).toHaveBeenCalledTimes(1)
   })
 })
