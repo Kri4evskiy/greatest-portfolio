@@ -1,0 +1,122 @@
+---
+title: "React Hook Form на уровне Enterprise: Uncontrolled-архитектура, Profiler и React 19"
+sidebarLabel: "React Hook Form: Enterprise Guide"
+metricSlug: "react-hook-form-enterprise-guide"
+summary: "Глубокое руководство по React Hook Form: сравнительная таблица register vs Controller vs useWatch vs watch, изоляция ререндеров в React Profiler, кросс-полевая валидация, совместимость с React 19 Compiler и a11y-контракт Field."
+category: "react"
+format: "deep-dive"
+tags: ["react", "react-hook-form", "performance", "zod", "accessibility"]
+readingTime: "11 мин"
+publishedAt: "2026-12-07"
+order: 1
+tldr:
+  - "Главное преимущество React Hook Form — **uncontrolled `register()` через DOM `ref`**: при печати в нативных полях (`Input`, `PasswordInput`, `Textarea`) React делает **0 ререндеров**."
+  - "Никогда не вызывайте `watch()` в корне формы и не поднимайте состояние ввода в родительский `useState` — изолируйте live-подписки через `useWatch({ control, name })` в листовом подкомпоненте, а для переноса черновика между вкладками используйте `useRef`."
+  - "Под **React 19 Compiler** всегда отдавайте предпочтение `useWatch` вместо `watch()`, не оборачивайте нативные инпуты в `<Controller>` без нужды и связывайте ошибки через `Field` (`aria-invalid`, `aria-describedby`, `role=\"alert\"`)."
+---
+
+## 1. Почему формы тормозят: Uncontrolled vs Controlled
+
+В классической controlled-форме (`useState` + `onChange`) каждый нажатый символ пересоздаёт дерево компонентов. На форме из 3 полей это незаметно, пока рядом не появляются тяжёлые соседи (таблицы, OAuth-кнопки, анимации, графики) — в **React DevTools Profiler** («Highlight updates when components render») начинает «мигать» вся модалка.
+
+**React Hook Form** решает это через **uncontrolled-подход**: `register('email')` вешает `ref` прямо на DOM-узел `<input>` и считывает значение императивно при сабмите или валидации, не трогая React-стейт на каждом символе.
+
+### Сравнительная таблица API подписки и радиуса ререндеров
+
+| Механизм RHF | Модель | Радиус ререндера при печати | Когда применять |
+| :--- | :--- | :--- | :--- |
+| **`register('name')`** | Uncontrolled (`ref`) | **0 ререндеров** | 🏆 Золотой стандарт для нативных `<input>`, `<textarea>`, `PasswordInput` (`forwardRef`) |
+| **`getValues('name')`** | Императивное чтение | **0 ререндеров** | Чтение значения внутри обработчика клика (`Forgot password?`) или `validate` |
+| **`useWatch({ control, name })`** | Подписка на уровне листа | **Только компонент, вызвавший `useWatch`** | Живые индикаторы: `PasswordStrengthMeter`, условные поля, превью |
+| **`<Controller>` / `useController`** | Controlled | **Только обёртка этого контрола** | Не-нативные Radix/UI-контролы без `<input ref>` (`Select`, `Switch`, `DatePicker`, `Slider`) |
+| **`form.watch('name')`** | Глобальная подписка | **Весь корень формы + все дети** | ❌ Антипаттерн в Enterprise и конфликтует с React 19 Compiler |
+
+---
+
+## 2. Реальный кейс из Profiler: 2 скрытые причины лишних ререндеров
+
+Даже при использовании `register()` две неочевидные ошибки заставляют «мигать» всю форму в React Profiler (обе мы отловили и исправили в нашем `AuthModal`):
+
+### Ошибка 1: Подъём черновика в родительский `useState`
+Если родительская модалка хранит `const [sharedEmail, setSharedEmail] = useState('')` ради переноса введённого email между вкладками `Sign In ⇄ Sign Up`, а форма вызывает `onEmailChange(e.target.value)` на каждый символ — **вся модалка (заголовок, табы, социальные кнопки)** перерисовывается на каждую букву, хотя родитель даже не рендерит `sharedEmail` в JSX!
+
+- **Решение:** заменить `useState` на `useRef('')` (`sharedEmailRef`). Передача `initialEmail={sharedEmailRef.current}` при переключении вкладок работает точно так же, но даёт **0 ререндеров** при печати.
+
+### Ошибка 2: Вызов `useWatch` в корне формы вместо листового подкомпонента
+Если в `AuthSignUpForm` вызвать `useWatch({ control, name: 'password' })` на верхнем уровне компонента, при вводе пароля перерисовываются Privacy Notice, поле Email и кнопка Submit.
+
+```tsx title="Enterprise-паттерн: изоляция useWatch в листовой подкомпонент"
+function SignUpPasswordFields({ control, register, errors }: SignUpPasswordFieldsProps) {
+  // Подписка изолирована: при печати пароля корень формы и Email-поле делают 0 ререндеров
+  const password = useWatch({ control, name: 'password' }) ?? ''
+  const confirm = useWatch({ control, name: 'confirmPassword' }) ?? ''
+  const passwordsMatch = password.length >= 5 && confirm.length >= 5 && password === confirm
+
+  return (
+    <>
+      <PasswordInput isValid={passwordsMatch} {...register('password')} />
+      <PasswordStrengthMeter password={password} />
+      <PasswordInput isValid={passwordsMatch} {...register('confirmPassword')} />
+    </>
+  )
+}
+```
+
+---
+
+## 3. Кросс-полевая валидация (`password` + `confirmPassword`) без лишнего `onChange`
+
+Если live-индикатор силы пароля не нужен, а требуется только проверить совпадение полей, **подписка через `useWatch` вообще не нужна**:
+
+1. **Через Zod-схему (единый источник истины):** `zodResolver` с `.refine((v) => v.password === v.confirmPassword, { path: ['confirmPassword'] })`. Запускается при сабмите (и по `reValidateMode`), 0 ререндеров во время первичного ввода.
+2. **Через встроенный `deps` в RHF:** `register('password', { deps: ['confirmPassword'] })` + `validate: (val, formValues) => val === formValues.password || 'Mismatch'`. RHF сам перезапускает валидацию зависимого поля без единого `useState`.
+
+---
+
+## 4. `mode` vs `reValidateMode`: как не раздражать пользователя
+
+| `mode` (первая валидация) | Поведение UX | Вердикт |
+| :--- | :--- | :--- |
+| **`onSubmit` (дефолт RHF) + `reValidateMode: 'onChange'`** | Не кричит ошибками, пока пользователь печатает первый раз; после первой ошибки убирает её мгновенно при исправлении | 🏆 **Лучший UX для большинства форм** (Sign In, Sign Up, Checkout) |
+| **`onTouched`** | Валидирует поле после первого `blur`, затем обновляет на `onChange` | ✅ Хорошо для длинных многостраничных анкет |
+| **`onBlur`** | Валидирует только при потере фокуса | ⚠️ Ошибка не исчезает, пока пользователь не кликнет мимо поля |
+| **`onChange` / `all`** | Показывает «Invalid email» после первой же набранной буквы `a` | ❌ **Антипаттерн** (premature validation + лишняя нагрузка на resolver) |
+
+---
+
+## 5. React Hook Form и React 19 Compiler: важные правила
+
+1. **Заменяйте `watch()` на `useWatch()`:** React 19 Compiler не может безопасно мемоизировать компоненты, читающие `form.watch()` (официальная документация RHF прямо предупреждает об этом). `useWatch({ control, name })` полностью совместим с компилятором.
+2. **Не кладите `form` целиком в массив зависимостей `useEffect`:** деструктурируйте стабильные функции (`const { reset, setFocus } = form`) — их ссылки гарантированно стабильны между рендерами.
+3. **`defaultValues` vs `values` vs `reset()`:**
+   - `defaultValues` читается **один раз** при монтировании (идеально для форм создания);
+   - `values` синхронизирует форму с внешним серверным состоянием (`TanStack Query`), переписывая форму при обновлении данных;
+   - `reset(nextData)` сбрасывает значения и флаги `isDirty` / `errors` императивно после успешной мутации.
+
+---
+
+## 6. Что выбрать в 2026: RHF vs React 19 `useActionState` vs TanStack Form
+
+| Критерий | **React Hook Form** | **React 19 `useActionState` / Actions** | **TanStack Form** |
+| :--- | :--- | :--- | :--- |
+| **Модель рендера** | Uncontrolled (`ref`, 0 ререндеров) | Нативный `FormData` + progressive enhancement | Сигнальная fine-grained подписка |
+| **Сложные клиентские формы** (динамические массивы, live strength meter, кросс-поля) | 🏆 Лучший выбор | ⚠️ Слабая эргономика без клиентского стейта | ✅ Очень силён, особенно с глубокой TS-типизацией |
+| **Работа без JS / Server Actions** | ❌ Только клиентский JS | 🏆 Работает нативно с Server Actions | ❌ Клиентский JS |
+| **Интеграция с Zod v4** | `@hookform/resolvers/zod` | Ручной `schema.safeParse(Object.fromEntries(formData))` | Нативный Standard Schema (`zod` v4 без адаптеров) |
+
+<Callout type="info" title="Почему в этом проекте используется React Hook Form + Zod v4">
+Наши auth-формы работают поверх отдельного NestJS API с `HttpOnly` куками, живым индикатором силы пароля, кросс-полевой проверкой и `TanStack Query` мутациями — здесь **RHF + `@hookform/resolvers/zod`** даёт минимальный бандл, нулевые ререндеры и единые схемы с бэкендом из `@repo/shared-schemas`.
+</Callout>
+
+---
+
+## 7. A11y-контракт: почему `@repo/ui` отделён от RHF
+
+Дизайн-система (`packages/ui`) **не должна зависеть от `react-hook-form`**. Вместо жёстко привязанного `RHFInput` современный стандарт (как в shadcn/ui `Field`) разделяет ответственность:
+
+- **RHF** отвечает за состояние (`register`, `control`, `formState.errors`);
+- **`@repo/ui` (`FieldGroup`, `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `Input`, `PasswordInput`)** отвечает за визуальный ритм и WCAG 2.1 AA атрибуты:
+  - `htmlFor` ⇄ `id` связывают лейбл и контрол;
+  - `aria-invalid={Boolean(error) || undefined}` сообщает скрин-ридеру об ошибке и автоматически красит рамку `Input` в `border-destructive`;
+  - `aria-describedby="field-error-id"` заставляет NVDA / VoiceOver зачитать текст ошибки при фокусе;
+  - `role="alert"` на `<FieldError>` мгновенно озвучивает появление ошибки валидации.

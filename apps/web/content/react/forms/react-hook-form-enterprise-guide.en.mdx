@@ -1,0 +1,122 @@
+---
+title: "Enterprise React Hook Form: Uncontrolled Architecture, Profiler & React 19"
+sidebarLabel: "React Hook Form: Enterprise Guide"
+metricSlug: "react-hook-form-enterprise-guide"
+summary: "Deep dive into React Hook Form at enterprise scale: register vs Controller vs useWatch vs watch comparison, React Profiler re-render isolation, cross-field validation, React 19 Compiler caveats, and accessible Field primitives."
+category: "react"
+format: "deep-dive"
+tags: ["react", "react-hook-form", "performance", "zod", "accessibility"]
+readingTime: "11 min"
+publishedAt: "2026-12-07"
+order: 1
+tldr:
+  - "React Hook Form's superpower is **uncontrolled `register()` via DOM `ref`**: typing in native inputs (`Input`, `PasswordInput`, `Textarea`) triggers **zero React re-renders**."
+  - "Never call `watch()` at the form root or hoist draft keystrokes into parent `useState` — isolate live subscriptions inside leaf `useWatch({ control, name })` components and store cross-tab drafts in `useRef`."
+  - "Under **React 19 Compiler**, prefer `useWatch` over `watch()`, reserve `<Controller>` strictly for non-native controls, and wire WCAG ARIA via composable `Field` primitives (`aria-invalid`, `aria-describedby`, `role=\"alert\"`)."
+---
+
+## 1. Why Forms Lag: Uncontrolled vs Controlled Architecture
+
+In a classic controlled form (`useState` + `onChange`), every keystroke reconciles the React tree. With three fields that feels fine until sibling widgets (tables, OAuth buttons, dialogs, charts) share the same parent — suddenly **React DevTools Profiler** ("Highlight updates when components render") flashes the entire modal on every character.
+
+**React Hook Form** eliminates that work via **uncontrolled DOM refs**: `register('email')` attaches a `ref` directly to `<input>` and reads values imperatively during validation and submission with **zero React state updates while typing**.
+
+### Subscription APIs & Re-render Radius Compared
+
+| RHF Primitive | Model | Re-render Radius While Typing | When to Use |
+| :--- | :--- | :--- | :--- |
+| **`register('name')`** | Uncontrolled (`ref`) | **0 re-renders** | 🏆 Gold standard for native `<input>`, `<textarea>`, and `forwardRef` `PasswordInput` |
+| **`getValues('name')`** | Imperative read | **0 re-renders** | Reading values inside click handlers (`Forgot password?`) or custom `validate` |
+| **`useWatch({ control, name })`** | Scoped leaf subscription | **Only the component calling `useWatch`** | Live UI indicators: `PasswordStrengthMeter`, conditional sections, previews |
+| **`<Controller>` / `useController`** | Controlled | **Only that field's wrapper** | Non-native Radix/UI widgets without a native `<input ref>` (`Select`, `Switch`, `DatePicker`, `Slider`) |
+| **`form.watch('name')`** | Form-wide subscription | **Entire form root + all children** | ❌ Anti-pattern at enterprise scale and incompatible with React 19 Compiler |
+
+---
+
+## 2. Real Profiler Case Study: Two Hidden Re-render Leaks
+
+Even with `register()`, two subtle mistakes can make an entire dialog flash in React Profiler (we diagnosed and fixed both in our own `AuthModal`):
+
+### Leak 1: Hoisting Draft Input Into Parent `useState`
+When a parent modal stores `const [sharedEmail, setSharedEmail] = useState('')` just to preserve the typed email across `Sign In ⇄ Sign Up` tabs, calling `onEmailChange(e.target.value)` on every keystroke re-renders **the entire modal** (header, tabs, social buttons) even though the parent never renders `sharedEmail` in JSX.
+
+- **Fix:** replace `useState('')` with `useRef('')` (`sharedEmailRef`). Passing `initialEmail={sharedEmailRef.current}` when switching tabs preserves the exact UX with **zero parent re-renders**.
+
+### Leak 2: Calling `useWatch` at the Form Root Instead of a Leaf Component
+Calling `useWatch({ control, name: 'password' })` at the top of `AuthSignUpForm` forces the Privacy Notice, Email field, and Submit button to re-render on every password character.
+
+```tsx title="Enterprise pattern: isolating useWatch in a leaf subcomponent"
+function SignUpPasswordFields({ control, register, errors }: SignUpPasswordFieldsProps) {
+  // Scoped subscription: typing passwords triggers 0 re-renders in the form root or Email input
+  const password = useWatch({ control, name: 'password' }) ?? ''
+  const confirm = useWatch({ control, name: 'confirmPassword' }) ?? ''
+  const passwordsMatch = password.length >= 5 && confirm.length >= 5 && password === confirm
+
+  return (
+    <>
+      <PasswordInput isValid={passwordsMatch} {...register('password')} />
+      <PasswordStrengthMeter password={password} />
+      <PasswordInput isValid={passwordsMatch} {...register('confirmPassword')} />
+    </>
+  )
+}
+```
+
+---
+
+## 3. Cross-Field Validation (`password` + `confirmPassword`) Without `onChange`
+
+If you don't need a live strength bar and only want to verify matching fields, **you don't need `useWatch` at all**:
+
+1. **Schema-level validation (single source of truth):** `zodResolver` with `.refine((v) => v.password === v.confirmPassword, { path: ['confirmPassword'] })` — runs on submit / `reValidateMode` with 0 keystroke re-renders.
+2. **Built-in RHF `deps`:** `register('password', { deps: ['confirmPassword'] })` paired with `validate: (val, formValues) => val === formValues.password || 'Mismatch'` — RHF re-validates the dependent field automatically without React state.
+
+---
+
+## 4. `mode` vs `reValidateMode`: Avoiding Premature Validation
+
+| `mode` (Initial Validation) | UX Behavior | Verdict |
+| :--- | :--- | :--- |
+| **`onSubmit` (RHF default) + `reValidateMode: 'onChange'`** | Quiet while typing initially; clears errors immediately as the user fixes them | 🏆 **Best UX for most forms** (Sign In, Sign Up, Checkout) |
+| **`onTouched`** | Validates after first `blur`, then re-validates on `onChange` | ✅ Great for long multi-section forms |
+| **`onBlur`** | Validates only on focus loss | ⚠️ Error stays visible until the user clicks away |
+| **`onChange` / `all`** | Shouts "Invalid email" after the very first letter `a` | ❌ **Anti-pattern** (annoying UX + unnecessary resolver work) |
+
+---
+
+## 5. React Hook Form & React 19 Compiler Rules
+
+1. **Always choose `useWatch()` over `watch()`:** React 19 Compiler cannot safely auto-memoize components reading `form.watch()` because its return value mutates across renders; `useWatch({ control, name })` is compiler-safe.
+2. **Never pass the whole `form` object into `useEffect` dependencies:** destructure stable callbacks (`const { reset, setFocus } = form`) whose references never change.
+3. **`defaultValues` vs `values` vs `reset()`:**
+   - `defaultValues` initializes **once** on mount (best for creation forms);
+   - `values` keeps form inputs synchronized with external server data (`TanStack Query`);
+   - `reset(nextData)` imperatively resets values, `isDirty`, and `errors` after a mutation completes.
+
+---
+
+## 6. Choosing a Form Stack in 2026: RHF vs React 19 `useActionState` vs TanStack Form
+
+| Dimension | **React Hook Form** | **React 19 `useActionState` / Actions** | **TanStack Form** |
+| :--- | :--- | :--- | :--- |
+| **Rendering model** | Uncontrolled (`ref`, 0 re-renders) | Native `FormData` + progressive enhancement | Signal-like fine-grained subscriptions |
+| **Rich client UX** (field arrays, strength meters, cross-field) | 🏆 Best ergonomics | ⚠️ Awkward without extra client state | ✅ Very strong, deep TypeScript inference |
+| **No-JS / Server Actions** | ❌ Client JS required | 🏆 Native Server Actions support | ❌ Client JS required |
+| **Zod v4 integration** | `@hookform/resolvers/zod` | Manual `schema.safeParse(Object.fromEntries(formData))` | Native Standard Schema (`zod` v4 with zero adapters) |
+
+<Callout type="info" title="Why This Project Uses React Hook Form + Zod v4">
+Our authentication flows talk to a standalone NestJS API with `HttpOnly` cookies, live password strength indicators, cross-field confirmation, and `TanStack Query` mutations — here **RHF + `@hookform/resolvers/zod`** delivers zero-re-render typing, tiny bundle cost, and shared validation schemas from `@repo/shared-schemas`.
+</Callout>
+
+---
+
+## 7. Accessible `Field` Contract: Keeping `@repo/ui` Library-Agnostic
+
+Your design system (`packages/ui`) should **never import `react-hook-form`**. Following the modern composable `Field` pattern (shadcn/ui):
+
+- **RHF** owns state (`register`, `control`, `formState.errors`);
+- **`@repo/ui` (`FieldGroup`, `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `Input`, `PasswordInput`)** owns visual consistency and WCAG 2.1 AA semantics:
+  - `htmlFor` ⇄ `id` links labels to inputs;
+  - `aria-invalid={Boolean(error) || undefined}` announces invalid state to screen readers and activates `border-destructive` automatically;
+  - `aria-describedby="field-error-id"` lets NVDA / VoiceOver read the exact error message on focus;
+  - `role="alert"` on `<FieldError>` announces validation errors immediately.

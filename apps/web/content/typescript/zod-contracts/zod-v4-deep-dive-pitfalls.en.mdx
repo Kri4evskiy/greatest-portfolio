@@ -1,0 +1,185 @@
+---
+title: "Zod v4 Deep Dive: null vs undefined, Codecs & Validation Pitfalls"
+sidebarLabel: "Zod v4: Best Practices & Pitfalls"
+metricSlug: "zod-v4-deep-dive-pitfalls"
+summary: "Production deep dive into Zod v4: optional/nullable/nullish/exactOptional comparison, the HTML empty-string trap, default vs prefault, stringbool, bidirectional codecs, and common anti-patterns."
+category: "typescript"
+format: "deep-dive"
+tags: ["zod", "typescript", "validation", "forms", "best-practices"]
+readingTime: "10 min"
+publishedAt: "2026-12-07"
+order: 2
+tldr:
+  - "Zod is not broken with `null`/`undefined` — it strictly separates omitted keys (`undefined`) from explicit null values (`null`); friction comes from HTML (`\"\"`) vs JSON/SQL (`null`) vs TypeScript (`undefined`)."
+  - "Always normalize `\"\"` to `undefined` (or `null`) via `z.preprocess` or `z.codec` for optional form inputs; otherwise `z.string().optional()` silently accepts empty strings."
+  - "In Zod v4, prefer `.prefault()` when defaults must pass through transforms, `z.stringbool()` over `z.coerce.boolean()`, and `z.flattenError()` for UI error mapping."
+---
+
+## 1. Why Developers Say Zod "Struggles with `null` and `undefined`"
+
+In real full-stack apps, most validation friction happens at the boundary where three different conventions collide:
+
+- **HTML form inputs** emit an empty string `""` when cleared;
+- **JSON APIs & PostgreSQL (Prisma)** emit `null` for nullable columns;
+- **TypeScript / JavaScript** use `undefined` for omitted properties.
+
+When a schema declares `z.string().optional()` and receives `{ bio: null }` from a database row, Zod rejects it with `expected string, received null`. That is intentional contract enforcement, not a library defect.
+
+### Comparison of Absence Modifiers
+
+| Modifier | Accepts `undefined` | Accepts omitted key | Accepts `null` | Inferred TS Type | Best Use Case |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| `z.string()` | ❌ | ❌ | ❌ | `string` | Required fields (DTO, `NOT NULL` columns) |
+| `z.string().optional()` | ✅ | ✅ | ❌ | `string \| undefined` | Optional query params / request fields |
+| `z.string().nullable()` | ❌ | ❌ | ✅ | `string \| null` | Nullable SQL / Prisma JSON columns |
+| `z.string().nullish()` | ✅ | ✅ | ✅ | `string \| null \| undefined` | Third-party / legacy APIs mixing `null` and omitted keys |
+| `z.exactOptional(z.string())` | ❌ (explicit `{ a: undefined }`) | ✅ (key absent) | ❌ | `a?: string` under `exactOptionalPropertyTypes: true` | Strict TS repos with `exactOptionalPropertyTypes: true` |
+
+<Callout type="warning" title="The exactOptionalPropertyTypes: true Trap">
+With `exactOptionalPropertyTypes: true` enabled in `tsconfig.json`, standard `.optional()` still accepts `{ bio: undefined }` at runtime even though TypeScript forbids assigning `undefined` to `bio?: string`. Zod v4 solves this alignment with `z.exactOptional(...)` and `.exactPartial()`.
+</Callout>
+
+---
+
+## 2. The #1 Form Trap: Empty Strings (`""`) vs `undefined`
+
+Browsers emit `""` from cleared `<input>` controls rather than `undefined`. Naive schemas break in two opposite ways:
+
+```typescript
+// ❌ Anti-pattern: "" fails format checks on optional fields or leaks empty strings into DB
+const BrokenProfileSchema = z.object({
+  website: z.url().optional(), // "" -> FAILS with Invalid URL even though field is optional
+  nickname: z.string().optional(), // "" -> PASSES and writes "" instead of NULL/undefined
+})
+```
+
+### Form Normalization Strategies Compared
+
+| Strategy | Behavior for `""` | Trade-offs |
+| :--- | :--- | :--- |
+| `z.string().optional()` | Keeps `""` | ❌ Pollutes database with blank strings and breaks `.email()` / `.url()` |
+| `z.union([z.literal(''), z.url()])` | Allows `""` | ⚠️ Forces every downstream consumer to guard against `val === ''` |
+| **`z.preprocess` (recommended)** | Maps `""` / whitespace ➔ `undefined` before validation | ✅ Clean `string \| undefined` output, composes cleanly with `.url()` / `.min()` |
+| **`z.codec` (Zod v4 bidirectional)** | Maps `""` ⇄ `null` in both `decode` and `encode` directions | ✅ Ideal for two-way Form (`""`) ⇄ Database (`null`) adapters |
+
+```typescript title="Clean optional form field normalization in Zod v4"
+import { z } from 'zod'
+
+const emptyToUndefined = (val: unknown) =>
+  typeof val === 'string' && val.trim() === '' ? undefined : val
+
+export const ProfileFormSchema = z.object({
+  displayName: z
+    .string({ error: 'Display name is required' })
+    .trim()
+    .min(2, { error: 'At least 2 characters' }),
+  website: z.preprocess(emptyToUndefined, z.url({ error: 'Enter a valid URL' }).optional()),
+})
+```
+
+---
+
+## 3. `.default()` vs `.prefault()` vs `.catch()` in Zod v4
+
+Zod v4 clarifies default value pipelines with explicit pre-parse vs post-parse semantics:
+
+| Method | Triggers on `undefined` | Triggers on `null` | Triggers on wrong type (`123`) | Runs default through schema chain (`.trim()`, `.transform()`) |
+| :--- | :---: | :---: | :---: | :---: |
+| **`.default(val)`** | ✅ | ❌ (error!) | ❌ (error!) | ❌ Short-circuits directly to output `val` |
+| **`.prefault(val)`** | ✅ | ❌ (error!) | ❌ (error!) | ✅ Injects `val` as input before parsing & transforms |
+| **`.catch(val)`** | ✅ | ✅ | ✅ | ❌ Swallows **any** validation failure and returns fallback |
+
+```typescript title="Why .default() and .prefault() behave differently"
+// .default() short-circuits .transform() -> returns 'guest', NOT 'GUEST'
+const WithDefault = z.string().transform((s) => s.toUpperCase()).default('guest')
+WithDefault.parse(undefined) // => 'guest'
+
+// .prefault() flows through the full pipeline -> returns 'GUEST'
+const WithPrefault = z.string().transform((s) => s.toUpperCase()).prefault('guest')
+WithPrefault.parse(undefined) // => 'GUEST'
+
+// ⚠️ Null pitfall: neither .default() nor .prefault() rescues explicit null!
+z.boolean().default(false).safeParse(null).success // => false
+// ✅ Safe when DB/API payloads may send null:
+const SafeFlag = z.boolean().nullable().transform((v) => v ?? false)
+```
+
+<Callout type="tip" title="Use .catch() Sparingly">
+Avoid `.catch()` on security or mutation contracts — it silently masks malformed client payloads. Reserve it for non-critical UI preferences read from `localStorage` or URL query strings (`theme`, `sortOrder`) where graceful fallback beats crashing the screen.
+</Callout>
+
+---
+
+## 4. `z.coerce.boolean()` vs `z.stringbool()` — A Classic Production Bug
+
+A notorious Node.js and Next.js pitfall when parsing environment variables or `?flag=false` query parameters:
+
+```typescript
+// ❌ DANGEROUS: z.coerce.boolean() runs JS Boolean(val)
+// Any non-empty string — including "false" — is truthy in JavaScript!
+z.coerce.boolean().parse('false') // => true  😱
+z.coerce.boolean().parse('0')     // => true  😱
+
+// ✅ Zod v4: native z.stringbool() for env vars and query strings
+const EnvFeatureSchema = z.object({
+  ENABLE_TELEMETRY: z.stringbool().prefault('false'),
+})
+
+EnvFeatureSchema.parse({ ENABLE_TELEMETRY: 'false' }) // => { ENABLE_TELEMETRY: false }
+EnvFeatureSchema.parse({ ENABLE_TELEMETRY: '0' })     // => { ENABLE_TELEMETRY: false }
+EnvFeatureSchema.parse({ ENABLE_TELEMETRY: 'yes' })   // => { ENABLE_TELEMETRY: true }
+```
+
+---
+
+## 5. `z.input<S>` vs `z.output<S>` & Bidirectional `z.codec()`
+
+Once a schema introduces `.default()`, `.preprocess()`, or `.transform()`, its input and output types diverge:
+
+- **`z.input<typeof Schema>`** — raw shape accepted by form `defaultValues` and `zodResolver`;
+- **`z.output<typeof Schema>`** (`z.infer<typeof Schema>`) — validated, normalized DTO received in `onSubmit(data)`.
+
+```typescript title="Separating input and output types for React Hook Form"
+const FilterSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+})
+
+type FilterFormInput = z.input<typeof FilterSchema>   // { limit?: unknown }
+type FilterFormOutput = z.output<typeof FilterSchema> // { limit: number }
+```
+
+**Zod v4 Codecs** (`z.codec(inputSchema, outputSchema, { decode, encode })`) formalize symmetric transformations — unlike one-way `.transform()`, codecs support both parsing (`decode`) and serializing back (`encode`):
+
+```typescript title="Bidirectional ISO string ⇄ Date codec in Zod v4"
+const isoDateCodec = z.codec(z.iso.datetime(), z.date(), {
+  decode: (isoString) => new Date(isoString),
+  encode: (date) => date.toISOString(),
+})
+
+const parsed = isoDateCodec.decode('2026-12-07T08:00:00.000Z') // Date
+const serialized = isoDateCodec.encode(parsed)                  // '2026-12-07T08:00:00.000Z'
+```
+
+---
+
+## 6. Unknown Keys, Zod v4 Error Utilities & Performance Checklist
+
+### Unknown Key Policies
+
+| Constructor | Behavior for Unknown Keys | Recommended Usage |
+| :--- | :--- | :--- |
+| **`z.object({...})`** | **Strip** (silently removes extra properties) | Default defense against mass-assignment in API DTOs |
+| **`z.strictObject({...})`** | **Reject** (fails with `Unrecognized key`) | Strict webhook, config, and auth contracts where typos matter |
+| **`z.looseObject({...})`** | **Passthrough** (keeps extra properties untouched) | Proxy layers and extensible metadata envelopes |
+
+### Production Zod v4 Checklist
+
+1. **Use the unified `error` parameter** instead of legacy `required_error` / `invalid_type_error`:
+   ```typescript
+   const EmailSchema = z.email({
+     error: (issue) => (issue.input === undefined ? 'Email is required' : 'Invalid email address'),
+   })
+   ```
+2. **Use top-level `z.flattenError(result.error)`** (tree-shakeable in Zod v4) rather than manual `error.issues` loops.
+3. **Define schemas outside React render bodies:** instantiate static schemas at module scope (or memoize with `useMemo(() => ..., [t])` when localized messages come from `useTranslations`, as in our `AuthSignUpForm`) so Zod v4's optimized parser isn't rebuilt on every keystroke.
+4. **Choose `safeParse()` vs `parse()` deliberately:** use `safeParse()` on untrusted user/network input to avoid throwing exception stack traces on expected validation errors; reserve `parse()` for invariant boundaries like server boot `env.ts`.

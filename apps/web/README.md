@@ -60,7 +60,7 @@ apps/web/
     │   └── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
-    │   ├── auth/                         # AuthModalLoader (next/dynamic) + тонкий AuthModal (router shell) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-field,password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,onboarding-sync}.ts + queries/use-visitor-profile.ts
+    │   ├── auth/                         # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,onboarding-sync}.ts + queries/use-visitor-profile.ts
     │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod)
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx
     │   │                                 # + __tests__/filter-command-entries.test.ts
@@ -81,7 +81,7 @@ apps/web/
     │
     └── shared/                           # [Слой 5: Infrastructure & Common Tools]
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
-        ├── hooks/                        # Read-only auth cache subscriber (use-cached-auth.ts на skipToken) и декларативный use-track-exploration.ts
+        ├── hooks/                        # Read-only auth cache subscriber (use-cached-auth.ts на useSyncExternalStore) и декларативный use-track-exploration.ts
         ├── i18n/                         # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
