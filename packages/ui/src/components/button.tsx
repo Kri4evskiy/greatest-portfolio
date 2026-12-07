@@ -14,6 +14,7 @@ export const buttonVariants = cva(
         outline: 'border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
         secondary: 'bg-surface-subtle text-foreground border border-border/60 hover:bg-accent',
         ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground',
+        link: 'text-primary underline-offset-4 hover:underline active:scale-100',
         destructive: 'bg-destructive text-destructive-foreground shadow-xs hover:opacity-90',
         locked: 'border border-warning/40 bg-warning/10 text-warning hover:bg-warning/20',
         unlocked: 'border border-success/40 bg-success/10 text-success hover:bg-success/20',
@@ -22,8 +23,10 @@ export const buttonVariants = cva(
         default: 'h-9 px-4 py-2',
         sm: 'h-8 rounded-md px-3 text-xs',
         lg: 'h-10 rounded-md px-6',
+        inline: 'h-auto p-0 text-xs',
         icon: 'h-9 w-9',
         'icon-sm': 'h-8 w-8',
+        'icon-xs': 'h-7 w-7',
       },
     },
     defaultVariants: {

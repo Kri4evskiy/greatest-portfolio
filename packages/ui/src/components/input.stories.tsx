@@ -23,3 +23,24 @@ export const Subtle: Story = {
     variant: 'subtle',
   },
 }
+
+export const Invalid: Story = {
+  args: {
+    defaultValue: 'not-an-email',
+    'aria-invalid': true,
+  },
+}
+
+export const Valid: Story = {
+  args: {
+    defaultValue: 'architect@workfolio.dev',
+    isValid: true,
+  },
+}
+
+export const Disabled: Story = {
+  args: {
+    defaultValue: 'Read-only field',
+    disabled: true,
+  },
+}

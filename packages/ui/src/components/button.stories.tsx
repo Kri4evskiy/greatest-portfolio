@@ -70,3 +70,19 @@ export const IconSmall: Story = {
     </Button>
   ),
 }
+
+export const InlineLink: Story = {
+  args: {
+    children: 'Forgot password?',
+    variant: 'link',
+    size: 'inline',
+  },
+}
+
+export const IconExtraSmall: Story = {
+  render: () => (
+    <Button variant="ghost" size="icon-xs" aria-label="Toggle visibility">
+      <Sun className="h-3.5 w-3.5" />
+    </Button>
+  ),
+}
