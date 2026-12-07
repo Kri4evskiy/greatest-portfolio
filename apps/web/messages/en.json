@@ -189,6 +189,7 @@
     "howHeading": "3. HOW IT IS IMPLEMENTED (HOW)"
   },
   "AuthModal": {
+    "closeDialog": "Close",
     "modeSwitchAria": "Authentication mode",
     "tabs": {
       "signIn": "Sign In",
@@ -252,6 +253,12 @@
       "fillAdmin": "Fill Local Admin"
     },
     "errors": {
+      "emailInvalid": "Enter a valid email address",
+      "emailTooLong": "Email is too long",
+      "passwordRequired": "Enter your password",
+      "passwordTooShort": "Password must be at least 5 characters",
+      "passwordTooLong": "Password must be at most 128 characters",
+      "otpInvalid": "Enter the 6-digit verification code",
       "confirmRequired": "Please confirm your password",
       "passwordMismatch": "Passwords do not match",
       "fallback": "Unable to complete request. Please try again."
@@ -281,6 +288,8 @@
       "confirmPasswordLabel": "Confirm new password",
       "confirmPasswordPlaceholder": "Repeat your new password",
       "confirmRequired": "Please confirm your new password",
+      "passwordTooShort": "Password must be at least 5 characters",
+      "passwordTooLong": "Password must be at most 128 characters",
       "passwordMismatch": "Passwords do not match",
       "showPassword": "Show password",
       "hidePassword": "Hide password",
@@ -342,6 +351,7 @@
     "nextArticleLabel": "Next note",
     "relatedNotesHeading": "Related notes by #tags",
     "cmdPlaceholder": "Search articles, h2/h3 headings, subtopics, or #tags...",
+    "cmdClearSearch": "Clear search",
     "cmdEmpty": "No matching notes or headings found.",
     "cmdQuickActionsHeading": "Quick Navigation",
     "cmdArticlesHeading": "Knowledge Base Notes",

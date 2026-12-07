@@ -84,6 +84,10 @@
 - `EXPLORATION_STEPS`, `EXPLORATION_MILESTONES`, `ExplorationMilestoneSchema`, `ExplorationProgressSchema` (`exploration.schema.ts`) — единый типизированный контракт шагов онбординга/исследования системы с ISO-таймстемпами (`startedAt`, `completedAt`, `steps[step]: ISO | null`), хелперами `markExplorationStep`, `isOnboardingCompleted` и `getTimeToCompleteMs` (нулевые magic strings между `apps/web` и будущим Prisma-модулем пользователей в `apps/api`).
 - `ADMIN_FINOPS_PROVIDERS`, `AdminFinopsTabResponseSchema`, `AdminFinopsQuerySchema` (`finops.schema.ts`) — единый контракт вкладок Admin Cloud FinOps Control Plane (`redis`, `postgres`, `render`, `vercel`, `sentry`, `posthog`).
 
+### 8.5. Общий санитайзер логов (`log-sanitizer.util.ts`)
+
+- `sanitizeLogValue(value: string, maxLength = 300): string` — единая чистая функция защиты от Log Forging (удаляет ANSI escape-последовательности, `CR/LF` и ASCII control chars, обрезает строку по `maxLength`), переиспользуемая одновременно в `apps/api` и `apps/telemetry-ms`.
+
 ### 9. Тестирование контрактов (`src/__tests__/`)
 
-- Регрессионные unit-тесты на `Vitest` (`api-routes.test.ts` и `contracts.test.ts`) покрывают `resolveEndpoint`, валидацию `SystemCapabilitiesSchema`, `PaginatedArticleMetricsQuerySchema` (defaults & bounds), `SystemEventsQuerySchema` и целостность 16 локализованных ADR в `tech-radar.schema.ts` (см. `.agents/testing/testing-strategy.md`).
+- Регрессионные unit-тесты на `Vitest` (`api-routes.test.ts`, `contracts.test.ts` и `log-sanitizer.util.spec.ts`) покрывают `resolveEndpoint`, `sanitizeLogValue`, валидацию `SystemCapabilitiesSchema`, `PaginatedArticleMetricsQuerySchema` (defaults & bounds), `SystemEventsQuerySchema` и целостность 16 локализованных ADR в `tech-radar.schema.ts` (см. `.agents/testing/testing-strategy.md`).

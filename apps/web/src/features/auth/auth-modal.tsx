@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   Tabs,
+  TabsContent,
   TabsList,
   TabsTrigger,
 } from '@repo/ui'
@@ -188,6 +189,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
       <DialogContent
         data-testid="auth-dialog"
         data-ph-no-capture="true"
+        closeLabel={t('closeDialog')}
         className="max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto scrollbar-gutter-stable p-5 sm:max-w-[440px] sm:p-6"
       >
         <DialogHeader className="items-center space-y-1 px-6 text-center">
@@ -235,27 +237,27 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
                 {t('tabs.signUp')}
               </TabsTrigger>
             </TabsList>
+
+            <TabsContent value="signin" className="mt-4">
+              <AuthSignInForm
+                initialEmail={sharedEmailRef.current}
+                showLocalDevDemoBox={showLocalDevDemoBox}
+                onEmailChange={handleEmailChange}
+                onSwitchToForgot={handleSwitchToForgot}
+                onRequireVerification={handleRequireVerification}
+                onAuthenticated={completeAuthRedirect}
+              />
+            </TabsContent>
+
+            <TabsContent value="signup" className="mt-4">
+              <AuthSignUpForm
+                initialEmail={sharedEmailRef.current}
+                locale={locale}
+                onEmailChange={handleEmailChange}
+                onRegistered={handleRegistered}
+              />
+            </TabsContent>
           </Tabs>
-        ) : null}
-
-        {view === 'signin' ? (
-          <AuthSignInForm
-            initialEmail={sharedEmailRef.current}
-            showLocalDevDemoBox={showLocalDevDemoBox}
-            onEmailChange={handleEmailChange}
-            onSwitchToForgot={handleSwitchToForgot}
-            onRequireVerification={handleRequireVerification}
-            onAuthenticated={completeAuthRedirect}
-          />
-        ) : null}
-
-        {view === 'signup' ? (
-          <AuthSignUpForm
-            initialEmail={sharedEmailRef.current}
-            locale={locale}
-            onEmailChange={handleEmailChange}
-            onRegistered={handleRegistered}
-          />
         ) : null}
 
         {view === 'verify' ? (

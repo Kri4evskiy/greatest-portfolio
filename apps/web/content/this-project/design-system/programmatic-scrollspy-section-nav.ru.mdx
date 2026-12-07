@@ -1,141 +1,109 @@
 ---
-title: "Плавающий навигатор секций, детерминированный #hash-скролл и IntersectionObserver ScrollSpy без Layout Thrashing"
-sidebarLabel: "Навигатор секций и ScrollSpy"
-summary: "Реализация эргономичной внутристраничной навигации: программный скролл по якорям в Next.js App Router, ScrollSpy на IntersectionObserver без принудительных пересчётов layout для секций CV и оглавления статей (TOC), а также мобильная эргономика."
+title: "Article TOC ScrollSpy, детерминированный #hash-скролл и Suspense-safe IntersectionObserver"
+sidebarLabel: "Оглавление (TOC) и ScrollSpy"
+summary: "Архитектурный разбор внутристраничной навигации: отслеживание полосы чтения через IntersectionObserver, ограниченный по области поиск заголовков после Suspense, детерминированный #hash-скролл, сохранение якоря в Cmd+K и адаптивный TOC."
 category: "this-project"
 format: "deep-dive"
 tags: ["navigation", "scrollspy", "intersection-observer", "nextjs", "ux", "performance"]
-readingTime: "6 мин"
+readingTime: "8 мин"
 publishedAt: "2026-11-24"
+updatedAt: "2026-12-07"
 order: 2
 tldr:
-  - "Хук `useSectionNavigation` вызывает `element.scrollIntoView` + `history.replaceState`, гарантируя плавный переход к секции при любом количестве повторных кликов по одному `#hash`."
-  - "Оба хука отслеживания (`useActiveWorkfolioSection` в `use-section-navigation.ts` и `useActiveHeading` в `article-toc.tsx`) переведены со скролл-циклов `getBoundingClientRect()` + `requestAnimationFrame` на `IntersectionObserver` без layout thrashing."
-  - "Выделенный нижний observer на `#roadmap` (`threshold: 0.85`) надёжно подсвечивает короткую финальную секцию, а `PageSectionNavigator` адаптируется между боковым рельсом (`right-4 top-1/2`, `2xl:right-6`) и мобильной `Popover`-таблеткой (`bottom-4 right-4`)."
+  - "`DesktopArticleToc` и `MobileArticleToc` (`apps/web/src/entities/knowledge-article/ui/article-toc.tsx`) комбинируют `IntersectionObserver` (`rootMargin: '-96px 0px -65% 0px'`, `threshold: [0, 1]`) с лёгким fallback на `scroll` для самого низа страницы."
+  - "Поскольку `MdxArticleRenderer` стримится внутри React `<Suspense>`, хук `useActiveHeading` вешает временный `MutationObserver` строго на `<article>` (автоматически отключается после монтирования всех заголовков или по 5-секундному таймеру)."
+  - "Плавные переходы (`scrollIntoView` + `history.replaceState`) работают в связке с `data-scroll-behavior=\"smooth\"`, отступом заголовков `scroll-mt-24` и сохранением `#matchedHeading` при редиректе через `Cmd+K`."
 ---
 
-## 1. Детерминированный `#hash`-скролл в Next.js App Router
+## 1. Проблема навигации в длинных технических материалах
 
-Стандартный роутер Next.js (`<Link href="/#projects">`) пропускает прокрутку, если в адресной строке уже стоит `#projects`, а пользователь прокрутил страницу вверх колесом мыши и кликнул по ссылке повторно.
+В объёмных статьях базы знаний и многосекционных интерфейсах наивные якорные ссылки (`<a href="#section">`) и скролл-слушатели создают три скрытых бага:
 
-Чтобы навигация по секциям работала безотказно, хук `useSectionNavigation` выполняет программный скролл напрямую, когда пользователь уже на `/`, и делегирует межстраничный переход в `router.push`:
-
-```typescript title="apps/web/src/shared/hooks/use-section-navigation.ts"
-const scrollToSection = useCallback(
-  (sectionId: WorkfolioSectionId) => {
-    if (pathname === '/') {
-      const element = document.getElementById(sectionId)
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        window.history.replaceState(null, '', `#${sectionId}`)
-        return
-      }
-    }
-    router.push(`/#${sectionId}`)
-  },
-  [pathname, router],
-)
-```
-
-В связке с глобальным `scroll-padding-top: 5rem` (и `scroll-mt-20` на секциях) фиксированная верхняя шапка (`h-14`) никогда не перекрывает заголовок блока после остановки плавного скролла.
+1. **«Мёртвый» повторный клик по хэшу:** Если пользователь кликнул по `#benchmarks`, прокрутил статью обратно вверх и снова нажал на `#benchmarks`, стандартный `<Link href="#benchmarks">` ничего не сделает, потому что `window.location.hash` не изменился.
+2. **Перекрытие липкой шапкой:** Фиксированный или sticky-хедер (`WorkfolioHeader`, `h-14` / `56px`) наезжает на верхнюю часть заголовка после перехода по якорю, если через CSS (`scroll-margin-top` / `scroll-padding-top`) не зарезервирован защитный отступ.
+3. **Layout Thrashing и гонки `<Suspense>`:** Вызов `el.getBoundingClientRect()` для каждого заголовка на каждом событии `scroll` вынуждает браузер синхронно пересчитывать геометрию страницы (`reflow`). А если статья рендерится внутри асинхронного `<Suspense>`, оглавление (TOC) при первом рендере вообще не находит DOM-узлы заголовков.
 
 ---
 
-## 2. `IntersectionObserver` ScrollSpy без Layout Thrashing
+## 2. Основной `IntersectionObserver` ScrollSpy и fallback у конца страницы
 
-Вызов `el.getBoundingClientRect()` на каждый тик прокрутки (даже внутри `requestAnimationFrame`) вынуждает браузер регулярно читать геометрию DOM в основном потоке. Поэтому и главная страница CV (`useActiveWorkfolioSection`), и оглавление статей Базы Знаний (`useActiveHeading`) переведены на браузерный **`IntersectionObserver`**, получая `entry.boundingClientRect.top` асинхронно только в момент пересечения границ.
-
-### Секции главной страницы и нижний observer для `#roadmap`
-
-`useActiveWorkfolioSection` комбинирует основной observer верхней полосы чтения (`rootMargin: '-112px 0px -55% 0px'`, `threshold: 0`) с отдельным observer на секции `#roadmap` (`threshold: 0.85`), чтобы короткий нижний блок надёжно активировался при прокрутке до конца страницы:
-
-```typescript title="apps/web/src/shared/hooks/use-section-navigation.ts"
-const sectionObserver = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      const id = entry.target.id as WorkfolioSectionId
-      lastTopMap.set(id, entry.boundingClientRect.top)
-      if (entry.isIntersecting) {
-        visibleSet.add(id)
-      } else {
-        visibleSet.delete(id)
-      }
-    }
-    resolveActive()
-  },
-  {
-    rootMargin: '-112px 0px -55% 0px',
-    threshold: 0,
-  },
-)
-
-// Гарантирует активацию короткой нижней секции (`roadmap`) при доскролле до конца страницы
-const roadmapEl = document.getElementById('roadmap')
-const bottomObserver = roadmapEl
-  ? new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0]
-        if (!entry) return
-        isLastSectionFullyVisible = entry.isIntersecting
-        resolveActive()
-      },
-      { threshold: 0.85 },
-    )
-  : null
-```
-
-Если в текущий момент ни одна секция не пересекает верхнюю полосу (например, при чтении длинного контента между границами секций), `resolveActive()` выбирает последнюю секцию из `lastTopMap`, чья верхняя координата прошла порог `top <= 160`.
-
-### Оглавление статей Базы Знаний (`useActiveHeading`)
-
-В `apps/web/src/entities/knowledge-article/ui/article-toc.tsx` компонент `DesktopArticleToc` использует тот же подход без layout thrashing, откалиброванный под плотные заголовки статей (`rootMargin: '-88px 0px -65% 0px'`, `threshold: [0, 1]`):
+Оглавление статьи (`apps/web/src/entities/knowledge-article/ui/article-toc.tsx`) избавляется от лишних пересчётов геометрии за счёт асинхронного браузерного API **`IntersectionObserver`**, сохраняя при этом геометрический fallback `resolveActiveHeadingId()` для доскролла до самого дна страницы и сред без `IntersectionObserver` (например, базовых тестов в `jsdom`).
 
 ```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
-const observer = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      const id = entry.target.id
-      lastTopById.set(id, entry.boundingClientRect.top)
-      if (entry.isIntersecting) {
-        visibleIds.add(id)
-      } else {
-        visibleIds.delete(id)
-      }
-    }
-
-    for (const item of items) {
-      if (visibleIds.has(item.id)) {
-        setActiveId(item.id)
-        return
-      }
-    }
-
-    // При чтении текста между двумя заголовками удерживаем последний пройденный сверху заголовок
-    let current = firstId
-    for (const item of items) {
-      const top = lastTopById.get(item.id)
-      if (top !== undefined && top <= 140) {
-        current = item.id
-      }
-    }
-    setActiveId(current)
-  },
-  {
-    rootMargin: '-88px 0px -65% 0px',
-    threshold: [0, 1],
-  },
-)
+const ACTIVE_HEADING_OFFSET_PX = 120
+const BOTTOM_THRESHOLD_PX = 40
+const CLICK_SCROLL_LOCK_MS = 650
+const SUSPENSE_OBSERVER_TIMEOUT_MS = 5000
+const TOC_INTERSECTION_ROOT_MARGIN = '-96px 0px -65% 0px'
 ```
 
-Клик по любому пункту `DesktopArticleToc` или `MobileArticleToc` вызывает `scrollToHeadingId(id)` (`scrollIntoView({ behavior: 'smooth', block: 'start' })` + `window.history.replaceState(null, '', '#' + id)`).
+### Зачем именно `rootMargin: '-96px 0px -65% 0px'`?
+- **Верхний срез (`-96px`):** Компенсирует sticky-хедер (`56px`) и небольшой «воздух» сверху — заголовок не станет активным, пока всё ещё спрятан под шапкой.
+- **Нижний срез (`-65%`):** Выделяет «полосу чтения» в верхней трети экрана. Как только подзаголовок входит в верхние 35% вьюпорта, он сразу подсвечивается в TOC, а заголовки у нижней границы экрана не перетягивают фокус раньше времени.
+- **Fallback для длинных разделов:** Если читатель находится в середине очень длинного параграфа, чей `<h2>` уже ушёл выше линии `-96px` (`intersectingIds.size === 0`), `updateActiveHeading` обращается к `resolveActiveHeadingId(items)` и удерживает подсветку на последнем пройденном разделе.
+- **Короткие финальные секции:** Небольшой блок в самом низу (например, Словарь терминов) может не дотянуться до верхней трети экрана до того, как скроллбар упрётся в конец документа. Проверка `window.innerHeight + window.scrollY >= doc.scrollHeight - 40` гарантирует подсветку последнего пункта оглавления у конца статьи.
 
 ---
 
-## 3. Эргономика `PageSectionNavigator` (`< xl` против `xl+`)
+## 3. Ограниченное обнаружение заголовков после `<Suspense>` (безопасный `MutationObserver`)
 
-Вместо перегрузки верхней шапки `WorkfolioHeader` списком якорных ссылок навигация по секциям вынесена в `apps/web/src/widgets/section-nav/page-section-navigator.tsx`:
+Поскольку MDX-контент может стримиться или гидрироваться асинхронно внутри `<Suspense>`, компонент `DesktopArticleToc` порой монтируется *раньше*, чем в DOM появятся сами заголовки `<article>`.
 
-| Брейкпоинт | Форм-фактор | Инженерная деталь |
+Подвешивать глобальный `MutationObserver` на весь `document.body` на всё время жизни вкладки опасно для производительности: любой тултип, смена темы или портал будут дёргать callback. Поэтому `useActiveHeading` вводит три жёстких ограничения:
+
+1. **Сначала прямая проверка:** Синхронно запускает `checkHeadingsReady()` при монтировании. Если все заголовки уже на месте (стандартный SSG-сценарий), `MutationObserver` вообще не создаётся.
+2. **Область наблюдения ограничена `<article>`:** Если часть заголовков ещё не появилась, observer слушает `document.querySelector('article') ?? document.body` (`{ childList: true, subtree: true }`).
+3. **Двойное авто-отключение:** Observer и защитный таймер `5000ms` немедленно очищаются, как только `mountedCount >= items.length`, при срабатывании таймаута `5s` или при размонтировании компонента:
+
+```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
+const disconnectSuspenseObserver = () => {
+  if (mutationObserver) {
+    mutationObserver.disconnect()
+    mutationObserver = null
+  }
+  if (observerSafetyTimer !== null) {
+    window.clearTimeout(observerSafetyTimer)
+    observerSafetyTimer = null
+  }
+}
+
+if (!allMountedNow && typeof MutationObserver !== 'undefined') {
+  const observerRoot = document.querySelector('article') ?? document.body
+  mutationObserver = new MutationObserver(checkHeadingsReady)
+  mutationObserver.observe(observerRoot, { childList: true, subtree: true })
+  observerSafetyTimer = window.setTimeout(disconnectSuspenseObserver, SUSPENSE_OBSERVER_TIMEOUT_MS)
+}
+```
+
+---
+
+## 4. Детерминированный `#hash`-скролл, блокировка клика и сохранение фрагмента в `Cmd+K`
+
+При клике по пункту оглавления страница плавно пролистывает несколько промежуточных разделов на пути к цели. Без временной блокировки эти разделы мигали бы в боковой панели во время анимации скролла.
+
+- **Click-Scroll Lock (`650ms`):** `selectHeading(id)` оптимистично ставит `activeId = id` и блокирует авто-переключение на `650ms`. Пассивные слушатели `wheel` и `touchstart` мгновенно сбрасывают эту блокировку в `0`, если пользователь начал крутить страницу вручную.
+- **Программный переход (`scrollToHeadingId`):** Вызывает `element.scrollIntoView({ behavior: 'smooth', block: 'start' })` и `window.history.replaceState(null, '', '#' + id)`, благодаря чему повторные клики всегда возвращают к заголовку и не засоряют историю кнопки «Назад».
+- **Отступ заголовков и глобальный smooth scroll:** Тег `<html>` в `apps/web/src/app/[locale]/layout.tsx` задаёт `data-scroll-behavior="smooth"`, а заголовки в `MdxArticleRenderer` используют `scroll-mt-24` (`96px`).
+- **Сохранение `#matchedHeading` в `Cmd+K`:** В `apps/web/src/features/search/ui/command-palette-modal.tsx` при клике по найденному подзаголовку для гостя передаётся полный `targetHref = "${baseArticlePath}#${entry.matchedHeading.id}"` в `openAuthModal(targetHref)`, поэтому после авторизации браузер сразу переходит к нужному разделу статьи.
+
+---
+
+## 5. Адаптивная эргономика (`MobileArticleToc` vs `DesktopArticleToc`)
+
+| Брейкпоинт | Компонент | Паттерн вёрстки и взаимодействия |
 | :--- | :--- | :--- |
-| **Десктоп (`xl+`)** | Парящий вертикальный рельс справа (`fixed right-4 top-1/2 z-30 -translate-y-1/2 xl:block 2xl:right-6`) | Показывает индексы `01`–`05`, активный индикатор (`w-4 bg-primary`), `aria-current="location"`, раскрывает подписи по `group-hover/rail` и держит их постоянно открытыми на сверхшироких экранах (`min-[1560px]:block`, `min-[1600px]:inline`) |
-| **Мобильные и планшеты (`< xl`)** | Плавающая кнопка-таблетка на `@repo/ui` `Popover` в правом нижнем углу (`fixed bottom-4 right-4 z-40 xl:hidden`) | Показывает активный индекс и название; `WorkfolioFooter` задаёт `pb-20 xl:pb-10`, чтобы кнопка в зоне большого пальца не перекрывала копирайт и статус SSE |
+| **Desktop (`xl+`)** | `DesktopArticleToc` (`hidden w-56 shrink-0 xl:sticky xl:top-20 xl:block`) | Липкая правая колонка (`max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain`), `aria-current="location"`, вложенный отступ для `h2`/`h3`/`h4` и кнопка `scrollToTop`, очищающая `#hash` через `history.replaceState`. |
+| **Mobile & Tablet (`< xl`)** | `MobileArticleToc` (`xl:hidden`) | Компактный сворачиваемый аккордеон перед текстом статьи (скрывается при `items.length < 2`) с `aria-expanded` и авто-закрытием сразу после клика по `scrollToHeadingId(item.id)`. |
+
+---
+
+## 6. Словарь ключевых терминов
+
+- **Scrollspy (Отслеживание прокрутки):** UI-паттерн синхронизации позиции скролла с навигацией или оглавлением — автоматически подсвечивает текущий читаемый раздел.
+- **`IntersectionObserver`:** Асинхронный браузерный API, уведомляющий о пересечении наблюдаемых DOM-элементов с заданной областью экрана без синхронных пересчётов макета (`reflow` / layout thrashing).
+- **`rootMargin`:** Отступы (`top right bottom left`) вокруг корневого прямоугольника наблюдения в `IntersectionObserver`; у нас сужают область до верхней трети экрана ниже липкого хедера.
+- **`MutationObserver`:** Браузерный API для отслеживания добавления/удаления DOM-узлов; всегда должен быть ограничен узким контейнером и отключён после завершения работы во избежание утечек CPU/памяти.
+- **React `<Suspense>`:** Механизм React для асинхронного рендеринга и стриминга поддеревьев UI; соседние виджеты вроде TOC должны учитывать, что целевые узлы могут появиться *позже* первого рендера.
+- **`history.replaceState`:** Обновляет URL в адресной строке (например, `#section-id`) без перезагрузки страницы и без добавления новой записи в историю переходов «Назад».
+- **`scroll-margin-top` (`scroll-mt-24`):** CSS-свойство, оставляющее буферный отступ сверху при прокрутке к элементу (`scrollIntoView()` или по `#якорю`), чтобы sticky-шапка не перекрывала заголовок.
+- **URL Fragment (`#hash`):** Часть URL после `#`, обрабатываемая только клиентом в браузере (на сервер по HTTP не отправляется); используется для точной навигации к конкретному разделу страницы.

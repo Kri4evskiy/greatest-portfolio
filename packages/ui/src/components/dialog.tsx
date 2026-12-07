@@ -25,10 +25,11 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 export interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   hideCloseButton?: boolean | undefined
+  closeLabel?: string | undefined
 }
 
 export const DialogContent = React.forwardRef<React.ComponentRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  ({ className, children, hideCloseButton = false, ...props }, ref) => (
+  ({ className, children, hideCloseButton = false, closeLabel = 'Close', ...props }, ref) => (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
@@ -44,7 +45,7 @@ export const DialogContent = React.forwardRef<React.ComponentRef<typeof DialogPr
         {!hideCloseButton ? (
           <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm text-muted-foreground opacity-70 transition-opacity hover:text-foreground hover:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40">
             <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
         ) : null}
       </DialogPrimitive.Content>

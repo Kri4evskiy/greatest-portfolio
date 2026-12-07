@@ -1,75 +1,85 @@
 ---
-title: "Next.js RSC Architecture: Server Locale Slicing, Client Micro-Islands & Singleton SSE"
+title: "Next.js 16 RSC Architecture: Locale Slicing, FSD-Modular DI Slots, Lazy Islands & Visibility-Aware SSE"
 sidebarLabel: "RSC Islands & Locale Slicing"
-summary: "How we minimize client JS and serialized HTML payloads in a multilingual Next.js 16 and React 19 app: pickIntlMessages() namespace slicing, CvDocumentShowcase Server Island, next/dynamic modal loaders, ref-counted bfcache-safe singleton SSE, and IndexedDB allowlist persistence."
+summary: "How we minimize client JS and serialized HTML payloads in Next.js 16 + React 19: pickIntlMessages() namespace slicing, FSD-Modular Dependency Inversion slots, AuthModalLoader & CommandPaletteLoader, visibilitychange + bfcache-safe singleton SSE, and strict IndexedDB allowlists."
 category: "this-project"
 format: "deep-dive"
 tags: ["rsc", "nextjs", "react-compiler", "i18n", "performance", "zustand", "sse"]
-readingTime: "8 min"
+readingTime: "10 min"
 publishedAt: "2026-11-10"
+updatedAt: "2026-12-07"
 order: 1
 tldr:
-  - "Slices both typed data (`pickLocalized`) and `next-intl` dictionaries (`pickIntlMessages`) on the server across root `layout.tsx` and route pages, while `CvDocumentShowcase` passes Server-rendered ATS HTML into `CvViewTabs` (`forceMount` + `data-[state=inactive]:hidden`)."
-  - "Lazy-loads heavy modal trees (`GuestPassModalLoader`, `CommandPaletteLoader`) via `next/dynamic` (`ssr: false`) and consolidates SSE into a ref-counted `useSyncExternalStore` singleton (`use-telemetry-stream.ts`) with `pagehide`/`pageshow` `bfcache` hygiene."
-  - "Enforces atomic Zustand hooks (`useUIActions()` + `use*`), a single root `AuthCrossTabSyncBridge` (`BroadcastChannel`), and a strict `['knowledge']`-only IndexedDB persistence allowlist in `QueryProvider`."
+  - "Slices typed trilingual records (`pickLocalized`) and `next-intl` dictionaries (`pickIntlMessages`) strictly on the server: root `layout.tsx` ships only `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`, while `/architecture`, `/cv`, `/system-status`, and `/auth/*` slice their own route namespaces."
+  - "Enforces strict **FSD-Modular** boundaries (`app -> widgets -> features -> entities -> shared`) using a `renderWidget` Dependency Inversion slot on `MdxArticleRenderer`, shared `useSystemCapabilities` in `shared/api/`, and `auth-session-effects.ts` in `features/auth/lib/`."
+  - "Lazy-loads heavy modal trees (`AuthModalLoader`, `CommandPaletteLoader`) via `next/dynamic(..., { ssr: false })` and consolidates live telemetry into a ref-counted `useSyncExternalStore` singleton (`use-telemetry-stream.ts`) with `pagehide`/`pageshow` `bfcache` + `visibilitychange` pause/resume."
+  - "Pairs atomic Zustand selectors (`useUIActions()` + `use*`), a single `AuthCrossTabSyncBridge`, and a `['knowledge']`-only IndexedDB persistence allowlist in `QueryProvider`."
 ---
 
 ## 1. Server Locale Slicing & `pickIntlMessages()` Namespace Splitting
 
-In multilingual applications (`EN / UK / RU`), two silent payload leaks often bloat initial page loads:
-1. Importing trilingual TypeScript data modules (`author-profile.ts`, `tech-radar`, `engineering-roadmap`) into `'use client'` files bundles all 3 languages into browser JS chunks.
-2. Passing the entire `getMessages()` object to a single root `<NextIntlClientProvider>` serializes every page's translation keys into the SSR HTML stream of every route.
+In multilingual apps (`EN / UK / RU`), two silent leaks inflate bundles unnecessarily:
+1. Importing trilingual TypeScript data modules (`author-profile.ts`, `tech-radar`, `engineering-roadmap`) inside `'use client'` files ships all three languages into browser chunks.
+2. Forwarding the full `getMessages()` dictionary into a single root `<NextIntlClientProvider>` serializes every page's copy into every route's HTML stream.
 
-We eliminate both leaks on the server:
-- **Typed Data Slicing:** primary home sections (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioFooter`) and `CvDocumentShowcase` run as **Server Components**, project only the active locale via `pickLocalized(field, locale)`, and pass plain strings or pre-rendered `ReactNode` slots to thin client islands.
-- **Namespace Slicing via `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
-  - Root `apps/web/src/app/[locale]/layout.tsx` slices **only** `['Header', 'GuestPassModal', 'KnowledgeBase', 'ErrorPage']`.
-  - Individual route pages wrap only their client subtrees with scoped `<NextIntlClientProvider>` instances: Home (`['TechRadar', 'Roadmap']`), `/cv` (`['CvPage']`), and `/system-status` (`['SystemStatusPage']`).
+We eliminate both leaks in **Server Components**:
+- **Typed Data Slicing:** Page sections (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioFooter`) and `CvDocumentShowcase` render as Server Components, project the active locale via `pickLocalized(field, locale)`, and inject plain strings or server-rendered `ReactNode` slots into thin client wrappers.
+- **Route-Scoped `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
+  - Root `apps/web/src/app/[locale]/layout.tsx` slices **only** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
+  - Feature pages wrap only their client islands in nested providers: `/architecture` slices `['Projects', 'TechRadar', 'Roadmap']`; `/cv` slices `['CvPage']`; `/system-status` slices `['SystemStatusPage']`; `/auth/*` slices `['AuthPages']`.
 
 ### `CvDocumentShowcase` Server Island + `CvViewTabs` (`forceMount`)
-On `/[locale]/cv`, `CvDocumentShowcase` (`apps/web/src/entities/workfolio-profile/cv-document-showcase.tsx`) renders the complete structured ATS resume on the server and injects it via `structuredSlot={structuredResumeNode}` into the thin Client Island `CvViewTabs` (`cv-view-tabs.tsx`). Inside `CvViewTabs`, the structured tab uses Radix `forceMount` paired with CSS visibility toggling:
-
-```tsx title="apps/web/src/entities/workfolio-profile/cv-view-tabs.tsx"
-<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">
-  {structuredSlot}
-</TabsContent>
-```
-
-Search crawlers always receive the full semantic HTML resume at SSR time even though `'pdf'` is the default active tab, while the trilingual `author-profile.ts` dictionary stays `0 KB` in client JS.
+On `/[locale]/cv`, `CvDocumentShowcase` renders semantic ATS HTML on the server and passes it via `structuredSlot` into `CvViewTabs` (`<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">`). Search crawlers index the full resume on SSR even when the embedded PDF viewer tab is active, while `author-profile.ts` stays `0 KB` in client bundles.
 
 ---
 
-## 2. Client Micro-Islands, Lazy Modal Loaders & Singleton `bfcache`-Safe SSE
+## 2. FSD-Modular Layer Discipline & Dependency Inversion Slots
 
-Every interactive control is isolated into a dedicated micro-island:
+Without strict dependency rules, shared entities slowly accumulate direct imports into `features/`, `widgets/`, or browser side effects (`BroadcastChannel`, `localStorage`) inside React Query hooks. Our codebase maintains a unidirectional DAG (`app ➔ widgets ➔ features ➔ entities ➔ shared`) verified by Biome's `noImportCycles`:
 
-| Micro-Island / Loader | Location | Responsibility & Actual Props |
+| Architectural Boundary | Pattern Applied in This Repo | Why It Matters |
 | :--- | :--- | :--- |
-| **`HeroActionRow`** | `workfolio-client-islands.tsx` | Navigates to `/knowledge-base`, `/cv`, and smooth-scrolls to `#tech-radar` / `#roadmap` (`ctaUnlocked`, `ctaLocked`, `ctaCvPdf`, `ctaTechRadar`, `ctaRoadmap`) |
-| **`CaseStudyReadButton`** | `workfolio-client-islands.tsx` | Computes `/knowledge-base/${category}/${slug}`, checks `isUnlocked \|\| isPublicKnowledgeBasePath(targetUrl)`, and navigates or calls `openGuestPassModal(targetUrl)` (`category`, `slug`, `readUnlockedLabel`, `readLockedLabel`) |
-| **`EarlierRolesDisclosure`** | `workfolio-client-islands.tsx` | Expand/collapse earlier career roles (`showLabel`, `hideLabel`, server-rendered `children: ReactNode`) |
-| **`FooterSseStatus`** | `footer-sse-status.tsx` | Live telemetry pill linking to `/system-status` (`waitingLabel`, `inspectLabel = 'Inspect Live API'`) powered by `useTelemetryStream()` |
-| **`GuestPassModalLoader`** | `guest-pass-modal-loader.tsx` | Listens for `?unlock=knowledge-base` redirects and lazily loads `GuestPassModal` (RHF + Zod + Radix Dialog) via `next/dynamic(..., { ssr: false })` |
-| **`CommandPaletteLoader`** | `command-palette-loader.tsx` | Listens for global `Cmd+K` / `Ctrl+K` and lazily loads `CommandPaletteModal` via `next/dynamic(..., { ssr: false })` |
+| **`entities` ➔ `widgets`/`features`** (`MdxArticleRenderer`) | `KnowledgeCatchAllPage` (`app`) passes `renderWidget={({ name, widgetProps, childrenPayload }) => <MdxInteractiveWidget ... />}` into `MdxArticleRenderer` (`entities`). | Keeps `entities/knowledge-article` independent of interactive sandbox/feature bundles (**Dependency Inversion**). |
+| **`shared/api` Capabilities** | `useSystemCapabilities()` lives in `apps/web/src/shared/api/use-system-capabilities.ts` (re-exported smoothly by telemetry feature consumers). | Lets `AuthModal`, `Footer`, and `Hero` inspect live API capabilities without reverse-importing from `features/telemetry-stream`. |
+| **Pure `queries/` vs `lib/` Side Effects** | `use-visitor-profile.ts` (`queries/`) imports pure side-effect broadcasters from `features/auth/lib/auth-session-effects.ts` instead of manipulating `BroadcastChannel`/`localStorage` inline. | Keeps TanStack Query hooks clean, testable, and decoupled from browser storage APIs. |
 
-### Ref-Counted Singleton `EventSource` & `bfcache` Hygiene (`use-telemetry-stream.ts`)
-Rather than opening separate `EventSource` sockets inside `FooterSseStatus` and `SystemStatusDashboard`, `apps/web/src/features/telemetry-stream/use-telemetry-stream.ts` encapsulates a single `SharedTelemetryStreamManager` exposed through `useSyncExternalStore`:
+---
 
-- **Single Connection per Tab:** ref-counts mounted React listeners (`this.listeners.size === 1` connects; `0` tears down), respecting the backend's `MAX_SSE_STREAMS_PER_IP = 2` cap and HTTP/1.1 6-connection-per-origin browser limits.
-- **Bounded Exponential Backoff:** recovers cleanly from `EventSource.CLOSED` (e.g. `429`/`500` proxy errors or the backend's 3-minute stream TTL) from `2s` up to `30s` (max `6` attempts, reset on `online` / `pageshow`).
-- **`bfcache` Hygiene:** closes the socket on `pagehide` and restores it when `event.persisted` is true on `pageshow`:
+## 3. Lazy Client Islands & `visibilitychange` + `bfcache`-Safe Singleton SSE
+
+Heavy client trees stay out of the initial critical rendering path via `next/dynamic(..., { ssr: false })`:
+
+| Component / Loader | Responsibility |
+| :--- | :--- |
+| **`AuthModalLoader`** (`features/auth/auth-modal-loader.tsx`) | Always-mounted lightweight shell; silently executes `refreshSessionSingleFlight({ force: true })` on `?refresh=access` bounces or lazily downloads `AuthModal` on `?unlock=access` / user click. |
+| **`CommandPaletteLoader`** (`features/search/command-palette-loader.tsx`) | Binds `Cmd+K` / `Ctrl+K`, tracks exploration telemetry, and downloads `CommandPaletteModal` (`RadiX Dialog`) only when opened. |
+| **`EarlierRolesDisclosure`** & **`FooterSseStatus`** | Minimal micro-islands wrapping server children or subscribing to live SSE state. |
+
+### Ref-Counted `SharedTelemetryStreamManager` (`features/telemetry-stream/use-telemetry-stream.ts`)
+Rather than opening multiple `EventSource` sockets across widgets, `useTelemetryStream()` subscribes via React 19 `useSyncExternalStore` to one shared ref-counted manager:
+
+- **One Connection per Tab:** Opens on `listeners.size === 1` and closes cleanly when `listeners.size === 0` — honoring backend limits (`MAX_SSE_STREAMS_PER_IP = 2`, `50` global, `3m` max TTL) and HTTP/1.1 connection ceilings.
+- **`visibilitychange` Pause/Resume:** Immediately closes the `EventSource` and clears reconnect timers when `document.hidden === true` (backgrounded laptop tabs consume 0 Free-Tier Render SSE slots!), then reconnects automatically when the reader returns to the tab!
+- **`bfcache` Hygiene:** Tears down on `pagehide` and restores cleanly on `pageshow` (`event.persisted`):
 
 ```typescript title="apps/web/src/features/telemetry-stream/use-telemetry-stream.ts"
-private readonly handlePageHide = (): void => {
-  this.clearReconnectTimer()
-  this.closeSource()
-  if (this.snapshot.sseConnected) {
-    this.emitSnapshot({ ...this.snapshot, sseConnected: false })
+private readonly handleVisibilityChange = (): void => {
+  if (typeof document === 'undefined') {
+    return
   }
-}
+  if (document.hidden) {
+    this.clearReconnectTimer()
+    this.closeSource()
+    if (this.snapshot.sseConnected) {
+      this.emitSnapshot({
+        ...this.snapshot,
+        sseConnected: false,
+      })
+    }
+    return
+  }
 
-private readonly handlePageShow = (event: PageTransitionEvent): void => {
-  if (event.persisted && this.listeners.size > 0) {
+  if (this.listeners.size > 0 && (!this.source || this.source.readyState === EventSource.CLOSED)) {
     this.reconnectAttempts = 0
     this.connect()
   }
@@ -78,25 +88,22 @@ private readonly handlePageShow = (event: PageTransitionEvent): void => {
 
 ---
 
-## 3. `React 19 Compiler` & Atomic State Boundaries (`useState` vs `Zustand`)
+## 4. `apiClient`, IndexedDB Persistence Allowlist & Cross-Tab Auth Sync
 
-`apps/web/next.config.ts` enables `reactCompiler` (`compilationMode: 'infer'`, `panicThreshold: 'none'`). Client state follows strict boundaries:
-- **Component-Local `useState`:** used inside interactive `D3.js` simulations (`d3-architecture-flow.tsx`, `d3-react-render-graph.tsx`) and `CvViewTabs` so local toggles never re-render unrelated subtrees.
-- **Atomic `Zustand` (`apps/web/src/shared/store/use-ui-store.ts`):** keeps `useUIStoreBase` private and exports explicit atomic selector hooks (`useIsGuestPassModalOpen`, `useIsCommandPaletteOpen`, `useTechRadarCategoryFilter`, `useExpandedKbFolders`, `usePalette`, etc.) plus a stable `useUIActions()` object — zero `createSelectors` proxies, zero server/auth data in Zustand, and hydration-safe `sessionStorage` / `localStorage` sync.
+- **Typed Axios `apiClient` (`apps/web/src/shared/lib/api-client.ts`):** `withCredentials: true`, `allowAbsoluteUrls: false`, runtime Zod parsing, `X-Request-Id` extraction into `ApiClientError`, and cooperative `401` refresh via `refreshSessionSingleFlight()`.
+- **Strict IndexedDB Allowlist (`apps/web/src/shared/providers/query-provider.tsx`):** `PERSISTABLE_QUERY_ROOT_KEYS = new Set(['knowledge'])` persists offline-safe knowledge metrics in IndexedDB (`idb-keyval` wrapped cleanly in `try/catch` for Safari private mode), while *never* persisting `['auth', 'me']` or volatile `['telemetry', ...]` / `['system', ...]` responses.
+- **Single-Socket `AuthCrossTabSyncBridge`:** Mounted once in `[locale]/layout.tsx`, subscribing once to `BroadcastChannel('workfolio_auth_sync')` (with `storage` fallback) so sign-in or logout synchronizes every open tab immediately.
 
 ---
 
-## 4. Enterprise Client Fetching: `apiClient`, IndexedDB Allowlist & `AuthCrossTabSyncBridge`
+## 5. Key Terms Glossary
 
-Client-side API communication (`'use client'` + `TanStack Query v5`) is architected for offline safety, tab synchronization, and strict error hygiene:
-
-1. **Centralized `API_ENDPOINTS` & `APP_ROUTES`:**
-   - API contracts live in `@repo/shared-schemas` (`API_ENDPOINTS` + `resolveEndpoint`), while page routes and Hybrid KB access predicates (`isPublicKnowledgeBasePath`, `isProtectedKnowledgeBasePath`) live in `apps/web/src/shared/i18n/app-routes.ts`.
-2. **Typed Axios `apiClient` (`apps/web/src/shared/lib/api-client.ts`):**
-   - Isolated `axios.create({ withCredentials: true, allowAbsoluteUrls: false, timeout: 16_000 })` with runtime `Zod` validation, `X-Request-Id` extraction into `ApiClientError`, query param compaction, and native `AbortSignal` support.
-3. **Strict IndexedDB Persistence Allowlist (`apps/web/src/shared/providers/query-provider.tsx`):**
-   - `QueryProvider` wires `persistQueryClientSubscribe` with `dehydrateOptions: { shouldDehydrateQuery: shouldPersistQueryToIndexedDb }`, where `PERSISTABLE_QUERY_ROOT_KEYS = new Set(['knowledge'])`.
-   - **Security & Freshness Guard:** only offline-safe `['knowledge', ...]` queries persist to IndexedDB; `['auth', 'me']` (preventing 24-hour resurrection of expired/revoked sessions) and volatile observability queries (`['telemetry', ...]`, `['system', ...]`) are never persisted.
-   - `QueryCache({ onError })` ignores `AbortError` / React 19 `StrictMode` cancellations and expected `4xx` responses, forwarding only real network/5xx errors to `captureClientException`.
-4. **Single-Socket `AuthCrossTabSyncBridge` (`apps/web/src/features/auth/auth-cross-tab-sync-bridge.tsx`):**
-   - Mounted once in root `[locale]/layout.tsx` inside `QueryProvider`, opening exactly **one** `BroadcastChannel('workfolio_auth_sync')` listener per browser tab (instead of one per `useVisitorProfile()` consumer) to invalidate `VISITOR_PROFILE_QUERY_KEY` and `['knowledge']` across tabs upon Guest Pass unlock or logout.
+- **RSC (React Server Components):** React components executing exclusively on the server/build step (`0 KB` sent to browser JS) that pass pre-rendered markup or serializable strings to interactive islands.
+- **Client Island (`'use client'`):** A focused interactive subtree (modals, tabs, SSE indicators, tables) hydrated in the browser inside an otherwise static Server Component layout.
+- **Namespace Slicing (`pickIntlMessages`):** Extracting strictly the i18n JSON namespaces used by a route instead of shipping the whole translation dictionary to every page.
+- **FSD-Modular (Feature-Sliced Design):** Layered frontend architecture enforcing strict top-down imports (`app -> widgets -> features -> entities -> shared`) to prevent spaghetti cross-coupling.
+- **Dependency Inversion (DI Slot):** Passing an upper-layer component factory (like `renderWidget` from `app/` into `entities/`) so reusable core components remain decoupled from concrete widgets.
+- **Dynamic Import (`next/dynamic`, `ssr: false`):** Code-splitting technique deferring download and execution of modal JS chunks until a user triggers them.
+- **`bfcache` (Back/Forward Cache):** Browser snapshot restoring previous pages instantaneously on Back/Forward navigation; broken by open persistent sockets unless closed on `pagehide` and reopened on `pageshow`.
+- **Page Visibility API (`visibilitychange` / `document.hidden`):** Browser event signaling when a tab moves to background or foreground, allowing live SSE streams and pollers to pause without burning server capacity.
+- **`EventSource` (SSE):** Native browser unidirectional HTTP streaming client supporting automatic reconnection over standard TLS connections.

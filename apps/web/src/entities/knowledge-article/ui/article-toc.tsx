@@ -18,6 +18,8 @@ export interface ArticleTocItem {
 const ACTIVE_HEADING_OFFSET_PX = 120
 const BOTTOM_THRESHOLD_PX = 40
 const CLICK_SCROLL_LOCK_MS = 650
+const SUSPENSE_OBSERVER_TIMEOUT_MS = 5000
+const TOC_INTERSECTION_ROOT_MARGIN = '-96px 0px -65% 0px'
 
 function resolveActiveHeadingId(items: readonly ArticleTocItem[]): string | null {
   const mounted = items
@@ -71,15 +73,62 @@ function useActiveHeading(items: readonly ArticleTocItem[]) {
 
     let rafId: number | null = null
     let mutationObserver: MutationObserver | null = null
+    let observerSafetyTimer: number | null = null
+    const observedIds = new Set<string>()
+    const intersectingIds = new Set<string>()
 
     const updateActiveHeading = (ignoreClickLock = false) => {
       if (!ignoreClickLock && performance.now() < clickLockUntilRef.current) {
         return
       }
+      if (intersectingIds.size > 0) {
+        const topIntersecting = items.find((item) => intersectingIds.has(item.id))
+        if (topIntersecting) {
+          setActiveId((prev) => (prev === topIntersecting.id ? prev : topIntersecting.id))
+          return
+        }
+      }
       const nextId = resolveActiveHeadingId(items)
       if (nextId !== null) {
         setActiveId((prev) => (prev === nextId ? prev : nextId))
       }
+    }
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                const headingId = entry.target.id
+                if (!headingId) continue
+                if (entry.isIntersecting) {
+                  intersectingIds.add(headingId)
+                } else {
+                  intersectingIds.delete(headingId)
+                }
+              }
+              updateActiveHeading(false)
+            },
+            {
+              rootMargin: TOC_INTERSECTION_ROOT_MARGIN,
+              threshold: [0, 1],
+            },
+          )
+        : null
+
+    const observeMountedHeadings = () => {
+      if (!intersectionObserver) return 0
+      let mountedCount = 0
+      for (const item of items) {
+        const el = document.getElementById(item.id)
+        if (!el) continue
+        mountedCount += 1
+        if (!observedIds.has(item.id)) {
+          observedIds.add(item.id)
+          intersectionObserver.observe(el)
+        }
+      }
+      return mountedCount
     }
 
     const scheduleUpdate = () => {
@@ -104,14 +153,26 @@ function useActiveHeading(items: readonly ArticleTocItem[]) {
       }
     }
 
+    const disconnectSuspenseObserver = () => {
+      if (mutationObserver) {
+        mutationObserver.disconnect()
+        mutationObserver = null
+      }
+      if (observerSafetyTimer !== null) {
+        window.clearTimeout(observerSafetyTimer)
+        observerSafetyTimer = null
+      }
+    }
+
     const checkHeadingsReady = () => {
-      const mountedCount = items.reduce((count, item) => count + (document.getElementById(item.id) ? 1 : 0), 0)
+      const mountedCount = intersectionObserver
+        ? observeMountedHeadings()
+        : items.reduce((count, item) => count + (document.getElementById(item.id) ? 1 : 0), 0)
       if (mountedCount > 0) {
         updateActiveHeading(true)
       }
-      if (mountedCount >= items.length && mutationObserver) {
-        mutationObserver.disconnect()
-        mutationObserver = null
+      if (mountedCount >= items.length) {
+        disconnectSuspenseObserver()
       }
     }
 
@@ -119,8 +180,10 @@ function useActiveHeading(items: readonly ArticleTocItem[]) {
     checkHeadingsReady()
     const allMountedNow = items.every((item) => document.getElementById(item.id) !== null)
     if (!allMountedNow && typeof MutationObserver !== 'undefined') {
+      const observerRoot = document.querySelector('article') ?? document.body
       mutationObserver = new MutationObserver(checkHeadingsReady)
-      mutationObserver.observe(document.body, { childList: true, subtree: true })
+      mutationObserver.observe(observerRoot, { childList: true, subtree: true })
+      observerSafetyTimer = window.setTimeout(disconnectSuspenseObserver, SUSPENSE_OBSERVER_TIMEOUT_MS)
     }
 
     window.addEventListener('scroll', scheduleUpdate, { passive: true })
@@ -133,7 +196,8 @@ function useActiveHeading(items: readonly ArticleTocItem[]) {
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId)
       }
-      mutationObserver?.disconnect()
+      intersectionObserver?.disconnect()
+      disconnectSuspenseObserver()
       window.removeEventListener('scroll', scheduleUpdate)
       window.removeEventListener('resize', scheduleUpdate)
       window.removeEventListener('wheel', releaseClickLockOnUserScroll)

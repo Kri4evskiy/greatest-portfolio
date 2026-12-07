@@ -1,33 +1,48 @@
 ---
-title: "Криптографічний захист на Edge: перевірка 15m HS256 JWT через Web Crypto API, Silent Refresh Bounce і суворий периметр"
+title: "Криптографічний захист на Edge: Перевірка 15m HS256 JWT через Web Crypto API, Silent Refresh Bounce та суворий периметр"
 sidebarLabel: "Edge JWT та Web Crypto"
-summary: "Архітектурний шаблон захисту SSG-маршрутів у Next.js 16 proxy.ts: єдині Dual-Token контракти (15m Access + 7d Rotating Refresh) у @repo/shared-schemas, fail-closed перевірка секрету на Edge, криптографічна верифікація HS256 через crypto.subtle, Silent Refresh Bounce за маркером kb_has_refresh=1 та явний matcher статики."
+summary: "Архітектурний гайд із захисту SSG-маршрутів у Next.js 16 proxy.ts: єдині контракти 15m Access + 7d Rotating Refresh у @repo/shared-schemas, fail-closed перевірка секрету, нативний crypto.subtle HS256 (alg, exp, nbf, sub, sid, role), Silent Refresh Bounce та дворівневе відкликання."
 category: "this-project"
 format: "deep-dive"
 tags: ["security", "jwt", "edge-runtime", "web-crypto", "nextjs"]
-readingTime: "8 хв"
+readingTime: "10 хв"
 publishedAt: "2026-12-06"
+updatedAt: "2026-12-07"
 order: 2
 tldr:
-  - "Єдині Dual-Token контракти (`KB_ACCESS_COOKIE_NAME` = `15m`, `KB_REFRESH_COOKIE_NAME` = `7d` з `Path=/api/auth`, `KB_HAS_REFRESH_COOKIE_NAME`) винесені в `@repo/shared-schemas`, а суворий fail-closed резолвер `resolveEdgeJwtSecretStrict()` живе в `apps/web/src/shared/config/env.ts`."
-  - "Модуль `apps/web/src/shared/lib/edge-jwt.ts` верифікує `HS256` JWT через нативний `crypto.subtle.verify` (`0 КБ` зовнішніх npm-пакетів), перевіряючи `alg`, `exp`, `nbf`, `sub`, `role` (`USER|ADMIN`) і самоочисний кеш `CryptoKey`."
-  - "Файл `apps/web/src/proxy.ts` реалізує суворий Edge Auth периметр (`/`, `/architecture`, `/cv`, `/auth/*` публічні; усі `/knowledge-base*` та `/system-status*` захищені) із безшовним **Silent Refresh Bounce (`?refresh=access`)** та явним переліком розширень статики + same-origin проксі (`monitoring`, `sentry-tunnel`, `ingest`) у `matcher`."
+  - "Єдині Dual-Token контракти (`KB_ACCESS_COOKIE_NAME` = `15m`, `KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS` = `7d` на `kb_refresh_token` із `Path=/api/auth`, legacy `KB_REFRESH_COOKIE_MAX_AGE_MS` = `1d` і маркер `kb_has_refresh=1`) лежать у `@repo/shared-schemas`, а fail-closed резолвер `resolveEdgeJwtSecretStrict()` — в `apps/web/src/shared/config/env.ts`."
+  - "`apps/web/src/shared/lib/edge-jwt.ts` перевіряє `HS256` JWT за `< 0.2 ms` нативним `crypto.subtle.verify` (`0 KB` сторонніх пакетів), валідуючи `alg`, `exp`, `nbf`, `sub`, `sid`, `role` (`USER | ADMIN`) і самоочисний кеш проміса `CryptoKey`."
+  - "`apps/web/src/proxy.ts` охороняє суворий периметр (`/`, `/architecture`, `/cv`, `/auth/*` відкриті; усі `/knowledge-base*` і `/system-status*` закриті) із безшовним **Silent Refresh Bounce (`?refresh=access`)** і явним виключенням статики та проксі (`monitoring`, `sentry-tunnel`, `ingest`) у `matcher`."
 ---
 
 ## 1. Єдині Dual-Token контракти та Fail-Closed резолвінг секрету
 
-Щоб фронтенд (`apps/web`) і бекенд (`apps/api`) ніколи не розсинхронізувалися в назвах `HttpOnly`-кук, строках їхнього життя та правилах секрету, спільні auth-примітиви винесено в `@repo/shared-schemas`:
+Щоб фронтенд (`apps/web`), бекенд (`apps/api`) і Playwright-тести використовували абсолютно однакові імена cookies, TTL та правила валідації секретів, базові константи винесено до `@repo/shared-schemas`:
 
 ```typescript title="packages/shared-schemas/src/auth.schema.ts"
 export const KB_ACCESS_COOKIE_NAME = 'kb_access_token'
-export const KB_ACCESS_COOKIE_MAX_AGE_MS = 1000 * 60 * 15 // 15 minutes
+export const KB_ACCESS_TOKEN_TTL_SECONDS = 60 * 15 // 15 minutes
+export const KB_ACCESS_COOKIE_MAX_AGE_MS = KB_ACCESS_TOKEN_TTL_SECONDS * 1000
+
 export const KB_REFRESH_COOKIE_NAME = 'kb_refresh_token'
-export const KB_REFRESH_COOKIE_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 7 // 7 days
+export const KB_REFRESH_COOKIE_PATH = '/api/auth'
+export const KB_REFRESH_SESSION_TTL_SECONDS = 60 * 60 * 24 // 1 day legacy fallback
+export const KB_REFRESH_COOKIE_MAX_AGE_MS = KB_REFRESH_SESSION_TTL_SECONDS * 1000
+
+/** 7-day rolling refresh session TTL for verified Email + Password accounts. */
+export const KB_ACCOUNT_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
+export const KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS = KB_ACCOUNT_REFRESH_TTL_SECONDS * 1000
+
+/** Non-secret marker cookie (Path=/) enabling Edge Proxy silent refresh without widening refresh token scope. */
 export const KB_HAS_REFRESH_COOKIE_NAME = 'kb_has_refresh'
 export const KB_HAS_REFRESH_COOKIE_VALUE = '1'
 ```
 
-На Edge-периметрі автоматичний відкат на публічний dev-секрет у продакшені був би критичною вразливістю, тому `apps/web/src/shared/config/env.ts` застосовує суворий `resolveEdgeJwtSecretStrict()`:
+Навіщо потрібен окремий маркер `kb_has_refresh=1` (`Path=/`) за наявності `kb_refresh_token` (`Path=/api/auth`)?
+- Обмеження `Path=/api/auth` не дає браузеру пересилати сам чутливий refresh-токен на кожен HTML-запит або prefetch сторінки.
+- Але `proxy.ts` виконується на шляхах `/knowledge-base/*`, куди куки з `Path=/api/auth` не доходять. Читання несекретного маркера `kb_has_refresh=1` підказує Edge, чи спрямовувати користувача на тихе оновлення (`?refresh=access`), чи одразу відкривати `AuthModal` (`?unlock=access`).
+
+На межі Edge файл `apps/web/src/shared/config/env.ts` ніколи не відкочується на слабкий dev-секрет у продакшені:
 
 ```typescript title="apps/web/src/shared/config/env.ts"
 const MIN_PROD_JWT_SECRET_LENGTH = 32
@@ -50,20 +65,17 @@ export function resolveEdgeJwtSecretStrict(env: NodeJS.ProcessEnv = process.env)
 }
 ```
 
-- **Продакшен (`NODE_ENV=production` без `WORKFOLIO_DEMO_MODE=true`):** сувора **fail-closed** політика — якщо `JWT_SECRET` відсутній, коротший за `32` символи або збігається з `DEFAULT_DEV_JWT_SECRET`, функція повертає `null`, і Edge Proxy гарантовано відхиляє будь-який токен (`false`).
-- **Локальна розробка / тести / Docker-демо (`WORKFOLIO_DEMO_MODE=true`):** зберігається безшовний старт без ручного налаштування `.env`.
-
 ---
 
-## 2. Верифікація `HS256` через нативний Web Crypto API (`crypto.subtle`)
+## 2. Перевірка `HS256` через нативний Web Crypto API (`crypto.subtle`)
 
-Оскільки сторінки Бази Знань передгенеруються в статику (`SSG`), перевірка доступу виконується на межі мережі в Edge Runtime до віддачі HTML. Замість сторонніх JWT-бібліотек `apps/web/src/shared/lib/edge-jwt.ts` використовує вбудований **Web Crypto API** із кешуванням `CryptoKey` на рівні ізолята та скиданням відхиленого проміса:
+Edge-воркери чутливі до холодного старту та ваги бандлу. Замість `jsonwebtoken` або `jose` модуль `apps/web/src/shared/lib/edge-jwt.ts` імпортує HMAC-секрет у **`CryptoKey`** один раз на ізолят та очищує кеш проміса в разі будь-якого збою:
 
 ```typescript title="apps/web/src/shared/lib/edge-jwt.ts"
 let cachedSecretValue: string | null = null
 let cachedHmacKeyPromise: Promise<CryptoKey> | null = null
 
-const ALLOWED_JWT_ROLES = new Set(['USER', 'ADMIN'])
+const ALLOWED_JWT_ROLES = new Set<string>([ROLES.USER, ROLES.ADMIN])
 
 function getHmacKey(secret: string): Promise<CryptoKey> {
   if (cachedSecretValue === secret && cachedHmacKeyPromise) {
@@ -74,7 +86,7 @@ function getHmacKey(secret: string): Promise<CryptoKey> {
   cachedHmacKeyPromise = crypto.subtle
     .importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
     .catch((error: unknown) => {
-      // Скидаємо відхилений проміс, щоб тимчасовий збій Web Crypto не отруїв ізолят назавжди
+      // Evict rejected key promise so a transient Web Crypto error never permanently poisons the Edge isolate
       cachedSecretValue = null
       cachedHmacKeyPromise = null
       throw error
@@ -83,24 +95,25 @@ function getHmacKey(secret: string): Promise<CryptoKey> {
 }
 ```
 
-### Точний порядок перевірок у `verifyEdgeJwtHs256(token)`
-
-Функція `verifyEdgeJwtHs256(token: string | undefined): Promise<boolean>` за `< 0.2 мс` відсікає невалідні токени до криптографічних обчислень:
-
-1. **Структура та суворий Base64URL:** розбиває токен рівно на 3 непорожні сегменти (`header.payload.signature`) і декодує через `decodeBase64UrlToBytes()` у `Uint8Array<ArrayBuffer>`.
-2. **Фіксація алгоритму в заголовку:** вимагає строго `headerJson.alg === 'HS256'` (захист від `alg: "none"` і підміни алгоритму).
-3. **Валідація часових і рольових claims:** перевіряє `exp * 1000 > nowMs` (`15m` TTL), опційний `nbf * 1000 <= nowMs`, непорожній `sub` та входження `role` до `ALLOWED_JWT_ROLES` (`'USER' | 'ADMIN'`).
-4. **Fail-Closed секрет і перевірка підпису:** викликає `resolveEdgeJwtSecretStrict()`, отримує кешований `CryptoKey` та виконує `crypto.subtle.verify('HMAC', hmacKey, signatureBytes, signingInput)`.
+### Точний пайплайн перевірки `verifyEdgeJwtHs256(token)`
+1. **Суворе Base64URL-декодування:** перевіряє 3 непорожні частини `header.payload.signature` регулярним виразом `/^[A-Za-z0-9_-]+$/` і валідним падингом (`remainder === 1` відкидається одразу) до алокації `Uint8Array<ArrayBuffer>`.
+2. **Фіксація алгоритму (`alg: HS256`):** миттєво блокує `alg: "none"`, `RS256` і порожні заголовки.
+3. **Часові та рольові клейми:** перевіряє `exp * 1000 > nowMs`, опційний `nbf * 1000 <= nowMs`, непорожні `sub` (`userId`) і **`sid`** (`sessionId`), а також роль у `ALLOWED_JWT_ROLES`.
+4. **Fail-Closed секрет і `crypto.subtle.verify`:** якщо `resolveEdgeJwtSecretStrict()` повернув `null`, пишеться помилка й функція повертає `false`; інакше підпис `${encodedHeader}.${encodedPayload}` звіряється через `HMAC-SHA256`.
 
 ---
 
-## 3. Суворий Edge Auth периметр, Silent Refresh Bounce та явний `matcher`
+## 3. Дворівнева модель: Stateless Edge Gate + Stateful API/Redis відкликання
 
-Політика маршрутів централізована в `apps/web/src/shared/i18n/app-routes.ts` (`isProtectedRoutePath`):
-- **Публічні маршрути:** `/` (вітрина Workfolio), `/architecture`, `/cv` та `noindex`-сторінки `/auth/{verify-email,reset-password}`.
-- **Захищені Edge JWT маршрути:** усі `/knowledge-base*` і `/system-status*` у всіх локалях (`''`, `/ua`, `/ru`).
+Чому `proxy.ts` не звертається напряму до PostgreSQL чи Redis?
+- Кожен мережевий запит до БД під час роздачі SSG HTML додає затримку й спалює ліміти Upstash/Neon.
+- Поєднання **двох шарів** дає TTFB `< 0.2 ms` на Edge *і* миттєве відкликання доступу:
+  1. **Рівень 1 — Stateless Edge Gate (`proxy.ts`):** Охороняє статичну HTML-видачу (`exp <= 15m`). Навіть викрадений токен помирає максимум через 15 хвилин, а при закінченні ініціюється перевірка на бекенді.
+  2. **Рівень 2 — Stateful API Guard (`JwtRolesGuard` у `apps/api`):** Кожен запит до `/api/*` за `O(1)` звіряє Redis `auth:revoked:<sid>` і `auth:user:revoked-before:<userId>`, а Silent Refresh (`POST /api/auth/refresh`) перевіряє `SHA-256` геш у PostgreSQL (`AuthSession`) та Redis (`auth:rt:<sid>`).
 
-Коли короткоживучий `15m` access-токен протермінувався, а `7d` refresh-сесія ще активна, `apps/web/src/proxy.ts` запускає **Silent Refresh Bounce** замість переривання користувача модалкою входу:
+---
+
+## 4. Суворий периметр, Silent Refresh Bounce та виключення в `matcher`
 
 ```typescript title="apps/web/src/proxy.ts"
 export async function proxy(request: NextRequest): Promise<NextResponse> {
@@ -117,8 +130,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       const hasRefreshMarker =
         request.cookies.get(KB_HAS_REFRESH_COOKIE_NAME)?.value === KB_HAS_REFRESH_COOKIE_VALUE
 
-      // Якщо 15m access протермінувався, але 7d refresh-сесія жива (kb_has_refresh=1),
-      // запускаємо тихий клієнтський refresh без відкриття AuthModal.
       redirectUrl.searchParams.set(
         hasRefreshMarker ? AUTH_REDIRECT_QUERY_PARAMS.refresh : AUTH_REDIRECT_QUERY_PARAMS.unlock,
         AUTH_REDIRECT_TARGETS.access,
@@ -135,20 +146,23 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   return handleI18nRouting(request)
 }
-
-export const config = {
-  matcher: [
-    '/((?!api|monitoring|sentry-tunnel|ingest|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
-  ],
-}
 ```
 
-> [!IMPORTANT]
-> 1. **Явний перелік розширень статики замість `.*\..*`:** майбутні слаги Бази Знань із крапками (наприклад, `next.js-16`) гарантовано проходять через `proxy()` та Edge JWT-валідацію.
-> 2. **Виключення same-origin observability проксі (`monitoring`, `sentry-tunnel`, `ingest`):** без цього `next-intl` переписував би POST-тунелі Sentry та PostHog на `/en/monitoring`.
+### Важливі виключення в `config.matcher`
+`config.matcher` пропускає повз i18n/Auth `/api`, `/monitoring` (тунель Sentry), `/sentry-tunnel`, `/ingest` (проксі PostHog), `/search-index`, `/icon`, `/apple-icon`, `/_next`, `/_vercel`, `*opengraph-image*` та явний список розширень (`ico|png|...|webmanifest`):
+- **Навіщо перелічувати розширення вручну замість `.*\..*`?** Щоб майбутні слаги Бази Знань із крапками (`next.js-16`, `socket.io`) не обійшли `proxy()`.
+- **Навіщо видаляти прострочену `kb_access_token` під час `307` редиректу?** Щоб стара кука не залишалася у браузері, якщо гість відмовиться від входу й залишиться на `/`.
 
 ---
 
-## 4. Зв'язок із повним контуром автентифікації та безпеки
+## 5. Словник ключових термінів
 
-Edge-валідація — це швидкий зовнішній рубіж перед NestJS API. Детальний розбір `scrypt`, ротації `7d` refresh-токенів, Zero-SQL відкликання у Redis, `@Res({ passthrough: true })`, `Cache-Control: no-store, private` та `useSyncExternalStore` поверх `QueryCache` читайте у гайдах [Production Authentication Architecture](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp) та [Production Security Hardening](/knowledge-base/this-project/security/production-security-hardening-csp-helmet-throttler).
+- **Web Crypto API (`crypto.subtle`):** Вбудований стандартний криптоінтерфейс браузерів та Edge Runtime, що працює на нативних примітивах без зовнішніх npm-пакетів.
+- **`CryptoKey`:** Непрозорий неекспортований дескриптор ключа з `crypto.subtle.importKey(..., false, ['verify'])`, безпечно кешований на ізолят.
+- **`HS256` (HMAC із SHA-256):** Симетричний алгоритм підпису JWT із використанням спільного криптостійкого секрету завдовжки від `32` символів.
+- **Base64URL:** URL-безпечне кодування без `+` і `/` (замінені на `-` і `_`), обов'язкове в RFC 7515/7519 для заголовка, тіла й підпису JWT.
+- **`jti` (JWT ID) / `sid` (Session ID) / `sub` (Subject):** Клейми токена, що ідентифікують конкретний JWT (`jti`), сесію входу (`sid`) і UUID користувача (`sub`).
+- **`iat` / `exp` / `nbf`:** Числові Unix-мітки часу в JWT (`випущений`, `спливає`, `не дійсний до`), які задають вікно життя токена.
+- **`HttpOnly` та `SameSite=Lax`:** Прапори cookies, що закривають доступ із JavaScript (`document.cookie`) і блокують крос-сайтові CSRF-записи.
+- **`307 Temporary Redirect`:** Тимчасовий HTTP-редирект зі збереженням методу запиту при спрямуванні неавторизованих візитів на `/?unlock=access` або `/?refresh=access`.
+- **Edge Proxy (`proxy.ts`):** Перехоплювач запитів у Next.js 16 (прийшов на зміну `middleware.ts`), що виконується до віддачі SSG/RSC.

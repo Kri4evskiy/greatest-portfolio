@@ -115,4 +115,75 @@ describe('DesktopArticleToc', () => {
     expect(benchBtn).toHaveAttribute('aria-current', 'location')
     expect(archBtn).not.toHaveAttribute('aria-current')
   })
+
+  it('activates heading via IntersectionObserver and disconnects observer on unmount', () => {
+    const originalIntersectionObserver = globalThis.IntersectionObserver
+    const observeMock = vi.fn()
+    const disconnectMock = vi.fn()
+    let observerCallback: IntersectionObserverCallback | null = null
+
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root = null
+      readonly rootMargin = ''
+      readonly scrollMargin = ''
+      readonly thresholds = [0, 1]
+
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb
+      }
+
+      observe = observeMock
+      unobserve = vi.fn()
+      disconnect = disconnectMock
+      takeRecords = vi.fn(() => [])
+    }
+
+    globalThis.IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver
+
+    try {
+      const headings = ITEMS.map((item) => {
+        const h = document.createElement('h2')
+        h.id = item.id
+        vi.spyOn(h, 'getBoundingClientRect').mockReturnValue({
+          top: 400,
+          bottom: 440,
+          left: 0,
+          right: 500,
+          width: 500,
+          height: 40,
+          x: 0,
+          y: 400,
+          toJSON: () => ({}),
+        })
+        document.body.appendChild(h)
+        return h
+      })
+
+      const { unmount } = render(<DesktopArticleToc items={ITEMS} />)
+      expect(observeMock).toHaveBeenCalledTimes(ITEMS.length)
+
+      const benchmarksHeading = headings[2]
+      expect(benchmarksHeading).toBeDefined()
+
+      act(() => {
+        observerCallback?.(
+          [
+            {
+              target: benchmarksHeading as Element,
+              isIntersecting: true,
+              intersectionRatio: 1,
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        )
+      })
+
+      expect(screen.getByRole('button', { name: 'Benchmarks' })).toHaveAttribute('aria-current', 'location')
+
+      unmount()
+      expect(disconnectMock).toHaveBeenCalledTimes(1)
+    } finally {
+      globalThis.IntersectionObserver = originalIntersectionObserver
+    }
+  })
 })

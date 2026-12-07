@@ -173,3 +173,17 @@ export function useCachedAuth() {
 - **Модульний FSD `features/auth/ui/*` + `@repo/ui` Zero Re-render Forms:** `AuthModal` розбито на тонкий контейнер (`auth-modal.tsx` на Radix `Tabs` із `sharedEmailRef` замість `useState`, що дає **0 ререндерів** модалки під час введення email) та 6 ізольованих підкомпонентів (`ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx`, `local-dev-demo-box.tsx`, `social-auth-divider.tsx`). Усі форми зібрано на примітивах `@repo/ui` (`FieldGroup`, `Field`, `FieldLabel`, `FieldError`, `PasswordInput`, `Button`) із повним WCAG ARIA-контрактом (`aria-invalid`, `aria-describedby`, `role="alert"`), а `useWatch` ізольовано в листових компонентах `SignUpPasswordFields` та `ResetPasswordFields`.
 - **Очищення URL/PII у Sentry та PostHog (Backend + Frontend):** `apps/api/src/instrument.ts` вирізає куки, auth-заголовки та `SENSITIVE_BODY_KEYS` (`password`, `confirmpassword`, `email`, `code`, `token`, `brevoapikey`), а спільний модуль `apps/web/src/shared/lib/url-redaction.ts` використовується і в Sentry (`instrumentation-client.ts`), і в PostHog (`PostHogProvider` `before_send` + `PostHogPageView`), повністю прибираючи query-параметри на `/auth/reset-password` і `/auth/verify-email` та маскуючи `?token=` / `?code=` у всіх URL і breadcrumbs.
 - **PostHog і Per-IP Rate Limiting:** `maskAllInputs: true`, `data-ph-no-capture="true"` на всіх auth-екранах, анонімна подія `rate_limit_triggered` (`distinctId: 'system:anonymous'`, `$process_person_profile: false`) і `TRUST_PROXY_HOPS=2` (Vercel ➔ Render ➔ NestJS) для ізольованого IP-ліміту кожного відвідувача.
+
+---
+
+## 8. Словник ключових термінів
+
+- **`jti` (JWT ID):** Унікальний UUID-клейм усередині payload JWT-токена (`randomUUID()`), що робить кожен випущений access-токен криптографічно унікальним і відстежуваним (у зв'язці з сесійним відкликанням `auth:revoked:<sid>` у Redis).
+- **`sid` (Session ID):** Ідентифікатор сесії користувача, що пов'язує ланцюжок токенів конкретного входу в систему (перевіряється в `verifyEdgeJwtHs256` і зберігається в таблиці сесій PostgreSQL).
+- **`sub` (Subject):** Стандартне поле JWT за RFC 7519, яке містить UUID автентифікованого користувача (`userId`).
+- **`iat` / `iatMs` (Issued At):** Часова мітка випуску токена (включно з мілісекундною точністю `iatMs`), яка порівнюється з ключем Redis `auth:user:revoked-before:<userId>` для миттєвого глобального відкликання всіх сесій за `O(1)` без SQL-запитів.
+- **`scrypt` (`N / r / p`):** Пам'яттємістка функція гешування паролів у Node `crypto.scrypt` (`N=16384`, `r=8`, `p=1`), стійка до перебору на GPU/ASIC і така, що не блокує Event Loop.
+- **OTP (One-Time Password):** Одноразовий 6-значний код підтвердження з обмеженим терміном дії (15 хвилин) та атомарним лічильником спроб (`MAX_OTP_ATTEMPTS = 5`), що захищає від підбору.
+- **Refresh Rotation & Reuse Detection:** Видача нового 7-денного refresh-токена на кожному виклику `/api/auth/refresh` із позначенням старого використаним; повторне пред'явлення вже витраченого токена трактується як крадіжка й миттєво відкликає всю сесію.
+- **`HttpOnly` / `Secure` / `SameSite=Lax`:** Прапори безпеки cookie, що забороняють читання токенів із JavaScript (`document.cookie` — захист від XSS), вимагають HTTPS у продакшені й обмежують передачу cookies у сторонніх CSRF-запитах.
+- **IDOR (Insecure Direct Object Reference):** Вразливість прямого доступу за чужим ідентифікатором у запиті; усувається отриманням власника ресурсу суворо з підписаного `req.user.sub`.

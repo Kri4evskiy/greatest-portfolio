@@ -1,73 +1,78 @@
 ---
-title: "Redis in Production: Atomic Lua Rate Limiting, Cache-Aside, Sorted Sets Leaderboard & Rotating Refresh Auth"
+title: "Redis in Production: Atomic Lua Rate Limiting, Cache-Aside, Sorted Sets Leaderboard & 7d Rotating Refresh Auth"
 sidebarLabel: "Redis, Lua & Rotating Auth"
-summary: "How apps/api and apps/web implement distributed Redis rate limiting, Cache-Aside with TTL Jitter, Sorted Sets Trending Leaderboard, 15m Access + 1d Rotating Refresh tokens with Reuse Detection, and Gold-Standard Edge Proxy Silent Refresh."
+summary: "Complete production Redis playbook across apps/api and apps/web: centralized workfolio: key registry, atomic Lua throttling, Cache-Aside with TTL Jitter, Sorted Sets Leaderboard, BoundedTtlStore fallback, Postgres-first 7d Rotating Refresh with Reuse Detection, Edge Silent Refresh, and AOF/noeviction Docker hardening."
 category: "this-project"
 format: "deep-dive"
 tags: ["redis", "ioredis", "lua", "security", "jwt", "caching", "nestjs", "nextjs"]
-readingTime: "11 min"
+readingTime: "13 min"
 publishedAt: "2026-12-04"
+updatedAt: "2026-12-07"
 order: 2
 tldr:
-  - "`RedisModule` (`apps/api/src/redis/`) is built with NestJS `ConfigurableModuleBuilder` (`forRoot`, `isGlobal: true`) over `ioredis` (`enableOfflineQueue: false`, `keepAlive: 30s`, `OnModuleDestroy` ➔ `quit()`), centralized key builders in `redis-keys.ts` (`workfolio:` namespace), fail-fast `rediss://` TLS enforcement for external prod hosts, and automatic In-Memory fallback when `REDIS_URL` is absent."
-  - "Instead of CJS-lagging `@nest-lab/throttler-storage-redis` or `cache-manager-redis-yet`, we implement a native ESM `RedisThrottlerStorage` with an atomic Lua script (`INCR` + `PEXPIRE` + `blockDuration`), `60s ± 10%` TTL Jitter Cache-Aside, `O(1)` versioned invalidation (`INCR kb:metrics:ver`), `offset <= 200` Cache Flooding protection, `SET NX EX` helpful dedup, and a `Sorted Sets` (`ZSET`) Trending Leaderboard (`GET /api/knowledge/trending`)."
-  - "Authentication upgrades from a single `1d` stateless cookie to `15m` HS256 Access JWT (with RFC 7519 `jti`) + `1d` opaque Rotating Refresh (`kb_refresh_token`, `Path=/api/auth`, stored solely as `SHA-256` hash), atomic Lua rotation with Reuse Detection (`Telegram #alerts` + PostHog), instant revocation (`auth:revoked:<sid>`, fail-closed for `ADMIN`), and zero unused Prisma indexes (`VisitorSession` lookups always hit Primary Key `id`)."
-  - "On `apps/web`, `auth-refresh-coordinator.ts` combines in-tab single-flight `401` coalescing with Web Locks (`navigator.locks`) across tabs, while `proxy.ts` + `GuestPassModalLoader` + `AuthCrossTabSyncBridge` deliver Gold-Standard Edge Proxy Silent Refresh (`kb_has_refresh=1` bounce + proactive `12m` rotation)."
+  - "`RedisModule` (`apps/api/src/redis/`) is built via NestJS `ConfigurableModuleBuilder` (`forRoot`, `isGlobal: true`) over `ioredis` (`enableOfflineQueue: false`, `keepAlive: 30s`, `OnModuleDestroy` ➔ `quit()`), centralized key builders in `redis-keys.ts` (`workfolio:` namespace), strict `rediss://` TLS validation in production, and bounded `BoundedTtlStore` fallbacks."
+  - "Native ESM `RedisThrottlerStorage` executes atomic Lua scripts (`INCR` + `PEXPIRE` + `blockDuration`), while `KnowledgeService` and `TelemetryService` pair `±10%` TTL Jitter Cache-Aside, `O(1)` versioned invalidation, Single-Flight coalescing + Circuit Breaker, and a self-healing `Sorted Sets` (`ZSET`) Trending Leaderboard (`kb:leaderboard:trending`)."
+  - "Authentication issues `15m` HS256 Access JWTs (carrying `jti`, `sid`, `sub`, `iatMs`, `role`) + `7d` Rotating Refresh tokens (`KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS`, opaque `<sid>.<secret>` stored as `SHA-256` on `AuthSession`), enforcing Postgres-first -> Redis-second rotation, Reuse Detection, and `auth:user:revoked-before:<userId>` global revocation."
+  - "On `apps/web`, `auth-refresh-coordinator.ts` coordinates multi-tab single-flight `POST /api/auth/refresh` via Web Locks (`navigator.locks`), while `proxy.ts` + `AuthModalLoader` + `AuthCrossTabSyncBridge` execute seamless `/?refresh=access` Edge Silent Refresh."
 ---
 
 > [!TIP]
-> **Looking for the full Redis Fundamentals & Caching Playbook?**
-> This public engineering note focuses strictly on **our repository's architecture, trade-offs, and production code**. If you want the deep educational guide covering *when to use vs. never use Redis*, data structures (`Strings`, `Hashes`, `Sets`, `ZSET`, `Streams`, `Pub/Sub`), the Top 5 caching strategies, client/cloud comparisons (`Upstash` vs `Redis Cloud` vs `Docker`), and security pitfalls, unlock **Protected Notes** and read [**Caching Strategies & Redis Patterns Playbook**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns).
+> **Looking for the general Redis Fundamentals & Caching Playbook?**
+> Unlock the domain study notes to read [**Caching Strategies & Redis Patterns Playbook**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns) alongside the email/auth deep-dive [**Production Auth: scrypt, Dual-Token & OTP**](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp).
 
 ---
 
 ## 1. Architectural Trade-Offs: Why `ioredis` and Zero Third-Party NestJS Wrappers
 
-Before writing Redis code in a **NestJS 12 Native ESM (`"type": "module"`)** monorepo running on `$0/mo` cloud Free Tiers (Render Free + Neon Free + Upstash EU), four decisions prevented long-term technical debt:
+Running **NestJS 12 Native ESM (`"type": "module"`)** inside `$0/mo` cloud Free Tiers (Render Free + Neon Serverless Postgres + Upstash EU) makes wrapper libraries dangerous liabilities:
 
 | Decision | Choice Made | Rejected Alternative & Why |
 | :--- | :--- | :--- |
-| **Redis Client** | `ioredis` directly in `apps/api` | `@upstash/redis` locks code to Upstash's proprietary HTTP REST API (cannot talk to local `redis:7-alpine` in Docker or a self-hosted VPS without a proxy). `ioredis` speaks standard RESP over TCP/TLS (`redis://` locally, `rediss://` on Upstash/Redis Cloud) and provides predictable fail-fast via `enableOfflineQueue: false`. |
-| **Rate-Limit Storage** | Custom `RedisThrottlerStorage` (~100 LOC + Lua) | `@nest-lab/throttler-storage-redis` ships CommonJS (triggering dual-package hazards under NestJS 12 ESM) and lags behind major releases. A custom `ThrottlerStorage` gives 100% ESM, strict TS, and instant runtime In-Memory fallback if Upstash blips. |
-| **Cache Layer** | Typed methods in `RedisService` (`getJson`, `setJsonWithJitter`) | `@nestjs/cache-manager` + `cache-manager-redis-yet` adds outdated abstractions and lacks native TTL Jitter (`±10%`), canonical key builders, and `O(1)` versioned invalidation. |
-| **Monorepo Placement** | `apps/api/src/redis/*` | Creating `packages/redis` prematurely adds build/export boilerplate when only `apps/api` uses Redis (`apps/telemetry-ms` stays a pure TCP worker). |
+| **Redis Client** | `ioredis` directly inside `apps/api` | `@upstash/redis` locks application logic to Upstash's HTTP REST API and cannot talk to local `redis:7-alpine` in Docker Compose or a standard self-hosted VPS without sidecar proxies. `ioredis` speaks native TCP/TLS RESP (`redis://` locally, `rediss://` in cloud) with predictable fail-fast via `enableOfflineQueue: false`. |
+| **Rate-Limit Storage** | Custom ESM `RedisThrottlerStorage` + Lua | `@nest-lab/throttler-storage-redis` ships CommonJS (triggering ESM interop friction) and lacks integrated bounded in-memory failover metrics. |
+| **Cache & Dedup Fallback** | Typed `RedisService` + `BoundedTtlStore` | `@nestjs/cache-manager` lacks native `±10%` TTL Jitter, `O(1)` versioned namespace invalidation, and unified bounded TTL eviction (`apps/api/src/common/utils/bounded-ttl-store.util.ts`) shared cleanly across `KnowledgeService`, `WebhooksService`, `AuthService`, and `TelegramNotifierService`. |
+| **Monorepo Scope** | Contained inside `apps/api/src/redis/*` | Creating `packages/redis` prematurely adds build/export overhead when only `apps/api` talks to Redis (`apps/telemetry-ms` stays a pure stateless TCP worker). |
 
 ---
 
-## 2. `RedisModule`, Fail-Fast Config & `REDIS_KEYS` Registry
+## 2. `RedisModule`, Fail-Fast Config & Exact `REDIS_KEYS` Registry
 
-`apps/api/src/redis/` follows NestJS's native **`ConfigurableModuleBuilder`** pattern (`setClassMethodName('forRoot')` + `setExtras({ isGlobal: true })`) with zero circular imports:
+`apps/api/src/redis/` wires up cleanly via NestJS **`ConfigurableModuleBuilder`** (`setClassMethodName('forRoot')` + `setExtras({ isGlobal: true })`) with zero circular imports:
 
-- **Fail-Fast TLS & Credential Scrubbing (`app.config.ts`, `log-sanitizer.util.ts`, `instrument.ts`):** `AppEnvSchema` enforces `redis://` or `rediss://`. In strict production (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`), any external cloud host (e.g. `*.upstash.io`) **must** use **`rediss://` (TLS)** — plaintext `redis://` is allowed strictly for loopback and internal Docker (`redis`, `workfolio-redis-prod`). `redactUrlCredentials()` and `redactEmbeddedUrlCredentials()` strip `user:password@` from both logs and Sentry exception messages/breadcrumbs (backed by Sentry UI `Global Sensitive Fields`).
-- **Fail-Fast Resilience (`redis.service.ts`):** `lazyConnect: true`, **`enableOfflineQueue: false`** (commands never pile up for 15s waiting on a dead socket — they fail immediately so callers fall back to In-Memory/PostgreSQL in `< 5 ms`), `maxRetriesPerRequest: 1`, `keepAlive: 30_000` (prevents Upstash ~5 min idle TCP drops), and `OnModuleDestroy` ➔ `quit()` bounded by a `1.5s` unref'd timeout for fast `SIGTERM` shutdown.
-- **Zero-Command Health & Capabilities (`app.controller.ts`):** `GET /api/health` is explicitly decorated with **`@SkipThrottle()`** and executes **`0` SQL and `0` Redis commands** — a critical Free-Tier FinOps guardrail because Render's built-in 5-second health probes + `cron-job.org` would otherwise burn ~1.6M Redis Lua commands/month. `GET /api/capabilities` checks the local socket state `redis.isReady()` (`0` Redis commands!) to switch `rateLimiter` between `'redis'` and `'in-memory'` truthfully.
-- **Centralized Namespace (`redis-keys.ts`):** Every key lives under the `workfolio:` prefix via `REDIS_KEYS` (`throttle`, `kb:metrics:*`, `kb:helpful:dedup:*`, `kb:leaderboard:trending`, `telemetry:stats:v1`, `auth:rt:*`, `auth:revoked:*`), eliminating scattered magic strings and namespace collisions.
+- **Fail-Fast TLS & Credential Scrubbing:** `AppEnvSchema` requires `redis://` or `rediss://`. In production (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`), external hosts (e.g. `*.upstash.io`) **must** use `rediss://` (TLS). `redactUrlCredentials()` and `redactEmbeddedUrlCredentials()` (`apps/api/src/common/utils/log-sanitizer.util.ts`) strip `user:password@` before logs or Sentry receive any socket/connection error.
+- **Fail-Fast Socket Settings (`redis.service.ts`):** `lazyConnect: true`, **`enableOfflineQueue: false`** (never buffer commands in memory for 15s while disconnected — fail immediately so `BoundedTtlStore` or PostgreSQL takes over in `< 5 ms`), `maxRetriesPerRequest: 1`, `keepAlive: 30_000`, and `OnModuleDestroy` -> `quit()` with a bounded `1.5s` shutdown timeout.
+- **Zero-Command Health Probes (`app.controller.ts`):** `GET /api/health` is marked **`@SkipThrottle()`** and performs **`0` SQL and `0` Redis commands**, preventing Render's 5s probes and `cron-job.org` 10m keep-alive pings from exhausting Upstash monthly commands. `GET /api/capabilities` checks local socket readiness `redis.isReady()` (`0` network commands).
+
+### Centralized Key Namespace (`apps/api/src/redis/redis-keys.ts`)
+Every key automatically receives the `workfolio:` prefix inside `RedisService`, preventing cross-app collisions if multiple environments share one Redis database:
+
+| Key Pattern (`REDIS_KEYS`) | Structure / Command | Purpose & TTL / Boundary |
+| :--- | :--- | :--- |
+| `throttle:<name>:<tracker>` | Lua `INCR` + `PEXPIRE` | Per-IP sliding/fixed request counter + optional `:blocked` key |
+| `kb:metrics:ver` & `kb:metrics:v<ver>:*` | String / JSON (`±10%` Jitter) | `60s` metrics cache (`offset <= 200`), `O(1)` invalidation via `INCR` |
+| `kb:leaderboard:trending` | Redis `ZSET` (`ZADD` / `ZINCRBY`) | Trending Leaderboard (`3_600s` TTL, guarded by `EXISTS` check) |
+| `kb:view:dedup:<viewerKey>:<slug>` | `SET 1 EX 300 NX` | `5m` per-viewer view deduplication |
+| `kb:helpful:dedup:<sid>:<slug>` | `SET 1 EX 86400 NX` | `24h` per-session helpful deduplication |
+| `telemetry:stats:v1` | JSON (`15s ± 10%`) | Telemetry stats snapshot backed by 10s memory + Circuit Breaker |
+| `auth:rt:<sid>` & `auth:rt:used:<sid>:<hash>` | String (`7d` refresh TTL) | Active SHA-256 refresh token + rotated-hash reuse trap |
+| `auth:revoked:<sid>` | String (`15m` access TTL) | Instant single-session access JWT blacklist |
+| `auth:user:revoked-before:<userId>` | Epoch ms (`15m` TTL) | Instant O(1) user-wide revocation on password reset or reuse theft |
+| `auth:mail:cooldown:<kind>:<emailHash>` | `SET 1 EX 60 NX` | Email resend throttle (`verify` / `reset`) |
+| `admin:finops:tab:<provider>` & `refresh-lock` | JSON (`15m`) / lock | Zero-idle-polling FinOps snapshots + refresh mutex |
+| `webhook:delivery:<provider>:<deliveryId>` | `SET 1 EX 600 NX` | `10m` idempotent Sentry / PostHog webhook deduplication |
+| `db:housekeeping:lock` | `SET 1 NX EX` | Distributed singleton lock for `AuthHousekeepingService` cron cleanup |
 
 ---
 
-## 3. Why Atomic Lua Scripts Are Production Best Practice
+## 3. Why Atomic Lua Scripts Are Mandatory for Rate Limits & Token Rotation
 
-A common beginner mistake is implementing rate limiting or token rotation in Node.js with separate `GET`, `INCR`, `SET`, and `PEXPIRE` calls. Because concurrent HTTP requests interleave between network round-trips (**TOCTOU race conditions**), separate commands allow attackers to bypass brute-force limits, double-spend refresh tokens, or leave TTL-less keys permanently stuck in RAM if Node crashes between `INCR` and `PEXPIRE`.
+Splitting `GET`, `INCR`, and `PEXPIRE` across separate awaits introduces **TOCTOU (Time-of-Check to Time-of-Use)** race conditions:
+1. Two simultaneous attacker requests both read `count = 4` before either writes `5`, bypassing a strict brute-force limit.
+2. If the Node process crashes right after `INCR` (`totalHits === 1`) and before `PEXPIRE`, that rate-limit key lives forever in RAM without an expiration!
 
-Redis executes **Lua scripts** on its single-threaded event loop as **one indivisible atomic transaction** in **1 network round-trip**:
+Redis executes **Lua scripts** on its single-threaded event loop atomically in **one round-trip**:
 
 ```lua title="apps/api/src/redis/redis-throttler.storage.ts (THROTTLER_LUA_SCRIPT)"
-local hitKey = KEYS[1]
-local blockKey = KEYS[2]
-local ttlMs = tonumber(ARGV[1])
-local limit = tonumber(ARGV[2])
-local blockDurationMs = tonumber(ARGV[3])
-
-if blockDurationMs > 0 then
-  local blockTtlMs = redis.call('PTTL', blockKey)
-  if blockTtlMs > 0 then
-    local currentHits = tonumber(redis.call('GET', hitKey) or '0')
-    local hitTtlMs = redis.call('PTTL', hitKey)
-    if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
-    return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
-  end
-end
-
 local totalHits = redis.call('INCR', hitKey)
 local hitTtlMs = ttlMs
 if totalHits == 1 then
@@ -81,58 +86,66 @@ else
 end
 ```
 
-Because Upstash bills each internal `redis.call(...)` inside a Lua script, skipping `PTTL blockKey` when `blockDurationMs == 0` and skipping `PTTL hitKey` on the first hit cuts per-request command consumption to **2 Redis commands** (`INCR` + `PEXPIRE` or `PTTL`). If Redis is disconnected or `evalLua` fails at runtime, `RedisThrottlerStorage` logs a rate-limited warning (max once per 30s) and instantly falls back to its bounded In-Memory bucket (`max 5 000` keys, zero timers) so brute-force protection **never** turns off.
+Because Upstash counts internal `redis.call(...)` invocations, omitting unnecessary `PTTL` checks keeps normal rate-limited requests to **2 commands**. If Redis throws or disconnects, `RedisThrottlerStorage` logs at most once every 30s and falls back seamlessly to `BoundedTtlStore`-style bounded in-memory tracking (`max 5 000` keys).
 
 ---
 
-## 4. Cache-Aside + TTL Jitter, Dedup & `Sorted Sets` Trending Leaderboard
+## 4. Cache-Aside, Self-Healing `ZSET`, Single-Flight & `BoundedTtlStore`
 
-To protect Neon.tech Free Tier (`0.25–0.5 CU`, Scale-to-Zero) from repetitive reads without risking memory exhaustion:
-
-1. **Cache-Aside with `±10%` TTL Jitter (`knowledge.service.ts`, `telemetry.service.ts`):**
-   - `GET /api/knowledge/metrics*` caches for `60s ± 10%` (`54–66s`), spreading expirations to eliminate synchronized **Cache Stampedes**. `GET /api/telemetry/stats` and `checkMicroserviceConnected()` share single-flight coalescing over a `10s` in-memory + `15s ± 10%` Redis cache (invalidated on `publishEvent`) backed by a `3`-failure / `30s` Circuit Breaker to keep `/api/capabilities` fast when telemetry TCP degrades.
-2. **Anti-Cache-Flooding Guard & `O(1)` Versioned Invalidation:**
-   - Keys are built strictly from Zod-validated parameters (`kb:metrics:v<ver>:p:o<offset>:l<limit>:c<category>:s<sortBy>`), and deep offsets (`offset > 200`) skip Redis writes so attackers cannot evict security keys by probing random offsets.
-   - On `recordView` / `recordHelpful`, we run `bumpNamespaceVersion('kb:metrics:ver')` — **`O(1)` instant invalidation** without ever calling blocking `KEYS *` or `SCAN` — and guard `zIncrBy` on `kb:leaderboard:trending` (hydrated with a 1-hour TTL) behind `EXISTS` so cold Redis restarts never create partial single-entry leaderboards.
-3. **Distributed View (`5m`) & `helpful` (`24h`) Deduplication:**
-   - Atomic `SET kb:view:dedup:<viewerKey>:<slug> 1 EX 300 NX` caps repeated views per viewer, and `SET kb:helpful:dedup:<sid>:<slug> 1 EX 86400 NX` prevents duplicate helpful votes across container restarts with bounded in-memory fallbacks, while article categories are resolved authoritatively on the server.
-4. **Real-Time Trending Articles Leaderboard (`GET /api/knowledge/trending`, Redis `Sorted Sets`):**
-   - Uses native `ZSET` (`kb:leaderboard:trending`) with weighted engagement scoring (`views × 1 + helpful × 5`). Cold Redis self-hydrates once via a single batched `ZADD` (`zAddBatch`) from cached metrics, mutations bump scores in `O(log N)` (`ZINCRBY`), and reads return `{ source: 'redis-zset' | 'database-fallback', items, generatedAt }` with zero Neon SQL queries on warm hits.
-
-> [!NOTE]
-> **FinOps impact on Neon Serverless PostgreSQL (`100 CU-hours/mo` Free Tier):**
-> Because every database wakeup keeps Neon compute active for at least 5 minutes (`Scale to Zero`), Upstash Redis directly preserves PostgreSQL compute quota in three ways:
-> 1. **Zero-SQL read paths:** `GET /api/knowledge/trending` (`ZSET`) and cached `GET /api/knowledge/metrics*` (`60s`) serve visitors and crawlers in ~3 ms without waking Neon at all.
-> 2. **Redis-first guards before SQL:** JWT revocation checks (`auth:revoked:*`) and `helpful` reaction deduplication (`SET NX`) resolve in Redis before touching Postgres.
-> 3. **Burst & bot absorption:** traffic spikes and repeated refreshes collapse into at most 1 SQL query per TTL window while Lua `Throttler` blocks abuse upstream of the database.
+1. **Cold-Start `ZSET` Guard (`knowledge.service.ts`):** When `kb:leaderboard:trending` expires (`3_600s` TTL) or Redis restarts empty, calling `ZINCRBY` blindly on a missing key would create a broken 1-article leaderboard until manual intervention. Instead, mutations run `await this.redis.exists(REDIS_KEYS.knowledgeTrendingLeaderboard)` first (`incrementTrendingLeaderboardIfWarm`), skipping partial writes so the next `GET /api/knowledge/trending` re-hydrates the complete dataset atomically via `zAddBatch`.
+2. **Authoritative Categories & View Dedup (`5m`):** Server endpoints look up article categories authoritatively via `resolveAuthoritativeArticleCategory(slug)` rather than trusting client payload strings, while `claimArticleView` caps rapid reloads (`300s` `SET NX EX`, backed by `localViewDedup = new BoundedTtlStore(2_000)`).
+3. **Single-Flight Coalescing + Circuit Breaker (`telemetry.service.ts`):** `getStats()` layers a `10s` in-memory snapshot (`cachedStats`), `15s ± 10%` Redis `telemetry:stats:v1`, an active `statsInFlight` Promise deduplicator (eliminating thundering herds on cache miss), and a `3`-failure / `30s` **Circuit Breaker** when the TCP microservice (`telemetry-ms`) is unreachable.
+4. **Shared `BoundedTtlStore` Fallback:** Rather than repeating ad-hoc `Map<string, number>` cleanup loops, `KnowledgeService`, `WebhooksService`, `AuthService`, and `TelegramNotifierService` all instantiate `BoundedTtlStore(maxEntries)` (`apps/api/src/common/utils/bounded-ttl-store.util.ts`) — guaranteeing lazy expiration pruning plus deterministic FIFO overflow eviction.
 
 ---
 
-## 5. Auth Security Upgrade: `jti`, `15m` Access + `1d` Rotating Refresh & Reuse Detection
+## 5. `7d` Rotating Refresh Auth, Postgres-First Ordering & Global Revocation
 
-A single `1d` stateless JWT cannot be revoked on logout or theft. Upgrading to a dual-cookie model preserves the **exact 24-hour user session UX** while slashing token blast radius:
+Moving from legacy `1d` sessions to production-grade email-verified accounts separates short-lived authorization from revocable multi-day persistence:
 
-- **`kb_access_token` (`15m`, `HttpOnly`, `Path=/`, `SameSite=Lax`, `Secure` in prod):** HS256 JWT carrying **`jti`** (RFC 7519 **JWT ID** — a unique `randomUUID()` per issued token so even tokens minted in the same second are cryptographically distinct and individually traceable) + `sub` (`session.id`) + `role` (`ROLES.*` from `@repo/shared-schemas`).
-- **`kb_refresh_token` (`1d`, `HttpOnly`, `Path=/api/auth`, `SameSite=Lax`, `Secure` in prod):** Opaque `<sessionId>.<32B CSPRNG base64url>` token scoped strictly to `/api/auth` so browsers never transmit it on HTML/static requests. Stored in Redis (`auth:rt:<sid>`) and PostgreSQL (`VisitorSession.refreshTokenHash`) **solely as a `SHA-256` hash** — written in a **single PostgreSQL `INSERT`** (pre-generating `sessionId = randomUUID()` in `AuthService` to avoid a second `UPDATE` hop to Neon).
-- **Zero Unused DB Indexes:** Because every lookup on `VisitorSession` uses Primary Key `id` (`<sessionId>.<secret>`), we intentionally omit `@@index([refreshTokenHash])` in `schema.prisma`, keeping `INSERT` and refresh rotations fast.
-- **Atomic Rotation & Reuse Detection (`POST /api/auth/refresh`):** `ROTATE_REFRESH_TOKEN_LUA_SCRIPT` verifies the active hash, swaps it for the next hash, and records the old hash in `auth:rt:used:<sid>:<hash>`. Replaying a previously rotated token triggers `REUSE` ➔ immediate revocation of the entire session family (`auth:revoked:<sid>` TTL `15m` + `VisitorSession.revokedAt`) + `REFRESH_TOKEN_REUSE_DETECTED` alert in **Telegram `#alerts`** and **PostHog**.
-- **Instant Logout Revocation & Fail-Closed `ADMIN`:** `POST /api/auth/logout` revokes in Redis & Prisma in parallel (`Promise.all`) and clears all 3 cookies. `resolveSessionFromToken` checks `auth:revoked:<sid>` in `1` Redis `GET` (`0` SQL); if Redis is down, `ADMIN` sessions strictly **fail closed** on DB lookup errors.
+- **`kb_access_token` (`15m`, `HttpOnly`, `Path=/`, `SameSite=Lax`):** HS256 JWT carrying `sub` (`user.id`), `sid` (`AuthSession.id`), **`jti`** (per-mint `randomUUID()`), `iatMs` (millisecond precision for global epoch revocation), and `role` (`ROLES.*`).
+- **`kb_refresh_token` (`7d` — `KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS`, `HttpOnly`, `Path=/api/auth`, `SameSite=Lax`):** Opaque `<sessionId>.<32B CSPRNG>` scoped to `/api/auth` so browsers never attach it to regular page or asset requests. Stored in Redis (`auth:rt:<sid>`) and PostgreSQL (`AuthSession.refreshTokenHash`) strictly as a `SHA-256` digest.
+- **Why PostgreSQL Commits *Before* Redis (`AuthService.refreshSession`):**
+  During `POST /api/auth/refresh`, **PostgreSQL updates `AuthSession.refreshTokenHash` first, and Redis swaps `auth:rt:<sid>` + `auth:rt:used:<sid>:<oldHash>` second**. Why not Redis first? If Redis rotated the hash and PostgreSQL subsequently rolled back or timed out, the client's next retry with either token could look like stolen reuse or permanently desynchronize DB vs cache (**Split-Brain**). Updating durable storage first and Redis second keeps failure recovery deterministic.
+- **Zero-SQL `O(1)` Global Revocation (`auth:user:revoked-before:<userId>`):** Password reset or refresh-token **Reuse Detection** writes the current timestamp into `auth:user:revoked-before:<userId>`. `JwtRolesGuard` checks `jwt.iatMs < revokedBeforeMs`, immediately invalidating every outstanding access JWT across all user devices without hitting Postgres.
 
 ---
 
-## 6. Gold-Standard Edge Proxy Silent Refresh & Multi-Tab Single-Flight (`apps/web`)
+## 6. Edge Proxy Silent Refresh & Multi-Tab Coordinator (`apps/web`)
 
-Shortening `kb_access_token` to `15m` introduces two classic SPA/Edge traps — both solved cleanly:
+Short `15m` access tokens create two classic race conditions in multi-tab apps:
 
-1. **Multi-Tab Race Condition (False Reuse Detection):** If two sleeping tabs wake up after 20 minutes and both call `POST /api/auth/refresh` simultaneously, the second tab would replay the rotated token and accidentally revoke the user's session!
-   - `apps/web/src/shared/lib/auth-refresh-coordinator.ts` wraps `refreshSessionSingleFlight()` in an in-tab promise deduplicator **plus** the browser **Web Locks API (`navigator.locks.request('workfolio_auth_refresh', ...)`)** and a 5-second `last_refreshed_at` coalescing stamp. Concurrent `401`s inside or across tabs fire **exactly one** refresh call.
-2. **Next.js Edge Proxy (`apps/web/src/proxy.ts`) After `15m`:** Because `kb_refresh_token` is scoped to `Path=/api/auth`, Edge Proxy cannot see it when a user navigates directly to `/knowledge-base/react/...` after 20 minutes.
-   - **Combination A (Silent Refresh Bounce):** `AuthController` sets a non-secret `HttpOnly` marker `kb_has_refresh=1` (`Path=/`, `1d`). When `kb_access_token` expires while `kb_has_refresh=1` is present, `proxy.ts` redirects to `/?refresh=knowledge-base&redirect=...` (using centralized `AUTH_REDIRECT_QUERY_PARAMS`). `GuestPassModalLoader` runs `refreshSessionSingleFlight({ force: true })` and seamlessly `router.replace()`s back to the article without flashing the Guest Pass modal (falling back to the modal only if the 24h session truly expired or was revoked).
-   - **Combination B (Proactive Refresh):** `AuthCrossTabSyncBridge` proactively rotates the `15m` token every `12m` and on `visibilitychange` after `>= 10m` idle, so active readers rarely hit expiry at all.
+1. **Cross-Tab Refresh Collision (False Reuse Detection):** If two open tabs wake up after 20 minutes and both hit `POST /api/auth/refresh`, the second tab would send the already-rotated refresh token and trigger **Reuse Detection**! `apps/web/src/shared/lib/auth-refresh-coordinator.ts` prevents this via:
+   - An in-tab shared `Promise` (`refreshInFlight`).
+   - Browser **Web Locks API (`navigator.locks.request('workfolio_auth_refresh', ...)`)** across tabs.
+   - A `5s` `lastRefreshedAt` cooldown timestamp so tabs waking up within milliseconds of a completed refresh reuse the freshly minted cookie instead of rotating twice.
+2. **Gold-Standard Silent Refresh Bounce (`proxy.ts` + `AuthModalLoader` + `AuthCrossTabSyncBridge`):**
+   - `AuthController` sets a non-secret `HttpOnly` marker cookie `kb_has_refresh=1` (`Path=/`, `7d`) alongside `kb_refresh_token` (`Path=/api/auth`).
+   - When an authenticated user reloads `/knowledge-base/...` after 20 minutes (access cookie expired, `kb_has_refresh=1` present), `apps/web/src/proxy.ts` bounces cleanly to `/?refresh=access&redirect=...`. `AuthModalLoader` silently runs `refreshSessionSingleFlight({ force: true })` and navigates back via `router.replace()` without interrupting the reader with `AuthModal`.
+   - Meanwhile, `AuthCrossTabSyncBridge` proactively refreshes every `12m` and on `visibilitychange` when the page wakes from background idle (`>= 10m`), preventing 401 bounces altogether during active reading.
 
 ---
 
 ## 7. Docker Compose Hardening (`redis:7-alpine`)
 
-- **Local (`docker-compose.yml`):** `redis:7-alpine` bound strictly to `127.0.0.1:${REDIS_HOST_PORT:-6379}:6379`, `user: "redis"`, `--save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru`, `healthcheck: redis-cli ping`.
-- **Production (`docker-compose.prod.yml`):** **zero host ports** (isolated inside `backend-network`), mandatory `--requirepass "$$REDIS_PASSWORD"`, `read_only: true`, `tmpfs: [/tmp, /data]`, `cap_drop: [ALL]`, `no-new-privileges: true`, `pids_limit: 128`, and password-safe healthcheck via `REDISCLI_AUTH` env var (never exposing secrets in `ps aux`).
+| Environment | File & Security Controls |
+| :--- | :--- |
+| **Local Dev** (`docker-compose.yml`) | `init: true` (PID 1 zombie reaping), `user: "redis"`, loopback binding `127.0.0.1:${REDIS_HOST_PORT:-6379}:6379`, `--save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru`, `healthcheck: redis-cli ping`. |
+| **Production** (`docker-compose.prod.yml`) | Zero host ports (isolated on `backend-network`), `init: true`, `read_only: true`, `tmpfs: [/tmp]`, `cap_drop: [ALL]`, `no-new-privileges: true`, `pids_limit: 128`, `--appendonly yes` (**AOF persistence**), `--maxmemory-policy noeviction` (so rate limits and token blacklists are *never* evicted under memory pressure), and a shell startup wrapper writing `requirepass` to `/tmp/redis.conf` with `chmod 600` (paired with `REDISCLI_AUTH` in healthchecks so passwords **never** leak in `ps aux` or process command lines). |
+
+---
+
+## 8. Key Terms Glossary
+
+- **`jti` (JWT ID):** Unique RFC 7519 identifier (`randomUUID()`) embedded in every access JWT so tokens minted in the same millisecond remain distinguishable and traceable.
+- **`sid` (Session ID):** Unique UUID linking an access JWT and its rotating refresh token chain to an `AuthSession` row and Redis revocation keys (`auth:revoked:<sid>`).
+- **`iat` / `iatMs` (Issued At):** Token issuance timestamp (millisecond `iatMs` in `apps/api`), compared against `auth:user:revoked-before:<userId>` for instant `O(1)` global logout.
+- **`ZSET` (Sorted Set):** Redis data structure associating unique members (article slugs) with floating-point scores, supporting `O(log N)` updates (`ZINCRBY`) and instant top-N ranking.
+- **`SET NX EX`:** Atomic Redis command combining existence check (`NX` = Only if Not eXists) with expiration (`EX` = seconds) in one step — ideal for distributed locks and deduplication.
+- **TTL & `±10%` TTL Jitter:** Time-to-Live expiration paired with randomized variance (`54s–66s` instead of uniform `60s`) so hundreds of keys seeded together do not expire simultaneously (**Cache Stampede**).
+- **AOF (Append-Only File):** Redis durability mode (`--appendonly yes`) logging every write operation so session/revocation state survives container restarts.
+- **`noeviction`:** Redis memory policy returning errors on writes instead of silently deleting active security keys (`auth:revoked:*`, rate limits) when memory fills up.
+- **Single-Flight Coalescing:** Deduplicating concurrent identical async fetches in flight so 50 parallel callers share 1 underlying RPC/DB call (`statsInFlight`, `refreshInFlight`).
+- **Circuit Breaker:** Fault-tolerance state machine that trips open after repeated downstream failures (`3` TCP errors -> `30s` cooldown) to return fast degraded responses instead of hanging request threads.
+- **Split-Brain (State Divergence):** Inconsistent state where Redis and PostgreSQL disagree on which refresh hash is valid after partial failure — avoided by committing Postgres *before* mutating Redis.
+- **`ThrottlerStorage`:** NestJS `@nestjs/throttler` storage interface implemented here via ESM `RedisThrottlerStorage` + Lua scripts.

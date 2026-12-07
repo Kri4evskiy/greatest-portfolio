@@ -1,39 +1,43 @@
 ---
-title: "Production SEO Architecture in Next.js 16: Hybrid KB Sitemap, Locale Hreflang Matrix & OpenGraph"
+title: "Production SEO in Next.js 16: Strict Edge Auth Sitemap, Locale Hreflang Matrix & OpenGraph"
 sidebarLabel: "Production SEO & Sitemap"
-summary: "Engineering reference for our multilingual SEO pipeline in Next.js 16: LOCALE_METADATA single source of truth, Hybrid Knowledge Base indexing (zero 307 redirects for crawlers), shared OpenGraph & JSON-LD builders, and localized Inter TTF OpenGraph cards."
+summary: "Complete blueprint for multilingual SEO in Next.js 16 under a Strict Edge Auth Gate: LOCALE_METADATA single source of truth, zero-307 public sitemap/robots hygiene, native next/root-params i18n, XSS-safe JSON-LD, Inter TTF OpenGraph cards, and /llms.txt."
 category: "this-project"
 format: "deep-dive"
 tags: ["seo", "nextjs", "i18n", "ssg", "sitemap", "architecture"]
-readingTime: "7 min"
+readingTime: "9 min"
 publishedAt: "2026-11-21"
+updatedAt: "2026-12-07"
 order: 4
 tldr:
-  - "Centralizes locale metadata in `LOCALE_METADATA` (`packages/shared-schemas/src/locale.schema.ts`), origin validation in `resolvePublicSiteUrl()` (`env.ts`), and `buildOpenGraphMetadata` / XSS-safe `JSON-LD` (`ProfilePage`, `TechArticle`, `BreadcrumbList`) in `apps/web/src/shared/lib/seo.ts`."
-  - "Enforces Hybrid KB SEO hygiene: `sitemap.ts` includes `/`, `/cv`, `/system-status`, `/knowledge-base`, and `/knowledge-base/this-project/**`, while `robots.ts` disallows all protected categories across all 3 locale prefixes — zero `307` redirects for crawlers."
-  - "Localized `[locale]/opengraph-image.tsx` (`EN / UA / RU`) loads `Inter` TTF fonts with an offline English fallback, while `generateMetadata()` on unmatched KB slugs sets `robots: { index: false, follow: false }`."
+  - "Centralizes locale contracts in `LOCALE_METADATA` (`packages/shared-schemas/src/locale.schema.ts`), canonical origin hardening in `resolvePublicSiteUrl()` (`env.ts`), and `buildOpenGraphMetadata` / XSS-safe `JSON-LD` (`ProfilePage`, `TechArticle`, `BreadcrumbList`) in `apps/web/src/shared/lib/seo.ts`."
+  - "Enforces Strict Edge Auth SEO hygiene: `sitemap.ts` (`force-static`) emits ONLY strictly public routes (`/`, `/architecture`, `/cv`), while `robots.ts` disallows `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base`, `/system-status`) plus `/api/` and `/search-index/` — zero `307` auth redirects for crawlers."
+  - "Uses Next.js 16 native `next/root-params` locale resolution (no `setRequestLocale`), explicit static-extension `proxy.ts` matcher exclusions (`monitoring`, `sentry-tunnel`, `ingest`, metadata routes), and localized `[locale]/opengraph-image.tsx` cards with offline fallback."
 ---
 
 ## 1. The 3-Tier Locale Matrix (`LOCALE_METADATA` Single Source of Truth)
 
-A core nuance of multilingual SEO in this monorepo is that internal locale codes, public browser URL prefixes, BCP 47 tags, and search engine / social messenger specifications follow different standards.
+Multilingual SEO fails subtly when internal locale identifiers, public browser URL prefixes, ISO 639-1 `<html lang>` / `hreflang` tags, and Open Graph tags drift apart across config files.
 
 Rather than duplicating lookup maps across frontend modules, `packages/shared-schemas/src/locale.schema.ts` exports `LOCALE_METADATA` as the single source of truth consumed by `apps/web/src/shared/lib/seo.ts`, `robots.ts`, and `apps/web/src/shared/i18n/routing.ts` (`localePrefix: { mode: 'as-needed', prefixes: { uk: '/ua' } }`):
 
 | Language | Internal Type (`SupportedLocale` & `.mdx` suffix) | Public URL Prefix (`urlPrefix`) | Search Engine ISO 639-1 (`<html lang>` & `hreflang`) | Messenger Standard (`ogLocale`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **English (Default)** | `'en'` (`*.en.mdx`) | `''` (`/`, `/cv`, `/system-status`, `/knowledge-base`) | `en` (+ `x-default`) | `en_US` |
-| **Ukrainian** | `'uk'` (`*.uk.mdx`) | `'/ua'` (`/ua`, `/ua/cv`, `/ua/system-status`, `/ua/knowledge-base`) | `uk` | `uk_UA` |
-| **Russian** | `'ru'` (`*.ru.mdx`) | `'/ru'` (`/ru`, `/ru/cv`, `/ru/system-status`, `/ru/knowledge-base`) | `ru` | `ru_RU` |
+| **English (Default)** | `'en'` (`*.en.mdx`) | `''` (`/`, `/architecture`, `/cv`) | `en` (+ `x-default`) | `en_US` |
+| **Ukrainian** | `'uk'` (`*.uk.mdx`) | `'/ua'` (`/ua`, `/ua/architecture`, `/ua/cv`) | `uk` | `uk_UA` |
+| **Russian** | `'ru'` (`*.ru.mdx`) | `'/ru'` (`/ru`, `/ru/architecture`, `/ru/cv`) | `ru` | `ru_RU` |
 
 > [!IMPORTANT]
-> According to Google Search Central guidelines, the `hreflang` attribute must use the **ISO 639-1** language code (`uk` for Ukrainian, not the country code `ua`), while its `href` attribute must resolve to the actual public URL (`https://domain.com/ua/...`). Therefore, `buildLanguageAlternatesMap()` maps the `uk` key directly to `LOCALE_METADATA.uk.urlPrefix` (`'/ua'`).
+> According to Google Search Central guidelines, `hreflang` must use the **ISO 639-1 language code** (`uk` for Ukrainian, *never* the country code `ua`), while `href` must point to the actual public URL (`https://domain.com/ua/...`). `buildLanguageAlternatesMap()` maps the `uk` key directly to `LOCALE_METADATA.uk.urlPrefix` (`'/ua'`).
+
+### Native `next/root-params` Resolution (Zero `setRequestLocale`)
+In Next.js 16 + `next-intl` v4, `apps/web/src/shared/i18n/request.ts` resolves the active locale natively via `next/root-params` without calling deprecated `setRequestLocale()`, ensuring clean static generation (`generateStaticParams` over `SUPPORTED_LOCALES`) without mutable request-scoped global hacks.
 
 ---
 
 ## 2. Unified SEO Core, Origin Hardening & Shared `OpenGraph` Builder
 
-Origin validation lives in `resolvePublicSiteUrl()` inside `apps/web/src/shared/config/env.ts` (backed by Zod `HttpOriginSchema` and `parseSafeHttpOrigin()`, with a one-time production warning outside `WORKFOLIO_DEMO_MODE=true` if `NEXT_PUBLIC_SITE_URL` is missing or invalid). All URL, OpenGraph, and JSON-LD builders in `apps/web/src/shared/lib/seo.ts` consume `LOCALE_METADATA` and `resolvePublicSiteUrl()`:
+Canonical URL and Open Graph correctness starts with a validated site origin. `resolvePublicSiteUrl()` inside `apps/web/src/shared/config/env.ts` validates `NEXT_PUBLIC_SITE_URL` using Zod `HttpOriginSchema` / `parseSafeHttpOrigin()`, logging a one-time production warning outside `WORKFOLIO_DEMO_MODE=true` if misconfigured. All builders in `apps/web/src/shared/lib/seo.ts` consume `LOCALE_METADATA` and `resolvePublicSiteUrl()`:
 
 ```typescript title="apps/web/src/shared/lib/seo.ts"
 export function buildLocalizedPath(pathname: string, locale: SupportedLocale = DEFAULT_LOCALE): string {
@@ -70,31 +74,34 @@ export function buildOpenGraphMetadata(input: OpenGraphMetadataInput): NonNullab
 ```
 
 ### Why `buildOpenGraphMetadata()` Exists
-Next.js performs a **shallow merge** on the `openGraph` object between `layout.tsx` and child route `page.tsx` files. Without a shared builder, overriding `openGraph` on `/cv`, `/system-status`, or `/knowledge-base/[...slug]` silently drops `siteName` and `alternateLocale`. `buildOpenGraphMetadata()` guarantees consistent `siteName`, `locale`, and `alternateLocale` across every route (`[locale]/layout.tsx`, `[locale]/cv/page.tsx`, `[locale]/system-status/page.tsx`, `[locale]/knowledge-base/page.tsx`, and `[locale]/knowledge-base/[...slug]/page.tsx`).
+Next.js performs a **shallow merge** on `openGraph` between `layout.tsx` and child route `page.tsx` metadata. Setting `openGraph: { title, description }` directly on `/architecture` or `/cv` would silently erase `siteName` and `alternateLocale`. Routing every route's metadata through `buildOpenGraphMetadata()` preserves complete locale alternates everywhere.
 
 ---
 
-## 3. Hybrid Knowledge Base SEO (`sitemap.ts`, `robots.ts`) & Edge Proxy Hygiene
+## 3. Strict Edge Auth Gate SEO (`sitemap.ts`, `robots.ts` & `proxy.ts`)
 
-Because the Knowledge Base splits into public architectural blueprints (`/knowledge-base` + `/knowledge-base/this-project/**`) and Edge-JWT-protected study notes, crawler configuration strictly mirrors `PUBLIC_KB_ROOT_SEGMENTS = ['this-project']` so search engines encounter **zero `307` auth redirects**:
+If `sitemap.xml` advertises routes guarded by Edge authentication, Googlebot wastes crawl budget hitting `307 Temporary Redirect -> /?unlock=access` and flags redirect errors in Search Console. Our crawler policy mirrors `PROTECTED_ROUTE_PREFIXES` (`apps/web/src/shared/i18n/app-routes.ts`) 1:1:
 
-1. **Hybrid Sitemap Filtering (`apps/web/src/app/sitemap.ts`):**
-   - Registers static hubs: `/` (`priority: 1.0`), `/cv` (`0.9`), `/knowledge-base` (`0.9`), and `/system-status` (`0.85`).
-   - Walks `getAllStaticKnowledgeSlugArrays()` and skips every non-public route via `if (!isPublicKnowledgeBasePath(pathname)) continue`, emitting only `this-project/**` folders and articles with real `publishedAt` dates across `EN / UA / RU` (`alternates.languages`).
-2. **Dynamic Protected Category Disallow (`apps/web/src/app/robots.ts`):**
-   - `buildProtectedKbDisallowRules()` iterates `KnowledgeCategoryEnum.options` minus `PUBLIC_KB_ROOT_SEGMENTS` across all 3 locale prefixes (`''`, `'/ua'`, `'/ru'`), outputting `disallow: ['/api/', '/search-index/', ...buildProtectedKbDisallowRules()]`.
-3. **Explicit Asset Extension Matcher (`apps/web/src/proxy.ts`):**
-   - Metadata routes (`robots.ts`, `sitemap.ts`, `llms.txt/route.ts`, `icon.tsx`, `apple-icon.tsx`, `[locale]/opengraph-image.tsx`) bypass Edge Auth via an explicit static extension list (`ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest`) rather than a blanket `.*\..*` pattern.
-4. **Soft-404 & Noindex Protection:**
-   - Unmatched locale routes hit `app/[locale]/[...rest]/page.tsx` -> `notFound()` (strict HTTP `404` rendered by `app/[locale]/not-found.tsx`).
-   - Inside `apps/web/src/app/[locale]/knowledge-base/[...slug]/page.tsx`, `export const dynamicParams = false` blocks arbitrary slugs at the router level, and the `generateMetadata()` fallback explicitly returns `robots: { index: false, follow: false }`.
+1. **Strict Public Sitemap (`apps/web/src/app/sitemap.ts`):**
+   - Marked `export const dynamic = 'force-static'`.
+   - Emits **strictly public routes** (`PUBLIC_SITEMAP_ROUTES`): `/` (`priority: 1.0`), `/architecture` (`0.9`), and `/cv` (`0.9`) across `en`, `uk`, and `ru` with full `alternates.languages` (`x-default`, `en`, `uk`, `ru`).
+   - Excluded: `/knowledge-base/**` and `/system-status` (protected by Edge JWT).
+2. **Dynamic Protected Disallow (`apps/web/src/app/robots.ts`):**
+   - Marked `export const dynamic = 'force-static'`.
+   - `buildProtectedRouteDisallowRules()` iterates `SUPPORTED_LOCALES` × `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base`, `/system-status`), outputting explicit `disallow` rules alongside `/api/` and `/search-index/` across `''`, `/ua`, and `/ru`.
+3. **Explicit Proxy Matcher Exclusions (`apps/web/src/proxy.ts`):**
+   - Metadata routes (`sitemap.xml`, `robots.txt`, `llms.txt`, `icon`, `apple-icon`, `*opengraph-image*`, `manifest.webmanifest`) and same-origin telemetry proxies (`monitoring`, `sentry-tunnel`, `ingest`) are explicitly excluded in `config.matcher` alongside known static file extensions (`ico|png|...|webmanifest`).
+   - We intentionally avoid a blanket `.*\\..*` dot exclusion so future Knowledge Base slugs containing dots (e.g., `next.js-16`) can never accidentally bypass Edge JWT protection.
+4. **Strict HTTP 404 & Noindex Hygiene:**
+   - Unmatched locale paths hit `app/[locale]/[...rest]/page.tsx` -> `notFound()` (`404`).
+   - Inside `knowledge-base/[...slug]/page.tsx`, `export const dynamicParams = false` rejects unknown slugs at the router level, and unmatched metadata falls back to `robots: { index: false, follow: false }`.
 
 ---
 
-## 4. XSS-Safe `JSON-LD` (`ProfilePage`, `TechArticle`, `BreadcrumbList`), Localized `OG` Cards & `/llms.txt`
+## 4. XSS-Safe `JSON-LD`, Localized `OG` Cards & `/llms.txt`
 
 ### Hardened JSON-LD Serialization
-`serializeSafeJsonLd()` escapes all five dangerous characters for inline `<script type="application/ld+json">` injection safety (`<`, `>`, `&`, `\u2028`, `\u2029`):
+Even inside `<script type="application/ld+json">`, unescaped `<` or line separators can break out of script tags or trigger XSS if user/MDX metadata ever contains `</script>`. `serializeSafeJsonLd()` neutralizes all five hazardous sequences:
 
 ```typescript title="apps/web/src/shared/lib/seo.ts"
 export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
@@ -108,28 +115,25 @@ export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
 ```
 
 - **Home (`/`) & Resume (`/cv`):** emit `ProfilePage` + `Person` (`buildProfilePageJsonLd()`).
-- **Knowledge Base Articles (`/knowledge-base/[...slug]`):** emit both enhanced `TechArticle` (`mainEntityOfPage`, `publisher`, localized `image` pointing to `/opengraph-image`, `datePublished`, `dateModified`, `keywords`) via `buildTechArticleJsonLd()` **and** `BreadcrumbList` via `buildBreadcrumbListJsonLd()`.
+- **Knowledge Base Articles (`/knowledge-base/[...slug]`):** emit `TechArticle` (`buildTechArticleJsonLd()`) and `BreadcrumbList` (`buildBreadcrumbListJsonLd()`).
 
 ### Localized OpenGraph Cards (`EN / UA / RU`) with `Inter` TTF & Offline Fallback
-`apps/web/src/app/[locale]/opengraph-image.tsx` (`1200×630`, `generateStaticParams` over `SUPPORTED_LOCALES`) renders localized `Obsidian Editorial Dark` cards (`OG_LOCALE_COPY` for `en`, `uk`, `ru`):
-- Fetches Cyrillic-capable `Inter` `.ttf` weights (`400`, `700`) from Google Fonts via `fetchGoogleFontTtf()` (`AbortSignal.timeout(4000)`) with module-level promise caching (`cachedInterFontsPromise`).
-- **Resilient Offline Fallback:** if an offline or air-gapped build cannot download `Inter` TTF (`fonts.length === 0`), it automatically falls back to `OG_LOCALE_COPY.en` and `sans-serif` so Satori never renders tofu boxes (`□□□`).
+`apps/web/src/app/[locale]/opengraph-image.tsx` (`1200×630`, `generateStaticParams` over `SUPPORTED_LOCALES`) loads Cyrillic-capable `Inter` `.ttf` fonts (`400` and `700`) via `fetchGoogleFontTtf()` (`AbortSignal.timeout(4000)`) with module-level promise caching. In air-gapped CI/Docker builds where fonts cannot be fetched (`fonts.length === 0`), it falls back to `OG_LOCALE_COPY.en` and `sans-serif` so Satori never renders missing-glyph tofu boxes (`□□□`).
 
 ### AI Discovery Manifest (`/llms.txt`)
-`apps/web/src/app/llms.txt/route.ts` (`force-static`) serves a machine-readable Markdown dossier covering executive positioning, `/`, `/cv`, `/system-status`, `/knowledge-base/this-project`, commercial highlights, the 16 ADRs, and the Hybrid Knowledge Base catalog (explicitly marking protected study-note trees as Guest-Pass-gated and excluded from crawler indexation).
+`apps/web/src/app/llms.txt/route.ts` (`force-static`) serves a machine-readable Markdown dossier covering executive positioning, `/`, `/architecture`, `/cv`, `/api/capabilities`, cloud topology (`Vercel + Render + Neon Postgres + Upstash Redis`), the 16 ADRs, and full test coverage (`195` Vitest tests across `50` files + NestJS Supertest + live Postgres/Redis integration + Playwright), while accurately documenting that `/knowledge-base/**` and `/system-status` require Email-Verified Edge JWT access.
 
 ---
 
-## 5. Production SEO Subsystem Registry
+## 5. Key Terms Glossary
 
-| SEO Component | File / Location | Production Responsibility |
-| :--- | :--- | :--- |
-| **Locale Metadata Matrix** | `packages/shared-schemas/src/locale.schema.ts` | Single `LOCALE_METADATA` contract (`code`, `urlPrefix`, `intlLocale`, `ogLocale`) |
-| **Origin Env Validation** | `apps/web/src/shared/config/env.ts` | `resolvePublicSiteUrl()` via Zod `HttpOriginSchema` + production warning guard |
-| **SEO Core & JSON-LD** | `apps/web/src/shared/lib/seo.ts` | `buildPageAlternates`, `buildOpenGraphMetadata` (`siteName` + `alternateLocale`), `serializeSafeJsonLd`, `ProfilePage`, enhanced `TechArticle`, `BreadcrumbList` |
-| **Adaptive Viewport & GoogleBot** | `apps/web/src/app/[locale]/layout.tsx` | System `themeColor` (`#FAF8F5` / `#121211`), `authors`/`creator`, `max-image-preview: 'large'` |
-| **Robots.txt Generator** | `apps/web/src/app/robots.ts` | Disallows `/api/`, `/search-index/`, and all protected KB categories across `''`, `/ua`, `/ru` |
-| **Hybrid Sitemap.xml** | `apps/web/src/app/sitemap.ts` | Static hubs (`/`, `/cv`, `/knowledge-base`, `/system-status`) + public `this-project/**` only (zero `307` redirects) |
-| **AI Manifest (`/llms.txt`)** | `apps/web/src/app/llms.txt/route.ts` | Structured Markdown portfolio dossier & Hybrid KB catalog for AI search engines |
-| **Localized OpenGraph (`1200×630`)** | `apps/web/src/app/[locale]/opengraph-image.tsx` | Localized `EN / UA / RU` cards via `next/og`, `Inter` TTF (`400`/`700`), and offline English fallback |
-| **Strict HTTP 404 & Noindex** | `app/[locale]/[...rest]/page.tsx`, `not-found.tsx`, `knowledge-base/[...slug]/page.tsx` | Strict HTTP `404`, `dynamicParams = false`, and `robots: { index: false, follow: false }` on 404 metadata |
+- **SSG (Static Site Generation):** Pre-rendering HTML and metadata routes (`force-static`) at build time rather than on every incoming HTTP request.
+- **`hreflang`:** HTML `<link rel="alternate">` and XML Sitemap attribute telling search engines which localized version of a URL matches a visitor's language (`en`, `uk`, `ru`, `x-default`).
+- **`x-default`:** The fallback `hreflang` target served when a user's browser language does not match any explicit regional/linguistic variant.
+- **Canonical URL:** The authoritative normalized URL declared via `<link rel="canonical">` so search engines consolidate ranking signals and ignore duplicate query-string variants.
+- **`307 Temporary Redirect`:** HTTP redirect preserving method/body semantics; returned by `proxy.ts` when an unauthenticated crawler or guest requests an Edge-protected route.
+- **Crawl Budget:** The finite rate and page count search engine bots allocate to indexing a domain; wasted when sitemaps point bots at gated `307` or `404` URLs.
+- **`robots.txt` (`robots.ts`):** Crawler directive file specifying disallowed path prefixes (`/api/`, `/search-index/`, protected routes) and pointing to `sitemap.xml`.
+- **`llms.txt`:** Emerging Markdown endpoint (`/llms.txt`) providing LLM agents and AI search crawlers with structured, token-efficient project architecture and capability summaries.
+- **Open Graph (`og:*`):** Metadata tags (`og:title`, `og:locale`, `og:image`) consumed by Slack, Telegram, LinkedIn, and X to generate rich link preview cards.
+- **Edge Proxy (`proxy.ts`):** Next.js 16 edge request interceptor running before page/route execution to enforce locale routing and HS256 JWT route gating.

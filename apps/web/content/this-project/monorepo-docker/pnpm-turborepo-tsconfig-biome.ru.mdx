@@ -1,22 +1,26 @@
 ---
-title: "Эталонная конфигурация монорепозитория: pnpm 12, Turborepo, строгий tsconfig и Biome"
-sidebarLabel: "pnpm 12, tsconfig и Biome"
-summary: "Архитектурный шаблон настройки современного Full-Stack монорепозитория: структура воркспейса pnpm 12.21.0 с allowBuilds в pnpm-workspace.yaml, tree-shaking через sideEffects, полный граф задач Turborepo, каскад строгих правил TypeScript и Biome 2.6.4 с noImportCycles."
+title: "Архитектура монорепозитория: pnpm 12.21, Turborepo 2.11, TypeScript 7, Biome 2.6.9 и защита Docker/CI"
+sidebarLabel: "pnpm 12, tsconfig, Biome и CI"
+summary: "Эталонный чертёж настройки современного Full-Stack монорепозитория: pnpm 12.21.0 с allowBuilds и overrides в pnpm-workspace.yaml, граф задач Turborepo 2.11.13, строгий каскад TypeScript 7.0.2, единый бинарник Biome 2.6.9 (noImportCycles), харденинг Docker Compose и quality gates в GitHub Actions."
 category: "this-project"
 format: "deep-dive"
 tags: ["monorepo", "pnpm-12", "turborepo", "typescript", "biome"]
-readingTime: "7 мин"
+readingTime: "10 мин"
 publishedAt: "2026-11-10"
+updatedAt: "2026-12-07"
 order: 1
 tldr:
-  - "Управляет `apps/*` и `packages/*` через `pnpm@12.21.0`, храня `allowBuilds` строго в `pnpm-workspace.yaml` (никогда в `package.json`) и задавая явный `sideEffects` для tree-shaking в `@repo/shared-schemas` (`false`) и `@repo/ui` (`[\"*.css\"]`)."
-  - "Настраивает `turbo.json` с `globalEnv: [\"API_INTERNAL_URL\", \"NEXT_PUBLIC_SITE_URL\"]` и 8 детерминированными задачами (`build`, `build-storybook`, `typecheck`, `lint`, `test`, `test:coverage`, `test:e2e`, `dev`)."
-  - "Включает `strict`, `noUncheckedIndexedAccess` и `exactOptionalPropertyTypes` через `tsconfig.base.json` и заменяет `ESLint + Prettier` на `Biome 2.6.4` с правилом `suspicious.noImportCycles: \"error\"`."
+  - "Корневой `package.json` (`\"version\": \"1.0.0\"`, `Node >= 24`) выносит всю конфигурацию воркспейсов, политику `allowBuilds` и точечные CVE `overrides` строго в `pnpm-workspace.yaml` (`pnpm@12.21.0`), а `sideEffects` в пакетах настроены под tree-shaking (`false` в `@repo/shared-schemas` и `[\"*.css\"]` в `@repo/ui`)."
+  - "`Turborepo 2.11.13` управляет топологическими сборками и тестами (`^build`), пробросом `SWC_NATIVE_BINDING_CACHE` и инвалидацией кэша по `API_INTERNAL_URL` / `NEXT_PUBLIC_SITE_URL`; `TypeScript 7.0.2` включает `strict`, `noUncheckedIndexedAccess` и `exactOptionalPropertyTypes`."
+  - "`Biome 2.6.9` за ~100 мс форматирует код, проверяет типы/правила и блокирует циклические импорты FSD и NestJS (`suspicious.noImportCycles: \"error\"`, `noExplicitAny: \"error\"`, `noNonNullAssertion: \"error\"`) — без зоопарка плагинов ESLint/Prettier."
+  - "Оба файла Compose — `docker-compose.yml` (`TRUST_PROXY_HOPS: 0`, `init: true`) и `docker-compose.prod.yml` (`init: true`, `read_only`, `cap_drop: [ALL]`, `/tmp/redis.conf` + AOF + `noeviction`) — валидируются на каждом коммите в `.github/workflows/ci.yml` (`actions/checkout@v7`, `setup-node@v7`, `pnpm/action-setup@v6` и джоба `db-integration`)."
 ---
 
-## 1. Структура воркспейса `pnpm 12.21.0`, защита `allowBuilds` и `sideEffects`
+## 1. Структура `pnpm 12.21.0`, `allowBuilds` и безопасные `overrides`
 
-Корневой `package.json` фиксирует `"packageManager": "pnpm@12.21.0"` и `"engines": { "node": ">=24.0.0" }`, а все настройки воркспейса и безопасности цепочки поставок живут **строго в `pnpm-workspace.yaml`** — никогда в устаревшей секции `"pnpm"` (вроде `onlyBuiltDependencies`) внутри `package.json`. В **pnpm 12** любые сторонние `postinstall`-скрипты заблокированы по умолчанию; компилировать нативные бинарники разрешено только пакетам из `allowBuilds`:
+Корневой `package.json` (`"version": "1.0.0"`) фиксирует `"packageManager": "pnpm@12.21.0"` и `"engines": { "node": ">=24.0.0" }`. Все настройки воркспейса и безопасности зависимостей находятся **строго в `pnpm-workspace.yaml`** — в `package.json` нет устаревших секций `"pnpm"`.
+
+В **pnpm 12** скрипты `postinstall` сторонних пакетов по умолчанию заблокированы: запускаться могут только явно разрешённые нативные бинарники из `allowBuilds` (`core-js: false` отключает лишние баннеры), а точечные `overrides` закрывают транзитивные уязвимости (например, `ws` `CVE-2026-140009`) до выхода обновлений в инструментах разработки:
 
 ```yaml title="pnpm-workspace.yaml"
 packages:
@@ -28,132 +32,53 @@ allowBuilds:
   "@parcel/watcher": true
   "@prisma/engines": true
   "@swc/core": true
+  core-js: false
   esbuild: true
   lefthook: true
   prisma: true
   sharp: true
+
+overrides:
+  "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"
 ```
 
-| Слой монорепозитория | Пакет | Tree-shaking (`sideEffects`) | Назначение |
+| Слой монорепозитория | Пакет | `sideEffects` | Контракты и зона ответственности |
 | :--- | :--- | :---: | :--- |
-| **Приложения (`apps/*`)** | `@repo/web`, `@repo/api`, `@repo/telemetry-ms` | — | Next.js 16 фронтенд, NestJS 12 REST API и микросервис живой SSE-телеметрии |
-| **Контракты (`packages/shared-schemas`)** | `@repo/shared-schemas` | `false` | Чистые ESM Zod-схемы, DTO, константы кук/локалей и RBAC-хелперы, скомпилированные в `./dist/index.js` |
-| **Дизайн-система (`packages/ui`)** | `@repo/ui` | `["*.css"]` | Матрица токенов `theme.css` / `globals.css`, Tailwind v4 `@theme inline`, примитивы `Radix UI` и `Storybook` |
-
-> [!TIP]
-> **Почему `sideEffects` различается у внутренних пакетов:** `packages/shared-schemas/package.json` указывает `"sideEffects": false`, позволяя бандлерам агрессивно вырезать неиспользуемые Zod-схемы и хелперы. `packages/ui/package.json` указывает `"sideEffects": ["*.css"]`, чтобы импорты `@repo/ui/globals.css` и `@repo/ui/theme.css` сохранялись при сборке, а неиспользуемые React-компоненты и примитивы Radix продолжали вырезаться tree-shaking'ом.
+| **Приложения (`apps/*`)** | `@repo/web`, `@repo/api`, `@repo/telemetry-ms` | — | Next.js 16 фронтенд, NestJS 12 ESM API и TCP-воркер телеметрии |
+| **Контракты (`packages/shared-schemas`)** | `@repo/shared-schemas` | `false` | Чистый ESM: Zod-схемы, константы cookies/локалей, RBAC, `sanitizeLogValue()` |
+| **Дизайн-система (`packages/ui`)** | `@repo/ui` | `["*.css"]` | Токены тем (`theme.css` / `globals.css`), Tailwind v4 `@theme inline`, Radix-примитивы и Storybook |
 
 ---
 
-## 2. Граф задач и кэширование в `Turborepo`
+## 2. Граф задач `Turborepo 2.11.13` и кэширование артефактов
 
-Конфигурация `turbo.json` оркестрирует все 8 задач воркспейса со стриминговым выводом (`"ui": "stream"`), явной инвалидацией кэша по `globalDependencies` и `globalEnv`, топологической сборкой `"dependsOn": ["^build"]` и параллельной проверкой типов `"dependsOn": ["^typecheck"]`:
-
-```json title="turbo.json"
-{
-  "$schema": "https://turbo.build/schema.json",
-  "ui": "stream",
-  "globalDependencies": ["tsconfig.base.json", "pnpm-workspace.yaml"],
-  "globalEnv": ["API_INTERNAL_URL", "NEXT_PUBLIC_SITE_URL"],
-  "globalPassThroughEnv": ["FORCE_PNPM"],
-  "tasks": {
-    "build": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**", "src/generated/**", "storybook-static/**"],
-      "passThroughEnv": ["SWC_NATIVE_BINDING_CACHE"]
-    },
-    "build-storybook": {
-      "dependsOn": ["^build"],
-      "outputs": ["storybook-static/**"]
-    },
-    "typecheck": {
-      "dependsOn": ["^typecheck"]
-    },
-    "lint": {
-      "dependsOn": ["^lint"]
-    },
-    "test": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "passThroughEnv": ["SWC_NATIVE_BINDING_CACHE"]
-    },
-    "test:coverage": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["coverage/**"],
-      "passThroughEnv": ["SWC_NATIVE_BINDING_CACHE"]
-    },
-    "test:e2e": {
-      "dependsOn": ["build"],
-      "cache": false,
-      "passThroughEnv": ["SWC_NATIVE_BINDING_CACHE", "CI", "WORKFOLIO_DEMO_MODE"]
-    },
-    "dev": {
-      "dependsOn": ["^build"],
-      "cache": false,
-      "persistent": true
-    }
-  }
-}
-```
-
-- **`globalEnv: ["API_INTERNAL_URL", "NEXT_PUBLIC_SITE_URL"]`** гарантирует инвалидацию кэша Next.js при смене внутреннего адреса API или канонического домена (SEO canonicals, Open Graph, proxy rewrites).
-- **`test` и `test:coverage`** зависят от `^build`, чтобы `@repo/shared-schemas` был собран до запуска Vitest, а **`test:e2e`** зависит от `build` текущего пакета, отключает кэширование (`cache: false`) и пробрасывает `CI` и `WORKFOLIO_DEMO_MODE`.
+Файл `turbo.json` координирует `build`, `build-storybook`, `typecheck`, `lint`, `test`, `test:coverage`, `test:e2e` и `dev`:
+- **`globalDependencies`:** `tsconfig.base.json` и `pnpm-workspace.yaml` сбрасывают кэш всех задач при правке настроек компилятора или зависимостей.
+- **`globalEnv: ["API_INTERNAL_URL", "NEXT_PUBLIC_SITE_URL"]`:** гарантирует пересборку Next.js (`sitemap.xml`, `robots.txt`, Open Graph, rewrites) при смене URL окружения.
+- **Топологический порядок (`^build`, `^typecheck`):** гарантирует, что `@repo/shared-schemas` соберёт `./dist/*` до запуска сборки или тестов в `apps/api`, `apps/telemetry-ms` и `apps/web`.
+- **`passThroughEnv: ["SWC_NATIVE_BINDING_CACHE"]`:** безопасно пробрасывает путь кэша `@swc/core` на Windows сквозь строгий фильтр переменных Turborepo.
 
 ---
 
-## 3. Каскад строгой типизации `tsconfig.base.json`
+## 3. Строгий каскад `TypeScript 7.0.2` (`tsconfig.base.json`)
 
-Чтобы исключить класс ошибок `Cannot read properties of undefined` в рантайме, все пакеты монорепозитория наследуют корневой профиль `tsconfig.base.json`:
-
-```json title="tsconfig.base.json"
-{
-  "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
-    "allowJs": false,
-    "isolatedModules": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitReturns": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true
-  }
-}
-```
-
-> [!IMPORTANT]
-> Опция `noUncheckedIndexedAccess: true` автоматически добавляет `| undefined` к любому обращению по индексу массива или словаря (`items[0]`, `record[key]`), заставляя явно проверять граничные случаи на этапе компиляции.
+Все пакеты наследуют общие строгие правила из `tsconfig.base.json`:
+- `"strict": true`
+- `"noUncheckedIndexedAccess": true` (любой доступ `arr[i]` или `record[key]` добавляет `| undefined`, исключая скрытые падения в рантайме)
+- `"exactOptionalPropertyTypes": true`
+- `"noImplicitOverride": true`, `"noFallthroughCasesInSwitch": true`, `"noImplicitReturns": true`
+- `"noUnusedLocals": true`, `"noUnusedParameters": true`
 
 ---
 
-## 4. Единый линтер, защита от циклов импортов и форматтер `Biome 2.6.4`
+## 4. Единый линтер и детектор циклов на `Biome 2.6.9`
 
-Вместо десятка конфликтующих плагинов `ESLint + Prettier` весь код и стили Tailwind v4 проверяются за `~100 мс` одним Rust-бинарником (`@biomejs/biome` `2.6.4`) с конфигом `biome.json`:
+Вместо хрупкой связки `ESLint + Prettier` один нативный Rust-бинарник (`@biomejs/biome` `2.6.9` в `biome.json`) проверяет TypeScript, JSON и Tailwind v4 CSS за `~100 мс`:
 
 ```json title="biome.json"
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true
-  },
-  "assist": {
-    "actions": {
-      "source": { "organizeImports": "on" }
-    }
-  },
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "linter": {
     "enabled": true,
     "rules": {
@@ -176,16 +101,42 @@ allowBuilds:
       }
     }
   },
-  "javascript": {
-    "parser": { "unsafeParameterDecoratorsEnabled": true }
-  },
-  "css": {
-    "parser": { "tailwindDirectives": true }
-  }
+  "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } },
+  "css": { "parser": { "tailwindDirectives": true } }
 }
 ```
 
-Ключевые архитектурные предохранители в `biome.json`:
-- **`suspicious.noImportCycles: "error"`:** принудительно поддерживает ацикличный граф модулей на этапе линтинга как в FSD-Modular слоях фронтенда, так и в модулях NestJS — отлавливая циклические импорты до появления `undefined` DI-токенов или ошибок инициализации бандлера.
-- **`javascript.parser.unsafeParameterDecoratorsEnabled: true` и `style.useImportType: "off"`:** сохраняют совместимость с декораторами параметров конструктора NestJS (`@Inject()`, `@Body()`) и рантайм-метаданными `emitDecoratorMetadata`.
-- **`css.parser.tailwindDirectives: true` и `noUnknownAtRules: "off"`:** нативно разбирают директивы Tailwind v4 (`@theme inline`, `@custom-variant`) без отключения форматирования CSS.
+- **`suspicious.noImportCycles: "error"`:** принудительно поддерживает ациклический граф модулей как в слоях FSD-Modular фронтенда, так и в модулях NestJS.
+- **`unsafeParameterDecoratorsEnabled: true` и `useImportType: "off"`:** сохраняют метаданные декораторов конструктора в NestJS (`emitDecoratorMetadata`).
+
+---
+
+## 5. Харденинг Docker Compose и Quality Gates в GitHub Actions
+
+### Изоляция контейнеров (`docker-compose.yml` и `docker-compose.prod.yml`)
+- **Сборка зомби-процессов под PID 1 (`init: true`):** включена для всех сервисов (`postgres`, `redis`, `telemetry-ms`, `api`, `web`) в обоих файлах Compose — дочерние процессы корректно убираются из таблицы процессов ОС, а `SIGTERM` пробрасывается без задержек.
+- **Локальная разработка vs Продакшен:** в локальном `docker-compose.yml` стоит `TRUST_PROXY_HOPS: 0` (защита от подделки `X-Forwarded-For`), а `docker-compose.prod.yml` включает `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges: true`, полностью убирает наружные порты БД/Redis/TCP и настраивает персистентный Redis через `chmod 600 /tmp/redis.conf --appendonly yes --maxmemory-policy noeviction`.
+
+### Автоматический CI-пайплайн (`.github/workflows/ci.yml`)
+Использует унифицированные версии `actions/checkout@v7`, `actions/setup-node@v7`, `pnpm/action-setup@v6` и `actions/cache@v6` в 8 джобах:
+1. **`lint`:** `pnpm run lint` + кэшированный статический анализатор `actionlint`.
+2. **`security`:** `docker compose config --quiet` + **`docker compose -f docker-compose.prod.yml config --quiet`** + `pnpm audit --prod --audit-level=high`.
+3. **`typecheck`:** строгий `TypeScript 7` по всем 5 пакетам.
+4. **`unit-tests`:** `Vitest` (`195` тестов в `50` файлах при полном прогоне) + `@repo/api` Supertest E2E (`configureApp()`).
+5. **`db-integration`:** реальные контейнеры `postgres:16-alpine` и `redis:7-alpine` + `prisma migrate deploy` + `vitest.integration.config.ts`.
+6. **`build` + `storybook` + `e2e`:** полная сборка монорепозитория (совместимая с `turbo prune`), Storybook и Playwright Chromium E2E.
+
+---
+
+## 6. Словарь ключевых терминов
+
+- **Monorepo (Монорепозиторий):** Единый Git-репозиторий для нескольких связанных приложений (`apps/*`) и переиспользуемых библиотек (`packages/*`) с атомарными рефакторингами.
+- **Workspace Protocol (`workspace:*`):** Синтаксис менеджера пакетов, связывающий локальные пакеты напрямую внутри репозитория вместо скачивания старых версий из npm.
+- **`allowBuilds` (`pnpm-workspace.yaml`):** Явный белый список в pnpm 12, разрешающий выполнение нативных `postinstall`-скриптов только доверенным пакетам.
+- **Turborepo Task Graph:** Топологический ациклический граф задач (`^build`), запускающий сборку общих контрактов до зависимых сервисов и кэширующий результаты по хэшу входов.
+- **`turbo prune`:** Команда Turborepo для вырезания минимального подмножества lockfile и исходников одного сервиса перед многоступенчатой сборкой Docker-образа.
+- **Multi-Stage Docker Build:** Разделение этапа сборки (`pnpm install`, `tsc`, `next build`) и минимального runtime-слоя (`dist/`, standalone) для уменьшения размера образа и поверхности атаки.
+- **`PID 1` и `init: true`:** Главный процесс контейнера (`tini`), отвечающий за пересылку сигналов остановки (`SIGTERM`) и очистку дочерних зомби-процессов.
+- **`noUncheckedIndexedAccess`:** Флаг TypeScript, обязывающий проверять результат индексации массива (`items[0]`) или словаря (`map[key]`) на `undefined`.
+- **Biome (`noImportCycles`):** Единый Rust-инструмент линтинга и форматирования, проверяющий граф импортов на отсутствие циклических зависимостей.
+- **Quality Gate (Контроль качества):** Обязательная автоматическая проверка в CI (линтер, типы, конфиги Compose, тесты, прод-сборка), без прохождения которой изменения не вливаются в `main`.

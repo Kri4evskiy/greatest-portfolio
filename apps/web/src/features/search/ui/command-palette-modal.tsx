@@ -256,7 +256,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
               size="icon-sm"
               onClick={() => updateQuery('')}
               className="h-6 w-6 text-muted-foreground hover:text-foreground"
-              aria-label="Clear search"
+              aria-label={t('cmdClearSearch')}
             >
               <X className="h-3.5 w-3.5" />
             </Button>

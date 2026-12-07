@@ -189,6 +189,7 @@
     "howHeading": "3. КАК РЕАЛИЗОВАНО (HOW)"
   },
   "AuthModal": {
+    "closeDialog": "Закрыть",
     "modeSwitchAria": "Режим авторизации",
     "tabs": {
       "signIn": "Вход",
@@ -252,6 +253,12 @@
       "fillAdmin": "Подставить Local Admin"
     },
     "errors": {
+      "emailInvalid": "Введите корректный email",
+      "emailTooLong": "Слишком длинный email",
+      "passwordRequired": "Введите пароль",
+      "passwordTooShort": "Пароль должен содержать минимум 5 символов",
+      "passwordTooLong": "Пароль не должен превышать 128 символов",
+      "otpInvalid": "Введите 6-значный код подтверждения",
       "confirmRequired": "Подтвердите пароль",
       "passwordMismatch": "Пароли не совпадают",
       "fallback": "Не удалось выполнить запрос. Попробуйте ещё раз."
@@ -281,6 +288,8 @@
       "confirmPasswordLabel": "Подтвердите новый пароль",
       "confirmPasswordPlaceholder": "Повторите новый пароль",
       "confirmRequired": "Подтвердите новый пароль",
+      "passwordTooShort": "Пароль должен содержать минимум 5 символов",
+      "passwordTooLong": "Пароль не должен превышать 128 символов",
       "passwordMismatch": "Пароли не совпадают",
       "showPassword": "Показать пароль",
       "hidePassword": "Скрыть пароль",
@@ -342,6 +351,7 @@
     "nextArticleLabel": "Следующая статья",
     "relatedNotesHeading": "Похожие конспекты по #тегам",
     "cmdPlaceholder": "Поиск статей, подзаголовков h2/h3, подтем или #тегов...",
+    "cmdClearSearch": "Очистить поиск",
     "cmdEmpty": "По этому запросу ничего не найдено.",
     "cmdQuickActionsHeading": "Быстрые переходы",
     "cmdArticlesHeading": "Конспекты Базы Знаний",

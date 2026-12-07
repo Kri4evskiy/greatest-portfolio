@@ -1,11 +1,11 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { LoginSchema, NormalizedEmailSchema } from '@repo/shared-schemas'
+import { createNormalizedEmailSchema, createSignInPasswordSchema, LoginSchema } from '@repo/shared-schemas'
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input, PasswordInput } from '@repo/ui'
 import { Loader2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -15,11 +15,10 @@ import { buildOnboardingSyncPayload } from '../../lib/onboarding-sync'
 import { useLoginMutation } from '../../queries/use-visitor-profile'
 import { LocalDevDemoBox } from '../local-dev-demo-box'
 
-const SignInFormSchema = z.object({
-  email: NormalizedEmailSchema,
-  password: z.string().min(1, 'Password is required').max(128),
-})
-type SignInFormValues = z.infer<typeof SignInFormSchema>
+interface SignInFormValues {
+  email: string
+  password: string
+}
 
 export interface AuthSignInFormProps {
   readonly initialEmail: string
@@ -42,8 +41,23 @@ export function AuthSignInForm({
   const loginMutation = useLoginMutation()
   const inFlightRef = useRef(false)
 
+  const signInSchema = useMemo(
+    () =>
+      z.object({
+        email: createNormalizedEmailSchema({
+          invalid: t('errors.emailInvalid'),
+          tooLong: t('errors.emailTooLong'),
+        }),
+        password: createSignInPasswordSchema({
+          required: t('errors.passwordRequired'),
+          tooLong: t('errors.passwordTooLong'),
+        }),
+      }),
+    [t],
+  )
+
   const form = useForm<SignInFormValues>({
-    resolver: zodResolver(SignInFormSchema),
+    resolver: zodResolver(signInSchema),
     defaultValues: { email: initialEmail, password: '' },
   })
 

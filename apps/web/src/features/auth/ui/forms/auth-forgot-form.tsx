@@ -1,20 +1,19 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ForgotPasswordSchema, type SupportedLocale } from '@repo/shared-schemas'
+import { createNormalizedEmailSchema, type SupportedLocale } from '@repo/shared-schemas'
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input } from '@repo/ui'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useForgotPasswordMutation } from '../../queries/use-visitor-profile'
 
-const ForgotFormSchema = z.object({
-  email: ForgotPasswordSchema.shape.email,
-})
-type ForgotFormValues = z.infer<typeof ForgotFormSchema>
+interface ForgotFormValues {
+  email: string
+}
 
 export interface AuthForgotFormProps {
   readonly initialEmail: string
@@ -29,8 +28,19 @@ export function AuthForgotForm({ initialEmail, locale, onEmailChange, onBackToSi
   const [forgotSent, setForgotSent] = useState(false)
   const inFlightRef = useRef(false)
 
+  const forgotSchema = useMemo(
+    () =>
+      z.object({
+        email: createNormalizedEmailSchema({
+          invalid: t('errors.emailInvalid'),
+          tooLong: t('errors.emailTooLong'),
+        }),
+      }),
+    [t],
+  )
+
   const form = useForm<ForgotFormValues>({
-    resolver: zodResolver(ForgotFormSchema),
+    resolver: zodResolver(forgotSchema),
     defaultValues: { email: initialEmail },
   })
 

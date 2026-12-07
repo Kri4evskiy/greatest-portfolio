@@ -1,73 +1,63 @@
 ---
-title: "Enterprise Testing Pyramid in a TypeScript 7 & NestJS ESM Monorepo: Vitest, SWC, MSW v3, Supertest & Playwright"
+title: "Enterprise Testing Pyramid in a TypeScript 7 & NestJS ESM Monorepo: Vitest, SWC, MSW v3, Live Postgres/Redis Integration & Playwright"
 sidebarLabel: "Testing Pyramid (Vitest & Playwright)"
-summary: "How we engineered a 3-tier automated testing architecture—65 Vitest unit/integration tests across 4 packages, Supertest HTTP E2E for NestJS 12 ESM, and Playwright POM E2E—plus every real-world trap solved on Windows, Node 24, and CI."
+summary: "How we engineered a 4-tier automated testing architecture—195 Vitest unit/component tests across 50 files, Supertest HTTP E2E sharing configureApp(), live PostgreSQL 16 + Redis 7 service-container integration in CI, and Playwright POM E2E under Strict Edge Auth."
 category: "this-project"
 format: "deep-dive"
 tags: ["vitest", "playwright", "testing-pyramid", "swc", "msw", "supertest", "ci-cd"]
-readingTime: "11 min"
+readingTime: "13 min"
 publishedAt: "2026-11-24"
+updatedAt: "2026-12-07"
 order: 1
 tldr:
-  - "**3-Tier Pyramid on Native ESM:** `65` `Vitest` unit/integration tests span 4 packages (`@repo/shared-schemas`, `@repo/web` with RTL + `MSW v3`, `@repo/api` with `unplugin-swc`, and `@repo/telemetry-ms`), paired with `Supertest` HTTP E2E and `Playwright` POM browser E2E."
-  - "**Why `Vitest` + `SWC` replaced `Jest` / `ts-jest`:** `ts-jest` does not support `TypeScript 7` and struggles with native ESM `.js`-extension imports, whereas `Vitest` + `unplugin-swc` compiles `emitDecoratorMetadata` fast and cleanly."
-  - "**Zero-Cruft `data-testid` & 5-Step `test.step` E2E:** Playwright verifies public `/knowledge-base/this-project` access, protected KB Edge redirect, `HttpOnly` Guest Pass issuance, compiled MDX hydration, and `/system-status` pagination without relying on localized copy."
-  - "**Solved Infrastructure Traps & CI Caching:** `SWC_NATIVE_BINDING_CACHE` + Turborepo `passThroughEnv`, Node 24 IPv6 Happy Eyeballs (`--dns-result-order=ipv4first`), `window.indexedDB` guard, root `vitest.config.ts`, and exact `@playwright/test` version cache keys in GitHub Actions."
+  - "**4-Tier Pyramid on Native ESM:** `195` `Vitest` unit & integration tests span `50` test files (`@repo/shared-schemas` `3/22`, `@repo/telemetry-ms` `2/6`, `@repo/api` `25/98`, `@repo/web` `20/69`), paired with `Supertest` HTTP E2E (`auth-and-observability.e2e-spec.ts`), live PostgreSQL 16 + Redis 7 service-container integration (`postgres-redis.integration-spec.ts`), and `Playwright` POM browser E2E."
+  - "**Production Parity via `configureApp()` (`apps/api/src/app.bootstrap.ts`):** `main.ts`, `auth-and-observability.e2e-spec.ts`, and `postgres-redis.integration-spec.ts` all call the same `configureApp(app)` helper—testing the exact Helmet CSP, 100kb JSON parser, Cookie Parser, `SentryExceptionFilter`, `LoggingInterceptor`, and CORS allowlist used in production."
+  - "**Zero-Cruft `data-testid` & 6-Step `test.step` Playwright POM:** `AuthModalPage` (`auth-modal.page.ts`) and `SystemStatusPage` (`system-status.page.ts`) verify public `/cv` & `/architecture`, Strict Edge Auth `307 -> ?unlock=access` redirects on `/system-status` and `/knowledge-base/*`, Sign Up privacy notice scoping, Email+Password login, `HttpOnly` JWT cookies, MDX hydration, and leaderboard pagination."
+  - "**Real Infrastructure Traps Solved:** `SWC_NATIVE_BINDING_CACHE` + Turborepo `passThroughEnv`, Node 24 IPv6 Happy Eyeballs (`--dns-result-order=ipv4first`), `window.indexedDB` guard, superagent ASCII `User-Agent` test hygiene, `BoundedTtlStore` / `sanitizeLogValue` unit coverage, and cached `@playwright/test` + `actionlint` binaries in GitHub Actions."
 ---
 
-## 1. Architecture of Our 3-Tier Testing Pyramid
+## 1. Architecture of Our 4-Tier Testing Pyramid
 
-Rather than relying on slow UI tests for logic checks or mocking away entire frameworks, every workspace layer uses the lightest tool that preserves real runtime semantics—totaling **65 Vitest unit & integration tests across 4 packages**, a full **Supertest HTTP E2E** suite against NestJS `AppModule`, and a **Playwright Chromium POM E2E** suite:
+Rather than overloading slow end-to-end browsers with schema edge cases or relying on mocked-away database drivers, every workspace layer uses the lightest runner that preserves real runtime behavior—totaling **`195` Vitest unit & component tests across `50` files**, **NestJS Supertest HTTP E2E**, a **Live PostgreSQL 16 + Redis 7 Integration suite**, and **Playwright Chromium POM E2E**:
 
 ```text
-                        ▲
-                       / \
-                      /   \    Tier 3: Playwright POM E2E (apps/web/e2e/)
-                     / E2E \   Real Chromium + built Next.js 16 + NestJS 12 webServer
-                    /-------\
-                   /  HTTP   \ Tier 2: NestJS AppModule + Supertest & RTL + MSW v3
-                  /  & UI Int \ Real DI/CSRF/Guards/Pipes/Filters & React Query + MSW v3
-                 /-------------\
-                /   Unit & Zod  \ Tier 1: Pure Vitest (65 unit/int tests across 4 packages)
-               /_________________\ shared-schemas, web, api, telemetry-ms
+                          ▲
+                         / \
+                        /   \    Tier 4: Playwright Chromium POM (apps/web/e2e/)
+                       / E2E \   Real built Next.js 16 + NestJS 12 + Strict Edge Auth
+                      /-------\
+                     / Real DB \ Tier 3: Live Postgres 16 + Redis 7 (vitest.integration.config.ts)
+                    /  & Redis  \ Prisma 7 P2002, atomic OTP cap, rotation reuse, ZSET, webhook HMAC
+                   /-------------\
+                  /  HTTP & UI Int\ Tier 2: Supertest AppModule E2E & RTL + MSW v3 + TanStack Query
+                 /-----------------\ configureApp(), AuthModal, FinOps Tabs, Leaderboard pagination
+                /   Unit & Schema   \ Tier 1: Pure Vitest (195 tests / 50 files across 4 packages)
+               /_____________________\ shared-schemas (22), web (69), api (98), telemetry-ms (6)
 ```
 
-| Layer | Runner & Libraries | Scope & Location | Key Guarantees |
+| Tier & Layer | Runner & Libraries | Location | Key Guarantees Verified |
 | :--- | :--- | :--- | :--- |
-| **Contracts (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` | `resolveEndpoint`, Zod defaults/bounds (`offset <= 500`, `nextOffset`), integrity of 16 localized ADRs |
-| **Web Unit (`Tier 1`)** | `Vitest` (`node` + `jsdom`) | `apps/web/src/shared/**/__tests__/` | Axios normalization, fail-closed `verifyEdgeJwtHs256`, `QueryClient` error filter, Hybrid `APP_ROUTES`, `useUIStore` |
-| **Web Integration (`Tier 2`)** | `Vitest` + `RTL` + `MSW v3` | `apps/web/src/features/**/__tests__/` | Interactive pagination, category filter & sort transitions wired through real `TanStack Query` |
-| **API Unit (`Tier 1`)** | `Vitest` + `unplugin-swc` | `apps/api/src/**/__tests__/*.spec.ts` | `app.config` prod & `TRUST_PROXY_HOPS` guards, `request-id` CRLF sanitization, bounded `PrismaService` fallback, `AuthService` / `JwtRolesGuard` / `TelemetryService` SSE caps |
-| **Telemetry Unit (`Tier 1`)** | `Vitest` (Node + `@vitest/coverage-v8`) | `apps/telemetry-ms/src/__tests__/` | `TelemetryMicroserviceController` schema validation, bounded 50-event ring, `telemetry-ms.config` loopback default `127.0.0.1:4001`, and `getStats()` |
-| **API HTTP E2E (`Tier 2`)** | `Vitest` + `Supertest` | `apps/api/test/auth-and-observability.e2e-spec.ts` | Full `AppModule`: `/api/capabilities`, public metrics, RBAC `403`, CSRF `415`/`403`, bad `adminPasscode` `403`, `HttpOnly` cookie & `X-Request-Id`, unknown slug `404`, helpful dedup, `ADMIN` `/api/telemetry/admin-diagnostics`, offset (`offset=501` ➔ `400`) & cursor (`cursor=null` ➔ `400`) |
-| **Browser E2E (`Tier 3`)** | `Playwright` Chromium | `apps/web/e2e/{fixtures,pages,specs}/` | Hybrid KB public `this-project` check, Edge `src/proxy.ts` redirect, `GuestPassModal` unlock flow, `/system-status` pagination |
-
-### Tool Roles: How `Vitest`, `SWC`, `MSW v3`, `Supertest`, and `Playwright` Divide Responsibilities
-
-Think of the stack as an assembly line where each library owns one isolated job and never overlaps with the others:
-
-1. **`Vitest` (Test Runner & Assertion Engine):**
-   Discovers test files, provides `describe / it / expect` primitives, isolates workers, and collects V8 coverage metrics. On its own, Vitest neither simulates HTTP backends, launches real browsers, nor emits TypeScript decorator metadata for NestJS.
-2. **`SWC` (`@swc/core` + `unplugin-swc` — Fast Rust Compiler for NestJS):**
-   Not a testing framework—it is a high-speed `TypeScript ➔ JavaScript` compiler. Vite's default transpiler strips TypeScript `emitDecoratorMetadata` (`design:paramtypes`), which breaks NestJS Dependency Injection (`@Inject`, `@Controller`, constructor services). `unplugin-swc` preserves decorator metadata at Rust speed so real NestJS modules boot inside `Vitest`.
-3. **`MSW v3` (Mock Service Worker — Network-Boundary Mock for Frontend):**
-   Used inside `apps/web` integration tests (`React 19` + `TanStack Query` + `Axios`). Components dispatch real HTTP requests (`/api/knowledge/metrics/paginated`), while `MSW` intercepts them at the network boundary in memory and returns deterministic JSON—testing real pagination, filters, retries, and cache invalidation without starting the backend server.
-4. **`Supertest` (In-Memory HTTP Client for Backend E2E):**
-   Used inside `apps/api/test/auth-and-observability.e2e-spec.ts`. It boots the real NestJS `AppModule` in memory (with `DATABASE_URL=""` and `WORKFOLIO_DEMO_MODE="true"`) and fires real HTTP requests (`GET /api/capabilities`, `POST /api/auth/guest-pass`, `GET /api/telemetry/admin-diagnostics`, etc.) to validate status codes, `Set-Cookie` attributes, `CsrfOriginMiddleware`, `ZodValidationPipe`, `JwtRolesGuard`, and `SentryExceptionFilter`—without needing a browser or frontend.
-5. **`Playwright` (Real Chromium Browser Automation):**
-   Drives compiled Next.js and NestJS production servers end-to-end as a real user, verifying Hybrid KB routing, Edge Proxy redirects, `HttpOnly` cookies across page reloads, RSC/MDX hydration, and live dashboard interactions.
-
-> [!NOTE]
-> **Storybook 10 (`@repo/ui`) vs Vitest / Playwright:** UI primitives live in `packages/ui/` and are visually inspected in Storybook without coupling business API state into design-system stories. Logic, caching, RBAC redirects, and full-stack hydration stay inside `Vitest` + `Playwright`.
+| **Contracts (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` (`3` files, `22` tests) | `resolveEndpoint`, Zod defaults/bounds (`offset <= 500`, `nextOffset`), `sanitizeLogValue` ANSI/CR/LF stripping, integrity of 16 localized ADRs |
+| **Telemetry Unit (`Tier 1`)** | `Vitest` (Node) | `apps/telemetry-ms/src/**/__tests__/` (`2` files, `6` tests) | Schema validation, bounded 50-event ring, loopback `127.0.0.1:4001` config guard |
+| **Web Unit & RTL (`Tier 1–2`)** | `Vitest` + `RTL` + `jsdom` + `MSW v3` | `apps/web/src/**/__tests__/` (`20` files, `69` tests) | `verifyEdgeJwtHs256`, `CommandPalette` IME & `#hash` preservation, `DesktopArticleToc` `IntersectionObserver` + Suspense discovery, `useTelemetryStream` `visibilitychange` pause/resume, `AdminFinopsControlPlane` `<TabsContent>` + `<Activity>` zero-idle-polling, `AuthModal` privacy scoping |
+| **API Unit (`Tier 1`)** | `Vitest` + `unplugin-swc` | `apps/api/src/**/__tests__/*.spec.ts` (`25` files, `98` tests) | `BoundedTtlStore`, `CsrfOriginMiddleware` (`415` on zero-length non-JSON), `app.config` & `TRUST_PROXY_HOPS`, `scrypt` / OTP / `AuthService`, `JwtRolesGuard`, `RedisService` cold ZSET & Circuit Breaker |
+| **API HTTP E2E (`Tier 2`)** | `Vitest` + `Supertest` | `apps/api/test/auth-and-observability.e2e-spec.ts` | Full `AppModule` + `configureApp()` in-memory demo mode: `/api/capabilities`, RBAC `403`, CSRF `415`/`403`, `X-Request-Id`, `offset=501` ➔ `400`, missing cursor ➔ `400` |
+| **Live DB & Redis (`Tier 3`)** | `Vitest` + `pg` + `ioredis` | `apps/api/test/postgres-redis.integration-spec.ts` | Live `postgres:16-alpine` + `redis:7-alpine`: `prisma migrate deploy`, real `P2002` idempotency, atomic `5`-attempt OTP lock (`401` on wrong code), `normalizeUserAgent <= 256`, rotating refresh reuse revocation, cold/warm `ZSET`, Prisma 7 cursor `400`, Sentry webhook HMAC + `±5m` replay |
+| **Browser E2E (`Tier 4`)** | `Playwright` Chromium | `apps/web/e2e/{fixtures,pages,specs}/` | Strict Edge Auth Gate on `/cv`, `/architecture`, `/system-status`, `/knowledge-base/*`, `AuthModal` Sign-In, `HttpOnly` cookies, and `/system-status` pagination |
 
 ---
 
-## 2. Why `Vitest` + `unplugin-swc` Replaced `Jest` and `ts-jest`
+## 2. Shared `configureApp()` Bootstrap & Why `Vitest + SWC` Replaced `Jest`
 
-Our monorepo targets **`TypeScript 7` + `NodeNative ESM` (`"type": "module"`)**, which surfaces two blockers for legacy `Jest` stacks:
+### Single Bootstrap Contract (`apps/api/src/app.bootstrap.ts`)
+Previously, E2E tests often duplicated `app.setGlobalPrefix('api')` and forgot `helmet`, `cookieParser`, or global filters — masking integration bugs until production deploy. Extracting **`configureApp(app)`** guarantees that `main.ts`, `auth-and-observability.e2e-spec.ts`, and `postgres-redis.integration-spec.ts` mount identical Express/NestJS wiring:
+- `app.useBodyParser('json', { limit: '100kb' })`
+- Conditional `app.set('trust proxy', appConfig.trustProxyHops)` in production
+- `helmet()` (`crossOriginResourcePolicy: cross-origin`, `defaultSrc: ["'none'"]`, `frameAncestors: ["'none'"]`)
+- `cookieParser()`, `SentryExceptionFilter`, `LoggingInterceptor`, `enableCors()` exposing `X-Request-Id`, and `enableShutdownHooks()`
 
-1. **`ts-jest` TypeScript Compiler Coupling:** `ts-jest` relies on older TypeScript JS compiler internals (`typescript <7`) and often requires experimental `--experimental-vm-modules` flags with brittle CJS/ESM transforms.
-2. **NestJS `emitDecoratorMetadata` in ESM:** Vite's default `esbuild` / `oxc` strips TypeScript decorator parameter metadata (`design:paramtypes`) required by NestJS Dependency Injection (`JwtService`, `PrismaService`, `TelemetryService`). Replacing it via **`unplugin-swc`** inside `apps/api/vitest.base.ts` preserves `decoratorMetadata: true` at Rust speed.
+### Why `Vitest` + `unplugin-swc` Replaced `Jest` / `ts-jest`
+Our monorepo runs **`TypeScript 7.0.2` + Native ESM (`"type": "module"`)**, where `ts-jest` hits TS7 compiler breaks and experimental ESM flags. Meanwhile, Vite's default transpiler strips `emitDecoratorMetadata` (`design:paramtypes`), breaking NestJS Constructor DI. Inside `apps/api/vitest.base.ts`:
 
 ```ts title="apps/api/vitest.base.ts"
 function resolveTsExtensionPlugin(): Plugin {
@@ -75,92 +65,81 @@ function resolveTsExtensionPlugin(): Plugin {
     name: 'resolve-ts-extension',
     enforce: 'pre',
     async resolveId(source, importer, options) {
-      if (!importer || !source.startsWith('.')) {
-        return null
-      }
-
-      const resolved = await this.resolve(source, importer, {
-        ...options,
-        skipSelf: true,
-      })
-
+      if (!importer || !source.startsWith('.')) return null
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
       if (resolved && !resolved.external && resolved.id.endsWith('.js')) {
         const tsPath = resolved.id.replace(/\.js$/, '.ts')
-        if (existsSync(tsPath)) {
-          return tsPath
-        }
+        if (existsSync(tsPath)) return tsPath
       }
-
       return null
     },
   }
 }
-
-function ensureSwcNativeCacheDir(): void {
-  if (process.env.SWC_NATIVE_BINDING_CACHE) {
-    return
-  }
-  const cacheDir = resolve(import.meta.dirname, '../../.turbo/swc')
-  mkdirSync(cacheDir, { recursive: true })
-  process.env.SWC_NATIVE_BINDING_CACHE = cacheDir
-}
 ```
 
-### Three NestJS-Specific Vitest Requirements
-
-1. **Explicit `.js` ➔ `.ts` Vite Resolver:** TypeScript `NodeNext` requires importing `./auth.service.js` in `.ts` sources. `resolveTsExtensionPlugin()` delegates to Vite's `this.resolve(..., { skipSelf: true })` and maps resolved local `.js` specifiers back to existing `.ts` source files cleanly.
-2. **`reflect-metadata` + `pool: 'forks'`:** `apps/api/vitest.setup.ts` imports `'reflect-metadata'` once before any NestJS controller loads, and **`pool: 'forks'`** avoids worker-thread native `@swc/core` registration crashes on Windows/Linux.
-3. **`SWC_NATIVE_BINDING_CACHE` + `passThroughEnv`:** `createApiVitestConfig(include)` calls `ensureSwcNativeCacheDir()` **before** dynamically importing `unplugin-swc`, pointing `@swc/core` to the short `../../.turbo/swc` path (< Windows `MAX_PATH`). Declaring `"passThroughEnv": ["SWC_NATIVE_BINDING_CACHE"]` in `turbo.json` guarantees Turborepo forwards the override under Strict Env Mode.
+- **Local `.js` ➔ `.ts` Resolution:** Satisfies TypeScript `NodeNext` `.js` imports inside `.ts` source files cleanly.
+- **`reflect-metadata` + `pool: 'forks'`:** `apps/api/vitest.setup.ts` imports `'reflect-metadata'` once before NestJS loads, while `pool: 'forks'` avoids `@swc/core` worker-thread crashes on Windows/Linux.
+- **`SWC_NATIVE_BINDING_CACHE` + `passThroughEnv`:** `createApiVitestConfig()` configures `../../.turbo/swc` before importing `unplugin-swc`, forwarded by Turborepo via `"passThroughEnv": ["SWC_NATIVE_BINDING_CACHE"]`.
 
 ---
 
-## 3. Frontend Testing Patterns: React 19, `TanStack Query`, and `MSW v3`
+## 3. Tier 3: Live PostgreSQL 16 + Redis 7 Integration Suite (`db-integration`)
 
-Modern React 19 + Next.js App Router testing requires deliberate isolation of async timers, browser APIs, and DOM cleanup:
+Mocking Prisma and `ioredis` catches logic errors but misses **real SQL engine and Lua driver bugs** — such as Prisma 7 Wasm query behavior on missing cursors (`findMany({ cursor })` returning `[]` unless verified via `findUnique` -> `400 BadRequestException`), unique constraint codes (`P2002`), or Node HTTP client header restrictions (`superagent` throwing `TypeError` on raw `\r\n` inside `User-Agent`, whereas valid 400+ ASCII strings test real `normalizeUserAgent <= 256` truncation in Postgres!).
 
-- **Explicit `'vitest'` Imports + `afterEach(cleanup)`:** Biome and strict TS work cleanly without injecting ambient `describe`/`it`/`expect` globals (`globals: false`). Because `@testing-library/react` only registers automatic cleanup when global `afterEach` exists, `apps/web/vitest.setup.ts` calls `afterEach(() => cleanup())` explicitly—preventing duplicate DOM elements across multiple `render()` calls in one file.
-- **Strict Network Interception in `MSW v3`:** Integration suites fail loudly on any unmocked `/api/*` request, call `server.resetHandlers()` in `afterEach`, and `server.close()` in `afterAll`.
-- **Deterministic Async Cancellation vs Fake Timers:** Testing `makeQueryClient()`'s `AbortError` suppression calls `unmount()` on an in-flight `useQuery` hook wrapped with a deferred `Promise`—zero flaky timeouts or unhandled rejections.
-- **`window.indexedDB` Availability Guard:** `QueryProvider` persists cache via `idb-keyval` + `IndexedDB`. Checking `typeof window.indexedDB !== 'undefined'` keeps client components crash-free in both SSR and `jsdom` tests.
-- **Radix UI Portals in Component Tests:** Clicking a Radix `<Select>` or `<Dialog>` trigger portals content directly to `document.body`; queries always run through `@testing-library/react` `screen` paired with `@testing-library/user-event`.
+`apps/api/vitest.integration.config.ts` separates heavy DB integration tests (`*.integration-spec.ts`) from fast unit runs, running in GitHub Actions **`db-integration`** job against real `postgres:16-alpine` and `redis:7-alpine` service containers (`prisma migrate deploy` + `pnpm --filter @repo/api test:integration`).
 
 ---
 
-## 4. Playwright E2E: `POM`, 5-Step `test.step`, `Zero-Cruft data-testid` & Scalable `WebServer`
+## 4. Tier 2 Frontend Testing: React 19, `TanStack Query v5` & `MSW v3`
 
-End-to-end specs live in `apps/web/e2e/` and follow the **Page Object Model (POM)**:
-
-```text
-apps/web/e2e/
-├── fixtures/app.fixture.ts            # Injects GuestPassPage & SystemStatusPage fixtures
-├── pages/
-│   ├── guest-pass.page.ts             # Encapsulates modal open, displayName, visitorType, submit
-│   └── system-status.page.ts          # Encapsulates capabilities matrix, leaderboard page 2, live events
-└── specs/
-    └── rbac-and-observability.spec.ts # Full Hybrid KB + RBAC + /system-status verification via test.step()
-```
-
-### Engineering Rules for Maintainable E2E Suites
-
-1. **`Zero-Cruft data-testid` Policy:** Playwright locators **never** depend on localized UI copy (`"Get Pass"`, `"Next"`, `"Отримати"`) or brittle CSS tags. `data-testid` attributes (`guest-pass-dialog`, `guest-pass-submit-btn`, `leaderboard-table`, etc.) are added **strictly** to elements queried by tests.
-2. **5-Step Structured Telemetry (`rbac-and-observability.spec.ts`):** Every phase is captured in an explicit `test.step(...)` block for readable CI HTML reports and Playwright Trace Viewer timelines:
-   1. `1. Verify public /knowledge-base/this-project article loads directly without redirect`
-   2. `2. Redirect unauthenticated guest on protected KB article to GuestPassModal via Edge Proxy`
-   3. `3. Issue Guest Pass and verify HttpOnly JWT cookie`
-   4. `4. Land on protected MDX article and verify server-compiled content`
-   5. `5. Verify /system-status Capability Matrix, Cursor Event Log, and Leaderboard Page 1 -> Page 2`
-3. **Scalable Workers + Serial Stateful Suites:** `playwright.config.ts` enables `fullyParallel: true` (`...(process.env.CI ? { workers: 2 } : {})`) while `test.describe.configure({ mode: 'serial' })` keeps stateful Hybrid KB ➔ auth ➔ event-log verification strictly ordered.
-4. **Windows Node 24 Happy Eyeballs & Next.js Proxy (`NODE_OPTIONS`):** Passing `NODE_OPTIONS: '--dns-result-order=ipv4first --no-network-family-autoselection'` inside Next.js's `webServer.env` prevents Node 24's IPv6-first DNS (`::1:4000`) `AggregateError` when Next.js rewrites forward `/api/*` requests to an IPv4-bound API.
+- **Explicit `'vitest'` Imports + `afterEach(cleanup)`:** Without globals, `@testing-library/react` requires explicit cleanup in `apps/web/vitest.setup.ts`.
+- **Fail-Loud `MSW v3`:** Integration suites reject any unmocked HTTP call (`onUnhandledRequest`), testing real Axios normalization, `ApiClientError`, TanStack Query retries, and React state transitions.
+- **`window.indexedDB` Availability Guard:** `QueryProvider` guards `typeof window.indexedDB !== 'undefined'` before initializing `idb-keyval` persistence so `jsdom` and SSR never crash.
+- **Observer Mocks with TS7 DOM Parity:** Mocking `IntersectionObserver` in TypeScript 7 requires `readonly scrollMargin` alongside `root`, `rootMargin`, and `thresholds` (verified in `article-toc.test.tsx`).
 
 ---
 
-## 5. Monorepo IDE Testing Sidebar (`vitest.config.ts`) & CI Integration
+## 5. Tier 4 Playwright E2E: Strict Edge Auth POM & `Zero-Cruft data-testid`
 
-### Root Workspace Discovery for IDE Test Explorer
+Playwright Page Objects live in `apps/web/e2e/pages/`:
+- **`auth-modal.page.ts` (`AuthModalPage`):** Encapsulates `auth-dialog`, tab switches (`auth-tab-signin`, `auth-tab-signup`), `auth-privacy-notice`, credential inputs, and `submit` actions.
+- **`system-status.page.ts` (`SystemStatusPage`):** Encapsulates capability matrix assertions, cursor event log, and leaderboard pagination.
 
-Running `Vitest` in each workspace package keeps `Turborepo --affected` fast, while root `vitest.config.ts` unifies discovery (`projects: ['packages/*', 'apps/*']`) and V8 coverage for IDE Test Explorer (`vitest.explorer` + `ms-playwright.playwright`). Generate coverage via `pnpm run test:coverage` or launch the Vitest UI dashboard via `pnpm run test:ui`.
+`apps/web/e2e/specs/rbac-and-observability.spec.ts` runs sequentially in **6 structured `test.step(...)` blocks**:
+1. Verify public `/cv` and `/architecture` load directly with zero auth redirect.
+2. Redirect unauthenticated guest on `/system-status` to `/?unlock=access` and open `AuthModal`.
+3. Redirect unauthenticated guest on `/knowledge-base/this-project/...` to `/?unlock=access` via Strict Edge Auth Gate.
+4. Verify Privacy Notice renders strictly on Sign Up, sign in with `demo@workfolio.dev`, and assert `HttpOnly` `kb_access_token` + `kb_has_refresh=1`.
+5. Land back on the protected MDX article and verify server-compiled prose renders.
+6. Navigate to `/system-status`, verify Capability Matrix, Cursor Event Log, and paginate Leaderboard Page 1 ➔ Page 2.
 
-### GitHub Actions CI Integration (`.github/workflows/ci.yml`)
+> [!NOTE]
+> **Windows Node 24 Happy Eyeballs Fix:** `playwright.config.ts` sets `NODE_OPTIONS: '--dns-result-order=ipv4first --no-network-family-autoselection'` on Next.js `webServer.env` so Edge `/api/*` rewrites connect reliably over IPv4 without Node 24 IPv6 `::1` `AggregateError`.
 
-- **Stage 1 (`unit-tests`):** Runs in parallel alongside `lint`, `security`, and `typecheck` with `prepare-codegen: "true"`, `fetch-depth: '0'` + `TURBO_SCM_BASE` on PRs (`turbo run test --affected` covering the 65 Vitest unit/integration tests across 4 packages), followed by `pnpm --filter @repo/api test:e2e` (Supertest HTTP E2E).
-- **Stage 2 (`e2e`):** Waits for `needs: [ lint, typecheck, build ]`, restores `.turbo` build cache, reads the exact installed `@playwright/test` version (`id: playwright-version` from `./apps/web/node_modules/@playwright/test/package.json`), and caches `~/.cache/ms-playwright` under `${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}`. On cache miss it runs `playwright install --with-deps chromium`; on cache hit it installs only OS deps via `playwright install-deps chromium`, runs `pnpm --filter @repo/web test:e2e`, and uploads HTML reports/traces via `actions/upload-artifact@v7` exclusively on `failure()`.
+---
+
+## 6. Hard CI Quality Gates (`.github/workflows/ci.yml`)
+
+All Pull Requests to `main` must pass every independent quality gate:
+- **`lint`:** `Biome.js` format/lint + cached `actionlint` workflow static analysis.
+- **`security`:** Validates both `docker-compose.yml` and `docker-compose.prod.yml config --quiet` (catching YAML regressions or missing prod vars early).
+- **`typecheck`:** Strict `TypeScript 7` across all 5 packages (`noUncheckedIndexedAccess: true`).
+- **`unit-tests`:** Affected `Vitest` suite (`195` tests across `50` files on full runs) + `apps/api` Supertest E2E (`configureApp()`).
+- **`db-integration`:** Real `postgres:16-alpine` + `redis:7-alpine` containers + `prisma migrate deploy` + `vitest.integration.config.ts`.
+- **`build` + `storybook` + `e2e`:** Full `turbo run build`, `@repo/ui` Storybook build, and cached Chromium Playwright E2E (uploading traces exclusively `on: failure()`).
+
+---
+
+## 7. Key Terms Glossary
+
+- **Testing Pyramid:** Strategy structuring automated checks from fast/numerous Unit tests at the base through Integration/Contract suites up to sparse full-browser E2E flows at the peak.
+- **Vitest (`pool: 'forks'`):** Vite-powered native-ESM test runner; child-process `forks` isolate native Rust addons (`@swc/core`) safely.
+- **`jsdom`:** Pure-JavaScript DOM implementation emulating browser `window`/`document` inside Node for fast React component unit tests.
+- **MSW (Mock Service Worker):** Network-boundary request interceptor returning deterministic responses so React + Axios + TanStack Query code executes unmodified in tests.
+- **Supertest:** In-process Node HTTP assertion library executing real requests against an Express/NestJS server without binding public network ports.
+- **Page Object Model (POM):** Design pattern encapsulating Playwright locators and multi-step UI interactions behind typed methods (`AuthModalPage`) so selector tweaks stay localized.
+- **Service Containers:** Real ephemeral Docker containers (`postgres:16-alpine`, `redis:7-alpine`) spun up alongside a GitHub Actions job for genuine SQL/Lua integration verification.
+- **`P2002`:** Prisma ORM error code for PostgreSQL unique-constraint violation (`23505`), tested directly for idempotency guarantees.
+- **Flaky Test:** Non-deterministic test failing intermittently due to timing races, unawaited promises, or shared mutable state across parallel workers.
+- **`data-testid`:** Dedicated testing hook attribute decoupled from CSS classes and translated copy so UI redesigns never silently break E2E selectors.

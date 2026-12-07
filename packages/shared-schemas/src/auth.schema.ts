@@ -33,17 +33,60 @@ export const AuthTokenTypeEnum = z.enum(['EMAIL_VERIFICATION', 'PASSWORD_RESET']
 export type AuthTokenType = z.infer<typeof AuthTokenTypeEnum>
 export const AUTH_TOKEN_TYPES = AuthTokenTypeEnum.enum
 
-export const NormalizedEmailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .email('Enter a valid email address')
-  .max(254, 'Email is too long')
+export const AUTH_FIELD_LIMITS = {
+  emailMaxLength: 254,
+  passwordMinLength: 5,
+  passwordMaxLength: 128,
+  otpLength: 6,
+} as const
 
-export const PasswordSchema = z
-  .string()
-  .min(5, 'Password must be at least 5 characters')
-  .max(128, 'Password must be at most 128 characters')
+export const AUTH_OTP_REGEX = /^\d{6}$/
+
+export interface EmailValidationMessages {
+  invalid?: string | undefined
+  tooLong?: string | undefined
+}
+
+export interface PasswordValidationMessages {
+  tooShort?: string | undefined
+  tooLong?: string | undefined
+}
+
+export interface SignInPasswordValidationMessages {
+  required?: string | undefined
+  tooLong?: string | undefined
+}
+
+export function createNormalizedEmailSchema(messages?: EmailValidationMessages) {
+  return z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(AUTH_FIELD_LIMITS.emailMaxLength, messages?.tooLong ?? 'Email is too long')
+    .pipe(z.email(messages?.invalid ?? 'Enter a valid email address'))
+}
+
+export function createPasswordSchema(messages?: PasswordValidationMessages) {
+  return z
+    .string()
+    .min(AUTH_FIELD_LIMITS.passwordMinLength, messages?.tooShort ?? 'Password must be at least 5 characters')
+    .max(AUTH_FIELD_LIMITS.passwordMaxLength, messages?.tooLong ?? 'Password must be at most 128 characters')
+}
+
+export function createSignInPasswordSchema(messages?: SignInPasswordValidationMessages) {
+  return z
+    .string()
+    .min(1, messages?.required ?? 'Password is required')
+    .max(AUTH_FIELD_LIMITS.passwordMaxLength, messages?.tooLong ?? 'Password must be at most 128 characters')
+}
+
+export function createOtpCodeSchema(invalidMessage = 'Verification code must be 6 digits') {
+  return z.string().trim().regex(AUTH_OTP_REGEX, invalidMessage)
+}
+
+export const NormalizedEmailSchema = createNormalizedEmailSchema()
+export const PasswordSchema = createPasswordSchema()
+export const OtpCodeSchema = createOtpCodeSchema()
 
 export const RegisterSchema = z.object({
   firstName: z
@@ -68,7 +111,7 @@ export type RegisterInput = z.infer<typeof RegisterSchema>
 
 export const LoginSchema = z.object({
   email: NormalizedEmailSchema,
-  password: z.string().min(1, 'Password is required').max(128),
+  password: createSignInPasswordSchema(),
   onboarding: OnboardingSyncInputSchema.optional(),
 })
 
@@ -80,10 +123,7 @@ export const VerifyEmailSchema = z.union([
   }),
   z.object({
     email: NormalizedEmailSchema,
-    code: z
-      .string()
-      .trim()
-      .regex(/^\d{6}$/, 'Verification code must be 6 digits'),
+    code: OtpCodeSchema,
   }),
 ])
 

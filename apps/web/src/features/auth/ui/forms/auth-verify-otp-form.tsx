@@ -1,24 +1,20 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import type { SupportedLocale } from '@repo/shared-schemas'
+import { AUTH_FIELD_LIMITS, createOtpCodeSchema, type SupportedLocale } from '@repo/shared-schemas'
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input } from '@repo/ui'
 import { Loader2, MailCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { useResendVerificationMutation, useVerifyEmailMutation } from '../../queries/use-visitor-profile'
 
 const RESEND_COOLDOWN_SECONDS = 60
 
-const VerifyOtpFormSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
-})
-type VerifyOtpFormValues = z.infer<typeof VerifyOtpFormSchema>
+interface VerifyOtpFormValues {
+  code: string
+}
 
 export interface AuthVerifyOtpFormProps {
   readonly email: string
@@ -34,8 +30,16 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
   const [resendCooldown, setResendCooldown] = useState(initialCooldownSeconds)
   const inFlightRef = useRef(false)
 
+  const verifyOtpSchema = useMemo(
+    () =>
+      z.object({
+        code: createOtpCodeSchema(t('errors.otpInvalid')),
+      }),
+    [t],
+  )
+
   const form = useForm<VerifyOtpFormValues>({
-    resolver: zodResolver(VerifyOtpFormSchema),
+    resolver: zodResolver(verifyOtpSchema),
     defaultValues: { code: '' },
   })
 
@@ -94,7 +98,7 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
+            maxLength={AUTH_FIELD_LIMITS.otpLength}
             disabled={verifyMutation.isPending}
             aria-invalid={Boolean(codeError) || undefined}
             aria-describedby={codeError ? 'auth-verify-otp-error' : undefined}

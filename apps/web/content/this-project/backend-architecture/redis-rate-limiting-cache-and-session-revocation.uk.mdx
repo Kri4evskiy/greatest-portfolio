@@ -1,73 +1,78 @@
 ---
-title: "Redis у продакшені: атомарний Lua Rate Limiting, Cache-Aside, Sorted Sets Leaderboard та Rotating Refresh Auth"
+title: "Redis у продакшені: Атомарний Lua Rate Limiting, Cache-Aside, Sorted Sets та 7d Rotating Refresh Auth"
 sidebarLabel: "Redis, Lua та Rotating Auth"
-summary: "Як в apps/api та apps/web реалізовано розподілений Redis rate limiting, Cache-Aside з TTL Jitter, лідерборд статей на Sorted Sets, 15m Access + 1d Rotating Refresh з Reuse Detection та Gold-Standard Edge Proxy Silent Refresh."
+summary: "Повний інженерний розбір Redis у apps/api та apps/web: реєстр ключів workfolio:, атомарний Lua-тротлінг, Cache-Aside з TTL Jitter, рейтинг Sorted Sets, BoundedTtlStore, Postgres-first ротація 7d Refresh-токенів, Edge Silent Refresh та AOF/noeviction у Docker."
 category: "this-project"
 format: "deep-dive"
 tags: ["redis", "ioredis", "lua", "security", "jwt", "caching", "nestjs", "nextjs"]
-readingTime: "11 хв"
+readingTime: "13 хв"
 publishedAt: "2026-12-04"
+updatedAt: "2026-12-07"
 order: 2
 tldr:
-  - "`RedisModule` (`apps/api/src/redis/`) побудований через нативний `ConfigurableModuleBuilder` (`forRoot`, `isGlobal: true`) поверх `ioredis` (`enableOfflineQueue: false`, `keepAlive: 30s`, `OnModuleDestroy` ➔ `quit()`), з єдиним реєстром ключів `redis-keys.ts` (`workfolio:`), fail-fast перевіркою TLS `rediss://` для зовнішніх prod-хостів та автоматичним In-Memory fallback без `REDIS_URL`."
-  - "Замість застарілих CJS-обгорток (`@nest-lab/throttler-storage-redis`, `cache-manager-redis-yet`) реалізовано нативний ESM `RedisThrottlerStorage` з атомарним Lua-скриптом (`INCR` + `PEXPIRE` + `blockDuration`), Cache-Aside `60s ± 10%` TTL Jitter, `O(1)` версійною інвалідацією (`INCR kb:metrics:ver`), захистом від Cache Flooding (`offset <= 200`), дедуплікацією `helpful` (`SET NX EX`) і рейтингом на `Sorted Sets` (`GET /api/knowledge/trending`)."
-  - "Аутентифікація переведена з одного `1d` JWT на `15m` HS256 Access JWT (з RFC 7519 `jti`) + `1d` opaque Rotating Refresh (`kb_refresh_token`, `Path=/api/auth`, у Redis/БД зберігається лише `SHA-256` хеш), атомарну Lua-ротацію з Reuse Detection (`Telegram #alerts` + PostHog), миттєве відкликання (`auth:revoked:<sid>`, fail-closed для `ADMIN`) та один `INSERT` без зайвого індексу на `refreshTokenHash`."
-  - "На фронтенді `auth-refresh-coordinator.ts` поєднує внутрішньовкладковий single-flight `401` із міжвкладковим блокуванням `navigator.locks`, а `proxy.ts` + `GuestPassModalLoader` + `AuthCrossTabSyncBridge` забезпечують Gold-Standard Edge Proxy Silent Refresh (`kb_has_refresh=1` + проактивний refresh кожні `12m`)."
+  - "`RedisModule` (`apps/api/src/redis/`) побудований за патерном NestJS `ConfigurableModuleBuilder` (`forRoot`, `isGlobal: true`) поверх `ioredis` (`enableOfflineQueue: false`, `keepAlive: 30s`, `OnModuleDestroy` ➔ `quit()`), єдиного реєстру ключів `redis-keys.ts` (`workfolio:`), суворого `rediss://` TLS у продакшені й обмеженого fallback `BoundedTtlStore`."
+  - "Нативний ESM `RedisThrottlerStorage` виконує атомарні Lua-скрипти (`INCR` + `PEXPIRE` + `blockDuration`), а `KnowledgeService` і `TelemetryService` поєднують Cache-Aside із `±10%` TTL Jitter, `O(1)` версійну інвалідацію, Single-Flight + Circuit Breaker і самовідновлюваний лідерборд `Sorted Sets` (`kb:leaderboard:trending`)."
+  - "Автентифікація випускає `15m` HS256 Access JWT (з клеймами `jti`, `sid`, `sub`, `iatMs`, `role`) + `7d` Rotating Refresh (`KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS`, opaque `<sid>.<secret>` у вигляді `SHA-256` в `AuthSession`), дотримуючись порядку Postgres-first -> Redis-second, Reuse Detection і глобального відкликання `auth:user:revoked-before:<userId>`."
+  - "На фронтенді `auth-refresh-coordinator.ts` синхронізує міжвкладковий single-flight `POST /api/auth/refresh` через Web Locks (`navigator.locks`), а `proxy.ts` + `AuthModalLoader` + `AuthCrossTabSyncBridge` забезпечують непомітний Edge Silent Refresh (`/?refresh=access`)."
 ---
 
 > [!TIP]
-> **Шукаєш повний навчальний посібник по Redis та стратегіях кешування з нуля?**
-> Ця публічна стаття розбирає **конкретну архітектуру та компроміси нашого проєкту**. Якщо потрібен глибокий навчальний плейбук із матрицею «коли Redis потрібен, а коли шкідливий», усіма структурами даних (`Strings`, `Hashes`, `Sets`, `ZSET`, `Streams`, `Pub/Sub`), Топ-5 стратегій кешування, порівнянням клієнтів/хмар (`Upstash` vs `Redis Cloud` vs `Docker`) та security-пастками — розблокуй **Protected Notes** і переходь до [**Кешування та патерни Redis: повний плейбук**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns).
+> **Шукаєте загальну теорію Redis і стратегій кешування?**
+> У закритій Базі Знань доступний фундаментальний конспект [**Caching Strategies & Redis Patterns Playbook**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns) і детальний розбір поштової/парольної автентифікації [**Production Auth: scrypt, Dual-Token & OTP**](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp).
 
 ---
 
-## 1. Архітектурні компроміси (Trade-Offs): чому `ioredis` і нуль сторонніх NestJS-обгорток
+## 1. Архітектурні компроміси: чому `ioredis` без сторонніх NestJS-обгорток
 
-Перед впровадженням Redis у монорепозиторій на **NestJS 12 Native ESM (`"type": "module"`)** під хмарний `$0/міс` Free Tier (Render Free + Neon Free + Upstash EU) було ухвалено 4 ключові рішення:
+У монорепозиторії на **NestJS 12 Native ESM (`"type": "module"`)**, що працює в межах `$0/mo` Free Tier (Render + Neon Serverless Postgres + Upstash EU), сторонні обгортки несуть більше ризиків, ніж користі:
 
-| Рішення | Що обрали | Від чого відмовились і чому |
+| Рішення | Обраний варіант | Відхилена альтернатива та причина |
 | :--- | :--- | :--- |
-| **Клієнт Redis** | `ioredis` напряму в `apps/api` | `@upstash/redis` жорстко прив'язує код до пропрієтарного HTTP REST API Upstash (неможливо підключитись до локального `redis:7-alpine` у Docker чи власного VPS без проксі). `ioredis` працює за стандартним протоколом RESP (`redis://` локально, `rediss://` в Upstash/Redis Cloud) і дає контрольований fail-fast через `enableOfflineQueue: false`. |
-| **Сховище Rate Limiter** | Власний `RedisThrottlerStorage` (~100 рядків + Lua) | `@nest-lab/throttler-storage-redis` публікується як CJS (ризик dual-package hazard у NestJS 12 ESM) і давно не оновлювався. Власний клас дає 100% ESM, суворий TS і миттєвий fallback на In-Memory при збої мережі. |
-| **Шар кешування** | Типізовані методи в `RedisService` (`getJson`, `setJsonWithJitter`) | `@nestjs/cache-manager` + `cache-manager-redis-yet` застаріли після переходу `cache-manager` на `Keyv` і не підтримують із коробки TTL Jitter (`±10%`), канонічні ключі та `O(1)` версійну інвалідацію. |
-| **Де живе модуль** | `apps/api/src/redis/*` | Винесення у `packages/redis` передчасне, доки Redis потрібен лише `apps/api` (`apps/telemetry-ms` лишається чистим TCP-воркером). |
+| **Клієнт Redis** | `ioredis` напряму в `apps/api` | `@upstash/redis` прив'язує код до пропрієтарного HTTP REST API (не вміє працювати з локальним `redis:7-alpine` у Docker чи VPS без проксі). `ioredis` спілкується нативним RESP TCP/TLS (`redis://` локально, `rediss://` у хмарі) та швидко падає через `enableOfflineQueue: false`. |
+| **Сховище Rate Limit** | Кастомний ESM `RedisThrottlerStorage` + Lua | `@nest-lab/throttler-storage-redis` постачається як CommonJS і не має вбудованого обмеженого in-memory failover. |
+| **Шар кешу й дедуплікації** | Типізований `RedisService` + `BoundedTtlStore` | `@nestjs/cache-manager` не дає з коробки `±10%` TTL Jitter, `O(1)` версійної інвалідації та єдиного FIFO-обмеженого локального буфера (`apps/api/src/common/utils/bounded-ttl-store.util.ts`) для `KnowledgeService`, `WebhooksService`, `AuthService` і `TelegramNotifierService`. |
+| **Розміщення в монорепо** | Ізольовано в `apps/api/src/redis/*` | Винесення в `packages/redis` додало б зайву збірку заради одного споживача (`apps/telemetry-ms` залишається чистим stateless TCP-воркером). |
 
 ---
 
-## 2. Ядро `RedisModule`, Fail-Fast конфіг та єдиний реєстр `REDIS_KEYS`
+## 2. `RedisModule`, Fail-Fast конфігурація і точний реєстр `REDIS_KEYS`
 
-Модуль `apps/api/src/redis/` побудований на нативному **`ConfigurableModuleBuilder`** (`setClassMethodName('forRoot')` + `setExtras({ isGlobal: true })`):
+Модуль `apps/api/src/redis/` зібраний через **`ConfigurableModuleBuilder`** (`setClassMethodName('forRoot')` + `setExtras({ isGlobal: true })`) без циклічних імпортів:
 
-- **Fail-Fast TLS та маскування паролів (`app.config.ts`, `log-sanitizer.util.ts`, `instrument.ts`):** `AppEnvSchema` приймає лише `redis://` та `rediss://`. У продакшені (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`) для будь-яких зовнішніх хмарних хостів (`*.upstash.io` тощо) суворо вимагається **`rediss://` (TLS)**; plaintext `redis://` дозволений лише для loopback та внутрішньої Docker-мережі (`redis`, `workfolio-redis-prod`). `redactUrlCredentials()` та `redactEmbeddedUrlCredentials()` вирізають `user:password@` як із логів, так і з винятків/breadcrumbs Sentry (разом із `Global Sensitive Fields` у Sentry UI).
-- **Стійкість і Fail-Fast (`redis.service.ts`):** `lazyConnect: true`, **`enableOfflineQueue: false`** (при обриві зв'язку запити не зависають у черзі на 15 секунд до `TimeoutInterceptor`, а за `< 5 мс` відкочуються на In-Memory / PostgreSQL), `maxRetriesPerRequest: 1`, `keepAlive: 30_000` (захист від 5-хвилинного idle-розриву TCP в Upstash) та `OnModuleDestroy` ➔ `quit()` із таймаутом `1.5s` для швидкого `SIGTERM`.
-- **Нуль зайвих команд на `/api/health` і `/api/capabilities` (`app.controller.ts`):** на `GET /api/health` явно встановлено **`@SkipThrottle()`**, і маршрут виконує **`0` SQL та `0` Redis команд** — критичний FinOps-інваріант під Free Tier, оскільки вбудований 5-секундний health-чек Render + `cron-job.org` без `@SkipThrottle()` спалювали б ~1.6 млн Lua-команд/міс. `GET /api/capabilities` читає локальний стан сокета `redis.isReady()` (`0` команд в Upstash!) і чесно перемикає `rateLimiter` між `'redis'` та `'in-memory'`.
-- **Реєстр ключів (`redis-keys.ts`):** усі ключі живуть під префіксом `workfolio:` через єдиний об'єкт `REDIS_KEYS` (`throttle`, `kb:metrics:*`, `kb:helpful:dedup:*`, `kb:leaderboard:trending`, `telemetry:stats:v1`, `auth:rt:*`, `auth:revoked:*`) — жодного «магічного рядка» в сервісах.
+- **Fail-Fast TLS і маскування кредів:** `AppEnvSchema` приймає лише `redis://` або `rediss://`. У продакшені (`NODE_ENV=production` && `!WORKFOLIO_DEMO_MODE`) для зовнішніх хмарних хостів (`*.upstash.io`) **обов'язковий `rediss://` (TLS)**. `redactUrlCredentials()` та `redactEmbeddedUrlCredentials()` (`apps/api/src/common/utils/log-sanitizer.util.ts`) вирізають `user:password@` до потрапляння помилок у stdout або Sentry.
+- **Fail-Fast сокети (`redis.service.ts`):** `lazyConnect: true`, **`enableOfflineQueue: false`** (команди не накопичуються 15 секунд у черзі мертвого сокета, а падають миттєво, передаючи керування `BoundedTtlStore`/Postgres за `< 5 ms`), `maxRetriesPerRequest: 1`, `keepAlive: 30_000` і коректний `quit()` в `OnModuleDestroy` із таймаутом `1.5s`.
+- **Health-проби з нульовим навантаженням (`app.controller.ts`):** `GET /api/health` позначений **`@SkipThrottle()`** і виконує **`0` SQL та `0` Redis-команд**, щоб 5-секундні перевірки Render і пінги `cron-job.org` не спалювали безкоштовну квоту Upstash. `GET /api/capabilities` читає лише локальний стан сокета `redis.isReady()` (`0` мережевих команд).
+
+### Централізований реєстр ключів (`apps/api/src/redis/redis-keys.ts`)
+Кожен ключ автоматично отримує префікс `workfolio:` всередині `RedisService`:
+
+| Патерн ключа (`REDIS_KEYS`) | Структура / команда | Призначення й TTL / обмеження |
+| :--- | :--- | :--- |
+| `throttle:<name>:<tracker>` | Lua `INCR` + `PEXPIRE` | Лічильник запитів за IP + опційний ключ блокування `:blocked` |
+| `kb:metrics:ver` і `kb:metrics:v<ver>:*` | String / JSON (`±10%` Jitter) | Кеш метрик на `60s` (`offset <= 200`), `O(1)` скидання через `INCR` |
+| `kb:leaderboard:trending` | Redis `ZSET` (`ZADD` / `ZINCRBY`) | Лідерборд популярності (TTL `3_600s`, захист через `EXISTS`) |
+| `kb:view:dedup:<viewerKey>:<slug>` | `SET 1 EX 300 NX` | Дедуплікація переглядів на `5m` для одного відвідувача |
+| `kb:helpful:dedup:<sid>:<slug>` | `SET 1 EX 86400 NX` | Захист від накрутки «Корисно» на `24h` за ID сесії |
+| `telemetry:stats:v1` | JSON (`15s ± 10%`) | Кеш статистики телеметрії (пам'ять 10s + Circuit Breaker) |
+| `auth:rt:<sid>` і `auth:rt:used:<sid>:<hash>` | String (TTL `7d`) | Активний SHA-256 геш refresh-токена та пастка повторного використання |
+| `auth:revoked:<sid>` | String (TTL `15m`) | Миттєвий чорний список access JWT для конкретної сесії |
+| `auth:user:revoked-before:<userId>` | Epoch ms (TTL `15m`) | Глобальне `O(1)` відкликання всіх токенів при зміні пароля/крадіжці |
+| `auth:mail:cooldown:<kind>:<emailHash>` | `SET 1 EX 60 NX` | Кулдаун повторного надсилання листів (`verify` / `reset`) |
+| `admin:finops:tab:<provider>` і `refresh-lock` | JSON (`15m`) / lock | Знімки FinOps (нульовий idle-полінг) + м'ютекс оновлення |
+| `webhook:delivery:<provider>:<deliveryId>` | `SET 1 EX 600 NX` | `10m` ідемпотентна дедуплікація вебхуків Sentry / PostHog |
+| `db:housekeeping:lock` | `SET 1 NX EX` | Розподілене блокування cron-очищення `AuthHousekeepingService` |
 
 ---
 
-## 3. Навіщо тут Lua-скрипти (і чому це стандарт індустрії)
+## 3. Чому для Rate Limit та ротації необхідні атомарні Lua-скрипти
 
-Типова помилка новачків — писати rate limiting або ротацію refresh-токена окремими викликами `GET` ➔ `INCR` ➔ `SET` ➔ `PEXPIRE` з Node.js. Між мережевими пакетами встигають вклинитись паралельні запити (**TOCTOU race condition**): зловмисник обходить ліміт брутфорсу, двічі витрачає один refresh-токен або залишає «вічний» ключ без TTL, якщо Node.js впав між `INCR` та `PEXPIRE`.
+Роздільні мережеві виклики `GET`, `INCR` і `PEXPIRE` з Node.js породжують **гонки TOCTOU (Time-of-Check to Time-of-Use)**:
+1. Два паралельні запити зловмисника одночасно читають `count = 4` до запису `5` та обходять ліміт.
+2. Падіння Node-процесу одразу після `INCR` (`totalHits === 1`), але до `PEXPIRE`, назавжди залишає ключ без TTL в оперативній пам'яті!
 
-**Lua-скрипт усередині Redis** виконується в одному потоці як **єдина неподільна атомарна операція** за **1 мережевий round-trip** замість 3–4:
+Redis виконує **Lua-скрипти** на своєму однопотоковому Event Loop як єдину неподільну транзакцію за **1 мережевий round-trip**:
 
 ```lua title="apps/api/src/redis/redis-throttler.storage.ts (THROTTLER_LUA_SCRIPT)"
-local hitKey = KEYS[1]
-local blockKey = KEYS[2]
-local ttlMs = tonumber(ARGV[1])
-local limit = tonumber(ARGV[2])
-local blockDurationMs = tonumber(ARGV[3])
-
-if blockDurationMs > 0 then
-  local blockTtlMs = redis.call('PTTL', blockKey)
-  if blockTtlMs > 0 then
-    local currentHits = tonumber(redis.call('GET', hitKey) or '0')
-    local hitTtlMs = redis.call('PTTL', hitKey)
-    if hitTtlMs < 0 then hitTtlMs = blockTtlMs end
-    return { currentHits + 1, hitTtlMs, 1, blockTtlMs }
-  end
-end
-
 local totalHits = redis.call('INCR', hitKey)
 local hitTtlMs = ttlMs
 if totalHits == 1 then
@@ -81,58 +86,66 @@ else
 end
 ```
 
-Оскільки Upstash тарифікує кожен внутрішній `redis.call(...)` усередині Lua-скрипта, пропуск `PTTL blockKey` при `blockDurationMs == 0` і пропуск `PTTL hitKey` на першому хіті вікна скорочують витрату до **2 Redis-команд** на запит (`INCR` + `PEXPIRE` або `PTTL`). Якщо Upstash тимчасово недоступний, `RedisThrottlerStorage` логує попередження не частіше разу на 30 секунд і миттєво перемикається на локальний bounded In-Memory бакет (`max 5 000` ключів, 0 таймерів) — захист від брутфорсу працює завжди.
+Оскільки Upstash тарифікує кожен внутрішній виклик `redis.call(...)`, пропуск зайвих перевірок `PTTL` скорочує вартість звичайного запиту до **2 Redis-команд**. При збої або відключенні Redis `RedisThrottlerStorage` логує попередження не частіше 1 разу на 30 секунд і перемикається на локальний обмежений буфер (`max 5 000` ключів).
 
 ---
 
-## 4. Cache-Aside + TTL Jitter, Dedup і `Sorted Sets` Leaderboard
+## 4. Cache-Aside, самовідновлюваний `ZSET`, Single-Flight і `BoundedTtlStore`
 
-Щоб розвантажити Neon.tech Free (`0.25–0.5 CU`, Scale-to-Zero) на ~95% і не відкрити вектор DoS на пам'ять Redis:
-
-1. **Cache-Aside + TTL Jitter `±10%` (`knowledge.service.ts`, `telemetry.service.ts`):**
-   - `GET /api/knowledge/metrics*` кешується на `60s ± 10%` (`54–66s`), розмазуючи момент протухання проти **Cache Stampede**. `GET /api/telemetry/stats` і `checkMicroserviceConnected()` спільно використовують single-flight `10s` in-memory + `15s ± 10%` Redis-кеш (скидання при `publishEvent`) з `3`-failure / `30s` Circuit Breaker, захищаючи TCP-канал `/api/capabilities` від каскадних затримок.
-2. **Захист від Cache Flooding та `O(1)` версійна інвалідація:**
-   - Ключ будується суворо з валідованих Zod-полів (`kb:metrics:v<ver>:p:o<offset>:l<limit>:c<category>:s<sortBy>`), а глибокі сторінки (`offset > 200`) не пишуться в Redis — зловмисник не зможе забити RAM сміттєвими зміщеннями.
-   - При мутаціях (`recordView` / `recordHelpful`) виконується `bumpNamespaceVersion('kb:metrics:ver')` — миттєва **`O(1)` інвалідація** без блокуючої команди `KEYS *`, а `zIncrBy` у `kb:leaderboard:trending` (з 1-годинним TTL) спрацьовує лише після `EXISTS`, щоб холодний старт Redis не спотворював топ.
-3. **Розподілена дедуплікація переглядів (`5m`) та `helpful` (`24h`):**
-   - Атомарний `SET kb:view:dedup:<viewerKey>:<slug> 1 EX 300 NX` обмежує накрутку переглядів у межах `5m`, а `SET kb:helpful:dedup:<sid>:<slug> 1 EX 86400 NX` запобігає повторним голосам `helpful` із bounded fallback у пам'яті за відсутності Redis; категорії статей визначаються авторитетно на сервері.
-4. **Живий рейтинг статей (`GET /api/knowledge/trending`, Redis `Sorted Sets`):**
-   - Нативний `ZSET` (`kb:leaderboard:trending`) зі зваженим скорингом (`views × 1 + helpful × 5`). Холодний Redis авто-гідратується за один батч `ZADD` (`zAddBatch`) із кешованих метрик, мутації оновлюють бал за `O(log N)` (`ZINCRBY`), а читання віддає `{ source: 'redis-zset' | 'database-fallback', items, generatedAt }` без жодного SQL-запиту.
-
-> [!NOTE]
-> **FinOps-ефект для Neon Serverless PostgreSQL (`100 CU-hours/міс` Free Tier):**
-> Оскільки кожне пробудження БД тримає compute активним щонайменше 5 хвилин (`Scale to Zero`), Upstash Redis напряму заощаджує квоту PostgreSQL трьома способами:
-> 1. **Читання без пробудження БД:** `GET /api/knowledge/trending` (`ZSET`) та кешовані `GET /api/knowledge/metrics*` (`60s`) віддаються за ~3 мс із `0` SQL-запитів, дозволяючи Neon спати.
-> 2. **Відсікання до SQL:** перевірка відкликання JWT (`auth:revoked:*`) та дедуплікація `helpful` (`SET NX`) відпрацьовують у Redis ще до звернення в Postgres.
-> 3. **Гасіння сплесків і ботів:** наплив трафіку та повторні рефреші згортаються щонайбільше в 1 SQL-запит за TTL-вікно, а Lua `Throttler` ріже спам ще на вході.
+1. **Захист холодного `ZSET` (`knowledge.service.ts`):** Якщо `kb:leaderboard:trending` минув за TTL (`3_600s`) або Redis перезапустився порожнім, прямий виклик `ZINCRBY` по відсутньому ключу створив би зламаний лідерборд із 1 статті. Тому перед інкрементом викликається `exists(REDIS_KEYS.knowledgeTrendingLeaderboard)` (`incrementTrendingLeaderboardIfWarm`): доки ключ холодний, запис пропускається, а найближчий `GET /api/knowledge/trending` повністю гідрує весь рейтинг батчем `zAddBatch`.
+2. **Авторитативні категорії та захист від накрутки:** Сервер завжди резолвить категорію статті сам через `resolveAuthoritativeArticleCategory(slug)` замість довіри клієнтському JSON, а `claimArticleView` обмежує повторні перегляди на `300s` (`SET NX EX` із fallback на `BoundedTtlStore(2_000)`).
+3. **Single-Flight Coalescing + Circuit Breaker (`telemetry.service.ts`):** `getStats()` комбінує `10s` in-memory кеш (`cachedStats`), `15s ± 10%` Redis-ключ `telemetry:stats:v1`, об'єднання паралельних запитів через єдиний `statsInFlight` Promise та **Circuit Breaker** (`3` помилки поспіль ➔ `30s` пауза) при недоступності TCP-воркера `telemetry-ms`.
+4. **Єдиний `BoundedTtlStore`:** Замість дублювання логіки очищення `Map` у чотирьох сервісах (`KnowledgeService`, `WebhooksService`, `AuthService`, `TelegramNotifierService`) використовується спільний клас `BoundedTtlStore(maxEntries)` (`apps/api/src/common/utils/bounded-ttl-store.util.ts`) із лінивим видаленням прострочених записів та FIFO-витисненням при досягненні ліміту.
 
 ---
 
-## 5. Auth Security Upgrade: що таке `jti`, `15m` Access + `1d` Rotating Refresh і Reuse Detection
+## 5. `7d` Rotating Refresh Auth, порядок Postgres-first та глобальне відкликання
 
-Поодинокий stateless JWT на `24 години` неможливо відкликати після `Logout` чи крадіжки куки. Двотокенна схема **повністю зберігає 24-годинний UX для користувача** (зайшов зранку, повернувся ввечері — досі залогінений), але закриває прогалини безпеки:
+Перехід на верифіковані акаунти розділяє короткий токен доступу та відкликану багатоденну сесію:
 
-- **`kb_access_token` (`15m`, `HttpOnly`, `Path=/`, `SameSite=Lax`, `Secure` у prod):** HS256 JWT із полем **`jti`** (стандарт RFC 7519 **JWT ID** — унікальний `randomUUID()` кожного конкретного випуску, що гарантує унікальність підписів та трасованість токена) + `sub` (`session.id`) + `role` із єдиного `ROLES` (`@repo/shared-schemas`).
-- **`kb_refresh_token` (`1d`, `HttpOnly`, `Path=/api/auth`, `SameSite=Lax`, `Secure` у prod):** криптостійкий opaque-токен `<sessionId>.<32B CSPRNG base64url>`, який браузер надсилає **лише** на `/api/auth/*`. У Redis (`auth:rt:<sid>`) і PostgreSQL (`VisitorSession.refreshTokenHash`) зберігається **виключно `SHA-256` хеш**, причому при `guest-pass` `sessionId` генерується заздалегідь (`randomUUID()`) і сесія пишеться **одним `INSERT`** без зайвого `UPDATE`.
-- **Гігієна індексів БД:** оскільки всі запити до `VisitorSession` ідуть за первинним ключем `id` (витягнутим із `<sessionId>.<secret>`), ми свідомо **не** додаємо `@@index([refreshTokenHash])` у `schema.prisma`, щоб не сповільнювати кожен запис і ротацію.
-- **Атомарна ротація та Reuse Detection (`POST /api/auth/refresh`):** `ROTATE_REFRESH_TOKEN_LUA_SCRIPT` перевіряє поточний хеш, замінює його на новий і запам'ятовує старий у `auth:rt:used:<sid>:<hash>`. Повторне надсилання спаленого токена повертає `REUSE` ➔ миттєве відкликання всієї сім'ї сесії (`auth:revoked:<sid>` TTL `15m` + `VisitorSession.revokedAt`) та алерт `REFRESH_TOKEN_REUSE_DETECTED` у **Telegram `#alerts`** + **PostHog**.
-- **Миттєвий Logout і Fail-Closed `ADMIN`:** `POST /api/auth/logout` паралельно (`Promise.all`) відкликає ключі в Redis, оновлює БД та очищає всі 3 куки. У `resolveSessionFromToken` штатна перевірка коштує `1` Redis `GET` (`0` SQL), а при падінні Redis для `ADMIN` діє суворий **fail-closed** при збої резервного читання з БД.
-
----
-
-## 6. Gold-Standard Edge Proxy Silent Refresh та Multi-Tab Single-Flight (`apps/web`)
-
-Скорочення життя `kb_access_token` до `15m` створює дві класичні проблеми SPA + Edge — обидві вирішено комплексно:
-
-1. **Гонка вкладок (хибний Reuse Detection):** якщо дві сплячі вкладки прокинулись через 20 хвилин і одночасно викликали `POST /api/auth/refresh`, друга вкладка надішле вже спалений токен і випадково вб'є сесію користувача!
-   - `apps/web/src/shared/lib/auth-refresh-coordinator.ts` обгортає `refreshSessionSingleFlight()` у внутрішньовкладковий single-flight Promise **плюс** міжвкладкове блокування **Web Locks API (`navigator.locks.request('workfolio_auth_refresh', ...)`)** і 5-секундне вікно `last_refreshed_at`. Будь-яка кількість одночасних `401` породжує рівно **один** HTTP-запит `/api/auth/refresh`.
-2. **Прямий перехід у Edge Proxy (`apps/web/src/proxy.ts`) через `> 15m`:** кука `kb_refresh_token` обмежена `Path=/api/auth`, тому Edge Proxy на `/knowledge-base/...` її не бачить.
-   - **Комбінація А (Silent Refresh Bounce):** сервер виставляє не-секретну `HttpOnly` маркер-куку `kb_has_refresh=1` (`Path=/`, `1d`). Якщо `15m` access протух, а маркер є, `proxy.ts` редиректить на `/?refresh=knowledge-base&redirect=...` (константи `AUTH_REDIRECT_QUERY_PARAMS`). `GuestPassModalLoader` тихо викликає `refreshSessionSingleFlight({ force: true })` і одразу повертає читача у статтю через `router.replace()` без показу модалки (модалка відкриється лише якщо 24-годинна сесія справді спливла або була відкликана).
-   - **Комбінація В (Проактивний Refresh):** `AuthCrossTabSyncBridge` оновлює `15m` токен кожні `12m` і при поверненні на вкладку (`visibilitychange` через `>= 10m`), тож активний читач узагалі не стикається з протуханням access-токена.
+- **`kb_access_token` (`15m`, `HttpOnly`, `Path=/`, `SameSite=Lax`):** HS256 JWT з полями `sub` (`user.id`), `sid` (`AuthSession.id`), **`jti`** (унікальний `randomUUID()` на кожен випуск), `iatMs` (час випуску в мс) та `role` (`ROLES.*`).
+- **`kb_refresh_token` (`7d` — `KB_ACCOUNT_REFRESH_COOKIE_MAX_AGE_MS`, `HttpOnly`, `Path=/api/auth`, `SameSite=Lax`):** Opaque-токен `<sessionId>.<32B CSPRNG>`, обмежений шляхом `/api/auth`, щоб браузер не надсилав його з HTML та статикою. Зберігається в Redis (`auth:rt:<sid>`) та PostgreSQL (`AuthSession.refreshTokenHash`) суворо у вигляді `SHA-256` гешу.
+- **Чому PostgreSQL комітить *раніше* за Redis (`AuthService.refreshSession`):**
+  Під час виклику `POST /api/auth/refresh` **спочатку оновлюється `AuthSession.refreshTokenHash` у PostgreSQL, і лише потім оновлюється Redis (`auth:rt:<sid>` + `auth:rt:used:<sid>:<oldHash>`)**. Якби спочатку оновився Redis, а транзакція в Postgres потім впала чи відкотилася, клієнт отримав би розсинхронізацію кешу та бази (**Split-Brain**) або хибне спрацювання захисту від повторного використання.
+- **Глобальне `O(1)` відкликання без SQL (`auth:user:revoked-before:<userId>`):** Скидання пароля чи **Reuse Detection** записують поточний час до `auth:user:revoked-before:<userId>`. `JwtRolesGuard` відхиляє будь-який токен із `jwt.iatMs < revokedBeforeMs`, миттєво розлогінюючи всі пристрої без жодного SQL-запиту.
 
 ---
 
-## 7. Hardening Docker Compose (`redis:7-alpine`)
+## 6. Edge Proxy Silent Refresh і міжвкладковий координатор (`apps/web`)
 
-- **Локально (`docker-compose.yml`):** `redis:7-alpine` суворо на `127.0.0.1:${REDIS_HOST_PORT:-6379}:6379`, `user: "redis"`, `--save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru`, `healthcheck: redis-cli ping`.
-- **Продакшен (`docker-compose.prod.yml`):** **нуль портів на хості** (лише `backend-network`), обов'язковий `--requirepass "$$REDIS_PASSWORD"`, `read_only: true`, `tmpfs: [/tmp, /data]`, `cap_drop: [ALL]`, `no-new-privileges: true`, `pids_limit: 128` та безпечний healthcheck через змінну `REDISCLI_AUTH` (пароль ніколи не світиться в `ps aux`).
+Короткий термін життя `15m` для `kb_access_token` створює дві класичні гонки — обидві вирішені на рівні браузера й Edge:
+
+1. **Гонка двох вкладок (хибний Reuse Detection):** Якщо дві сплячі вкладки прокинулися через 20 хвилин і одночасно викликали `POST /api/auth/refresh`, друга надішле вже ротований токен і спровокує блокування всієї сесії! Модуль `apps/web/src/shared/lib/auth-refresh-coordinator.ts` об'єднує:
+   - Спільний внутрішньовкладковий `Promise` (`refreshInFlight`).
+   - Міжвкладкове блокування **Web Locks API (`navigator.locks.request('workfolio_auth_refresh', ...)`)**.
+   - 5-секундне вікно дедуплікації `lastRefreshedAt`, щоб вкладки, які прокинулися слідом, не робили зайвий запит.
+2. **Непомітний Silent Refresh (`proxy.ts` + `AuthModalLoader` + `AuthCrossTabSyncBridge`):**
+   - `AuthController` виставляє несекретну `HttpOnly` куку-маркер `kb_has_refresh=1` (`Path=/`, `7d`).
+   - Коли `15m` access-токен протух, але `kb_has_refresh=1` є, `apps/web/src/proxy.ts` перенаправляє на `/?refresh=access&redirect=...`. `AuthModalLoader` тихо викликає `refreshSessionSingleFlight({ force: true })` і повертає користувача на статтю через `router.replace()` без появи вікна входу.
+   - Паралельно `AuthCrossTabSyncBridge` проактивно оновлює access-токен кожні `12m` та за подією `visibilitychange` після `>= 10m` простою.
+
+---
+
+## 7. Захист контейнера Redis у Docker Compose (`redis:7-alpine`)
+
+| Оточення | Конфігурація та заходи безпеки |
+| :--- | :--- |
+| **Local Dev** (`docker-compose.yml`) | `init: true` (прибирання зомбі-процесів під PID 1), `user: "redis"`, бінд суворо на `127.0.0.1:${REDIS_HOST_PORT:-6379}:6379`, `--save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru`, `healthcheck: redis-cli ping`. |
+| **Production** (`docker-compose.prod.yml`) | Без відкритих портів на хост (лише всередині `backend-network`), `init: true`, `read_only: true`, `tmpfs: [/tmp]`, `cap_drop: [ALL]`, `no-new-privileges: true`, `pids_limit: 128`, `--appendonly yes` (**AOF персистентність**), `--maxmemory-policy noeviction` (щоб ключі лімітів і відкликання токенів *ніколи* не витіснялися LRU) і скрипт запуску, що записує `requirepass` до `/tmp/redis.conf` із правами `chmod 600` (плюс `REDISCLI_AUTH` у healthcheck, щоб пароль не світився в `ps aux`). |
+
+---
+
+## 8. Словник ключових термінів
+
+- **`jti` (JWT ID):** Унікальний ідентифікатор конкретного токена за RFC 7519 (`randomUUID()`), щоб токени, випущені в одну секунду, криптографічно різнилися.
+- **`sid` (Session ID):** UUID сесії, що пов'язує access JWT, ланцюжок refresh-токенів в `AuthSession` і ключ відкликання `auth:revoked:<sid>`.
+- **`iat` / `iatMs` (Issued At):** Часова мітка випуску токена (в `apps/api` доповнюється мілісекундним `iatMs`), що порівнюється з `auth:user:revoked-before:<userId>` для миттєвого відкликання за `O(1)`.
+- **`ZSET` (Sorted Set):** Сортована множина Redis, яка зберігає пари «елемент — числова вага» з оновленням `O(log N)` (`ZINCRBY`) для моментальної видачі топ-N статей.
+- **`SET NX EX`:** Атомарна команда «встановити ключ лише якщо його ще немає (`NX`) і задати TTL у секундах (`EX`)» — основа дедуплікації та розподілених блокувань.
+- **TTL і `±10%` TTL Jitter:** Час життя ключа в кеші з випадковим розкидом (`54–66s` замість єдиних `60s`), що запобігає одночасному скиданню всіх ключів (**Cache Stampede**).
+- **AOF (Append-Only File):** Журнал операцій запису Redis (`--appendonly yes`), що дозволяє відновити стан сесій і блокувань після перезапуску контейнера.
+- **`noeviction`:** Політика пам'яті Redis, яка забороняє автоматично видаляти старі ключі при заповненні RAM — критично, щоб не втратити чорні списки відкликаних токенів і rate limits.
+- **Single-Flight Coalescing:** Об'єднання десятків одночасних однакових викликів в один активний `Promise` (`statsInFlight`, `refreshInFlight`), що знімає пікове навантаження з бекенду.
+- **Circuit Breaker («Автоматичний вимикач»):** Патерн відмовостійкості, що тимчасово розмикає виклики до непрацюючого сервісу (`3` помилки ➔ `30s` пауза) для швидкої деградації без зависання потоків.
+- **Split-Brain (Розсинхронізація стану):** Ситуація, коли кеш Redis та основна БД зберігають суперечливі геші сесії після часткового збою — виключається оновленням Postgres суворо *до* Redis.
+- **`ThrottlerStorage`:** Інтерфейс сховища для `@nestjs/throttler`, реалізований тут через ESM `RedisThrottlerStorage` + Lua.

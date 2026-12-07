@@ -104,6 +104,9 @@ describe('AdminFinopsControlPlane (ADMIN-only Zero Idle Polling)', () => {
     await waitFor(() => {
       expect(screen.getByText('42')).toBeInTheDocument()
     })
+    const activeTab = screen.getByRole('tab', { selected: true })
+    const activePanel = screen.getByRole('tabpanel')
+    expect(activeTab.getAttribute('aria-controls')).toBe(activePanel.getAttribute('id'))
     // Strict lazy per-tab polling: ONLY `redis` was fetched initially
     expect(requestedProviders).toEqual(['redis'])
 

@@ -1,7 +1,12 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { NormalizedEmailSchema, PasswordSchema, type SupportedLocale } from '@repo/shared-schemas'
+import {
+  AUTH_FIELD_LIMITS,
+  createNormalizedEmailSchema,
+  createPasswordSchema,
+  type SupportedLocale,
+} from '@repo/shared-schemas'
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input, PasswordInput } from '@repo/ui'
 import { Loader2, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -54,7 +59,9 @@ function SignUpPasswordFields({
   const passwordValue = useWatch({ control, name: 'password' }) ?? ''
   const confirmPasswordValue = useWatch({ control, name: 'confirmPassword' }) ?? ''
   const passwordsMatchValid =
-    passwordValue.length >= 5 && confirmPasswordValue.length >= 5 && passwordValue === confirmPasswordValue
+    passwordValue.length >= AUTH_FIELD_LIMITS.passwordMinLength &&
+    confirmPasswordValue.length >= AUTH_FIELD_LIMITS.passwordMinLength &&
+    passwordValue === confirmPasswordValue
 
   const passwordError = errors.password
   const confirmError = errors.confirmPassword
@@ -115,8 +122,14 @@ export function AuthSignUpForm({ initialEmail, locale, onEmailChange, onRegister
     () =>
       z
         .object({
-          email: NormalizedEmailSchema,
-          password: PasswordSchema,
+          email: createNormalizedEmailSchema({
+            invalid: t('errors.emailInvalid'),
+            tooLong: t('errors.emailTooLong'),
+          }),
+          password: createPasswordSchema({
+            tooShort: t('errors.passwordTooShort'),
+            tooLong: t('errors.passwordTooLong'),
+          }),
           confirmPassword: z.string().min(1, t('errors.confirmRequired')),
         })
         .refine((values) => values.password === values.confirmPassword, {

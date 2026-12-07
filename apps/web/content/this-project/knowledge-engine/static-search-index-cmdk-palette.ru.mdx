@@ -1,214 +1,124 @@
 ---
-title: "Глобальный поиск Cmd+K: статический SSG-индекс, MiniSearch и архитектурные компромиссы Docs-as-Code"
+title: "Глобальный поиск Cmd+K: Edge-индекс, MiniSearch, WAI-ARIA Combobox и компромиссы Docs-as-Code"
 sidebarLabel: "Поиск Cmd+K, MiniSearch и ADR"
-summary: "Как устроен мгновенный fuzzy-поиск Cmd+K без раздувания начального HTML/JS: статический Route Handler /search-index/[locale], единый Zod-контракт в @repo/shared-schemas, модульный кэш без утечек памяти, движок MiniSearch, Soft-Lock UX и ADR «Git MDX + SSG vs PostgreSQL CMS»."
+summary: "Как устроен мгновенный Cmd+K поиск с 0 KB нагрузки на первый рендер и защитой приватности: проверка JWT в /search-index/[locale] с обрезкой summary/headings для гостей (Cache-Control: private, no-store), MiniSearch, защита IME без deprecated keyCode, WAI-ARIA combobox и сохранение #hash при логине."
 category: "this-project"
 format: "deep-dive"
 tags: ["cmdk", "search", "minisearch", "zod", "nextjs", "ssg", "performance", "adr"]
-readingTime: "8 мин"
+readingTime: "10 мин"
 publishedAt: "2026-11-25"
+updatedAt: "2026-12-07"
 order: 2
 tldr:
-  - "Поисковый индекс вынесен из корневого `layout.tsx` в статический SSG-маршрут `/search-index/[locale]`, а `ui/command-palette-modal.tsx` подгружается лениво через `CommandPaletteLoader` (`next/dynamic`, `ssr: false`), оставляя оверхед начального HTML/JS на уровне `0 КБ`."
-  - "Ответ валидируется через единую схему `KnowledgeSearchPayloadSchema` из `@repo/shared-schemas`, кэшируется в ограниченном модульном `Map` (`resolvedCache` + `inflightCache` с дедупликацией) и читается синхронно через `getCachedKnowledgeSearchIndex()`, чтобы исключить мигание спиннера."
-  - "Движок `MiniSearch` (`lib/filter-command-entries.ts`) обеспечивает fuzzy- и prefix-поиск за `< 1 мс` с группировкой Hybrid KB (`This Project` / защищённые разделы), а в конце зафиксирован подробный ADR — почему Docs-as-Code (Git MDX + SSG) выбран вместо переноса базы знаний в PostgreSQL CMS."
+  - "Глобальный поиск вынесен из корневого `layout.tsx` в лёгкий `CommandPaletteLoader` (`next/dynamic`, `ssr: false`), оставляя начальный HTML и JS-бандл модалки на уровне `0 KB`."
+  - "`GET /search-index/[locale]` (`apps/web/src/app/search-index/[locale]/route.ts`) проверяет cookie через `verifyEdgeJwtHs256`: неавторизованные гости получают только метаданные (без `summary` и `headings`, с `Cache-Control: private, no-store`), а авторизованные — полный индекс с `h2/h3` якорями."
+  - "`CommandPaletteModal` объединяет чистый `MiniSearch`-ранжировщик (`lib/filter-command-entries.ts`), современную IME-защиту (`isComposing || key === 'Process'`), WAI-ARIA `combobox`/`listbox`/`option`, локализованный `cmdClearSearch` и сохранение `#matchedHeading` при передаче маршрута в `openAuthModal(targetHref)`."
 ---
 
-## 1. Нулевой оверхед HTML и JS в корневом `layout.tsx`
+## 1. Нулевые накладные расходы в корневом `layout.tsx`
 
-Если в корневом `apps/web/src/app/[locale]/layout.tsx` передавать массив `searchIndex` напрямую через пропсы — или жадно импортировать `CommandPaletteModal` вместе с примитивами Radix `Dialog` и `MiniSearch` — каждый посетитель будет скачивать заголовки всех статей и JS-код модалки на **каждой** странице, даже если ни разу не откроет поиск.
+Если сериализовать весь `searchIndex` прямо в пропсах `apps/web/src/app/[locale]/layout.tsx` или заранее импортировать Radix `Dialog` и `MiniSearch`, каждый посетитель будет скачивать и парсить весь поисковый индекс на первом открытии сайта — даже не нажимая `Cmd+K`.
 
-Мы разнесли фичу `apps/web/src/features/search/` на изолированные модули:
-
-- `command-palette-loader.tsx` — легковесный слушатель `Cmd+K` / `Ctrl+K` в `layout.tsx`.
-- `search-index-client.ts` — клиентский загрузчик, дедупликация запросов, Zod-валидация и кэш.
-- `lib/filter-command-entries.ts` — чистый движок на `MiniSearch`, `#tag`-фильтрация и группировка Public/Protected (покрыт юнит-тестами в `__tests__/filter-command-entries.test.ts`).
-- `ui/command-palette-modal.tsx` и `ui/command-palette-item.tsx` — лениво подгружаемый `Dialog` и атомы строк выдачи.
-
-```tsx title="apps/web/src/features/search/command-palette-loader.tsx"
-'use client'
-
-import type { SupportedLocale } from '@repo/shared-schemas'
-import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
-import { useIsCommandPaletteOpen, useUIActions } from '@/shared/store/use-ui-store'
-
-const LazyCommandPaletteModal = dynamic(
-  () => import('./ui/command-palette-modal').then((m) => m.CommandPaletteModal),
-  { ssr: false },
-)
-
-export function CommandPaletteLoader({ locale }: { locale: SupportedLocale }) {
-  const isOpen = useIsCommandPaletteOpen()
-  const { openCommandPalette: openPalette, closeCommandPalette: closePalette } = useUIActions()
-  const [hasLoaded, setHasLoaded] = useState(false)
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        if (isOpen) closePalette()
-        else openPalette('')
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, openPalette, closePalette])
-
-  useEffect(() => {
-    if (isOpen && !hasLoaded) setHasLoaded(true)
-  }, [hasLoaded, isOpen])
-
-  if (!isOpen && !hasLoaded) return null
-  return <LazyCommandPaletteModal locale={locale} />
-}
-```
+Поэтому поиск декомпозирован внутри `apps/web/src/features/search/`:
+- **`command-palette-loader.tsx`:** крошечный глобальный слушатель `Cmd+K` / `Ctrl+K`, подгружающий интерфейс по требованию (`next/dynamic(..., { ssr: false })`).
+- **`search-index-client.ts`:** запрос `/search-index/` + locale, дедупликация параллельных загрузок, Zod-валидация (`KnowledgeSearchPayloadSchema`) и ограниченный кэш в памяти (`resolvedCache` + `inflightCache`).
+- **`lib/filter-command-entries.ts`:** чистый движок `MiniSearch`, фильтрация по `#тегам` и группировка результатов.
+- **`ui/command-palette-modal.tsx` и `ui/command-palette-item.tsx`:** ленивая модалка с полной поддержкой клавиатуры и ARIA.
 
 ---
 
-## 2. Статический SSG Route Handler (`/search-index/[locale]`) и единый Zod-контракт
+## 2. Защита приватности `/search-index/[locale]` (`Cache-Control: private, no-store`)
 
-В Next.js App Router эндпоинты задаются структурой папок: файл `apps/web/src/app/search-index/[locale]/route.ts` обслуживает `GET /search-index/en`, `/search-index/uk` и `/search-index/ru` (путь `search-index` явно исключён из редиректов `next-intl` в `config.matcher` внутри `apps/web/src/proxy.ts`).
+Поскольку База Знаний защищена **Strict Edge Auth Gate**, отдача полных аннотаций и оглавлений (`headings`) в публично кэшируемом JSON стала бы обходным каналом утечки закрытого контента.
 
-Директива `export const dynamic = 'force-static'` в паре с `generateStaticParams()` заранее собирает все 3 JSON-индекса на этапе `next build` — без обращений к диску или БД в рантайме:
+Поэтому обработчик `apps/web/src/app/search-index/[locale]/route.ts` на каждом запросе проверяет cookie доступа через `verifyEdgeJwtHs256`:
 
 ```typescript title="apps/web/src/app/search-index/[locale]/route.ts"
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, SupportedLocaleEnum } from '@repo/shared-schemas'
-import { NextResponse } from 'next/server'
+import { DEFAULT_LOCALE, KB_ACCESS_COOKIE_NAME, SupportedLocaleEnum } from '@repo/shared-schemas'
+import { type NextRequest, NextResponse } from 'next/server'
 import { getAllKnowledgeTags, getKnowledgeSearchIndex } from '@/entities/knowledge-content'
+import { verifyEdgeJwtHs256 } from '@/shared/lib/edge-jwt'
 
-export const dynamic = 'force-static'
-
-export function generateStaticParams() {
-  return SUPPORTED_LOCALES.map((locale) => ({ locale }))
-}
-
-export async function GET(_request: Request, context: { params: Promise<{ locale: string }> }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ locale: string }> }) {
   const { locale } = await context.params
   const parsed = SupportedLocaleEnum.safeParse(locale)
   const resolvedLocale = parsed.success ? parsed.data : DEFAULT_LOCALE
 
+  const accessToken = request.cookies.get(KB_ACCESS_COOKIE_NAME)?.value
+  const isAuthenticated = await verifyEdgeJwtHs256(accessToken)
+  const rawItems = getKnowledgeSearchIndex(resolvedLocale)
+  const items = isAuthenticated
+    ? rawItems
+    : rawItems.map((item) => ({
+        ...item,
+        summary: '',
+        headings: [],
+      }))
+
   return NextResponse.json(
     {
-      items: getKnowledgeSearchIndex(resolvedLocale),
+      items,
       topTags: getAllKnowledgeTags(resolvedLocale),
     },
     {
       headers: {
-        'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
+        'Cache-Control': 'private, no-store',
       },
     },
   )
 }
 ```
 
-Серверная проекция (`mdx-types.ts` реэкспортирует `KnowledgeSearchItem`) и клиентский загрузчик опираются на единую схему `KnowledgeSearchPayloadSchema` из `@repo/shared-schemas/src/knowledge.schema.ts` — это полностью исключает тихий рассинхрон полей между JSON-ответом и клиентом.
+### Зачем здесь строго `private, no-store`
+Нельзя ставить `public, max-age=3600` на эндпоинт, ответ которого зависит от cookie сессии (`kb_access_token`)! Если CDN или общий прокси закэширует ответ авторизованного пользователя, следующие гости получат закрытые `headings` и `summary` чужого запроса (**утечка через кэш CDN**). Заголовок `private, no-store` оставляет кэширование строго в локальной памяти браузера.
 
 ---
 
-## 3. Модульный кэш без утечек, дедупликация и синхронный старт без мигания
+## 3. Движок `MiniSearch`, защита IME, WAI-ARIA Combobox и сохранение `#hash`
 
-В `apps/web/src/features/search/search-index-client.ts` две `Map`-таблицы на уровне ES-модуля (`resolvedCache` и `inflightCache`) кэшируют ответы между SPA-переходами и дедуплицируют параллельные запросы:
+### Чистое ранжирование на `MiniSearch` (`lib/filter-command-entries.ts`)
+- **Префиксный и нечёткий поиск:** `prefix: true` мгновенно матчит неполные слова (и латиницу, и кириллицу), а `fuzzy: (term) => (term.length >= 4 ? 0.2 : false)` исправляет опечатки вроде `compler -> compiler` без ложных срабатываний на коротких токенах (`js`, `ts`, `ui`).
+- **Взвешенные поля и откат `AND -> OR`:** веса распределены как `title (4) > sidebarLabel (3.5) > subtopicLabel (3) > tags (2.5) > topicLabel / headings (2) > summary (1.2)`. Многословный запрос сначала ищет строго по `AND`, откатываясь к `OR` только при 0 совпадениях.
+- **Режим `#тегов` и точные якоря:** префикс `#` фильтрует по тегам (`#zod`, `#jwt`), а найденный подзаголовок `h2/h3` сохраняется в `matchedHeading: { id, text }`.
 
-```typescript title="apps/web/src/features/search/search-index-client.ts"
-import { type KnowledgeSearchPayload, KnowledgeSearchPayloadSchema, type SupportedLocale } from '@repo/shared-schemas'
+### Доступность, IME и передача фрагмента при авторизации (`ui/command-palette-modal.tsx`)
+1. **Защита IME без устаревшего `keyCode`:** Проверка `event.nativeEvent.isComposing || event.key === 'Process'` не даёт клавише `Enter` открыть статью раньше времени, пока пользователь подтверждает выбор иероглифа или диакритики в системном окне ввода.
+2. **Полный паттерн WAI-ARIA `combobox` + `listbox` + `option`:**
+   - Поле ввода: `<input role="combobox" aria-expanded={isOpen} aria-controls="command-palette-listbox" aria-autocomplete="list" aria-activedescendant={...} />`.
+   - Кнопка сброса: локализованный `aria-label={t('cmdClearSearch')}` (`"Очистить поиск"`).
+   - Список и пункты: `id="command-palette-listbox"` с `role="listbox"` и `role="option"` + `aria-selected`.
+3. **Сохранение `#matchedHeading` при открытии `AuthModal`:**
+   ```typescript title="apps/web/src/features/search/ui/command-palette-modal.tsx"
+   const baseArticlePath = buildKnowledgeBasePath(entry.item.routePath)
+   const hashSuffix = entry.matchedHeading ? `#${entry.matchedHeading.id}` : ''
+   const targetHref = `${baseArticlePath}${hashSuffix}`
 
-const resolvedCache = new Map<SupportedLocale, KnowledgeSearchPayload>()
-const inflightCache = new Map<SupportedLocale, Promise<KnowledgeSearchPayload>>()
-
-export function getCachedKnowledgeSearchIndex(locale: SupportedLocale): KnowledgeSearchPayload | null {
-  return resolvedCache.get(locale) ?? null
-}
-
-export function loadKnowledgeSearchIndex(locale: SupportedLocale): Promise<KnowledgeSearchPayload> {
-  const existingResolved = resolvedCache.get(locale)
-  if (existingResolved) return Promise.resolve(existingResolved)
-
-  const existingInflight = inflightCache.get(locale)
-  if (existingInflight) return existingInflight
-
-  const requestPromise = fetch(`/search-index/${locale}`, {
-    method: 'GET',
-    credentials: 'same-origin',
-  })
-    .then(async (res): Promise<KnowledgeSearchPayload> => {
-      if (!res.ok) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.error(`[search-index-client] Failed to load /search-index/${locale}: HTTP ${res.status}`)
-        }
-        return EMPTY_PAYLOAD
-      }
-
-      const rawJson: unknown = await res.json()
-      const parsed = KnowledgeSearchPayloadSchema.safeParse(rawJson)
-      if (!parsed.success) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.error(`[search-index-client] Invalid /search-index/${locale} payload:`, parsed.error.issues)
-        }
-        return EMPTY_PAYLOAD
-      }
-
-      resolvedCache.set(locale, parsed.data)
-      return parsed.data
-    })
-    .catch(() => EMPTY_PAYLOAD)
-    .finally(() => {
-      inflightCache.delete(locale)
-    })
-
-  inflightCache.set(locale, requestPromise)
-  return requestPromise
-}
-```
-
-> [!TIP]
-> **Почему модульный кэш безопасен для памяти и убирает мигание спиннера:**
-> - **Жёсткая граница по RAM:** `inflightCache` удаляет `Promise` сразу в `.finally()` (в покое `size === 0`), а `resolvedCache` ключуется строго по `SupportedLocale` (`en | uk | ru` — максимум `3` записи, ~45 КБ на всю жизнь вкладки). Модуль вызывается только на клиенте (`'use client'` + гард `typeof window === 'undefined'`), поэтому никогда не расшаривает данные между SSR-запросами.
-> - **Prefetch + синхронный `getCachedKnowledgeSearchIndex()`:** кнопки поиска в `WorkfolioHeader` и `KnowledgeSidebarPanel` прогревают индекс на `onMouseEnter` / `onFocus`. Поскольку `loadKnowledgeSearchIndex()` всегда возвращает асинхронный `Promise`, в `CommandPaletteModal` начальный стейт инициализируется синхронно через `useState(() => getCachedKnowledgeSearchIndex(locale))` — на 1-м же кадре отрисовываются `#теги` и статьи без 1-кадрового мигания спиннера `<Loader2 />`.
+   if (isUnlocked || !isProtectedRoutePath(baseArticlePath)) {
+     router.push(targetHref)
+   } else {
+     openAuthModal(targetHref)
+   }
+   ```
+   `isProtectedRoutePath(baseArticlePath)` корректно отсекает `[?#].*`, а `openAuthModal(targetHref)` сохраняет `#section-id`, чтобы после входа браузер сразу прокрутил статью к найденному заголовку.
 
 ---
 
-## 4. Движок `MiniSearch`, защита от stale-locale и Soft-Lock UX Hybrid KB
+## 4. Архитектурное решение (ADR): Docs-as-Code (Git MDX) vs PostgreSQL CMS
 
-### Чистый движок `MiniSearch` (`lib/filter-command-entries.ts`)
-
-Алгоритм поиска и ранжирования вынесен из React-компонента в чистый TypeScript-модуль на базе `MiniSearch`:
-
-- **Prefix + Fuzzy-поиск с защитой от опечаток:** `prefix: true` мгновенно находит слова по префиксу (включая латиницу и кириллицу EN/UK/RU), а `fuzzy: (term) => (term.length >= 4 ? 0.2 : false)` прощает опечатки вроде `compler -> compiler`, не создавая шума на коротких терминах (`js`, `ts`, `ui`).
-- **Весовой скоринг и `AND -> OR` fallback:** приоритеты полей — `title (4) > sidebarLabel (3.5) > subtopicLabel (3) > tags (2.5) > topicLabel / headings (2) > summary (1.2)`. Для многословных запросов сначала выполняется строгий `combineWith: 'AND'`, и только при пустой выдаче — fallback на `'OR'`.
-- **Режим `#тегов` и переход к `h2/h3`:** запросы с `#` фильтруют теги напрямую (`#zod`, `#jwt`), а при совпадении подзаголовка прикрепляется `matchedHeading`, чтобы по `Enter` перейти сразу на `/ru/knowledge-base/...#section-id`.
-
-### Защита от stale-locale и Soft-Lock в `ui/command-palette-modal.tsx`
-
-1. **Пара `{ locale, payload }`:** при смене языка (`en -> ru`) устаревший индекс другой локали мгновенно отбрасывается, показывается спиннер `Loader2` до ответа нового `loadKnowledgeSearchIndex(locale)`, а флаг отмены `active` в cleanup эффекта защищает от гонки ответов.
-2. **Soft-Lock UX для Hybrid KB (`isPublicKnowledgeBasePath`):**
-   - Для неавторизованных гостей при пустом запросе список делится горизонтальным разделителем на **Публичные заметки (`This Project`)** и **Защищённые заметки • Пропуск в 1 клик**, а под `#тегами` отображается компактный 1-строчный баннер разблокировки.
-   - Закрытые результаты помечаются иконкой `Lock` и бейджем `1-Click Unlock`, в футере подсказка клавиши `Enter` динамически меняется с `↵ open` на `↵ unlock & open`, а выбор закрытой заметки открывает `GuestPassModal` на месте (`openGuestPassModal(baseArticlePath)`) без резкого `307`-редиректа.
+Хранение документации в Git и компиляция при сборке (**Docs-as-Code** — подход Cloudflare Docs, Next.js Docs, Tailwind CSS и Stripe Markdoc) выигрывает у самописной CMS на PostgreSQL вплоть до ~300–500 статей:
+- **Изоляция сбоев:** База Знаний и поиск продолжают работать даже во время перезапуска БД/API.
+- **Прозрачный ревью и AI-воркфлоу:** Каждая статья проходит `git diff`, Zod-проверку (`KnowledgeFrontmatterSchema`) в CI и синхронизацию по 3 локалям.
+- **Порог масштабирования:** После ~500 заметок (~1 500 файлов) Git остаётся источником правды, а тексты индексируются при деплое в PostgreSQL `tsvector` + `pg_trgm` за той же схемой `KnowledgeSearchPayloadSchema`.
 
 ---
 
-## 5. Архитектурное решение (ADR): почему Git MDX + SSG, а не перенос Базы Знаний в PostgreSQL CMS?
+## 5. Словарь ключевых терминов
 
-Частый вопрос на техническом интервью и архитектурном ревью: *«Статей становится всё больше (сейчас ~90 MDX-файлов = 30 статей × 3 языка), не логичнее ли перенести дерево сайдбара, статьи и поиск в NestJS + PostgreSQL?»*
-
-### Индустриальный контекст: Docs-as-Code
-
-Хранение инженерной базы знаний в Git в формате Markdown/MDX с компиляцией в статику (**Docs-as-Code**) — проверенный стандарт крупных технических платформ: именно так устроены **Cloudflare Docs** (`cloudflare/cloudflare-docs`), **Next.js Docs** (`vercel/next.js`), **Tailwind CSS Docs** (`tailwindlabs/tailwindcss.com`) и **Stripe Docs** (на базе их open-source фреймворка **Markdoc**).
-
-### Матрица компромиссов
-
-| Критерий | A. Git MDX + SSG (текущий выбор) | B. Полный переезд в PostgreSQL + NestJS CMS | C. Гибридный путь эволюции |
-| :--- | :--- | :--- | :--- |
-| **TTFB и SEO** | Мгновенная статика HTML/RSC (`0` запросов в БД на рендер) | Зависит от БД и cold start Neon (300–800 мс) без жёсткого ISR/Redis-кэша | Мгновенный SSG для публичного + On-Demand ISR для остального |
-| **Отказоустойчивость** | **100% автономность:** KB, сайдбар и `Cmd+K` работают даже при рестарте API/БД | Падение БД/API ломает сайдбар и статьи без fallback-кэша | Контент независим; бэкенд усиливает поиск и интерактив |
-| **Редактирование и AI-воркфлоу** | IDE, `git diff`, PR-ревью, прямые правки AI-агентами; минус: нужен коммит + деплой | Правки из браузера, статусы `draft/published`; минус: нет `git diff`, нужна своя Admin UI + загрузка картинок в S3/R2 | Статьи версионируются в Git; мутируемые данные — в БД |
-| **Поиск и масштаб** | Клиентский `MiniSearch`: `< 1 мс` по метаданным и `h2/h3` (~4 КБ gzip на 30 статей; ~25–30 КБ gzip на 300 статей) | PostgreSQL `tsvector` + `pg_trgm`: поиск по всему телу абзацев + серверная фильтрация RBAC | Синхронизация текста MDX в Postgres FTS при деплое, когда индекс вырастет >150–200 КБ |
-| **Интерактивные виджеты** | Zero-Eval HAST безопасно маппит `<ReactRenderGraphD3 />` и `::sandbox{}` без риска XSS из БД | Нужна pre-компиляция HAST при сохранении + строгая санитизация | Нативные MDX-виджеты + стейт Лаборатории в БД |
-| **Стоимость внедрения** | Уже работает в production | Высокая (XL: Prisma-схема, Admin CRUD, кэш Shiki в runtime, S3, ISR-вебхуки) | Поэтапная (S–M на шаг) |
-
-### Чёткие точки перегиба (когда менять архитектуру)
-
-1. **До ~300 статей (~900 MDX-файлов):** Git MDX + статический `/search-index/[locale]` + клиентский `MiniSearch` — оптимальный баланс скорости, отказоустойчивости и простоты поддержки.
-2. **На отметке ~500–1 000+ файлов (если время `next build` из-за Shiki станет заметным):** оставляем Git как источник правды, но переводим закрытые маршруты `[...slug]` на **On-Demand ISR** (предсобирая на билде только публичный `this-project`).
-3. **Когда понадобится полнотекстовый поиск по абзацам или жёсткая серверная фильтрация RBAC:** добавляем синк-скрипт при деплое в PostgreSQL (`tsvector` + `pg_trgm`) за эндпоинтом `GET /api/knowledge/search`, переиспользуя уже готовый контракт `KnowledgeSearchPayloadSchema` из `@repo/shared-schemas`.
-4. **Где NestJS + PostgreSQL дают максимум ценности уже сейчас:** живые мутируемые домены — метрики и реакции статей, live SSE-телеметрия, пользовательские закладки/прогресс и будущие интерактивные песочницы **Engineering Lab**.
+- **Static Search Index (Статический поисковый индекс):** Заранее собранный каталог заголовков, тегов и подзаголовков (`getKnowledgeSearchIndex`), избавляющий от парсинга MDX-файлов с диска при поиске.
+- **`Cache-Control: private, no-store`:** Директива HTTP, запрещающая общим прокси и CDN кэшировать ответ, зависящий от сессии пользователя (защищает от утечки приватных заголовков гостям).
+- **IME Composition (`isComposing`, `key === 'Process'`):** Режим пошагового набора символов через системный Input Method Editor (иероглифы, сложные раскладки), когда `Enter` подтверждает ввод символа, а не отправку формы.
+- **WAI-ARIA Combobox Pattern:** Стандарт доступности, связывающий текстовое поле (`role="combobox"`, `aria-activedescendant`, `aria-controls`) со списком вариантов (`role="listbox"` / `role="option"`).
+- **`aria-activedescendant`:** Атрибут, сообщающий скринридеру `id` текущего подсвеченного стрелками пункта, не забирая реальный фокус клавиатуры из поля ввода.
+- **Fuzzy / Prefix Matching:** Нечёткий и префиксный поиск, прощающий опечатки (расстояние Дамерау — Левенштейна) и незаконченные слова на лету.
+- **Deep-Link Hash Preservation:** Сохранение якорного фрагмента `#heading-id` через цикл авторизации и редиректа обратно к точному разделу статьи.
+- **Docs-as-Code:** Подход к документации как к коду: хранение в Git, ревью в Pull Request, автоматическая валидация схем в CI.

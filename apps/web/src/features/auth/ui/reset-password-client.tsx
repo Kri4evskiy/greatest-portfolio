@@ -1,7 +1,7 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { PasswordSchema } from '@repo/shared-schemas'
+import { AUTH_FIELD_LIMITS, createPasswordSchema } from '@repo/shared-schemas'
 import { Button, Field, FieldError, FieldGroup, FieldLabel, PasswordInput } from '@repo/ui'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
@@ -54,7 +54,9 @@ function ResetPasswordFields({
   const newPasswordValue = useWatch({ control, name: 'newPassword' }) ?? ''
   const confirmPasswordValue = useWatch({ control, name: 'confirmPassword' }) ?? ''
   const passwordsMatchValid =
-    newPasswordValue.length >= 5 && confirmPasswordValue.length >= 5 && newPasswordValue === confirmPasswordValue
+    newPasswordValue.length >= AUTH_FIELD_LIMITS.passwordMinLength &&
+    confirmPasswordValue.length >= AUTH_FIELD_LIMITS.passwordMinLength &&
+    newPasswordValue === confirmPasswordValue
 
   const newPasswordError = errors.newPassword
   const confirmError = errors.confirmPassword
@@ -131,7 +133,10 @@ export function ResetPasswordClient() {
     () =>
       z
         .object({
-          newPassword: PasswordSchema,
+          newPassword: createPasswordSchema({
+            tooShort: t('passwordTooShort'),
+            tooLong: t('passwordTooLong'),
+          }),
           confirmPassword: z.string().min(1, t('confirmRequired')),
         })
         .refine((values) => values.newPassword === values.confirmPassword, {

@@ -1,141 +1,109 @@
 ---
-title: "Floating Section Navigator, Deterministic #hash Scroll & Zero-Layout-Thrashing IntersectionObserver ScrollSpy"
-sidebarLabel: "Section Navigator & ScrollSpy"
-summary: "How we built editorial in-page navigation: programmatic #hash scrolling in Next.js App Router, zero-layout-thrashing IntersectionObserver ScrollSpy for both Workfolio sections and Article TOC, and thumb-zone mobile ergonomics."
+title: "Article TOC ScrollSpy, Deterministic #hash Navigation & Suspense-Safe IntersectionObserver"
+sidebarLabel: "Article TOC & ScrollSpy"
+summary: "Deep architectural blueprint for in-page navigation: IntersectionObserver reading-band tracking, bounded Suspense heading discovery, deterministic smooth #hash scrolling, Cmd+K fragment preservation, and responsive desktop/mobile TOC ergonomics."
 category: "this-project"
 format: "deep-dive"
 tags: ["navigation", "scrollspy", "intersection-observer", "nextjs", "ux", "performance"]
-readingTime: "6 min"
+readingTime: "8 min"
 publishedAt: "2026-11-24"
+updatedAt: "2026-12-07"
 order: 2
 tldr:
-  - "Implements `useSectionNavigation` via `element.scrollIntoView` + `history.replaceState` so repeated clicks on the same `#hash` always scroll reliably in Next.js App Router."
-  - "Migrated both `useActiveWorkfolioSection` (`apps/web/src/shared/hooks/use-section-navigation.ts`) and `useActiveHeading` (`article-toc.tsx`) from scroll-tick `getBoundingClientRect()` + `requestAnimationFrame` loops to zero-layout-thrashing `IntersectionObserver`."
-  - "Uses a dedicated bottom observer on `#roadmap` (`threshold: 0.85`) so short final sections highlight accurately, and adapts `PageSectionNavigator` between a desktop rail (`right-4 top-1/2`, `2xl:right-6`) and a mobile `Popover` pill (`bottom-4 right-4`)."
+  - "`DesktopArticleToc` and `MobileArticleToc` (`apps/web/src/entities/knowledge-article/ui/article-toc.tsx`) combine `IntersectionObserver` (`rootMargin: '-96px 0px -65% 0px'`, `threshold: [0, 1]`) with a lightweight `scroll` bottom-of-page fallback."
+  - "Because `MdxArticleRenderer` streams inside React `<Suspense>`, `useActiveHeading` attaches a temporary `MutationObserver` scoped strictly to `<article>` (auto-disconnecting once all headings mount or after a 5s safety timer)."
+  - "Smooth jumps (`scrollIntoView` + `history.replaceState`) pair with `data-scroll-behavior=\"smooth\"`, heading `scroll-mt-24`, and `Cmd+K` `#matchedHeading` fragment preservation across auth redirects."
 ---
 
-## 1. Deterministic `#hash` Scrolling in Next.js App Router
+## 1. The Navigation Problem in Multi-Section & Long-Form Apps
 
-Standard Next.js `<Link href="/#projects">` navigation skips scrolling if `window.location.hash` already equals `#projects` after the user manually scrolls back up and clicks the link again.
+Long-form engineering notes and interactive CV dashboards suffer from three subtle browser navigation bugs when built naively with plain `<a href="#section">` links and scroll listeners:
 
-To make section jumps deterministic, `useSectionNavigation` handles in-page smooth scrolling directly when already on `/`, falling back to `router.push` for cross-route transitions:
-
-```typescript title="apps/web/src/shared/hooks/use-section-navigation.ts"
-const scrollToSection = useCallback(
-  (sectionId: WorkfolioSectionId) => {
-    if (pathname === '/') {
-      const element = document.getElementById(sectionId)
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        window.history.replaceState(null, '', `#${sectionId}`)
-        return
-      }
-    }
-    router.push(`/#${sectionId}`)
-  },
-  [pathname, router],
-)
-```
-
-Every target `<section id="...">` pairs with `scroll-padding-top: 5rem` (and `scroll-mt-20`) so the sticky top header (`h-14`) never obscures section headings after the smooth scroll finishes.
+1. **Stale Hash No-Op:** When a user clicks `#benchmarks`, scrolls back up manually, and clicks `#benchmarks` again, `<Link href="#benchmarks">` is a no-op because `window.location.hash` has not changed.
+2. **Header Collision:** Fixed or sticky top headers (`WorkfolioHeader`, `h-14` / `56px`) cover the top of the target heading after anchor scroll unless CSS `scroll-margin-top` or `scroll-padding-top` reserves space above the heading.
+3. **Layout Thrashing & Suspense Races:** Calling `getBoundingClientRect()` on every heading on every scroll pixel forces synchronous browser layout recalculations (`reflow`). Worse, if headings render inside an async `<Suspense>` boundary, a TOC mounted on first paint initially finds zero matching DOM nodes.
 
 ---
 
-## 2. Zero-Layout-Thrashing `IntersectionObserver` ScrollSpy
+## 2. Primary `IntersectionObserver` ScrollSpy + Bottom-of-Page Fallback
 
-Polling `el.getBoundingClientRect()` on every `scroll` tick (even inside `requestAnimationFrame`) forces repeated synchronous layout reads during fast scrolls. Both our CV landing page (`useActiveWorkfolioSection`) and Knowledge Base TOC (`useActiveHeading`) therefore use browser-native **`IntersectionObserver`**, reading `entry.boundingClientRect.top` asynchronously only when thresholds cross.
-
-### Workfolio Landing Sections + Bottom `#roadmap` Observer
-
-`useActiveWorkfolioSection` combines a primary reading-band observer (`rootMargin: '-112px 0px -55% 0px'`, `threshold: 0`) with a dedicated bottom observer on `#roadmap` (`threshold: 0.85`) so the short final section reliably activates when scrolled to the bottom of the page:
-
-```typescript title="apps/web/src/shared/hooks/use-section-navigation.ts"
-const sectionObserver = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      const id = entry.target.id as WorkfolioSectionId
-      lastTopMap.set(id, entry.boundingClientRect.top)
-      if (entry.isIntersecting) {
-        visibleSet.add(id)
-      } else {
-        visibleSet.delete(id)
-      }
-    }
-    resolveActive()
-  },
-  {
-    rootMargin: '-112px 0px -55% 0px',
-    threshold: 0,
-  },
-)
-
-// Ensure the short bottom section (`roadmap`) activates reliably when scrolled to the bottom
-const roadmapEl = document.getElementById('roadmap')
-const bottomObserver = roadmapEl
-  ? new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0]
-        if (!entry) return
-        isLastSectionFullyVisible = entry.isIntersecting
-        resolveActive()
-      },
-      { threshold: 0.85 },
-    )
-  : null
-```
-
-When no section intersects the upper reading band (e.g., while scrolling through tall content between section boundaries), `resolveActive()` falls back to the last section whose cached `lastTopMap` coordinate passed `top <= 160`.
-
-### Knowledge Base Article TOC (`useActiveHeading`)
-
-In `apps/web/src/entities/knowledge-article/ui/article-toc.tsx`, `DesktopArticleToc` uses the same zero-layout-thrashing pattern tuned for dense article headings (`rootMargin: '-88px 0px -65% 0px'`, `threshold: [0, 1]`):
+Our article table of contents (`apps/web/src/entities/knowledge-article/ui/article-toc.tsx`) avoids per-frame layout reads by delegating visibility detection to the browser's asynchronous **`IntersectionObserver`** API whenever available, while keeping a `resolveActiveHeadingId()` geometric fallback for bottom-of-page activation and environments without `IntersectionObserver` (e.g., default `jsdom` unit tests).
 
 ```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
-const observer = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      const id = entry.target.id
-      lastTopById.set(id, entry.boundingClientRect.top)
-      if (entry.isIntersecting) {
-        visibleIds.add(id)
-      } else {
-        visibleIds.delete(id)
-      }
-    }
-
-    for (const item of items) {
-      if (visibleIds.has(item.id)) {
-        setActiveId(item.id)
-        return
-      }
-    }
-
-    // Keep the last heading passed above the upper reading band while reading body prose
-    let current = firstId
-    for (const item of items) {
-      const top = lastTopById.get(item.id)
-      if (top !== undefined && top <= 140) {
-        current = item.id
-      }
-    }
-    setActiveId(current)
-  },
-  {
-    rootMargin: '-88px 0px -65% 0px',
-    threshold: [0, 1],
-  },
-)
+const ACTIVE_HEADING_OFFSET_PX = 120
+const BOTTOM_THRESHOLD_PX = 40
+const CLICK_SCROLL_LOCK_MS = 650
+const SUSPENSE_OBSERVER_TIMEOUT_MS = 5000
+const TOC_INTERSECTION_ROOT_MARGIN = '-96px 0px -65% 0px'
 ```
 
-Clicking any entry in `DesktopArticleToc` or `MobileArticleToc` invokes `scrollToHeadingId(id)` (`scrollIntoView({ behavior: 'smooth', block: 'start' })` + `window.history.replaceState(null, '', '#' + id)`).
+### Why `-96px 0px -65% 0px`?
+- **Top crop (`-96px`):** Clears the sticky navigation bar (`56px`) plus breathing room so a heading does not register as "active" while still hidden under the header.
+- **Bottom crop (`-65%`):** Creates an active "reading band" in the upper third of the viewport. When a heading enters the top 35% of the screen, it immediately activates; headings entering near the bottom fold wait until the reader actually scrolls down to them.
+- **Long-Section Fallback:** If a reader is in the middle of a very tall section whose `<h2>` already scrolled above the `-96px` line (leaving `intersectingIds.size === 0`), `updateActiveHeading` falls back to `resolveActiveHeadingId(items)` to keep the last passed heading highlighted.
+- **Short Footer Section Handling:** A short final section (like a Glossary at the bottom of the page) might never cross the `-65%` top reading band before the scrollbar hits the bottom. Checking `window.innerHeight + window.scrollY >= doc.scrollHeight - 40` guarantees the final heading highlights cleanly at the end of the article.
 
 ---
 
-## 3. `PageSectionNavigator` Ergonomics (`< xl` vs `xl+`)
+## 3. Bounded `<Suspense>` Heading Discovery (`MutationObserver` Safety)
 
-Rather than crowding `WorkfolioHeader` with in-page links, section navigation lives in `apps/web/src/widgets/section-nav/page-section-navigator.tsx`:
+Because MDX content streams asynchronously or hydrates inside `<Suspense>`, `DesktopArticleToc` can mount *before* the `<article>` headings appear in the DOM.
 
-| Breakpoint | Form Factor | Engineering Detail |
+Attaching an unbounded `MutationObserver` directly to `document.body` for the entire session wastes CPU on unrelated UI updates (tooltips, theme toggles, toast portals). Instead, `useActiveHeading` enforces three strict bounds:
+
+1. **Resolve First:** Runs `checkHeadingsReady()` synchronously on mount. If all headings are already present (the common SSG case), zero `MutationObserver` instances are created.
+2. **Scope to `<article>`:** When headings are still missing, observes `document.querySelector('article') ?? document.body` (`{ childList: true, subtree: true }`).
+3. **Dual Auto-Disconnect:** Tears down both the observer and a `5000ms` safety timer as soon as `mountedCount >= items.length`, when the `5s` timeout fires, or on component unmount:
+
+```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
+const disconnectSuspenseObserver = () => {
+  if (mutationObserver) {
+    mutationObserver.disconnect()
+    mutationObserver = null
+  }
+  if (observerSafetyTimer !== null) {
+    window.clearTimeout(observerSafetyTimer)
+    observerSafetyTimer = null
+  }
+}
+
+if (!allMountedNow && typeof MutationObserver !== 'undefined') {
+  const observerRoot = document.querySelector('article') ?? document.body
+  mutationObserver = new MutationObserver(checkHeadingsReady)
+  mutationObserver.observe(observerRoot, { childList: true, subtree: true })
+  observerSafetyTimer = window.setTimeout(disconnectSuspenseObserver, SUSPENSE_OBSERVER_TIMEOUT_MS)
+}
+```
+
+---
+
+## 4. Deterministic `#hash` Scrolling, Click-Lock & `Cmd+K` Fragment Preservation
+
+When the user clicks a TOC item, the browser scrolls smoothly across several intermediate headings on its way to the target. Without a temporary lock, intermediate headings crossing the reading band would cause a distracting flicker in the active sidebar highlight.
+
+- **Click-Scroll Lock (`650ms`):** `selectHeading(id)` optimistically sets `activeId = id` and sets `clickLockUntilRef.current = performance.now() + 650`. Passive `wheel` and `touchstart` listeners immediately reset that lock to `0` if the reader interrupts the programmatic scroll manually.
+- **Deterministic Jump (`scrollToHeadingId`):** Uses `element.scrollIntoView({ behavior: 'smooth', block: 'start' })` paired with `window.history.replaceState(null, '', '#' + id)` so repeated clicks always re-center the heading without polluting browser history with dozens of duplicate back-button entries.
+- **Heading Offset & Document Smooth Scroll:** Root `<html>` in `apps/web/src/app/[locale]/layout.tsx` sets `data-scroll-behavior="smooth"`, while article headings apply `scroll-mt-24` (`96px`) via `MdxArticleRenderer`.
+- **`Cmd+K` Auth Deep-Link Preservation:** In `apps/web/src/features/search/ui/command-palette-modal.tsx`, clicking a heading-level search match while unauthenticated passes the full `targetHref = "${baseArticlePath}#${entry.matchedHeading.id}"` into `openAuthModal(targetHref)` rather than stripping the fragment, so signing in redirects straight to the exact matched section.
+
+---
+
+## 5. Responsive Ergonomics (`MobileArticleToc` vs `DesktopArticleToc`)
+
+| Viewport Breakpoint | Component | Layout & Interaction Pattern |
 | :--- | :--- | :--- |
-| **Desktop (`xl+`)** | Floating vertical rail on the right (`fixed right-4 top-1/2 z-30 -translate-y-1/2 xl:block 2xl:right-6`) | Renders step indices `01`–`05`, active pill indicator (`w-4 bg-primary`), `aria-current="location"`, expands labels on `group-hover/rail`, and stays permanently expanded on ultrawide displays (`min-[1560px]:block`, `min-[1600px]:inline`) |
-| **Mobile & Tablet (`< xl`)** | `@repo/ui` `Popover` floating pill in the bottom-right thumb zone (`fixed bottom-4 right-4 z-40 xl:hidden`) | Shows active index + truncated label; `WorkfolioFooter` reserves `pb-20 xl:pb-10` so the floating pill never overlaps copyright or live SSE status |
+| **Desktop (`xl+`)** | `DesktopArticleToc` (`hidden w-56 shrink-0 xl:sticky xl:top-20 xl:block`) | Sticky right rail (`max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain`), `aria-current="location"`, indentation by heading level (`h2`/`h3`/`h4`), plus a quick `scrollToTop` action that resets to `window.location.pathname`. |
+| **Mobile & Tablet (`< xl`)** | `MobileArticleToc` (`xl:hidden`) | Compact collapsible accordion placed at the top of the article (hidden when `items.length < 2`), exposing `aria-expanded` and auto-collapsing after `scrollToHeadingId(item.id)` so screen space returns immediately to the prose. |
+
+---
+
+## 6. Key Terms Glossary
+
+- **Scrollspy:** A UI synchronization pattern that watches the user's scroll position and dynamically highlights the corresponding link in a navigation menu or Table of Contents.
+- **`IntersectionObserver`:** An asynchronous browser API that notifies callbacks when observed DOM elements enter or leave a viewport region, eliminating synchronous per-frame layout reads (`reflow` / layout thrashing).
+- **`rootMargin`:** A CSS-margin-like bounding box adjustment (`top right bottom left`) passed to `IntersectionObserver` to shrink or expand the effective intersection rectangle (here creating an upper reading band below the sticky header).
+- **`MutationObserver`:** A DOM API that watches for node insertions/removals in a target subtree; must always be tightly scoped and disconnected when finished to avoid memory/CPU leaks.
+- **React `<Suspense>`:** A React boundary that streams or defers parts of the component tree asynchronously; sibling UI such as a TOC must handle targets that mount *after* initial render.
+- **`history.replaceState`:** Updates the browser's current URL (such as `#section-id`) without reloading the page and without pushing a new entry onto the Back-button stack.
+- **`scroll-margin-top` (`scroll-mt-24`):** CSS property reserving space above an element when scrolled into view via `scrollIntoView()` or fragment navigation so sticky headers do not overlap headings.
+- **URL Fragment (`#hash`):** The portion of a URL after `#` processed exclusively on the client side by browsers (never sent in HTTP requests to servers), used for section deep-linking.

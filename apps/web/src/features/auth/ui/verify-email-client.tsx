@@ -24,6 +24,15 @@ export function VerifyEmailClient() {
 
   const [status, setStatus] = useState<VerifyPageStatus>('verifying')
   const attemptedRef = useRef(false)
+  const redirectTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (attemptedRef.current) {
@@ -50,7 +59,8 @@ export function VerifyEmailClient() {
         setStatus('success')
         // Use full document navigation so the browser sends the freshly minted HttpOnly cookie
         // straight to Edge Proxy, bypassing any stale client-side Router Cache 307 redirect.
-        window.setTimeout(() => {
+        redirectTimerRef.current = window.setTimeout(() => {
+          redirectTimerRef.current = null
           window.location.replace(targetPath)
         }, 900)
       })

@@ -1,9 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { Controller, Inject, Logger, Optional, UnauthorizedException } from '@nestjs/common'
 import { EventPattern, MessagePattern, Payload } from '@nestjs/microservices'
-import { TelemetryEvent, TelemetryEventSchema } from '@repo/shared-schemas'
+import { sanitizeLogValue, TelemetryEvent, TelemetryEventSchema } from '@repo/shared-schemas'
 import { loadTelemetryMsConfig } from './config/telemetry-ms.config.js'
-import { sanitizeTelemetryLog } from './utils/log-sanitizer.util.js'
 
 export const TELEMETRY_MS_AUTH_TOKEN = 'TELEMETRY_MS_AUTH_TOKEN'
 
@@ -59,7 +58,7 @@ export class TelemetryMicroserviceController {
       this.recentEvents.pop()
     }
 
-    this.logger.log(`[Event #${this.totalEventsProcessed}] ${enriched.type}: ${sanitizeTelemetryLog(enriched.message)}`)
+    this.logger.log(`[Event #${this.totalEventsProcessed}] ${enriched.type}: ${sanitizeLogValue(enriched.message)}`)
 
     return enriched
   }

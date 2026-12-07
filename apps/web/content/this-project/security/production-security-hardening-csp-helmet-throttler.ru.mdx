@@ -1,47 +1,48 @@
 ---
-title: "Комплексный Security Hardening: JWT-аутентификация, Изоляция Dev/Prod, Next.js CSP, CsrfOriginMiddleware, Helmet и Fail-Closed Edge Web Crypto"
-sidebarLabel: "Security Hardening и Auth"
-summary: "Практический разбор продакшен-защиты монорепозитория: аутентификация (scrypt, 6-значный OTP, 15m Access + 7d Rotating Refresh, Zero-SQL отзыв и HTTPS MailModule), строгая изоляция Dev/Demo от Production, суженный CSP/CORP, Strict Edge Web Crypto JWT, Helmet JSON CSP, CsrfOriginMiddleware и Lua Redis Throttler."
+title: "Production Security Hardening: JWT Auth, изоляция Dev/Prod, Next.js CSP, CsrfOriginMiddleware, Helmet и Fail-Closed Edge Web Crypto"
+sidebarLabel: "Безопасность и Харденинг"
+summary: "Сквозная архитектура безопасности монорепозитория: scrypt + OTP + 15m/7d ротация токенов, изоляция Dev/Prod, узкий Next.js CSP/HSTS, fail-closed Edge Web Crypto, общий configureApp() с Helmet/CSRF, единый санитайзер логов, защита вебхуков от replay и изоляция Docker-контейнеров."
 category: "this-project"
 format: "deep-dive"
 tags: ["security", "auth", "csp", "csrf", "helmet", "throttler", "rate-limiting", "nextjs", "nestjs"]
-readingTime: "12 мин"
+readingTime: "14 мин"
 publishedAt: "2026-11-24"
+updatedAt: "2026-12-07"
 order: 1
 tldr:
-  - "**Аутентификация (`Email + Password`):** асинхронный `crypto.scrypt` + `timingSafeEqual`, строгая верификация email (6-значный OTP или одноразовая ссылка, `maxAttempts: 5`, `replaceState` scrubbing), `15m` `HS256` Access JWT (`sub` + `sid`, 0 `email` PII) + `7d` rotating `kb_refresh_token` (`Path=/api/auth`) и Zero-SQL глобальный отзыв через Redis `auth:user:revoked_before:<userId>`."
-  - "**Изоляция Local Dev/Demo vs. Cloud Production:** авто-сид `demo@workfolio.dev` / `admin@workfolio.dev`, quick-fill в `AuthModal` и консольный `[DEV MAIL]` работают строго при `NODE_ENV=development` или `WORKFOLIO_DEMO_MODE=true`; в продакшене они отключены на уровне кода, `ADMIN` создаётся через CLI `seed:admin`, а `MailModule` шлёт письма строго по HTTPS `443` (**Brevo**) с тихим no-op без утечки OTP в логи."
-  - "**Strict Edge Auth Gate (`apps/web/src/proxy.ts`):** публичными остаются строго `/`, `/architecture`, `/cv` и `noindex` `/auth/*`; все `/knowledge-base*` и `/system-status*` закрыты fail-closed Web Crypto `HS256` JWT + Silent Refresh Bounce по маркеру `kb_has_refresh=1`."
-  - "**API & HTTP Hardening:** A+ `CSP` / `COOP` / `CORP: same-origin` / `HSTS` на Next.js, Helmet JSON CSP + JSON-only парсер `100kb` + `CsrfOriginMiddleware` (`415`/`403`) + Lua `RedisThrottlerStorage` (`60/мин` база, `3–15/мин` на auth-ручки, `15/мин` и `2/IP` на SSE) + Defense-in-Depth scrubbing в Sentry `beforeSend`."
+  - "**Аутентификация (`Email + Password`):** асинхронный `crypto.scrypt` + `timingSafeEqual`, обязательное подтверждение email (6-значный OTP или одноразовая ссылка, `maxAttempts: 5`, зачистка URL через `replaceState`), `15m` `HS256` Access JWT (`jti`, `sub`, `sid`, `iatMs`, `role` — без PII `email`) + `7d` ротируемый `kb_refresh_token` (`Path=/api/auth`) и глобальный `O(1)` отзыв через Redis `auth:user:revoked-before:<userId>`."
+  - "**Жёсткая изоляция окружений и прокси:** автосид `demo@workfolio.dev` / `admin@workfolio.dev`, кнопки быстрой подстановки и консольный `[DEV MAIL]` работают строго при `NODE_ENV=development` или `WORKFOLIO_DEMO_MODE=true`. В локальном Compose `TRUST_PROXY_HOPS=0` (исключает спуфинг `X-Forwarded-For`), а в облаке — `1–2` за Render/Vercel."
+  - "**Периметр Edge и API (`proxy.ts` + `app.bootstrap.ts` + `CsrfOriginMiddleware`):** общий `configureApp()` включает парсер JSON `100kb`, Helmet JSON CSP и CORS-белый список; `CsrfOriginMiddleware` режет не-JSON мутации (включая пустое тело) со статусом `415` (`path` + `requestId`); общий `sanitizeLogValue()` из `@repo/shared-schemas` вычищает ANSI и CR/LF в API и `telemetry-ms`."
+  - "**Телеметрия, вебхуки и Docker:** опциональный `TELEMETRY_MS_AUTH_TOKEN`, обезличенное SSE-событие `'Member signed in'` (`X-Accel-Buffering: no`, `2/IP`, `50` всего, `3m` TTL), вебхуки Sentry/PostHog с HMAC + Zod + окном replay `±5m` + `10m` дедупликацией в Redis, очистка Telegram `/bot[REDACTED]` + LIFO-обрезка HTML и валидация `docker-compose.prod.yml` в CI."
 ---
 
-## 1. Зачем современному Full-Stack приложению эшелонированная защита
+## 1. Зачем full-stack приложению многоуровневая эшелонированная защита (Defense-in-Depth)
 
-В монорепозитории, объединяющем публичный интерфейс Next.js, API на NestJS, внутренний TCP-микросервис, Redis и PostgreSQL, компрометация одного узла может каскадно затронуть всю систему. Наша архитектура реализует принцип **Defense-in-Depth (Глубокоэшелонованная оборона)** на шести независимых уровнях:
+В монорепозитории, объединяющем публичный Next.js фронтенд, NestJS API, внутренний TCP-микросервис, Redis и PostgreSQL, уязвимость на одном уровне мгновенно ставит под угрозу остальные. Поэтому система выстроена вокруг **6 независимых рубежей обороны**:
 
 ```text
 [ Браузер ]
     │
-    ├── (1) HTTP Security Headers (Next.js): суженный CSP, HSTS, COOP, CORP: same-origin, X-Frame-Options
+    ├── (1) HTTP-заголовки Next.js: Узкий CSP, HSTS, COOP, CORP: same-origin, X-Frame-Options
     │
     ├── (2) Strict Edge Auth Gate (proxy.ts + edge-jwt.ts): Fail-Closed HS256 Web Crypto JWT + Silent Refresh
     │
-    ├── (3) API Gateway Hardening (NestJS): JSON-only парсер 100kb + строгий Helmet CSP + CsrfOriginMiddleware
+    ├── (3) API-шлюз (app.bootstrap.ts configureApp): Только JSON 100kb + Helmet JSON CSP + CsrfOriginMiddleware
     │
-    ├── (4) Auth & Zero-SQL Revocation: scrypt + 6-digit OTP + 15m Access / 7d Rotating Refresh + Redis denylist
+    ├── (4) Auth и отзыв без SQL: scrypt + 6-значный OTP + 15m Access / 7d Rotating Refresh + Redis denylist
     │
-    ├── (5) Rate Limiting & Environment Isolation: Lua Redis Throttler (60/мин база, 3-15/мин auth) + Dev/Prod split
+    ├── (5) Логи, вебхуки и SSE: @repo/shared-schemas sanitizeLogValue, HMAC ±5m replay + 10m dedup, обезличенный SSE + TELEMETRY_MS_AUTH_TOKEN
     │
-    └── (6) Изоляция контейнеров и сетей (docker-compose.prod.yml): read_only, cap_drop ALL, 127.0.0.1, приватный TCP :4001
+    └── (6) Изоляция контейнеров (docker-compose.prod.yml): init: true, read_only, cap_drop ALL, /tmp/redis.conf AOF/noeviction, TCP :4001
 ```
 
-Каждый слой автономен: обход клиентской валидации останавливается `CsrfOriginMiddleware`, `ZodValidationPipe` и `ThrottlerGuard` на API, а попытка встроить сайт в чужой `<iframe>` блокируется `frame-ancestors 'none'`.
+Каждый рубеж самодостаточен: обход UI-валидации на клиенте сразу упирается в `CsrfOriginMiddleware`, `ZodValidationPipe`, `ThrottlerGuard` и fail-closed `JwtRolesGuard` на бэкенде.
 
 ---
 
-## 2. HTTP Security Headers в Next.js 16 (`apps/web/config/security-headers.config.ts`)
+## 2. HTTP-заголовки безопасности в Next.js 16 (`apps/web/config/security-headers.config.ts`)
 
-Чтобы `apps/web/next.config.ts` оставался компактным и не смешивал инфраструктурный конфиг со слоями FSD, генерация всех заголовков вынесена в `apps/web/config/security-headers.config.ts`. Поскольку браузерные Sentry (`/monitoring`) и PostHog EU (`/ingest`) проксируются через same-origin туннели Next.js, в продакшене `connect-src` остаётся строго `'self'` (плюс опциональный `NEXT_PUBLIC_API_URL` через `parseSafeHttpOrigin`) — без широкого `https:` и без утечки сторонних ingest-доменов в заголовках:
+Генерация заголовков вынесена в `apps/web/config/security-headers.config.ts`. Поскольку Sentry (`/monitoring`) и PostHog EU (`/ingest`) проксируются через собственный домен Next.js, в продакшене `connect-src` остаётся строго `'self'` (плюс опциональный валидированный `NEXT_PUBLIC_API_URL`) без широких масок `https:`:
 
 ```typescript title="apps/web/config/security-headers.config.ts"
 export function buildContentSecurityPolicy(
@@ -54,15 +55,11 @@ export function buildContentSecurityPolicy(
   const safeApiOrigin = parseSafeHttpOrigin(publicApiUrl)
   if (safeApiOrigin) allowedConnectOrigins.add(safeApiOrigin)
 
-  // Sentry (`/monitoring`) и PostHog (`/ingest`) идут через `'self'`, сохраняя connect-src минимальным
   const extraConnectSrc = allowedConnectOrigins.size > 0 ? ` ${Array.from(allowedConnectOrigins).join(' ')}` : ''
-
-  // В продакшене внутренние порты и широкий `https:` НИКОГДА не попадают в connect-src.
   const connectSrc = isProduction
     ? `'self'${extraConnectSrc}`
     : `'self' http://localhost:4000 http://localhost:4001 http://127.0.0.1:4000 http://127.0.0.1:4001 ws: wss:${extraConnectSrc}`
 
-  // В продакшене 'unsafe-eval' полностью отключён (MDX компилируется в HAST без eval).
   const scriptSrc = isProduction ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'"
   const frameAncestors = allowSameOriginFraming ? "'self'" : "'none'"
 
@@ -85,114 +82,87 @@ export function buildContentSecurityPolicy(
 }
 ```
 
-### Ключевые директивы `getSecurityHeaders()`
-- **Суженный `connect-src` и Zero Eval в продакшене:** удалены порты `:4000`, `:4001`, `localhost`, широкий `https:` и `'unsafe-eval'`.
-- **`Cross-Origin-Opener-Policy: same-origin` и `Cross-Origin-Resource-Policy: same-origin`:** изолируют контекст окна и блокируют кросс-доменное чтение фронтенд-ресурсов (защита от XS-Leaks и Spectre).
-- **Clickjacking и точечный скоуп для `/cv/:path+`:** `next.config.ts` отключает `poweredByHeader`, применяет `frame-ancestors 'none'` + `X-Frame-Options: DENY` ко всем маршрутам `/(.*)` и ослабляет их до `'self'` / `SAMEORIGIN` **исключительно** для `/cv/:path+`, чтобы SPA-переход `<Link href="/cv">` рендерил `<object type="application/pdf">` без ослабления остального сайта.
-- **`Strict-Transport-Security` (только прод), `nosniff`, `Referrer-Policy`, `Permissions-Policy`:** `max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `strict-origin-when-cross-origin` и `camera=(), microphone=(), geolocation=(), browsing-topics=()`.
+### Основные директивы `getSecurityHeaders()`
+- **Ноль `eval` и локальных портов в продакшене:** `'unsafe-eval'`, `:4000`, `:4001` и `ws:` вырезаются при `NODE_ENV=production`.
+- **`COOP` + `CORP: same-origin`:** Изолируют контексты браузера и защищают от атак класса XS-Leaks / Spectre.
+- **Точечный фрейминг для `/cv/:path+`:** Глобально действуют `frame-ancestors 'none'` + `X-Frame-Options: DENY`, и лишь для `/cv/:path+` разрешается `'self'` / `SAMEORIGIN`, чтобы на странице резюме отображался встроенный `<object type="application/pdf">`.
+- **`HSTS`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`:** `max-age=63072000; includeSubDomains; preload` (prod), `X-Content-Type-Options: nosniff`, `strict-origin-when-cross-origin` и отключение `camera`, `microphone`, `geolocation`, `browsing-topics`.
 
 ---
 
-## 3. Strict Edge Auth Gate, явный `matcher` и Fail-Closed Web Crypto JWT (`proxy.ts` и `edge-jwt.ts`)
+## 3. Strict Edge Auth Gate, явный `matcher` и Fail-Closed Web Crypto JWT
 
-В Next.js 16 `apps/web/src/proxy.ts` реализует **строгую границу доступа (Strict Edge Auth Gate)** через `isProtectedRoutePath()`:
-- **Публичные и индексируемые (SEO):** только главная `/`, архитектурная витрина `/architecture` и резюме `/cv` (плюс публичные `noindex` action-роуты `/auth/verify-email` и `/auth/reset-password`).
-- **Защищённые Edge Web Crypto JWT:** **вся** База Знаний (`/knowledge-base*`) и `/system-status*` требуют валидную `HttpOnly` куку `kb_access_token`, проверяемую через `verifyEdgeJwtHs256()`. Если `15m` access-токен истёк, но присутствует не-секретный маркер `kb_has_refresh=1`, Edge Proxy выполняет **Silent Refresh Bounce** (`/?refresh=access&redirect=...`), незаметно обновляя сессию без повторного ввода пароля.
+В `apps/web/src/proxy.ts` публичными остаются только `/`, `/architecture`, `/cv` и `noindex` `/auth/{verify-email,reset-password}`. Все маршруты `/knowledge-base*` и `/system-status*` проходят через **`verifyEdgeJwtHs256()`** (`apps/web/src/shared/lib/edge-jwt.ts`):
 
-```typescript title="apps/web/src/proxy.ts"
-// Явно исключаем только известные расширения статики и same-origin прокси вместо широкого `.*\..*`,
-// чтобы будущие слаги Базы Знаний с точками (например, `next.js-16`) не обходили Edge Auth.
-export const config = {
-  matcher: [
-    '/((?!api|monitoring|sentry-tunnel|ingest|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
-  ],
-}
-```
-
-Функция `verifyEdgeJwtHs256()` в `apps/web/src/shared/lib/edge-jwt.ts` работает строго **fail-closed**:
-1. Проверяет `header.alg === 'HS256'`, `exp`, опциональный `nbf`, непустые `sub` + `sid` и `role` из `{'USER', 'ADMIN'}`.
-2. Вызывает `resolveEdgeJwtSecretStrict()`, который возвращает `null` в продакшене (вне явного `WORKFOLIO_DEMO_MODE=true`), если `JWT_SECRET` отсутствует, короче 32 символов или равен `DEFAULT_DEV_JWT_SECRET`.
-3. Кэширует импортированный Web Crypto `CryptoKey` по значению секрета и очищает отклонённый промис при ошибке, чтобы транзиентный сбой не «отравил» Edge-изолят.
+1. **Проверка структуры и алгоритма:** разбивка на 3 сегмента Base64URL и строгая проверка `headerJson.alg === 'HS256'` (блокирует `alg: "none"` и подмену алгоритма).
+2. **Обязательные клеймы:** проверка `exp * 1000 > nowMs`, опционального `nbf * 1000 <= nowMs`, непустых `sub` + **`sid`** и роли из `ALLOWED_JWT_ROLES` (`'USER' | 'ADMIN'`).
+3. **Fail-Closed секрет и самовосстановление кэша:** `resolveEdgeJwtSecretStrict()` возвращает `null` в продакшене, если `JWT_SECRET` отсутствует, короче `32` символов или равен `DEFAULT_DEV_JWT_SECRET`. Ошибка импорта `CryptoKey` сбрасывает кэш изолята.
+4. **Защита слагов с точками в `config.matcher`:** Исключается белый список расширений (`.png`, `.css`, `.js` и др.) плюс `api`, `monitoring`, `sentry-tunnel`, `ingest`, `search-index`, `icon`, `apple-icon`, `*opengraph-image*` вместо грубого `.*\\..*`, чтобы слаги вроде `next.js-16` никогда не обходили Edge Auth.
 
 ---
 
-## 4. Аутентификация: `scrypt`, строгая верификация, `15m`/`7d` Rotation и Zero-SQL Revocation
+## 4. Аутентификация: `scrypt`, одноразовый OTP, ротация `15m`/`7d` и отзыв без SQL
 
-Бэкенд-авторизация (`apps/api/src/modules/auth/*` + `apps/api/src/prisma/repositories/auth.repository.ts`) полностью переведена на боевую модель аккаунтов в PostgreSQL (`User`, `AuthSession`, `AuthToken`, `UserOnboardingStep`):
+Бэкенд-авторизация (`apps/api/src/modules/auth/*` + `apps/api/src/prisma/repositories/auth.repository.ts`) хранит в PostgreSQL модели `User`, `AuthSession`, `AuthToken` и `UserOnboardingStep`:
 
-- **Хэширование паролей (`apps/api/src/common/utils/password.util.ts`):** нативный асинхронный `crypto.scrypt` (`N=16384`, `r=8`, `p=1`, `keylen=64`, случайная 16-байтная соль) + `crypto.timingSafeEqual`. Для несуществующих email на логине выполняется dummy-проверка против константного хэша для защиты от timing-атак. `ADMIN_SECRET_PASSCODE` полностью удалён — `ADMIN` является обычной записью `User` с `role: ADMIN`.
-- **Строгая верификация и одноразовые токены (`AuthToken`):**
-  - `POST /api/auth/register` создаёт неподтверждённый аккаунт (`emailVerifiedAt: null`) и **не выдаёт куки** до подтверждения через 6-значный OTP или одноразовую ссылку (`SHA-256` хэш в БД, TTL `15m`, **максимум 5 попыток** с последующей инвалидацией токена).
-  - Страницы `/[locale]/auth/verify-email` и `/[locale]/auth/reset-password` немедленно вычищают `?token=` из URL через `window.history.replaceState({}, '', window.location.pathname)`, имеют `robots: { index: false, follow: false }` и `data-ph-no-capture="true"`.
-- **Zero-PII JWT (`15m`) + Rolling Refresh (`7d`) + Reuse Detection:**
-  - `kb_access_token` (`Path=/`, `15m`) несёт `{ jti, sub: user.id, sid: session.id, displayName, role, iat, expiresAt }` и **никогда не содержит `email` PII**.
-  - `kb_refresh_token` (`Path=/api/auth`, `7d`) хранится в Redis и `AuthSession.refreshTokenHash` исключительно в виде `SHA-256` хэша. При повторном предъявлении уже использованного токена Lua-скрипт отзывает всю семью сессии и шлёт алерт `REFRESH_TOKEN_REUSE_DETECTED` в Telegram `#alerts`.
-- **Zero-SQL глобальный отзыв сессий (`auth:user:revoked_before:<userId>`):**
-  - `POST /api/auth/logout` кладёт `auth:revoked:<sid>` в Redis на 15 минут.
-  - `POST /api/auth/logout-all` и `POST /api/auth/reset-password` записывают в Redis unix-метку `auth:user:revoked_before:<userId>` (`TTL 15m`) и отзывают все `AuthSession` в PostgreSQL. `JwtRolesGuard` сравнивает `payload.iat` с этой меткой в памяти Redis — все выданные ранее `15m` access-токены на всех устройствах умирают мгновенно без единого SQL-запроса.
-- **Zero-Flicker Atomic Logout на фронтенде:** при выходе с защищённой страницы (`workfolio-header.tsx`) клиент отзывает cookies на сервере без преждевременной перерисовки уходящей страницы в `GUEST`, после чего вызывает `window.location.replace(localizedHomePath)` — убирая любые визуальные блики и полностью очищая in-memory кэши (OWASP Session Termination).
+- **`scrypt` + Timing Guard (`password.util.ts`):** Асинхронный `crypto.scrypt` (`N=16384`, `r=8`, `p=1`, `keylen=64`, случайная соль 16B) + `crypto.timingSafeEqual` и фиктивная проверка для несуществующих email, исключающая перебор по времени ответа.
+- **Подтверждение почты (`maxAttempts: 5`):** `POST /api/auth/register` создаёт неподтверждённого пользователя (`emailVerifiedAt: null`) и выдаёт **0 cookies** до активации по 6-значному OTP или одноразовой ссылке (`SHA-256` в БД, TTL `15m`, не более `5` неудачных попыток).
+- **Двойной токен и глобальный отзыв `O(1)`:**
+  - `kb_access_token` (`15m`, `Path=/`): `{ jti, sub: user.id, sid: session.id, displayName, role, iatMs, expiresAt }` (без PII `email`).
+  - `kb_refresh_token` (`7d`, `Path=/api/auth`): `SHA-256` в PostgreSQL (`AuthSession`) и Redis (`auth:rt:<sid>`). Сначала коммитит PostgreSQL, затем мутируется Redis (защита от Split-Brain); повторное использование старого refresh-токена отзывает всю семью сессий и шлёт алерт в **Telegram `#alerts`**.
+  - Сброс пароля / `logout-all` записывают время в `auth:user:revoked-before:<userId>` (TTL `15m`), позволяя `JwtRolesGuard` отклонять старые JWT по `iatMs` без SQL-запросов.
+- **Атомарный логаут без мерцания:** При выходе с защищённой страницы фронтенд сбрасывает серверные cookies и выполняет `window.location.replace(localizedHomePath)` (OWASP Session Termination).
 
 ---
 
-## 5. Строгая изоляция сред: Zero-Setup Local Dev / Demo vs. Cloud Production
+## 5. Строгая изоляция окружений: Dev/Demo против Cloud Production
 
-Ключевой инженерный принцип проекта — **нулевой порог локального запуска для проверяющего техлида при нулевых компромиссах в продакшене**. Все dev-удобства жёстко изолированы проверкой `nodeEnv === 'development' || isDemoMode`:
-
-| Механизм | Local Dev (`NODE_ENV=development`) / Docker Demo (`WORKFOLIO_DEMO_MODE=true`) | Cloud Production (`NODE_ENV=production`, без demo-флага) |
+| Возможность | Local Dev (`NODE_ENV=development`) / Demo (`WORKFOLIO_DEMO_MODE=true`) | Cloud Production (`NODE_ENV=production`, без demo-флага) |
 | :--- | :--- | :--- |
-| **Предзасеянные аккаунты** (`demo@workfolio.dev`, `admin@workfolio.dev`) | Создаются автоматически на старте (`AuthRepository.seedDevDemoAccountsIfAllowed()`), работают в Postgres и In-Memory fallback. | **Полностью отключены** (`0` дефолтных аккаунтов и паролей). `ADMIN` создаётся вручную через разовый CLI-скрипт `pnpm --filter @repo/api seed:admin`. |
-| **Quick-Fill блок в `AuthModal`** | Рендерится только если `GET /api/capabilities` отдаёт `mode === 'development' \| 'demo'`. | **Никогда не рендерится** в продакшен-UI. |
-| **Почтовый модуль (`MailModule`, HTTPS `443`)** | Форсирует консольный транспорт (`[DEV MAIL]`), даже если `BREVO_API_KEY` задан локально (пока не указано `MAIL_ENABLE_IN_DEV=true`), печатая 6-значный OTP и ссылку в логи API без расхода дневной квоты. | Отправляет письма строго по HTTPS `443` (`fetch` + `5s` таймаут, без заблокированного на Render SMTP) через **Brevo**. При отсутствии ключа — **тихий no-op** без вывода OTP/токенoв в stdout или Sentry. |
-| **Внешние ссылки `Sentry` / `PostHog` в `AdminDiagnosticsCard`** | Скрыты, чтобы в локальном демо не перебрасывать на реальные прод-дашборды. | Доступны строго верифицированным `ADMIN`-сессиям в `production`. |
-| **Секрет JWT и флаг `Secure` на cookies** | `resolveJwtSecret()` допускает dev-фолбэк; `Secure: false` для `http://localhost`. | **Fail-closed** в Edge Proxy и NestJS при отсутствии/коротком `JWT_SECRET`; `Secure: true` на всех auth-куках. |
+| **Предзасеянные аккаунты** | Автосид `demo@workfolio.dev` / `admin@workfolio.dev` через `seedDevDemoAccountsIfAllowed()`. | **Отключено в коде** (`0` захардкоженных паролей). `ADMIN` создаётся только через CLI `pnpm --filter @repo/api seed:admin`. |
+| **Демо-блок в `AuthModal`** | Отображается только когда `/api/capabilities` возвращает `development` или `demo`. | **Никогда не рендерится** в продакшене. |
+| **Почта (`MailModule`, HTTPS `443`)** | Печатает OTP/ссылки в консоль `[DEV MAIL]` (если не задан `MAIL_ENABLE_IN_DEV=true`). | Отправка через **Brevo** (`fetch` + таймаут `5s`); без ключа деградирует в тихий no-op, не сливая OTP в логи. |
+| **Доверие прокси (`TRUST_PROXY_HOPS`)** | `0` в `docker-compose.yml` для защиты от подделки `X-Forwarded-For`. | Валидированное значение `1..2` (`Render = 1`, `Vercel -> Render = 2`). |
+| **Секрет JWT и флаг `Secure`** | Разрешён локальный dev-секрет на `http://localhost`. | Строгий **fail-closed** (`JWT_SECRET >= 32` символов) + `Secure: true` на всех cookies. |
 
 ---
 
-## 6. Защита API-шлюза (`main.ts`), `CsrfOriginMiddleware` и Sentry Scrubbing
+## 6. Общий `configureApp()`, `CsrfOriginMiddleware`, единый санитайзер логов и вебхуки
 
-В `apps/api/src/main.ts` Express запускается с `bodyParser: false` и регистрирует **только** JSON-парсер `100kb` (парсер `urlencoded` полностью удалён), настраивает `trust proxy` через `TRUST_PROXY_HOPS` (`0..5`) и включает **строгий Helmet JSON CSP** (`defaultSrc: ["'none'"]`, `frameAncestors: ["'none'"]`).
+### Общий запуск (`apps/api/src/app.bootstrap.ts`)
+И `main.ts`, и все Supertest / Live Postgres-Redis интеграционные тесты используют **`configureApp(app)`**:
+- Парсер JSON строго до `100kb` (`urlencoded` выключен)
+- Настройка `trust proxy` через `appConfig.trustProxyHops`
+- Helmet (`defaultSrc: ["'none'"]`, `frameAncestors: ["'none'"]`, `crossOriginResourcePolicy: cross-origin`), `cookieParser()`, `SentryExceptionFilter`, `LoggingInterceptor` (пропускает бесконечные SSE-стримы и логирует 4xx/5xx статусы через `resolveErrorStatus()`), CORS `allowedOrigins` и `enableShutdownHooks()`.
 
-- **`CsrfOriginMiddleware`:** на всех мутациях (`POST`/`PUT`/`PATCH`/`DELETE`) требует `Content-Type: application/json` (`415` для `urlencoded`/`multipart`/`text/plain`), проверяет `Origin` по `allowedOrigins` и валидирует `Sec-Fetch-Site` (`403`).
-- **Defense-in-Depth Secret Scrubbing (`apps/api/src/instrument.ts`):** `Sentry.beforeSend` вычищает `cookies`, заголовки `Cookie`/`Authorization`/`api-key`, регистронезависимые ключи тела (`password`, `newPassword`, `confirmPassword`, `passwordHash`, `code`, `otp`, `resetToken`, `verificationToken`, `refreshToken`, `token`, `secret`, `brevoapikey`, `redisUrl`, `databaseUrl`) и креды `scheme://user:pass@host` в сообщениях и breadcrumbs.
-- **Защита `headersSent` и Zero-Eval MDX:** `SentryExceptionFilter` проверяет `if (response.headersSent) return` (защита SSE-потоков) и очищает логи через `sanitizeLogValue()`; `mdx-ast-parser.ts` отключает JS-движки `gray-matter` и санитизирует ссылки (`javascript:`, `data:`, `//`).
+### `CsrfOriginMiddleware` и защита от Log Forging
+- **Обязательный JSON даже при пустом теле (`415`):** `CsrfOriginMiddleware` отклоняет мутации без `Content-Type: application/json` (включая запросы с `Content-Length: 0`) статусом `415`, возвращая очищенный `path` и `requestId`. Чужой `Origin` или `Sec-Fetch-Site: cross-site` блокируются с `403`.
+- **Единый санитайзер в `@repo/shared-schemas`:** `packages/shared-schemas/src/log-sanitizer.util.ts` экспортирует `sanitizeLogValue()`, который переиспользуют и `apps/api`, и `apps/telemetry-ms` — вырезает ANSI escape-последовательности, `CR/LF`, управляющие символы, а `normalizeUserAgent` обрезает `User-Agent` строго до `MAX_USER_AGENT_LENGTH = 256`.
+- **Очистка для Sentry и Telegram:** `instrument.ts` вырезает cookies, auth-заголовки, `SENSITIVE_BODY_KEYS` и креды в URL (`redactEmbeddedUrlCredentials` / `redactSensitiveErrorText`). `TelegramNotifierService` маскирует `/bot[REDACTED]`, аккуратно обрезает HTML с закрытием открытых тегов в порядке LIFO (`truncateTelegramHtmlSafe`) и ставит кулдаун только после успешного ответа (`ok`).
 
-### Архитектурные паттерны расширения для будущих загрузок файлов
-- **Паттерн A (Рекомендуемый — Presigned URLs для S3/R2):** JSON-запрос `POST /api/storage/presign` проходит `CsrfOriginMiddleware` без изменений, а бинарник грузится напрямую в Cloudflare R2 / MinIO.
-- **Паттерн B (Точечный Multipart Proxy):** исключать из JSON-проверки только узкий allowlist-путь с сохранением проверок `Origin`, `Sec-Fetch-Site` и запретом inline `.svg` против Stored XSS.
-
----
-
-## 7. Защита от брутфорса и DoS: Lua `RedisThrottlerStorage` и ограниченный SSE
-
-`AppModule` подключает `ThrottlerModule.forRootAsync` с нашим нативным ESM **`RedisThrottlerStorage`** (атомарный Lua-скрипт `INCR + PEXPIRE + blockDuration` поверх `ioredis` с обязательным TLS `rediss://` в продакшене и мгновенным In-Memory fallback):
-
-- **Глобальный лимит:** `60 req/min` на IP (`GET /api/health` имеет `@SkipThrottle()` и делает `0 SQL / 0 Redis`).
-- **Точечные лимиты Auth:** `register` (`5/min`), `login` (`5/min`), `verify-email` (`10/min`), `resend-verification` (`3/min` + `60s` per-email cooldown), `forgot-password` (`3/min`), `reset-password` (`5/min`), `refresh` (`15/min`).
-- **Ограниченный SSE:** `GET /api/telemetry/stream` держит `15 handshakes/min` на IP, `@SkipTimeout()`, квоты `2/IP`, `50` глобально, max TTL `3 мин` и `res.once('close')` teardown.
+### Защита вебхуков и SSE-телеметрии
+- **Вебхуки Sentry и PostHog (`apps/api/src/modules/webhooks/*`):** проверка `HMAC-SHA256` (`timingSafeEqual`) / секрета, Zod-валидация схемы, временное окно replay **`±5m`**, дедупликация `deliveryId` в Redis (`webhook:delivery:*`, `10m` TTL) + `BoundedTtlStore` и неблокирующая отправка в Telegram.
+- **Защита SSE и TCP:** опциональный `TELEMETRY_MS_AUTH_TOKEN` для канала API ➔ `telemetry-ms`, обезличенное событие входа `'Member signed in'` в публичном стриме, заголовок `X-Accel-Buffering: no`, лимит `15 рукопожатий/мин` на IP, `2` активных стрима на IP, `50` всего и TTL `3m`.
 
 ---
 
-## 8. Чек-лист защищённости, изоляция контейнеров и осознанные компромиссы
+## 7. Контейнеры, Rate Limits и CI-проверки
 
-| Вектор угрозы | Механизм защиты в монорепозитории | Статус |
-| :--- | :--- | :--- |
-| **Кража сессии через XSS** | `HttpOnly` cookies (`15m` access + `7d` refresh `Path=/api/auth`) + Zero-Eval HAST + `classifySafeMarkdownLink` | 🛡️ Защищено |
-| **Брутфорс паролей / OTP** | `crypto.scrypt` + dummy timing guard + async отправка писем (перехват `P2002`) + атомарный SQL `FOR UPDATE` (`maxAttempts: 5`) + Lua Redis `@Throttle` (`3–10/мин`) + `SET NX EX 60` cooldown | 🛡️ Защищено |
-| **Утечка токенов сброса / верификации** | `SHA-256` хэш в БД + немедленный `history.replaceState` на `/auth/*` + `noindex` + `data-ph-no-capture` + Sentry scrubbing | 🛡️ Защищено |
-| **CSRF и Clickjacking** | `SameSite=Lax` + `CsrfOriginMiddleware` (`415`/`403`) + `X-Frame-Options: DENY` + `frame-ancestors 'none'` + `COOP`/`CORP` | 🛡️ Защищено |
-| **Утечка dev-кредов в prod** | Строгая изоляция `nodeEnv === 'development' \|\| isDemoMode` в `AuthRepository`, `MailModule`, `AuthModal`, `AdminDiagnosticsCard` | 🛡️ Защищено |
-| **Побег из контейнера / утечка TCP** | Loopback `127.0.0.1:4001` по умолчанию + `docker-compose.prod.yml` (`read_only`, `cap_drop: ALL`, `backend-network`, AOF Redis с `noeviction` и `/tmp/redis.conf`) | 🛡️ Защищено |
-
-### Осознанные архитектурные компромиссы (Engineering Trade-offs)
-1. **Статическая генерация `SSG` (`'unsafe-inline'`) против динамического `CSP Nonce`:** отказ от `'unsafe-inline'` переводит все 243 маршрута из SSG в динамический SSR. Компенсация: zero-UGC (все `.mdx` компилируются Zero-Eval HAST) + изоляция JWT в `HttpOnly` cookies.
-2. **Stateless Edge-проверка `15m` Access JWT (`sub` + `sid`) + мгновенный Zero-SQL отзыв в API:** Edge Proxy проверяет подпись `HS256`, `sub`, `sid`, `role` и `exp` за `< 0.2 мс` без похода в БД (ограничивая окно Edge-доступа 15 минутами TTL), а API-эндпоинты (строго fail-closed `JwtRolesGuard` при отсутствии `@Public()`) сверяют `auth:revoked:<sid>` и миллисекундный `iatMs <= revokedBeforeMs` в Redis (с PostgreSQL-first ротацией и проверкой `passwordChangedAt`).
+- **Lua Rate Limiting:** `60 req/min` базово (`GET /api/health` с `@SkipThrottle()` и `0 SQL / 0 Redis`), `3–15 req/min` на эндпоинтах авторизации.
+- **Docker и CI:** `init: true` в обоих файлах Compose; в `docker-compose.prod.yml` заданы `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges: true`, `/tmp/redis.conf` (`chmod 600`) + AOF + `noeviction` и отсутствие открытых портов для БД/Redis. `.github/workflows/ci.yml` проверяет `docker compose -f docker-compose.prod.yml config --quiet` и использует pinned экшены `@v7`/`@v6`.
 
 ---
 
-## 9. Официальная документация и стандарты (References)
+## 8. Словарь ключевых терминов
 
-- **Next.js Content Security Policy Guide:** [nextjs.org/docs/app/guides/content-security-policy](https://nextjs.org/docs/app/guides/content-security-policy)
-- **OWASP Authentication, HTTP Headers & CSRF Cheat Sheets:** [cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
-- **Node.js `crypto.scrypt` Documentation:** [nodejs.org/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback](https://nodejs.org/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback)
-- **Mozilla Web Security Guidelines:** [infosec.mozilla.org/guidelines/web_security](https://infosec.mozilla.org/guidelines/web_security)
-- **NestJS Rate Limiting (`@nestjs/throttler`) & Helmet:** [docs.nestjs.com/security/rate-limiting](https://docs.nestjs.com/security/rate-limiting) · [docs.nestjs.com/security/helmet](https://docs.nestjs.com/security/helmet)
+- **CSP (Content Security Policy):** Заголовок ответа браузеру, жёстко ограничивающий разрешённые источники скриптов, стилей, шрифтов, фреймов и сетевых запросов (`connect-src`), блокируя исполнение XSS.
+- **HSTS (HTTP Strict Transport Security):** Заголовок, обязывающий браузер обращаться к домену исключительно по HTTPS (`max-age=63072000; includeSubDomains; preload`) и исключающий атаки понижения протокола.
+- **CSRF (Cross-Site Request Forgery):** Межсайтовая подделка запроса с чужого сайта за счёт автоподстановки cookies; блокируется через `SameSite=Lax`, проверку JSON `415` и валидацию `Origin`/`Sec-Fetch-Site` (`403`).
+- **CORS (`allowedOrigins`):** Правила совместного использования ресурсов между источниками; разрешают запросы с доверенных доменов `apps/web` и блокируют остальные.
+- **XSS (Cross-Site Scripting):** Внедрение вредоносного JavaScript в страницу; исключено компиляцией MDX без `eval`, экранированием `JSON-LD` и хранением токенов в `HttpOnly` cookies.
+- **IDOR (Insecure Direct Object Reference):** Доступ к чужим объектам путём подмены ID в запросе; устраняется привязкой владения строго к `req.user.sub` из подписанного JWT.
+- **`HMAC-SHA256` и `timingSafeEqual`:** Проверка криптографической подписи с постоянным временем сравнения байтов, защищающая от подбора подписи по таймингу.
+- **Replay Attack (Атака повторного воспроизведения):** Повторная отправка перехваченного легитимного вебхука или уже ротированного токена; блокируется окном времени `±5m`, ключами `webhook:delivery:*` и `auth:rt:used:*`.
+- **Log Forging (Подделка логов):** Внедрение переносов строк (`\r\n`) или управляющих ANSI-кодов в заголовки/URL для искажения логов; устраняется общим санитайзером `sanitizeLogValue()`.
+- **`TRUST_PROXY_HOPS`:** Точное число доверенных прокси-серверов перед Express, позволяющее безопасно извлекать реальный IP клиента из `X-Forwarded-For` без возможности спуфинга.
+- **PID 1 / `init: true`:** Инициализирующий процесс внутри контейнера, который корректно собирает зомби-процессы и пробрасывает `SIGTERM` при остановке.

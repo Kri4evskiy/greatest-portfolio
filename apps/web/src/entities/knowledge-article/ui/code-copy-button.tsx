@@ -3,19 +3,32 @@
 import { Button } from '@repo/ui'
 import { Check, Copy } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export function CodeCopyButton({ code }: { code: string }) {
   const t = useTranslations('KnowledgeBase')
   const [copied, setCopied] = useState(false)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+      }
+    }
+  }, [])
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code)
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+      }
       setCopied(true)
-      window.setTimeout(() => {
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null
         setCopied(false)
-      }, 2000)
+      }, 1800)
     } catch {
       // Clipboard API unavailable in non-secure context
     }

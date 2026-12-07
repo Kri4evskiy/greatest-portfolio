@@ -1,22 +1,24 @@
 ---
-title: "React 19 Compiler у продакшені: налаштування Next.js 16, ізоляція use no memo та межі мутабельності"
-sidebarLabel: "React Compiler та use no memo"
-summary: "Як налаштований і впроваджений React 19 Compiler у цьому проєкті: compilationMode: 'infer', panicThreshold: 'none' та optimizePackageImports у next.config.ts, сумісність із React Hook Form (useWatch), винесені 'use no memo' таблиці TanStack Table і атомарні хуки Zustand."
+title: "React 19 Compiler у продакшені: Конфігурація Next.js 16, <Activity> таби, 'use no memo' та межі мутабельності"
+sidebarLabel: "React Compiler і <Activity>"
+summary: "Практика експлуатації React 19 Compiler у Next.js 16: compilationMode: 'infer', panicThreshold: 'none', ізоляція useWatch в AuthSignUpForm і ResetPasswordFields, derived-стан, зв'язка <TabsContent> + <Activity>, D3 без втрати фокусу, 'use no memo' для TanStack Table v9 і атомарний Zustand."
 category: "this-project"
 format: "deep-dive"
 tags: ["react-compiler", "react-19", "nextjs", "tanstack-table", "react-hook-form", "zustand", "performance"]
-readingTime: "7 хв"
+readingTime: "10 хв"
 publishedAt: "2026-11-10"
+updatedAt: "2026-12-07"
 order: 3
 tldr:
-  - "В `apps/web/next.config.ts` задані `compilationMode: 'infer'`, `panicThreshold: 'none'` та `experimental.optimizePackageImports: ['lucide-react', 'd3', '@repo/ui', '@repo/shared-schemas']`."
-  - "Виклики `@tanstack/react-table` v9 (`useTable` + tree-shaken `tableFeatures`) ізольовані у виділених `'use no memo'` компонентах: `DesktopTechRadarDataTable` (`table/tech-radar-data-table.tsx`) та універсальній `ObservabilityDataTable` (`features/telemetry-stream/ui/table/observability-data-table.tsx`)."
-  - "Стор `use-ui-store.ts` повністю сумісний із React Compiler завдяки приватному `useUIStoreBase`, явним атомарним хукам `use*` та `useUIActions()` (без `createSelectors` і проксі `.use.field()`)."
+  - "В `apps/web/next.config.ts` налаштовано `reactCompiler: { compilationMode: 'infer', panicThreshold: 'none' }` та `experimental.optimizePackageImports: ['lucide-react', 'd3', '@repo/ui', '@repo/shared-schemas']`."
+  - "Збої через внутрішню мутабельність (`knownIncompatible`) виключено завдяки листковій ізоляції `useWatch` (`SignUpPasswordFields` і `ResetPasswordFields`), обчислюваному URL-стану в `KnowledgeDirectoryExplorer` (нуль `useEffect`-синхронізацій), розділенню монтування/оновлення D3 SVG зі збереженням фокусу й обгорток `'use no memo'` навколо TanStack Table v9."
+  - "`AdminFinopsControlPlane` поєднує React 19 `<Activity mode={isActive ? 'visible' : 'hidden'}>` і Radix `<TabsContent value={provider} forceMount hidden={!isActive}>` — стан вкладок зберігається без ламання `aria-controls` і без фонових запитів."
+  - "`use-ui-store.ts` повністю сумісний із компілятором завдяки приватному `useUIStoreBase`, явним атомарним хукам (`useIsAuthModalOpen`, `usePendingRedirectPath` тощо) і єдиному `useUIActions()`."
 ---
 
-## 1. Конфігурація `reactCompiler` та оптимізація бандлу в `apps/web/next.config.ts`
+## 1. Конфігурація `reactCompiler` і оптимізація бандлу (`apps/web/next.config.ts`)
 
-У Next.js 16 налаштування `reactCompiler` приймає типізований об'єкт `ReactCompilerOptions` у зв'язці з оптимізацією імпортів із barrel-пакетів:
+У Next.js 16 компілятор React 19 підключається нативно через `reactCompiler` разом із tree-shaking важких пакетів:
 
 ```typescript title="apps/web/next.config.ts"
 const nextConfig: NextConfig = {
@@ -24,6 +26,7 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   poweredByHeader: false,
   reactStrictMode: true,
+  skipTrailingSlashRedirect: true,
   reactCompiler: {
     compilationMode: 'infer',
     panicThreshold: 'none',
@@ -35,43 +38,63 @@ const nextConfig: NextConfig = {
 }
 ```
 
-### Чому обрані саме ці параметри
-
-| Параметр | Значення | Інженерне обґрунтування |
+| Опція | Значення | Інженерне обґрунтування |
 | :--- | :---: | :--- |
-| **`compilationMode`** | `'infer'` | Next.js застосовує швидкі евристики на Rust/SWC до виклику `babel-plugin-react-compiler`: компілятор запускається лише для файлів із PascalCase-компонентами (JSX) та хуками `use*`, не витрачаючи час збірки на утиліти (`mdx-ast-parser.ts`, `edge-jwt.ts`) |
-| **`panicThreshold`** | `'none'` | При зустрічі зі складним мутабельним SDK компілятор безпечно пропускає оптимізацію конкретної функції замість аварійної зупинки `next build` у CI/CD |
-| **`optimizePackageImports`** | `['lucide-react', 'd3', '@repo/ui', '@repo/shared-schemas']` | Переписує barrel-імпорти у прямі шляхи підмодулів на етапі збірки, щоб клієнтські чанки містили лише фактично використані іконки, функції D3, UI-компоненти та схеми |
+| **`compilationMode`** | `'infer'` | Next.js спершу фільтрує файли через швидку SWC-евристику, запускаючи `babel-plugin-react-compiler` лише на PascalCase-компонентах і `use*`-хуках (минаючи серверні утиліти `mdx-ast-parser.ts` і `edge-jwt.ts`). |
+| **`panicThreshold`** | `'none'` | Надійність CI/CD: натрапивши на сторонній хук із внутрішньою мутабельністю, компілятор безпечно пропускає одну функцію, не зриваючи `next build`. |
+| **`optimizePackageImports`** | `['lucide-react', 'd3', ...]` | Розгортає barrel-імпорти у прямі підмодулі під час збірки — клієнтський чанк отримує лише реально використовувані іконки, D3-модулі, UI-примітиви й схеми. |
 
 ---
 
-## 2. Внутрішня таблиця `knownIncompatible` та `React Hook Form`
+## 2. Ізоляція `useWatch` на рівні листків і реєстр `knownIncompatible` (`React Hook Form`)
 
-Усередині `babel-plugin-react-compiler` (`DefaultModuleTypeProvider`) зашитий список хуків сторонніх бібліотек, які повертають нестабільні або мутабельні об'єкти:
+Усередині `babel-plugin-react-compiler` виклик `watch()` із `react-hook-form` внесено до `knownIncompatible`, оскільки він мутує внутрішні підписки без зміни посилання. Крім того, виклик `watch()` у корені форми перемальовує весь контейнер на кожне натискання клавіші.
 
-1. **`react-hook-form` (`useForm().watch`)**: метод `watch()` мутує внутрішні підписки без зміни посилання, тому компілятор позначає його як `knownIncompatible`. В `apps/web/src/features/auth/guest-pass-modal.tsx` ми використовуємо сумісний хук **`useWatch({ control, name: 'visitorType' })`**, завдяки чому вся модалка `GuestPassModal` успішно проходить авто-мемоїзацію.
-2. **`@tanstack/react-table` v9 (`useTable`)**: повертає стабільне посилання на об'єкт таблиці поверх атомів TanStack Store. Прямий виклик `table.getRowModel()` усередині компонента під React Compiler може мемоїзувати застарілі рядки, якщо не ізолювати таблицю за межею `'use no memo'`.
+Ми вирішуємо обидві проблеми ізоляцією підписки до листкових компонентів:
+- В **`AuthSignUpForm`** (`apps/web/src/features/auth/ui/forms/auth-signup-form.tsx`) обидва виклики `useWatch({ control, name: 'password' })` та `useWatch({ control, name: 'confirmPassword' })` винесено суворо у **`SignUpPasswordFields`**. Під час введення пароля перемальовуються лише індикатор надійності й рамки полів, а Email, блок приватності та кнопка надсилання залишаються незмінними.
+- У **`ResetPasswordClient`** (`apps/web/src/features/auth/ui/reset-password-client.tsx`) аналогічну роль відіграє **`ResetPasswordFields`**, а локалізована Zod-схема мемоїзується через `useMemo`.
 
 ---
 
-## 3. Винесені межі ізоляції `'use no memo'` для таблиць (TanStack Table v9)
+## 3. Derived State, React 19 `<Activity>` і збереження фокусу в D3
 
-### А. `TechRadarTable` і винесені підмодулі `table/`
-Компонент `TechRadarTable` (`apps/web/src/entities/engineering-roadmap/tech-radar-table.tsx`) поєднує пошук, фільтр категорій, мобільний стек карток (`< md`), десктопну таблицю (`>= md`) та модальне вікно інспектора `ADR`. Щоб батьківський компонент залишався скомпільованим, а невикористані фічі таблиці повністю вирізалися tree-shaking'ом, шар TanStack Table v9 винесено у два окремі файли в `apps/web/src/entities/engineering-roadmap/table/`:
+React 19 та компілятор працюють максимально передбачувано без зайвих синхронізуючих `useEffect`:
 
-- **`table/tech-radar-columns.tsx`** — чиста фабрика `createTechRadarColumns({ labels, onInspectAdr })`, що повертає типізований масив `TechRadarColumnDef[]`.
-- **`table/tech-radar-data-table.tsx`** — статичний `tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), sortFns })` та тонка `'use no memo'` обгортка поверх `useTable` і `<table.FlexRender />`:
+1. **Обчислюваний стан замість `useEffect`-копій (`KnowledgeDirectoryExplorer`):**
+   - Активний тег `?tag=` обчислюється напряму на рендері (`tagSelection`) без дублювання `searchParams` у `useState` + `useEffect`, що прибирає зайвий кадр перемальовування під час навігації.
+2. **Radix `<TabsContent>` + React 19 `<Activity>` (`AdminFinopsControlPlane`):**
+   - Зберігає завантажені дані й контекст неактивних вкладок FinOps без зайвих ререндерів та тримає WAI-ARIA `aria-controls` валідним завдяки обгортці `<TabsContent value={provider} forceMount hidden={!isActive}>`:
+   ```tsx title="apps/web/src/features/telemetry-stream/ui/admin-finops-control-plane.tsx"
+   {ADMIN_FINOPS_PROVIDERS.map((provider) => {
+     const isActive = activeProvider === provider
+     return (
+       <TabsContent
+         key={provider}
+         value={provider}
+         forceMount
+         hidden={!isActive}
+         className={isActive ? 'mt-0 block' : 'mt-0 hidden'}
+       >
+         <Activity mode={isActive ? 'visible' : 'hidden'}>
+           <FinopsTabPanel provider={provider} isActive={isActive} />
+         </Activity>
+       </TabsContent>
+     )
+   })}
+   ```
+3. **Розділення монтування SVG та оновлення виділення в D3 (`d3-architecture-flow.tsx`):**
+   - Якщо перестворювати весь `<svg>` через `svg.selectAll('*').remove()` при зміні `selectedNodeId`, браузер знищує DOM-вузол під клавіатурним фокусом і скидає фокус на `<body>`. Розділення на effect первинного побудування й in-place оновлення атрибутів (`fill`, `stroke-width`, `aria-pressed`) зберігає і 60 FPS, і доступність із клавіатури.
+
+---
+
+## 4. Ізольовані межі `'use no memo'` (`TanStack Table v9`)
+
+`useTable()` із `@tanstack/react-table` v9 повертає єдине стабільне посилання поверх TanStack Store. Прямий виклик `table.getRowModel()` в авто-мемоїзованому компоненті може закешувати застарілі рядки, тому шар таблиці винесено за директиву `'use no memo'`:
+
+- **`DesktopTechRadarDataTable` (`apps/web/src/entities/engineering-roadmap/table/tech-radar-data-table.tsx`):** ізолює `useTable` і `tableFeatures(...)`, доки батьківський `TechRadarTable` лишається скомпільованим і стабілізує `filteredData`, `columns` (`useMemo`) та `handleInspectAdr` (`useCallback`).
+- **`ObservabilityDataTable` (`apps/web/src/features/telemetry-stream/ui/table/observability-data-table.tsx`):** легка оболонка з `metaHelper<ObservabilityColumnMeta>()` без клієнтської логіки сортування/пагінації (усе рахує сервер).
 
 ```tsx title="apps/web/src/entities/engineering-roadmap/table/tech-radar-data-table.tsx"
-export const techRadarTableFeatures = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    basic: sortFn_basic,
-  },
-})
-
 export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: DesktopTechRadarDataTableProps) {
   'use no memo'
 
@@ -83,67 +106,28 @@ export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: D
       sorting: [{ id: 'adrNumber', desc: false }],
     },
   })
-
-  return (
-    <div className="hidden overflow-x-auto rounded-lg border border-border bg-card shadow-xs md:block">
-      {/* Рендер заголовків та комірок через <table.FlexRender header={header} /> і <table.FlexRender cell={cell} /> */}
-    </div>
-  )
-}
-```
-
-У батьківському `TechRadarTable` значення `filteredData` і `columns` (створені через `createTechRadarColumns`) свідомо обгорнуті в `useMemo`, а `handleInspectAdr` — у `useCallback`: це стабілізує посилання, що перетинають межу `'use no memo'` у `DesktopTechRadarDataTable`, щоб відкриття модалки ADR не викликало перерахунок моделі рядків TanStack Table. Фільтри, мобільні картки, `activeDialogItem` і JSX модального вікна `Dialog` водночас повністю оптимізуються React Compiler.
-
-### Б. Універсальна `ObservabilityDataTable` зі scoped `metaHelper`
-Для таблиць телеметрії та лідерборду на `/system-status` модуль `apps/web/src/features/telemetry-stream/ui/table/observability-data-table.tsx` надає узагальнений `'use no memo'` компонент на TanStack Table v9, який підключає **нуль** клієнтських фіч сортування/фільтрації/пагінації (усе керується сервером) та ізолює типізацію метаданих колонок безпосередньо на рівні таблиці через `metaHelper<ObservabilityColumnMeta>()` (без глобального `declare module`):
-
-```tsx title="apps/web/src/features/telemetry-stream/ui/table/observability-data-table.tsx"
-export interface ObservabilityColumnMeta {
-  headerClassName?: string
-  cellClassName?: string
-}
-
-export const observabilityTableFeatures = tableFeatures({
-  columnMeta: metaHelper<ObservabilityColumnMeta>(),
-})
-
-export function ObservabilityDataTable<TData extends RowData>({
-  data,
-  columns,
-  emptyState,
-  getRowId,
-  getRowClassName,
-  minTableWidthClass = 'min-w-[560px]',
-  isDimmed = false,
-  tableTestId,
-}: ObservabilityDataTableProps<TData>) {
-  'use no memo'
-
-  const table = useTable({
-    features: observabilityTableFeatures,
-    data,
-    columns,
-    ...(getRowId ? { getRowId } : {}),
-  })
-  // Рендер комірок через row.getAllCells() + <table.FlexRender cell={cell} />
+  // Рендерить заголовки та комірки через <table.FlexRender />
 }
 ```
 
 ---
 
-## 4. Сумісна з React Compiler архітектура Zustand (`use-ui-store.ts`)
+## 5. Сумісний із компілятором Zustand (`use-ui-store.ts`)
 
-Хелпери на кшталт `createSelectors` (які створюють динамічні гетери `.use.field()` на об'єкті стора) маскують виклики хуків від статичного аналізу React Compiler і можуть призводити до зайвих вимкнень оптимізації.
+Динамічні проксі-хелпери на кшталт `createSelectors` (`.use.field()`) приховують виклики хуків від статичного аналізатора React Compiler. У `apps/web/src/shared/store/use-ui-store.ts` використовується суворий атомарний підхід:
+- **Приватний базовий стор:** `useUIStoreBase` ніколи не експортується напряму — випадково підписатися на весь об'єкт стору неможливо.
+- **Розділення `UIState` і `UIActions`:** `useUIActions()` повертає єдиний незмінний об'єкт екшенів.
+- **Явні атомарні хуки:** `useIsAuthModalOpen()`, `useAuthModalInitialTab()`, `usePendingRedirectPath()`, `useIsCommandPaletteOpen()`, `useSelectedAdrItem()`, `useExpandedKbFolders()`, `usePalette()` тощо.
 
-Натомість `apps/web/src/shared/store/use-ui-store.ts` побудований на явних атомарних хуках:
-- **Приватний базовий стор:** `useUIStoreBase` не експортується назовні — підписатися на весь стор цілком без селектора неможливо на рівні типів.
-- **Розділення `UIState` і `UIActions`:** усі екшени зібрані в єдиний референсно-стабільний об'єкт `actions`, доступний через `useUIActions()`.
-- **Явні атомарні хуки:** кожен реактивний зріз експортує власний хук `use*` (`useIsGuestPassModalOpen`, `useTechRadarCategoryFilter`, `useTechRadarSearch`, `useSelectedAdrItem`, `useExpandedKbFolders`, `usePalette`, `useHasHydratedPalette`), плюс мінімальний імперативний хендл `uiStore` (`getState` / `subscribe`) для не-React контекстів і тестів:
+---
 
-```typescript title="apps/web/src/shared/store/use-ui-store.ts"
-export const useUIActions = () => useUIStoreBase((s) => s.actions)
-export const useIsGuestPassModalOpen = () => useUIStoreBase((s) => s.isGuestPassModalOpen)
-export const useSelectedAdrItem = () => useUIStoreBase((s) => s.selectedAdrItem)
-export const useTechRadarCategoryFilter = () => useUIStoreBase((s) => s.techRadarCategoryFilter)
-export const useTechRadarSearch = () => useUIStoreBase((s) => s.techRadarSearch)
-```
+## 6. Словник ключових термінів
+
+- **React 19 Compiler:** Інструмент збірки (Babel/SWC), що автоматично додає мемоїзацію компонентів, JSX-дерев і залежностей, позбавляючи код від ручного `useMemo`/`useCallback`/`React.memo`.
+- **Директива `'use no memo'`:** Маркер на рівні функції, що вказує компілятору пропустити мемоїзацію компонента, який взаємодіє з внутрішньо-мутабельними бібліотеками (наприклад, `useTable` у TanStack Table v9).
+- **Rules of React (`compilationMode: 'infer'`):** Режим, за якого компілятор сам визначає компоненти й хуки за домовленостями іменування і пропускає збої без зупинки збірки (`panicThreshold: 'none'`).
+- **React `<Activity>`:** Компонент React 19 (`mode="visible" | "hidden"`), який знижує пріоритет фонових оновлень і зберігає стан прихованих вкладок (наприклад, FinOps).
+- **Derived State (Обчислюваний стан):** Розрахунок значень просто під час рендеру з пропсів, query-параметрів URL або кешу без копіювання у зайвий `useState` + `useEffect`.
+- **`useWatch`:** Хук підписки React Hook Form, що обмежує перемальовування конкретним листковим компонентом замість усього кореня форми.
+- **Interior Mutability (Внутрішня мутабельність):** Патерн, за якого внутрішній стан об'єкта змінюється на місці без зміни самого JS-посилання (`===`), через що ламається поверхневе порівняння пропсів.
+- **Atomic Selector (Атомарний селектор):** Точковий хук підписки Zustand на одне примітивне поле (`(s) => s.isAuthModalOpen`), який захищає компонент від зайвих ререндерів.

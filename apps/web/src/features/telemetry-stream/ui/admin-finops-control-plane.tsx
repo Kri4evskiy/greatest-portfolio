@@ -6,9 +6,9 @@ import {
   type AdminFinopsTabResponse,
   type AdminFinopsTone,
 } from '@repo/shared-schemas'
-import { Badge, Button, Skeleton, Tabs, TabsList, TabsTrigger } from '@repo/ui'
+import { Badge, Button, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
 import { ArrowUpRight, RefreshCw, Shield } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Activity, useState } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useAdminFinopsTab, useRefreshAdminFinopsMutation } from '../queries/use-system-observability'
@@ -39,6 +39,8 @@ function getStatusBadgeVariant(status: AdminFinopsTabResponse['status']): 'succe
 
 function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider; isActive: boolean }) {
   const t = useTranslations('SystemStatusPage.finops')
+  const locale = useLocale()
+  const dateLocale = locale === 'uk' ? 'uk-UA' : locale === 'ru' ? 'ru-RU' : 'en-US'
 
   // Zero Idle Polling: inactive tabs remain completely disabled until opened by an authenticated ADMIN
   const { data, isPending, isError } = useAdminFinopsTab(provider, isActive)
@@ -83,7 +85,11 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
             </Badge>
             <span className="font-mono text-[11px] text-muted-foreground">{ttlBadgeText}</span>
             <span className="font-mono text-[10px] text-muted-foreground">
-              {new Date(data.cachedAt).toLocaleTimeString()}
+              {new Date(data.cachedAt).toLocaleTimeString(dateLocale, {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              })}
             </span>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{data.summary}</p>
@@ -218,11 +224,17 @@ export function AdminFinopsControlPlane() {
         {ADMIN_FINOPS_PROVIDERS.map((provider) => {
           const isActive = activeProvider === provider
           return (
-            <div key={provider} className={isActive ? 'block' : 'hidden'}>
+            <TabsContent
+              key={provider}
+              value={provider}
+              forceMount
+              hidden={!isActive}
+              className={isActive ? 'mt-0 block' : 'mt-0 hidden'}
+            >
               <Activity mode={isActive ? 'visible' : 'hidden'}>
                 <FinopsTabPanel provider={provider} isActive={isActive} />
               </Activity>
-            </div>
+            </TabsContent>
           )
         })}
       </Tabs>

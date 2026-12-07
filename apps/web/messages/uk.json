@@ -189,6 +189,7 @@
     "howHeading": "3. ЯК РЕАЛІЗОВАНО (HOW)"
   },
   "AuthModal": {
+    "closeDialog": "Закрити",
     "modeSwitchAria": "Режим авторизації",
     "tabs": {
       "signIn": "Вхід",
@@ -252,6 +253,12 @@
       "fillAdmin": "Підставити Local Admin"
     },
     "errors": {
+      "emailInvalid": "Введіть коректний email",
+      "emailTooLong": "Занадто довгий email",
+      "passwordRequired": "Введіть пароль",
+      "passwordTooShort": "Пароль має містити щонайменше 5 символів",
+      "passwordTooLong": "Пароль не повинен перевищувати 128 символів",
+      "otpInvalid": "Введіть 6-значний код підтвердження",
       "confirmRequired": "Підтвердіть пароль",
       "passwordMismatch": "Паролі не збігаються",
       "fallback": "Не вдалося виконати запит. Спробуйте ще раз."
@@ -281,6 +288,8 @@
       "confirmPasswordLabel": "Підтвердіть новий пароль",
       "confirmPasswordPlaceholder": "Повторіть новий пароль",
       "confirmRequired": "Підтвердіть новий пароль",
+      "passwordTooShort": "Пароль має містити щонайменше 5 символів",
+      "passwordTooLong": "Пароль не повинен перевищувати 128 символів",
       "passwordMismatch": "Паролі не збігаються",
       "showPassword": "Показати пароль",
       "hidePassword": "Сховати пароль",
@@ -342,6 +351,7 @@
     "nextArticleLabel": "Наступна стаття",
     "relatedNotesHeading": "Схожі конспекти за #тегами",
     "cmdPlaceholder": "Пошук статей, підзаголовків h2/h3, підтем або #тегів...",
+    "cmdClearSearch": "Очистити пошук",
     "cmdEmpty": "Нічого не знайдено за вашим запитом.",
     "cmdQuickActionsHeading": "Швидкі переходи",
     "cmdArticlesHeading": "Конспекти Бази Знань",

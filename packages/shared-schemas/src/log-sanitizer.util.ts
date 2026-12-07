@@ -1,10 +1,11 @@
 const ANSI_ESCAPE_REGEX = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*[a-zA-Z]`, 'g')
 
 /**
- * Strips ANSI escape sequences, CR/LF, and ASCII control characters from incoming
- * telemetry payloads before writing to structured logs (Log Forging defense).
+ * Strips ANSI escape sequences, CR/LF, and ASCII control characters from user-controlled
+ * strings (URLs, telemetry messages, User-Agent headers) before writing to structured logs
+ * to prevent Log Forging.
  */
-export function sanitizeTelemetryLog(value: string, maxLength = 300): string {
+export function sanitizeLogValue(value: string, maxLength = 300): string {
   const withoutAnsi = value.replace(ANSI_ESCAPE_REGEX, '')
   let cleaned = ''
   for (let i = 0; i < withoutAnsi.length; i += 1) {

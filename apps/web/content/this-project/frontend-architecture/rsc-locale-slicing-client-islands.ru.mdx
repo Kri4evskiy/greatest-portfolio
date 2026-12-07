@@ -1,75 +1,85 @@
 ---
-title: "Архитектура RSC в Next.js: серверная нарезка локалей, микро-острова и синглтон SSE"
-sidebarLabel: "RSC-острова и нарезка локалей"
-summary: "Как мы минимизируем клиентский JS и HTML-пейлоад в мультиязычном приложении на Next.js 16 и React 19: нарезка словарей через pickIntlMessages(), серверный остров CvDocumentShowcase, ленивые загрузчики модалок на next/dynamic, ref-counted bfcache-безопасный SSE и allowlist для IndexedDB."
+title: "Архитектура RSC в Next.js 16: Нарезка словарей, DI-слоты FSD-Modular, ленивые острова и SSE с visibilitychange"
+sidebarLabel: "RSC Islands и нарезка локалей"
+summary: "Как минимизировать клиентский JS и размер SSR HTML в Next.js 16 + React 19: нарезка словарей pickIntlMessages(), DI-слоты FSD-Modular, ленивые AuthModalLoader и CommandPaletteLoader, синглтон SSE с bfcache + visibilitychange и строгий IndexedDB allowlist."
 category: "this-project"
 format: "deep-dive"
 tags: ["rsc", "nextjs", "react-compiler", "i18n", "performance", "zustand", "sse"]
-readingTime: "8 мин"
+readingTime: "10 мин"
 publishedAt: "2026-11-10"
+updatedAt: "2026-12-07"
 order: 1
 tldr:
-  - "На сервере нарезаются и типизированные данные (`pickLocalized`), и словари `next-intl` (`pickIntlMessages`) на уровне корневого `layout.tsx` и страниц, а `CvDocumentShowcase` пробрасывает серверный ATS-HTML внутрь `CvViewTabs` (`forceMount` + `data-[state=inactive]:hidden`)."
-  - "Тяжёлые модалки (`GuestPassModalLoader`, `CommandPaletteLoader`) подгружаются лениво через `next/dynamic` (`ssr: false`), а SSE объединён в ref-counted синглтон `useSyncExternalStore` (`use-telemetry-stream.ts`) с `pagehide`/`pageshow` гигиеной `bfcache`."
-  - "Применяются атомарные хуки Zustand (`useUIActions()` + `use*`), единый корневой `AuthCrossTabSyncBridge` (`BroadcastChannel`) и строгий allowlist `['knowledge']` для персистенции в IndexedDB в `QueryProvider`."
+  - "Типизированные данные (`pickLocalized`) и словари `next-intl` (`pickIntlMessages`) нарезаются строго на сервере: корневой `layout.tsx` отдаёт только `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`, а маршруты `/architecture`, `/cv`, `/system-status` и `/auth/*` получают только свои namespace."
+  - "Соблюдаются строгие границы **FSD-Modular** (`app -> widgets -> features -> entities -> shared`): `MdxArticleRenderer` получает виджеты через DI-слот `renderWidget`, `useSystemCapabilities` вынесен в `shared/api/`, а сайд-эффекты вынесены из `queries/` в `features/auth/lib/auth-session-effects.ts`."
+  - "Тяжёлые модалки (`AuthModalLoader`, `CommandPaletteLoader`) загружаются лениво через `next/dynamic(..., { ssr: false })`, а живая телеметрия сведена в единый `useSyncExternalStore`-синглтон (`use-telemetry-stream.ts`) с гигиеной `bfcache` (`pagehide`/`pageshow`) и паузой при сворачивании вкладки (`visibilitychange`)."
+  - "Атомарные хуки Zustand (`useUIActions()` + `use*`), один глобальный `AuthCrossTabSyncBridge` и строгий белый список IndexedDB только для `['knowledge']` в `QueryProvider`."
 ---
 
-## 1. Серверная нарезка локалей и разделение неймспейсов через `pickIntlMessages()`
+## 1. Серверная нарезка данных и разбиение словарей через `pickIntlMessages()`
 
-В мультиязычных приложениях (`EN / UK / RU`) к раздуванию начальной загрузки чаще всего приводят две скрытые утечки:
-1. Импорт трёхъязычных TypeScript-словарей (`author-profile.ts`, `tech-radar`, `engineering-roadmap`) внутри `'use client'` упаковывает все 3 языка в браузерный JS-чанк.
-2. Передача полного объекта `getMessages()` в один корневой `<NextIntlClientProvider>` сериализует переводы всех страниц приложения в SSR HTML каждого маршрута.
+В мультиязычных приложениях (`EN / UK / RU`) размер клиентского бандла незаметно раздувается по двум причинам:
+1. Импорт трёхъязычных структур (`author-profile.ts`, `tech-radar`, `engineering-roadmap`) внутри `'use client'` тянет в браузер сразу все три языка.
+2. Передача полного `getMessages()` в корневой `<NextIntlClientProvider>` сериализует тексты всех страниц внутрь HTML каждого маршрута.
 
-Обе проблемы решены на сервере:
-- **Нарезка типизированных данных:** основные секции главной (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioFooter`) и `CvDocumentShowcase` являются **Server Components**, выбирают только активную локаль через `pickLocalized(field, locale)` и передают в тонкие клиентские острова готовые строки или `ReactNode`.
-- **Нарезка словарей через `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
-  - Корневой `apps/web/src/app/[locale]/layout.tsx` передаёт **только** `['Header', 'GuestPassModal', 'KnowledgeBase', 'ErrorPage']`.
-  - Отдельные страницы оборачивают свои клиентские поддеревья точечными `<NextIntlClientProvider>`: главная (`['TechRadar', 'Roadmap']`), `/cv` (`['CvPage']`) и `/system-status` (`['SystemStatusPage']`).
+Мы устраняем обе утечки на этапе **Server Components**:
+- **Серверная проекция данных:** Главные секции (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioFooter`) и `CvDocumentShowcase` исполняются на сервере, выбирают активную локаль через `pickLocalized(field, locale)` и отдают тонким клиентским островам готовые строки или `ReactNode`-слоты.
+- **Изолированные namespace через `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
+  - Корневой `apps/web/src/app/[locale]/layout.tsx` забирает **только** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
+  - Целевые маршруты оборачивают свои клиентские поддеревья точечно: `/architecture` — `['Projects', 'TechRadar', 'Roadmap']`; `/cv` — `['CvPage']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
 
 ### Серверный остров `CvDocumentShowcase` + `CvViewTabs` (`forceMount`)
-На маршруте `/[locale]/cv` серверный компонент `CvDocumentShowcase` (`apps/web/src/entities/workfolio-profile/cv-document-showcase.tsx`) рендерит полное структурированное ATS-резюме на сервере и передаёт его через слот `structuredSlot={structuredResumeNode}` в клиентский остров `CvViewTabs` (`cv-view-tabs.tsx`). Вкладка структурированного резюме использует Radix `forceMount` и скрытие через CSS:
-
-```tsx title="apps/web/src/entities/workfolio-profile/cv-view-tabs.tsx"
-<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">
-  {structuredSlot}
-</TabsContent>
-```
-
-Поисковые краулеры всегда получают полный семантический HTML резюме при SSR даже при активной вкладке `'pdf'`, а трёхъязычный словарь `author-profile.ts` занимает ровно `0 КБ` в клиентском JS.
+На `/[locale]/cv` компонент `CvDocumentShowcase` рендерит семантический ATS-резюме HTML на сервере и передаёт его через слот `structuredSlot` внутрь `CvViewTabs` (`<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">`). Поисковики индексируют полное HTML-резюме при SSR, даже если по умолчанию открыта вкладка PDF, а словарь `author-profile.ts` весит `0 KB` в клиентском JS.
 
 ---
 
-## 2. Клиентские микро-острова, ленивые загрузчики модалок и синглтон SSE с `bfcache`
+## 2. Строгие границы FSD-Modular и DI-слоты инверсии зависимостей
 
-Каждая интерактивная точка изолирована в собственный легковесный компонент:
+Без жёсткой архитектуры слой `entities` быстро обрастает импортами из `features/`, `widgets/` и браузерными API (`BroadcastChannel`, `localStorage`) внутри хуков запросов. Направленность графа (`app ➔ widgets ➔ features ➔ entities ➔ shared`) гарантируется правилами `Biome` (`noImportCycles`):
 
-| Микро-остров / Загрузчик | Файл | Назначение и актуальные пропсы |
+| Граница слоёв | Реализованный паттерн | Инженерный эффект |
 | :--- | :--- | :--- |
-| **`HeroActionRow`** | `workfolio-client-islands.tsx` | Переход на `/knowledge-base`, `/cv` и плавный скролл к `#tech-radar` / `#roadmap` (`ctaUnlocked`, `ctaLocked`, `ctaCvPdf`, `ctaTechRadar`, `ctaRoadmap`) |
-| **`CaseStudyReadButton`** | `workfolio-client-islands.tsx` | Собирает `/knowledge-base/${category}/${slug}`, проверяет `isUnlocked \|\| isPublicKnowledgeBasePath(targetUrl)` и либо переходит, либо вызывает `openGuestPassModal(targetUrl)` (`category`, `slug`, `readUnlockedLabel`, `readLockedLabel`) |
-| **`EarlierRolesDisclosure`** | `workfolio-client-islands.tsx` | Аккордеон раннего опыта работы (`showLabel`, `hideLabel`, серверный `children: ReactNode`) |
-| **`FooterSseStatus`** | `footer-sse-status.tsx` | Живой индикатор телеметрии со ссылкой на `/system-status` (`waitingLabel`, `inspectLabel = 'Inspect Live API'`) поверх `useTelemetryStream()` |
-| **`GuestPassModalLoader`** | `guest-pass-modal-loader.tsx` | Отслеживает редиректы `?unlock=knowledge-base` и лениво загружает `GuestPassModal` (RHF + Zod + Radix Dialog) через `next/dynamic(..., { ssr: false })` |
-| **`CommandPaletteLoader`** | `command-palette-loader.tsx` | Слушает глобальное сочетание `Cmd+K` / `Ctrl+K` и лениво загружает `CommandPaletteModal` через `next/dynamic(..., { ssr: false })` |
+| **`entities` ➔ `widgets`/`features`** (`MdxArticleRenderer`) | `KnowledgeCatchAllPage` (`app`) пробрасывает `renderWidget={({ name, widgetProps, childrenPayload }) => <MdxInteractiveWidget ... />}` в `MdxArticleRenderer` (`entities`). | Ядро рендера статей не знает о тяжёлых интерактивных песочницах (**Dependency Inversion**). |
+| **Общий `shared/api` для Capabilities** | `useSystemCapabilities()` живёт в `apps/web/src/shared/api/use-system-capabilities.ts`. | `AuthModal`, футер и карточка Hero читают возможности бэкенда без обратного импорта из `features/telemetry-stream`. |
+| **Чистые `queries/` vs сайд-эффекты `lib/`** | `use-visitor-profile.ts` (`queries/`) делегирует синхронизацию `BroadcastChannel`/`localStorage` в чистый модуль `features/auth/lib/auth-session-effects.ts`. | Хуки `TanStack Query` остаются декларативными и не завязаны на глобальные API браузера. |
 
-### Ref-Counted синглтон `EventSource` и гигиена `bfcache` (`use-telemetry-stream.ts`)
-Вместо открытия отдельных сокетов `EventSource` в `FooterSseStatus` и `SystemStatusDashboard` модуль `apps/web/src/features/telemetry-stream/use-telemetry-stream.ts` инкапсулирует единый `SharedTelemetryStreamManager`, подключённый к React через `useSyncExternalStore`:
+---
 
-- **Одно соединение на вкладку:** ведётся подсчёт ссылок активных подписчиков (`this.listeners.size === 1` открывает соединение, `0` — закрывает), что соблюдает бэкенд-лимит `MAX_SSE_STREAMS_PER_IP = 2` и ограничение браузера в 6 HTTP/1.1 соединений на origin.
-- **Ограниченный экспоненциальный backoff:** после `EventSource.CLOSED` (например, из-за `429`/`500` или 3-минутного серверного TTL потока) выполняет переподключение от `2с` до `30с` (максимум `6` попыток, счётчик сбрасывается по событиям `online` / `pageshow`).
-- **Гигиена `bfcache`:** закрывает поток на `pagehide` и восстанавливает его при `event.persisted === true` на `pageshow`:
+## 3. Ленивые клиентские острова и SSE-синглтон с `visibilitychange` + `bfcache`
+
+Интерактивные деревья отложены через `next/dynamic(..., { ssr: false })`:
+
+| Компонент / Загрузчик | Зона ответственности |
+| :--- | :--- |
+| **`AuthModalLoader`** (`features/auth/auth-modal-loader.tsx`) | Всегда смонтированная лёгкая оболочка: незаметно запускает `refreshSessionSingleFlight({ force: true })` при `?refresh=access` либо лениво подгружает `AuthModal` по `?unlock=access` / клику. |
+| **`CommandPaletteLoader`** (`features/search/command-palette-loader.tsx`) | Вешает глобальный шорткат `Cmd+K` / `Ctrl+K`, трекает шаг исследования и загружает `CommandPaletteModal` только при открытии. |
+| **`EarlierRolesDisclosure`** и **`FooterSseStatus`** | Тонкие острова для раскрытия истории опыта и отображения статуса SSE. |
+
+### Синглтон `SharedTelemetryStreamManager` (`features/telemetry-stream/use-telemetry-stream.ts`)
+Вместо отдельных сокетов `EventSource` в каждом виджете `useTelemetryStream()` через `useSyncExternalStore` подключается к общему менеджеру со счётчиком подписчиков:
+
+- **1 сокет на вкладку:** открывается при `listeners.size === 1` и закрывается при `0`, экономя серверный лимит (`MAX_SSE_STREAMS_PER_IP = 2`, `50` всего, `3m` TTL) и браузерный потолок в 6 соединений на домен по HTTP/1.1.
+- **Пауза и возобновление по `visibilitychange`:** при сворачивании вкладки (`document.hidden === true`) закрывает `EventSource` и сбрасывает таймеры реконнекта (фоновые вкладки не занимают слоты Render Free!), а при возвращении пользователя мгновенно переподключается!
+- **Гигиена `bfcache`:** закрывается на `pagehide` и восстанавливается при `pageshow` (`event.persisted`):
 
 ```typescript title="apps/web/src/features/telemetry-stream/use-telemetry-stream.ts"
-private readonly handlePageHide = (): void => {
-  this.clearReconnectTimer()
-  this.closeSource()
-  if (this.snapshot.sseConnected) {
-    this.emitSnapshot({ ...this.snapshot, sseConnected: false })
+private readonly handleVisibilityChange = (): void => {
+  if (typeof document === 'undefined') {
+    return
   }
-}
+  if (document.hidden) {
+    this.clearReconnectTimer()
+    this.closeSource()
+    if (this.snapshot.sseConnected) {
+      this.emitSnapshot({
+        ...this.snapshot,
+        sseConnected: false,
+      })
+    }
+    return
+  }
 
-private readonly handlePageShow = (event: PageTransitionEvent): void => {
-  if (event.persisted && this.listeners.size > 0) {
+  if (this.listeners.size > 0 && (!this.source || this.source.readyState === EventSource.CLOSED)) {
     this.reconnectAttempts = 0
     this.connect()
   }
@@ -78,25 +88,22 @@ private readonly handlePageShow = (event: PageTransitionEvent): void => {
 
 ---
 
-## 3. `React 19 Compiler` и атомарные границы состояния (`useState` против `Zustand`)
+## 4. `apiClient`, белый список IndexedDB и кросс-вкладочная синхронизация
 
-В `apps/web/next.config.ts` активирован `reactCompiler` (`compilationMode: 'infer'`, `panicThreshold: 'none'`). Клиентский стейт разделён строго по области жизни:
-- **Локальный `useState`:** используется внутри интерактивных симуляций `D3.js` (`d3-architecture-flow.tsx`, `d3-react-render-graph.tsx`) и вкладок `CvViewTabs`, чтобы локальные переключения не вызывали ререндер соседних веток.
-- **Атомарный `Zustand` (`apps/web/src/shared/store/use-ui-store.ts`):** базовый хук `useUIStoreBase` скрыт, а наружу экспортируются только явные атомарные хуки (`useIsGuestPassModalOpen`, `useIsCommandPaletteOpen`, `useTechRadarCategoryFilter`, `useExpandedKbFolders`, `usePalette` и др.) и стабильный `useUIActions()` — без прокси `createSelectors`, без хранения серверных/auth-данных в Zustand и с SSR-безопасной синхронизацией `sessionStorage` / `localStorage`.
+- **Типизированный Axios `apiClient` (`apps/web/src/shared/lib/api-client.ts`):** `withCredentials: true`, запрет абсолютных URL (`allowAbsoluteUrls: false`), Zod-парсинг ответов, проброс `X-Request-Id` в `ApiClientError` и кооперативное обновление `401` через `refreshSessionSingleFlight()`.
+- **Белый список IndexedDB (`apps/web/src/shared/providers/query-provider.tsx`):** `PERSISTABLE_QUERY_ROOT_KEYS = new Set(['knowledge'])` сохраняет в IndexedDB только безопасные офлайн-данные статей (обёрнуто в `try/catch` для приватного режима Safari), никогда не кэшируя на диск `['auth', 'me']` или живые `['telemetry', ...]` / `['system', ...]`.
+- **Единый `AuthCrossTabSyncBridge`:** монтируется один раз в `[locale]/layout.tsx` и синхронизирует вход/выход между всеми открытыми вкладками через `BroadcastChannel('workfolio_auth_sync')`.
 
 ---
 
-## 4. Enterprise-слой запросов: `apiClient`, allowlist IndexedDB и `AuthCrossTabSyncBridge`
+## 5. Словарь ключевых терминов
 
-Клиентская работа с API (`'use client'` + `TanStack Query v5`) спроектирована с упором на офлайн-безопасность, кросс-вкладочную синхронизацию и чистоту обработки ошибок:
-
-1. **Единые реестры `API_ENDPOINTS` и `APP_ROUTES`:**
-   - Контракты API описаны в `@repo/shared-schemas` (`API_ENDPOINTS` + `resolveEndpoint`), а маршруты и предикаты гибридного доступа к БЗ (`isPublicKnowledgeBasePath`, `isProtectedKnowledgeBasePath`) — в `apps/web/src/shared/i18n/app-routes.ts`.
-2. **Типизированный Axios `apiClient` (`apps/web/src/shared/lib/api-client.ts`):**
-   - Изолированный инстанс `axios.create({ withCredentials: true, allowAbsoluteUrls: false, timeout: 16_000 })` с рантайм-валидацией `Zod`, извлечением `X-Request-Id` в `ApiClientError`, фильтрацией пустых query-параметров и поддержкой `AbortSignal`.
-3. **Строгий allowlist персистенции IndexedDB (`apps/web/src/shared/providers/query-provider.tsx`):**
-   - `QueryProvider` передаёт в `persistQueryClientSubscribe` опцию `dehydrateOptions: { shouldDehydrateQuery: shouldPersistQueryToIndexedDb }`, где `PERSISTABLE_QUERY_ROOT_KEYS = new Set(['knowledge'])`.
-   - **Защита свежести и безопасности:** в IndexedDB сохраняются только офлайн-безопасные запросы `['knowledge', ...]`; сессия `['auth', 'me']` (чтобы не воскрешать истёкшие/отозванные токены на 24 часа) и волатильные запросы наблюдаемости (`['telemetry', ...]`, `['system', ...]`) никогда не пишутся на диск.
-   - Глобальный `QueryCache({ onError })` фильтрует `AbortError` / отмены React 19 `StrictMode` и ожидаемые `4xx` ответы, отправляя в `captureClientException` только реальные сетевые/5xx сбои.
-4. **Единый кросс-вкладочный мост `AuthCrossTabSyncBridge` (`apps/web/src/features/auth/auth-cross-tab-sync-bridge.tsx`):**
-   - Монтируется ровно один раз в корневом `[locale]/layout.tsx` внутри `QueryProvider`, открывая **один** канал `BroadcastChannel('workfolio_auth_sync')` на всю вкладку браузера (вместо отдельной подписки в каждом `useVisitorProfile()`) для мгновенной инвалидации `VISITOR_PROFILE_QUERY_KEY` и `['knowledge']` при входе по Guest Pass или выходе.
+- **RSC (React Server Components):** Серверные компоненты React, исполняемые только на сервере или при сборке (`0 KB` клиентского JS) и передающие готовый HTML или сериализуемые данные в клиентские острова.
+- **Client Island (Клиентский остров `'use client'`):** Изолированное интерактивное поддерево (модалки, таблицы, индикаторы SSE), гидрируемое в браузере внутри серверного каркаса страницы.
+- **Namespace Slicing (`pickIntlMessages`):** Извлечение только тех веток словаря переводов i18n, которые реально нужны конкретному маршруту.
+- **FSD-Modular (Feature-Sliced Design):** Слоистая архитектура фронтенда со строгим направлением импортов сверху вниз (`app -> widgets -> features -> entities -> shared`) против циклических связей.
+- **Dependency Inversion (DI-слот):** Передача фабрики виджета сверху вниз (`renderWidget` из `app/` в `entities/`), чтобы базовый рендерер не зависел от тяжёлых фич.
+- **Dynamic Import (`next/dynamic`, `ssr: false`):** Разделение кода, откладывающее загрузку JS-чанка модального окна до момента клика или нажатия горячей клавиши.
+- **`bfcache` (Back/Forward Cache):** Кэш мгновенного возврата «Назад/Вперёд» в браузере; блокируется открытыми сокетами, если не закрывать `EventSource` на `pagehide` и не восстанавливать на `pageshow`.
+- **Page Visibility API (`visibilitychange` / `document.hidden`):** Событие браузера, позволяющее останавливать живые стримы и таймеры в свёрнутых вкладках без расхода серверных квот.
+- **`EventSource` (SSE):** Встроенный браузерный клиент однонаправленного стриминга событий поверх обычного HTTPS.
