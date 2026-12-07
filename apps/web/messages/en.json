@@ -4,13 +4,6 @@
     "description": "Interactive Workfolio CV and Engineering Knowledge Base by Stanislav Krychevskyi (5+ yrs React, Next.js 16, NestJS, TypeScript, XYFlow, D3.js, Prisma, AI Workflows)."
   },
   "Header": {
-    "nav": {
-      "about": "About & Contacts",
-      "projects": "Architecture Cases",
-      "experience": "Commercial Experience",
-      "techRadar": "Tech Radar (16 ADR)",
-      "roadmap": "Tech Debt & Ideas"
-    },
     "routes": {
       "overview": "Overview",
       "overviewMenuTitle": "Workfolio",
@@ -45,10 +38,6 @@
       "settingsSoon": "Soon",
       "signOut": "Sign out"
     },
-    "knowledgeBase": "Base of Knowledge",
-    "knowledgeBaseShort": "KB",
-    "protectedBadge": "Protected · JWT",
-    "logoutTitle": "Sign out of session ({name})",
     "guestBanner": "Guest mode. Sign in to unlock the full workspace.",
     "languageLabel": "Language",
     "themeToggle": "Appearance: theme & palette",
@@ -66,28 +55,19 @@
       "paletteSepia": "Sepia",
       "paletteSepiaHint": "Book paper & burgundy"
     },
-    "sectionNavTitle": "On this page",
     "scrollToTop": "Back to top",
     "searchPlaceholder": "Search notes...",
-    "searchAria": "Open global search (Ctrl+K)",
-    "cvButtonTitle": "View & Download Resume (PDF)"
+    "searchAria": "Open global search (Ctrl+K)"
   },
   "Hero": {
-    "openBadge": "● Open to Senior Frontend / Fullstack Proposals",
     "statusLine": "Open to Senior Frontend / Fullstack roles · Kyiv / Remote · 5+ yrs",
     "headlinePrefix": "Senior Full-Stack Engineer building",
     "headlineAccent": "resilient",
     "headlineSuffix": "web systems.",
     "lead": "5+ years crafting high-load React & Next.js interfaces, interactive node/data visualizations (XYFlow, D3.js), and strictly typed NestJS backends with measurable LCP/TTI gains.",
-    "yearsExpBadge": "Years Commercial Experience",
     "description": "Frontend Engineer with 5+ years of commercial experience specializing in the React & Next.js ecosystem with Fullstack capabilities (Node.js, NestJS, Python, PostgreSQL). Focused on performance optimization (-15–40% LCP/TTI), interactive data & workflow visualization (XYFlow, D3.js), strict typesafe architectures, and AI-assisted engineering (Cursor, Claude, LLM workflows).",
     "ctaPrimary": "Explore Architecture",
     "ctaSecondary": "View CV (PDF)",
-    "ctaUnlocked": "Open Engineering Knowledge Base",
-    "ctaLocked": "Sign in to unlock Knowledge Base",
-    "ctaCvPdf": "View & Download CV (PDF)",
-    "ctaTechRadar": "16-Technology Matrix (ADR)",
-    "ctaRoadmap": "Tech Debt & Ideas Log",
     "capabilitiesIndex": "CAPABILITIES",
     "capabilitiesTitle": "Core engineering stack",
     "capabilitiesSubtitle": "Production TypeScript ecosystem from browser rendering pipelines to distributed caching and CI quality gates.",
@@ -141,14 +121,7 @@
       "openKbCta": "Open Knowledge Base",
       "architectureCta": "Architecture & 16 ADRs",
       "cvCta": "View CV (PDF)"
-    },
-    "calloutTitle": "How this live monorepo complements my CV",
-    "pillar1Title": "1. Zero-Trust Edge JWT & RBAC",
-    "pillar1Desc": "Email-verified accounts backed by async scrypt, 15m HttpOnly JWTs, 7d rotating refresh tokens, and Edge Web Crypto verification.",
-    "pillar2Title": "2. 3-Tier MDX + Cmd+K",
-    "pillar2Desc": "Multi-slug Knowledge Base (Topic -> Subtopic -> Notes) with 0 KB JS Shiki highlighting, #tags, and instant Cmd+K search.",
-    "pillar3Title": "3. Transparent Trade-offs",
-    "pillar3Desc": "Includes 16 interactive ADRs plus an open Engineering Backlog & Trade-offs board explaining what was built vs deferred."
+    }
   },
   "Projects": {
     "indexLabel": "SELECTED ARCHITECTURE",
@@ -245,7 +218,6 @@
       "password": "Password",
       "passwordPlaceholder": "Enter your password",
       "newPasswordPlaceholder": "Create a password",
-      "passwordHint": "At least 5 characters.",
       "passwordStrength": {
         "weak": "Weak",
         "medium": "Medium",
@@ -300,7 +272,6 @@
       "subtitle": "After updating your password, all existing sessions across devices will be signed out.",
       "newPasswordLabel": "New password",
       "newPasswordPlaceholder": "Enter a new password",
-      "passwordHint": "At least 5 characters.",
       "passwordStrength": {
         "weak": "Weak",
         "medium": "Medium",
@@ -324,13 +295,8 @@
     }
   },
   "KnowledgeBase": {
-    "protectedBadge": "🔓 Protected Engineering Knowledge Base",
     "title": "Engineering Knowledge Base & Architectural Deep-Dives",
     "description": "All articles below are statically compiled at build time (SSG from apps/web/content/*.mdx), feature interactive D3.js simulations, and persist engagement metrics in IndexedDB via TanStack Query v5.",
-    "calloutTitle": "Access Verified (Next.js Edge Proxy + NestJS JWT HttpOnly Cookie)",
-    "calloutBody": "You passed the kb_access_token cookie check. Open Application → IndexedDB in Chrome DevTools to inspect the greatest-portfolio-query-cache.",
-    "guestCalloutTitle": "Protected Workspace: Sign in to unlock all engineering notes",
-    "guestCalloutBody": "Sign in with your verified account to access React, NestJS, TypeScript, and architecture deep-dives.",
     "openArticleCta": "Open article",
     "howToAddTitle": "How to add nested sections, subtopics, and articles:",
     "howToAddBody": "Create any nested folder hierarchy inside apps/web/content/[category]/[subtopic]/... and drop .en.mdx, .uk.mdx, or .ru.mdx files at any depth. The recursive SSG scanner automatically builds the sidebar tree, breadcrumbs, and static routes.",
@@ -338,7 +304,6 @@
     "sidebarOverview": "All Topics Overview",
     "expandAllTree": "Expand all folders",
     "collapseAllTree": "Collapse all folders",
-    "openSectionOverview": "Open section overview",
     "breadcrumbsRoot": "Knowledge Base",
     "topicBadge": "Topic",
     "subtopicBadge": "Subtopic",
@@ -346,7 +311,6 @@
     "subtopicsCountBadge": "{subtopics} subtopics • {articles} articles",
     "subtopicsHeading": "Subtopics",
     "articlesInSectionHeading": "Articles in this subtopic",
-    "allArticlesInTopicHeading": "Articles grouped by subtopic",
     "itemsCountBadge": "{count} notes",
     "tldrTitle": "Quick Recall (TL;DR)",
     "tocTitle": "On this page",
@@ -392,7 +356,6 @@
     "cmdHintClose": "esc close",
     "cmdLockedBadge": "Sign In",
     "lockedSectionDivider": "Protected Notes · Sign In",
-    "lockedSectionTooltip": "Sign in to unlock this section",
     "unlockInPlaceCta": "Sign In",
     "cmdPublicArticlesHeading": "Public Notes (This Project)",
     "cmdHintUnlock": "↵ sign in & open",

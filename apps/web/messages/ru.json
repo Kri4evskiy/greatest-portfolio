@@ -4,13 +4,6 @@
     "description": "Интерактивное Workfolio CV и Инженерная База Знаний Станислава Кричевского (5+ лет: React, Next.js 16, NestJS, TypeScript, XYFlow, D3.js, Prisma, AI Workflows)."
   },
   "Header": {
-    "nav": {
-      "about": "Обо мне и контакты",
-      "projects": "Архитектурные кейсы",
-      "experience": "Коммерческий опыт",
-      "techRadar": "Tech Radar (16 ADR)",
-      "roadmap": "Tech Debt и Идеи"
-    },
     "routes": {
       "overview": "Обзор",
       "overviewMenuTitle": "Workfolio",
@@ -45,10 +38,6 @@
       "settingsSoon": "Скоро",
       "signOut": "Выйти"
     },
-    "knowledgeBase": "Base of Knowledge",
-    "knowledgeBaseShort": "База",
-    "protectedBadge": "Защищено · JWT",
-    "logoutTitle": "Выйти из сессии ({name})",
     "guestBanner": "Гостевой режим. Войдите в аккаунт для полного доступа.",
     "languageLabel": "Язык",
     "themeToggle": "Оформление: тема и палитра",
@@ -66,28 +55,19 @@
       "paletteSepia": "Sepia",
       "paletteSepiaHint": "Книжная сепия и бордо"
     },
-    "sectionNavTitle": "Навигация по странице",
     "scrollToTop": "Наверх",
     "searchPlaceholder": "Поиск...",
-    "searchAria": "Открыть глобальный поиск (Ctrl+K)",
-    "cvButtonTitle": "Посмотреть и скачать резюме (PDF)"
+    "searchAria": "Открыть глобальный поиск (Ctrl+K)"
   },
   "Hero": {
-    "openBadge": "● Открыт к предложениям Senior Frontend / Fullstack",
     "statusLine": "Открыт к ролям Senior Frontend / Fullstack · Киев / Удалённо · 5+ лет",
     "headlinePrefix": "Senior Full-Stack инженер, создающий",
     "headlineAccent": "надёжные",
     "headlineSuffix": "веб-системы.",
     "lead": "5+ лет коммерческой разработки высоконагруженных интерфейсов на React и Next.js, визуальных графов (XYFlow, D3.js) и строго типизированных бэкендов на NestJS с измеримым ускорением LCP/TTI.",
-    "yearsExpBadge": "лет коммерческого опыта",
     "description": "Frontend Engineer с 5+ годами коммерческого опыта в экосистеме React и Next.js с компетенциями Fullstack (Node.js, NestJS, Python, PostgreSQL). Специализируюсь на оптимизации производительности (-15–40% LCP/TTI), визуальных графах и воркфлоу (XYFlow, D3.js), строгой сквозной типизации и AI-инжиниринге (Cursor, Claude, LLM workflows).",
     "ctaPrimary": "Изучить архитектуру",
     "ctaSecondary": "Открыть CV (PDF)",
-    "ctaUnlocked": "Открыть Инженерную Базу Знаний",
-    "ctaLocked": "Войти и открыть Базу Знаний",
-    "ctaCvPdf": "Открыть и скачать CV (PDF)",
-    "ctaTechRadar": "Матрица 16 технологий (ADR)",
-    "ctaRoadmap": "Tech Debt, Идеи и Компромиссы",
     "capabilitiesIndex": "КОМПЕТЕНЦИИ",
     "capabilitiesTitle": "Ключевой инженерный стек",
     "capabilitiesSubtitle": "Production TypeScript-экосистема: от конвейера рендера браузера до распределённого кэширования и CI-гейтов.",
@@ -141,14 +121,7 @@
       "openKbCta": "Открыть Базу знаний",
       "architectureCta": "Архитектура и 16 ADR",
       "cvCta": "Открыть CV (PDF)"
-    },
-    "calloutTitle": "Как этот живой монорепозиторий дополняет моё резюме",
-    "pillar1Title": "1. Zero-Trust Edge JWT и RBAC",
-    "pillar1Desc": "Верифицированные аккаунты на async scrypt, 15m HttpOnly JWT, 7d rotating refresh-токенах и Edge Web Crypto проверке.",
-    "pillar2Title": "2. 3-уровневый MDX + Cmd+K",
-    "pillar2Desc": "Мультислаг База Знаний (Тема -> Подтемы -> Статьи) с 0 КБ JS подсветкой Shiki, #тегами и мгновенным поиском Cmd+K.",
-    "pillar3Title": "3. Прозрачные компромиссы",
-    "pillar3Desc": "Содержит 16 интерактивных ADR и открытую доску Tech Debt и отложенных идей с аргументацией За и Против."
+    }
   },
   "Projects": {
     "indexLabel": "ИЗБРАННАЯ АРХИТЕКТУРА",
@@ -245,7 +218,6 @@
       "password": "Пароль",
       "passwordPlaceholder": "Введите пароль",
       "newPasswordPlaceholder": "Придумайте пароль",
-      "passwordHint": "Минимум 5 символов.",
       "passwordStrength": {
         "weak": "Слабый",
         "medium": "Средний",
@@ -300,7 +272,6 @@
       "subtitle": "После смены пароля все активные сессии на других устройствах будут немедленно завершены.",
       "newPasswordLabel": "Новый пароль",
       "newPasswordPlaceholder": "Введите новый пароль",
-      "passwordHint": "Минимум 5 символов.",
       "passwordStrength": {
         "weak": "Слабый",
         "medium": "Средний",
@@ -324,13 +295,8 @@
     }
   },
   "KnowledgeBase": {
-    "protectedBadge": "🔓 Protected Engineering Knowledge Base",
     "title": "Инженерная База Знаний и Архитектурные Разборы",
     "description": "Все статьи ниже скомпилированы статически на этапе сборки (SSG из apps/web/content/*.mdx), содержат интерактивные симуляции на D3.js и кэшируют пользовательские метрики в браузерной БД IndexedDB через TanStack Query v5.",
-    "calloutTitle": "Доступ подтвержден (Next.js Edge Proxy + NestJS JWT HttpOnly Cookie)",
-    "calloutBody": "Вы успешно прошли проверку куки kb_access_token. Откройте вкладку Application → IndexedDB в Chrome DevTools, чтобы увидеть клиентский кэш greatest-portfolio-query-cache.",
-    "guestCalloutTitle": "Защищённый раздел: войдите в аккаунт для доступа ко всем конспектам",
-    "guestCalloutBody": "Войдите под подтверждённым аккаунтом, чтобы открыть инженерные разборы по React, NestJS, TypeScript и архитектуре.",
     "openArticleCta": "Читать конспект",
     "howToAddTitle": "Как добавлять вложенные разделы, подпункты и статьи:",
     "howToAddBody": "Создавайте подпапки любой глубины внутри apps/web/content/[category]/[subtopic]/... и добавляйте файлы .en.mdx, .uk.mdx или .ru.mdx. Рекурсивный SSG-сканер автоматически построит дерево в сайдбаре, хлебные крошки и статические маршруты.",
@@ -338,7 +304,6 @@
     "sidebarOverview": "Все разделы",
     "expandAllTree": "Развернуть все ветки",
     "collapseAllTree": "Свернуть все ветки",
-    "openSectionOverview": "Открыть обзор раздела",
     "breadcrumbsRoot": "База Знаний",
     "topicBadge": "Тема",
     "subtopicBadge": "Подтема",
@@ -346,7 +311,6 @@
     "subtopicsCountBadge": "{subtopics} подтемы • {articles} статей",
     "subtopicsHeading": "Подтемы",
     "articlesInSectionHeading": "Статьи в этой подтеме",
-    "allArticlesInTopicHeading": "Статьи по подтемам",
     "itemsCountBadge": "{count} консп.",
     "tldrTitle": "Быстрая шпаргалка (TL;DR)",
     "tocTitle": "Содержание статьи",
@@ -392,7 +356,6 @@
     "cmdHintClose": "esc закрыть",
     "cmdLockedBadge": "Вход",
     "lockedSectionDivider": "Закрытые разделы · Вход",
-    "lockedSectionTooltip": "Войдите в аккаунт, чтобы открыть этот раздел",
     "unlockInPlaceCta": "Войти",
     "cmdPublicArticlesHeading": "Публичные статьи (This Project)",
     "cmdHintUnlock": "↵ войти и открыть",
