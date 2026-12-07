@@ -17,12 +17,10 @@ import {
   SessionProfileSchema,
   type VerifyEmailInput,
 } from '@repo/shared-schemas'
-import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { ApiClientError, apiClient } from '@/shared/lib/api-client'
-import { explorationStore } from '@/shared/store/use-exploration-store'
-import { broadcastAuthSessionChange } from '../lib/auth-cross-tab-sync'
-import { clearClientAuthState } from '../lib/clear-client-auth-state'
+import { onAuthSessionCleared, onAuthSessionEstablished, syncExplorationFromServer } from '../lib/auth-session-effects'
 
 export const VISITOR_PROFILE_QUERY_KEY = ['auth', 'me'] as const
 
@@ -36,15 +34,6 @@ const FALLBACK_GUEST_PROFILE: SessionProfile = {
   onboardingCompletedAt: null,
   role: ROLES.GUEST,
   expiresAt: null,
-}
-
-function applyAuthenticatedProfile(queryClient: QueryClient, profile: SessionProfile): void {
-  queryClient.setQueryData(VISITOR_PROFILE_QUERY_KEY, profile)
-  if (profile.onboarding) {
-    explorationStore.getState().actions.hydrateFromServer(profile.onboarding)
-  }
-  void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
-  broadcastAuthSessionChange('login')
 }
 
 export async function fetchVisitorProfile(signal?: AbortSignal): Promise<SessionProfile> {
@@ -128,7 +117,7 @@ export function useLoginMutation() {
   return useMutation({
     mutationFn: loginWithPassword,
     onSuccess: (profile) => {
-      applyAuthenticatedProfile(queryClient, profile)
+      onAuthSessionEstablished(queryClient, VISITOR_PROFILE_QUERY_KEY, profile)
     },
   })
 }
@@ -139,7 +128,7 @@ export function useVerifyEmailMutation() {
   return useMutation({
     mutationFn: verifyEmailAccount,
     onSuccess: (profile) => {
-      applyAuthenticatedProfile(queryClient, profile)
+      onAuthSessionEstablished(queryClient, VISITOR_PROFILE_QUERY_KEY, profile)
     },
   })
 }
@@ -162,11 +151,10 @@ export function useResetPasswordMutation() {
   return useMutation({
     mutationFn: resetAccountPassword,
     onSuccess: () => {
-      clearClientAuthState(queryClient, {
+      onAuthSessionCleared(queryClient, {
         profileQueryKey: VISITOR_PROFILE_QUERY_KEY,
         fallbackGuestProfile: FALLBACK_GUEST_PROFILE,
       })
-      broadcastAuthSessionChange('logout')
     },
   })
 }
@@ -186,12 +174,11 @@ export function useLogoutMutation() {
   return useMutation({
     mutationFn: async (_options?: LogoutMutationOptions) => logoutVisitorSession(),
     onSuccess: (_data, options) => {
-      clearClientAuthState(queryClient, {
+      onAuthSessionCleared(queryClient, {
         skipProfileReset: options?.skipCacheUpdate,
         profileQueryKey: VISITOR_PROFILE_QUERY_KEY,
         fallbackGuestProfile: FALLBACK_GUEST_PROFILE,
       })
-      broadcastAuthSessionChange('logout')
     },
   })
 }
@@ -202,11 +189,10 @@ export function useLogoutAllMutation() {
   return useMutation({
     mutationFn: logoutAllUserSessions,
     onSuccess: () => {
-      clearClientAuthState(queryClient, {
+      onAuthSessionCleared(queryClient, {
         profileQueryKey: VISITOR_PROFILE_QUERY_KEY,
         fallbackGuestProfile: FALLBACK_GUEST_PROFILE,
       })
-      broadcastAuthSessionChange('logout')
     },
   })
 }
@@ -215,7 +201,7 @@ export function useSyncOnboardingMutation() {
   return useMutation({
     mutationFn: syncOnboardingProgress,
     onSuccess: (progress) => {
-      explorationStore.getState().actions.hydrateFromServer(progress)
+      syncExplorationFromServer(progress)
     },
   })
 }

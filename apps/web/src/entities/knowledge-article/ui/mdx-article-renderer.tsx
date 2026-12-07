@@ -14,10 +14,15 @@ import {
   parseInlineMarkdownToHast,
   SUPPORTED_MDX_WIDGETS,
 } from '@/entities/knowledge-content'
-import { MdxInteractiveWidget } from '@/features/kb-sandboxes/ui/mdx-client-widgets'
 import { Link } from '@/shared/i18n/navigation'
 import { resolveCalloutConfig } from './callout-config'
 import { MdxCodeBlock } from './code-block'
+
+export type MdxWidgetRenderer = (input: {
+  name: MdxWidgetName
+  widgetProps: Record<string, string>
+  childrenPayload?: string | undefined
+}) => ReactNode
 
 type DataAttributes = Readonly<Record<string, unknown>>
 
@@ -109,6 +114,7 @@ const inlineHastComponents: Partial<Components> = {
 function createBlockHastComponents(
   codeMetaById: ReadonlyMap<string, MdxCodeBlockMeta>,
   highlightedById: ReadonlyMap<string, string>,
+  renderWidget?: MdxWidgetRenderer,
 ): Partial<Components> {
   return {
     ...inlineHastComponents,
@@ -281,16 +287,14 @@ function createBlockHastComponents(
     },
     div: (props) => {
       const widgetName = getStringAttr(props, 'data-mdx-widget')
-      if (widgetName && SUPPORTED_MDX_WIDGETS.has(widgetName as MdxWidgetName)) {
+      if (widgetName && SUPPORTED_MDX_WIDGETS.has(widgetName as MdxWidgetName) && renderWidget) {
         const widgetProps = parseWidgetPropsJson(getStringAttr(props, 'data-widget-props'))
         const childrenPayload = getStringAttr(props, 'data-widget-payload')
-        return (
-          <MdxInteractiveWidget
-            name={widgetName as MdxWidgetName}
-            widgetProps={widgetProps}
-            childrenPayload={childrenPayload}
-          />
-        )
+        return renderWidget({
+          name: widgetName as MdxWidgetName,
+          widgetProps,
+          childrenPayload,
+        })
       }
       return <div>{props.children}</div>
     },
@@ -310,9 +314,11 @@ export function renderInlineMarkdown(text: string, _keyPrefix?: string): ReactNo
 export async function MdxArticleRenderer({
   hast,
   codeBlocks,
+  renderWidget,
 }: {
   hast: HastRoot
   codeBlocks: readonly MdxCodeBlockMeta[]
+  renderWidget?: MdxWidgetRenderer
 }) {
   const codeMetaById = new Map<string, MdxCodeBlockMeta>()
   const highlightedById = new Map<string, string>()
@@ -325,7 +331,7 @@ export async function MdxArticleRenderer({
     }),
   )
 
-  const components = createBlockHastComponents(codeMetaById, highlightedById)
+  const components = createBlockHastComponents(codeMetaById, highlightedById, renderWidget)
 
   return (
     <div className="space-y-4 text-sm leading-relaxed text-foreground sm:text-base">

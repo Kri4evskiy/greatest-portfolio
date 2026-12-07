@@ -100,7 +100,11 @@ class SharedTelemetryStreamManager {
   }
 
   private connect(): void {
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+    if (
+      typeof window === 'undefined' ||
+      typeof EventSource === 'undefined' ||
+      (typeof document !== 'undefined' && document.hidden)
+    ) {
       return
     }
 
@@ -189,6 +193,32 @@ class SharedTelemetryStreamManager {
   }
 
   private readonly handleOnline = (): void => {
+    if (
+      this.listeners.size > 0 &&
+      (typeof document === 'undefined' || !document.hidden) &&
+      (!this.source || this.source.readyState === EventSource.CLOSED)
+    ) {
+      this.reconnectAttempts = 0
+      this.connect()
+    }
+  }
+
+  private readonly handleVisibilityChange = (): void => {
+    if (typeof document === 'undefined') {
+      return
+    }
+    if (document.hidden) {
+      this.clearReconnectTimer()
+      this.closeSource()
+      if (this.snapshot.sseConnected) {
+        this.emitSnapshot({
+          ...this.snapshot,
+          sseConnected: false,
+        })
+      }
+      return
+    }
+
     if (this.listeners.size > 0 && (!this.source || this.source.readyState === EventSource.CLOSED)) {
       this.reconnectAttempts = 0
       this.connect()
@@ -202,6 +232,9 @@ class SharedTelemetryStreamManager {
     window.addEventListener('pagehide', this.handlePageHide)
     window.addEventListener('pageshow', this.handlePageShow)
     window.addEventListener('online', this.handleOnline)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange)
+    }
     this.windowListenersAttached = true
   }
 
@@ -212,6 +245,9 @@ class SharedTelemetryStreamManager {
     window.removeEventListener('pagehide', this.handlePageHide)
     window.removeEventListener('pageshow', this.handlePageShow)
     window.removeEventListener('online', this.handleOnline)
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+    }
     this.windowListenersAttached = false
   }
 

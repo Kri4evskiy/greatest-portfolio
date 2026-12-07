@@ -108,18 +108,22 @@ export function useTrendingArticles(limit = 3) {
   return useQuery(trendingArticlesQueryOptions(limit))
 }
 
+function upsertArticleMetricInCache(queryClient: ReturnType<typeof useQueryClient>, updated: ArticleMeta): void {
+  queryClient.setQueryData<ArticleMeta[]>(KNOWLEDGE_METRICS_QUERY_KEY, (prev) => {
+    if (!prev) return [updated]
+    const exists = prev.some((item) => item.slug === updated.slug)
+    if (!exists) return [...prev, updated]
+    return prev.map((item) => (item.slug === updated.slug ? updated : item))
+  })
+}
+
 export function useIncrementViewMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: recordArticleView,
     onSuccess: (updated) => {
-      queryClient.setQueryData<ArticleMeta[]>(KNOWLEDGE_METRICS_QUERY_KEY, (prev) => {
-        if (!prev) return [updated]
-        const exists = prev.some((item) => item.slug === updated.slug)
-        if (!exists) return [...prev, updated]
-        return prev.map((item) => (item.slug === updated.slug ? updated : item))
-      })
+      upsertArticleMetricInCache(queryClient, updated)
       void queryClient.invalidateQueries({ queryKey: KNOWLEDGE_PAGINATED_METRICS_QUERY_KEY })
     },
   })
@@ -172,6 +176,9 @@ export function useIncrementHelpfulMutation() {
       })
 
       return { previous }
+    },
+    onSuccess: (updated) => {
+      upsertArticleMetricInCache(queryClient, updated)
     },
     onError: (_err, _vars, context) => {
       if (context?.previous) {

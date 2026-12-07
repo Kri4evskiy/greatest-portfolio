@@ -45,7 +45,10 @@ export function QuickActionPaletteRow({
 }) {
   return (
     <button
+      id={`command-palette-option-${index}`}
       type="button"
+      role="option"
+      aria-selected={isSelected}
       data-palette-index={index}
       onMouseEnter={onHover}
       onClick={onSelect}
@@ -96,7 +99,10 @@ export function ArticlePaletteRow({
 
   return (
     <button
+      id={`command-palette-option-${index}`}
       type="button"
+      role="option"
+      aria-selected={isSelected}
       data-palette-index={index}
       onMouseEnter={onHover}
       onClick={onSelect}

@@ -5,7 +5,7 @@ import { Button } from '@repo/ui'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { KnowledgeTreeFolderNode, MdxArticleFrontmatter } from '@/entities/knowledge-content'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { DirectoryFilterBar } from './directory-filter-bar'
@@ -29,13 +29,10 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
 
   const urlTag = searchParams.get('tag')?.trim().toLowerCase() ?? null
   const [selectedFormat, setSelectedFormat] = useState<KnowledgeNoteFormat | 'ALL'>('ALL')
-  const [selectedTag, setSelectedTag] = useState<string | null>(urlTag)
+  const [tagSelection, setTagSelection] = useState<{ baseUrlTag: string | null; tag: string | null } | null>(null)
+  const selectedTag = tagSelection && tagSelection.baseUrlTag === urlTag ? tagSelection.tag : urlTag
   const [visibleTopicsCount, setVisibleTopicsCount] = useState(INITIAL_VISIBLE_TOPICS)
   const [expandedTopics, setExpandedTopics] = useState<Record<string, boolean>>({})
-
-  useEffect(() => {
-    setSelectedTag(urlTag)
-  }, [urlTag])
 
   const isFiltering = selectedFormat !== 'ALL' || selectedTag !== null
   const visibleTopics = useMemo(() => tree.slice(0, visibleTopicsCount), [tree, visibleTopicsCount])
@@ -65,10 +62,15 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
         selectedTag={selectedTag}
         isFiltering={isFiltering}
         onSelectFormat={setSelectedFormat}
-        onToggleTag={(value) => setSelectedTag((prev) => (prev === value ? null : value))}
+        onToggleTag={(value) =>
+          setTagSelection({
+            baseUrlTag: urlTag,
+            tag: selectedTag === value ? null : value,
+          })
+        }
         onClearFilters={() => {
           setSelectedFormat('ALL')
-          setSelectedTag(null)
+          setTagSelection({ baseUrlTag: urlTag, tag: null })
         }}
         onOpenSearch={() => openCommandPalette('')}
       />

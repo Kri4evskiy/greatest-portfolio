@@ -12,6 +12,13 @@ import { type Observable, tap } from 'rxjs'
 import { sanitizeLogValue } from '../utils/log-sanitizer.util.js'
 import type { RequestWithCorrelationId } from '../utils/request-id.util.js'
 
+function resolveErrorStatus(error: unknown, responseStatusCode: number): number {
+  if (error instanceof HttpException) {
+    return error.getStatus()
+  }
+  return responseStatusCode >= 400 ? responseStatusCode : HttpStatus.INTERNAL_SERVER_ERROR
+}
+
 /**
  * Cross-cutting interceptor that logs HTTP completion latency/status (including 4xx/5xx errors)
  * while skipping per-emission noise on long-lived SSE telemetry streams.
@@ -44,12 +51,7 @@ export class LoggingInterceptor implements NestInterceptor {
         },
         error: (error: unknown) => {
           const durationMs = Date.now() - startedAt
-          const status =
-            error instanceof HttpException
-              ? error.getStatus()
-              : response.statusCode >= 400
-                ? response.statusCode
-                : HttpStatus.INTERNAL_SERVER_ERROR
+          const status = resolveErrorStatus(error, response.statusCode)
           const message = `${request.method} ${safeUrl} ${status} (${durationMs}ms)${reqTag}`
           if (status >= 500) {
             this.logger.error(message)

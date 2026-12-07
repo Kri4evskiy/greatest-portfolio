@@ -35,6 +35,7 @@ import {
 import * as Sentry from '@sentry/nestjs'
 import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
+import { BoundedTtlStore } from '../../common/utils/bounded-ttl-store.util.js'
 import { getDummyPasswordHash, hashPassword, verifyPassword } from '../../common/utils/password.util.js'
 import { isValidUuid } from '../../common/utils/uuid.util.js'
 import { appConfig } from '../../config/app.config.js'
@@ -114,7 +115,7 @@ export class AuthService {
   private readonly localRevokedSessions = new Map<string, number>()
   private readonly localRevokedUsers = new Map<string, { revokedBeforeMs: number; expiresAtMs: number }>()
   private readonly localUsedRefreshHashes = new Set<string>()
-  private readonly localMailCooldowns = new Map<string, number>()
+  private readonly localMailCooldowns = new BoundedTtlStore(MAX_LOCAL_MAIL_COOLDOWNS)
 
   constructor(
     @Inject(JwtService) private readonly jwtService: JwtService,
@@ -314,29 +315,7 @@ export class AuthService {
       }
     }
 
-    const nowMs = Date.now()
-    const mapKey = `${kind}:${emailHash}`
-    if (this.localMailCooldowns.size >= MAX_LOCAL_MAIL_COOLDOWNS) {
-      for (const [key, expiresAt] of this.localMailCooldowns) {
-        if (expiresAt <= nowMs) {
-          this.localMailCooldowns.delete(key)
-        }
-      }
-      if (this.localMailCooldowns.size >= MAX_LOCAL_MAIL_COOLDOWNS) {
-        const oldest = this.localMailCooldowns.keys().next().value
-        if (oldest !== undefined) {
-          this.localMailCooldowns.delete(oldest)
-        }
-      }
-    }
-
-    const activeUntil = this.localMailCooldowns.get(mapKey)
-    if (activeUntil !== undefined && activeUntil > nowMs) {
-      return false
-    }
-
-    this.localMailCooldowns.set(mapKey, nowMs + EMAIL_RESEND_COOLDOWN_MS)
-    return true
+    return this.localMailCooldowns.claim(`${kind}:${emailHash}`, EMAIL_RESEND_COOLDOWN_MS)
   }
 
   private async releaseEmailSendCooldown(kind: 'verify' | 'reset', email: string): Promise<void> {

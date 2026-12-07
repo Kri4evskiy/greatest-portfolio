@@ -56,7 +56,8 @@ export function isAuthRedirectTarget(value: string | null | undefined): boolean 
 }
 
 export function isProtectedRoutePath(pathname: string): boolean {
-  const normalized = stripLocalePrefix(pathname).replace(/\/+$/, '') || '/'
+  const pathnameOnly = pathname.split(/[?#]/)[0] ?? pathname
+  const normalized = stripLocalePrefix(pathnameOnly).replace(/\/+$/, '') || '/'
   return PROTECTED_ROUTE_PREFIXES.some((prefix) => isRouteActive(normalized, prefix, true))
 }
 

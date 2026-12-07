@@ -64,9 +64,9 @@ const ARCH_NODES: readonly ArchNode[] = [
     x: 555,
     y: 65,
     description: {
-      en: 'Persistent PostgreSQL storage: VisitorSession, ArticleMetrics (atomic upsert increment), and SystemEventLog with bounded in-memory fallback.',
-      uk: 'Персистентне сховище PostgreSQL: таблиці VisitorSession, ArticleMetrics (атомарний upsert increment) і SystemEventLog з обмеженим in-memory fallback.',
-      ru: 'Персистентное хранилище PostgreSQL: таблицы VisitorSession, ArticleMetrics (атомарный upsert increment) и SystemEventLog с ограниченным in-memory fallback.',
+      en: 'Persistent PostgreSQL storage: User, AuthSession, ArticleMetrics (atomic upsert increment), and SystemEventLog with bounded in-memory fallback.',
+      uk: 'Персистентне сховище PostgreSQL: таблиці User, AuthSession, ArticleMetrics (атомарний upsert increment) і SystemEventLog з обмеженим in-memory fallback.',
+      ru: 'Персистентное хранилище PostgreSQL: таблицы User, AuthSession, ArticleMetrics (атомарный upsert increment) и SystemEventLog с ограниченным in-memory fallback.',
     },
   },
   {
@@ -140,7 +140,7 @@ export function ArchitectureFlowD3() {
 
     const nodeMap = new Map(ARCH_NODES.map((n) => [n.id, n]))
 
-    // Draw edges
+    // Draw edges once per mount/locale
     const linkGroup = svg.append('g')
     for (const link of ARCH_LINKS) {
       const s = nodeMap.get(link.source)
@@ -161,19 +161,21 @@ export function ArchitectureFlowD3() {
         .attr('stroke-dasharray', isLoopback ? '4,4' : 'none')
     }
 
-    // Draw keyboard-accessible nodes
+    // Draw keyboard-accessible nodes once so Enter/Space selection updates never destroy focus
     const nodeGroup = svg
       .append('g')
-      .selectAll('g')
+      .selectAll<SVGGElement, ArchNode>('g.arch-node')
       .data(ARCH_NODES)
       .enter()
       .append('g')
+      .attr(
+        'class',
+        'arch-node cursor-pointer outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+      )
       .attr('transform', (d) => `translate(${d.x}, ${d.y})`)
       .attr('role', 'button')
       .attr('tabindex', '0')
       .attr('aria-label', (d) => `${copy.selectNodePrefix}: ${d.label}`)
-      .attr('aria-pressed', (d) => (d.id === selectedNode.id ? 'true' : 'false'))
-      .style('cursor', 'pointer')
       .on('click', (_event, d) => {
         setActiveNodeId(d.id)
       })
@@ -186,40 +188,58 @@ export function ArchitectureFlowD3() {
 
     nodeGroup
       .append('rect')
+      .attr('class', 'node-box')
       .attr('x', -55)
       .attr('y', -26)
       .attr('width', 110)
       .attr('height', 52)
       .attr('rx', 8)
-      .attr('fill', (d) => (d.id === selectedNode.id ? 'hsl(var(--primary))' : 'hsl(var(--muted))'))
-      .attr('stroke', (d) => (d.id === selectedNode.id ? 'hsl(var(--chart-1))' : 'hsl(var(--border))'))
-      .attr('stroke-width', (d) => (d.id === selectedNode.id ? 2.5 : 1.5))
 
     nodeGroup
       .append('text')
+      .attr('class', 'node-title')
       .attr('dy', -4)
       .attr('text-anchor', 'middle')
       .attr('font-family', 'monospace')
       .attr('font-size', '10px')
       .attr('font-weight', '700')
-      .attr('fill', (d) => (d.id === selectedNode.id ? 'hsl(var(--primary-foreground))' : 'hsl(var(--foreground))'))
       .text((d) => d.label)
 
     nodeGroup
       .append('text')
+      .attr('class', 'node-sub')
       .attr('dy', 12)
       .attr('text-anchor', 'middle')
       .attr('font-family', 'monospace')
       .attr('font-size', '8.5px')
-      .attr('fill', (d) =>
-        d.id === selectedNode.id ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))',
-      )
       .text((d) => d.sub)
 
     return () => {
       svg.selectAll('*').remove()
     }
-  }, [copy.selectNodePrefix, selectedNode.id])
+  }, [copy.selectNodePrefix])
+
+  useEffect(() => {
+    const svgEl = svgRef.current
+    if (!svgEl) return
+
+    const svg = select(svgEl)
+    const nodeGroup = svg.selectAll<SVGGElement, ArchNode>('g.arch-node')
+    nodeGroup.attr('aria-pressed', (d) => (d.id === selectedNode.id ? 'true' : 'false'))
+    nodeGroup
+      .select<SVGRectElement>('rect.node-box')
+      .attr('fill', (d) => (d.id === selectedNode.id ? 'hsl(var(--primary))' : 'hsl(var(--muted))'))
+      .attr('stroke', (d) => (d.id === selectedNode.id ? 'hsl(var(--chart-1))' : 'hsl(var(--border))'))
+      .attr('stroke-width', (d) => (d.id === selectedNode.id ? 2.5 : 1.5))
+    nodeGroup
+      .select<SVGTextElement>('text.node-title')
+      .attr('fill', (d) => (d.id === selectedNode.id ? 'hsl(var(--primary-foreground))' : 'hsl(var(--foreground))'))
+    nodeGroup
+      .select<SVGTextElement>('text.node-sub')
+      .attr('fill', (d) =>
+        d.id === selectedNode.id ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))',
+      )
+  }, [selectedNode.id])
 
   return (
     <div className="my-6 min-h-[420px] rounded-xl border border-border bg-card p-4 shadow-xs">

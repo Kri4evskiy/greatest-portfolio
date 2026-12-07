@@ -12,6 +12,7 @@ import {
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../common/observability/posthog.service.js'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
+import { BoundedTtlStore } from '../../common/utils/bounded-ttl-store.util.js'
 import { KNOWN_KNOWLEDGE_SLUGS, resolveAuthoritativeArticleCategory } from '../../migrations/scripts/seed-data.js'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { RedisService } from '../../redis/redis.service.js'
@@ -42,8 +43,9 @@ export function buildPaginatedMetricsCacheKey(version: string, query: PaginatedA
 
 @Injectable()
 export class KnowledgeService {
-  // Local bounded fallback deduplication set used when Redis is not configured or unavailable
-  private readonly helpfulReactionsBySession = new Set<string>()
+  // Local bounded fallback deduplication stores used when Redis is not configured or unavailable
+  private readonly localHelpfulDedup = new BoundedTtlStore(MAX_HELPFUL_DEDUP_KEYS)
+  private readonly localViewDedup = new BoundedTtlStore(MAX_VIEW_DEDUP_KEYS)
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -52,8 +54,6 @@ export class KnowledgeService {
     @Optional() @Inject(TelegramNotifierService) private readonly telegram?: TelegramNotifierService,
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
-
-  private readonly localViewDedup = new Map<string, number>()
 
   private assertKnownArticleSlug(slug: string): void {
     if (!KNOWN_KNOWLEDGE_SLUGS.has(slug)) {
@@ -84,44 +84,12 @@ export class KnowledgeService {
       }
     }
 
-    const now = Date.now()
-    const compositeKey = `${viewerKey}:${slug}`
-    const existingExpiry = this.localViewDedup.get(compositeKey)
-    if (existingExpiry !== undefined && existingExpiry > now) {
-      return false
-    }
-
-    if (this.localViewDedup.size >= MAX_VIEW_DEDUP_KEYS) {
-      for (const [key, expiresAt] of this.localViewDedup.entries()) {
-        if (expiresAt <= now) {
-          this.localViewDedup.delete(key)
-        }
-      }
-      while (this.localViewDedup.size >= MAX_VIEW_DEDUP_KEYS) {
-        const oldestKey = this.localViewDedup.keys().next().value
-        if (oldestKey === undefined) {
-          break
-        }
-        this.localViewDedup.delete(oldestKey)
-      }
-    }
-
-    this.localViewDedup.set(compositeKey, now + VIEW_DEDUP_TTL_SECONDS * 1_000)
-    return true
-  }
-
-  private rememberHelpfulReaction(dedupKey: string): void {
-    if (this.helpfulReactionsBySession.size >= MAX_HELPFUL_DEDUP_KEYS) {
-      const oldestKey = this.helpfulReactionsBySession.values().next().value
-      if (oldestKey) {
-        this.helpfulReactionsBySession.delete(oldestKey)
-      }
-    }
-    this.helpfulReactionsBySession.add(dedupKey)
+    return this.localViewDedup.claim(`${viewerKey}:${slug}`, VIEW_DEDUP_TTL_SECONDS * 1_000)
   }
 
   private async claimHelpfulReaction(sessionId: string, slug: string): Promise<boolean> {
     const localKey = `${sessionId}:${slug}`
+    const ttlMs = HELPFUL_DEDUP_TTL_SECONDS * 1_000
     const redisKey = REDIS_KEYS.knowledgeHelpfulDedup(sessionId, slug)
     const redisClaimed = await this.redis?.setIfNotExists(redisKey, '1', HELPFUL_DEDUP_TTL_SECONDS)
 
@@ -130,15 +98,11 @@ export class KnowledgeService {
     }
 
     if (redisClaimed === true) {
-      this.rememberHelpfulReaction(localKey)
+      this.localHelpfulDedup.set(localKey, ttlMs)
       return true
     }
 
-    if (this.helpfulReactionsBySession.has(localKey)) {
-      return false
-    }
-    this.rememberHelpfulReaction(localKey)
-    return true
+    return this.localHelpfulDedup.claim(localKey, ttlMs)
   }
 
   async getAllMetrics(): Promise<ArticleMeta[]> {

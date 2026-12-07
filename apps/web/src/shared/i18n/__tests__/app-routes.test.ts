@@ -37,6 +37,11 @@ describe('normalizeAuthRedirectPath (Open Redirect & i18n prefix guard)', () => 
     expect(normalizeAuthRedirectPath('/system-status')).toBe('/system-status')
     expect(normalizeAuthRedirectPath('/ru/system-status')).toBe('/system-status')
     expect(normalizeAuthRedirectPath('/ua/system-status/')).toBe('/system-status')
+    expect(normalizeAuthRedirectPath('/knowledge-base/react/compiler#hooks')).toBe(
+      '/knowledge-base/react/compiler#hooks',
+    )
+    expect(normalizeAuthRedirectPath('/ru/knowledge-base#top')).toBe('/knowledge-base#top')
+    expect(normalizeAuthRedirectPath('/architecture#roadmap')).toBe(APP_ROUTES.knowledgeBase)
   })
 })
 

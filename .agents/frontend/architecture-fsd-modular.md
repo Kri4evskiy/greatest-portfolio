@@ -73,11 +73,11 @@ apps/web/
     │
     ├── features/               # [Слой 3: User Scenarios & Interactions]
     │   │                       # Интерактивные фичи с действиями пользователя
-    │   ├── auth/               # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,clear-client-auth-state,onboarding-sync}.ts + queries/use-visitor-profile
+    │   ├── auth/               # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,auth-session-effects,clear-client-auth-state,onboarding-sync}.ts + queries/use-visitor-profile
     │   ├── search/             # CommandPaletteLoader (Cmd+K, next/dynamic) + search-index-client.ts (Zod),
     │   │                       # lib/filter-command-entries.ts (MiniSearch), ui/{command-palette-modal,command-palette-item},
     │   │                       # + __tests__/filter-command-entries.test.ts
-    │   ├── telemetry-stream/   # FooterSseStatus, useTelemetryStream (ref-counted singleton SSE),
+    │   ├── telemetry-stream/   # FooterSseStatus, useTelemetryStream (ref-counted singleton SSE + visibilitychange + __tests__),
     │   │                       # queries/use-system-observability, lib/system-status-helpers,
     │   │                       # ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,admin-finops-control-plane,live-event-log-card,knowledge-leaderboard-card},
     │   │                       # ui/table/{observability-data-table,knowledge-leaderboard-columns,live-event-log-columns}
@@ -86,7 +86,7 @@ apps/web/
     │
     ├── entities/               # [Слой 4: Business Data Representation]
     │   │                       # Отображение данных предметной области (без глобальных сайд-эффектов)
-    │   ├── knowledge-article/  # HAST RSC-рендер (mdx-article-renderer, code-block, callout-config, knowledge-skeletons),
+    │   ├── knowledge-article/  # HAST RSC-рендер (mdx-article-renderer с renderWidget DI, code-block, callout-config, knowledge-skeletons),
     │   │                       # ArticleToc (IntersectionObserver), MetricsBar,
     │   │                       # ui/sidebar/{knowledge-sidebar,knowledge-sidebar-panel,knowledge-tree-item,use-kb-sidebar-tree},
     │   │                       # ui/directory/{knowledge-directory-explorer,directory-filter-bar,filtered-article-card,topic-directory-section,subtopic-preview-card},
@@ -98,6 +98,7 @@ apps/web/
     │
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
         │                       # Фундамент, не знающий о специфике бизнес-фичей
+        ├── api/                # use-system-capabilities.ts (shared capabilities TanStack Query без cross-feature связей)
         ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/* + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/              # Read-only auth subscriber (use-cached-auth.ts) и декларативный use-track-exploration.ts
         ├── i18n/               # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts

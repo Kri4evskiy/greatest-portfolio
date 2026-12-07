@@ -370,6 +370,8 @@ export function NestAiMcpDiagram({ defaultMode = 'mcp' }: { defaultMode?: Diagra
                 transform={`translate(${node.x}, ${node.y})`}
                 role="button"
                 tabIndex={0}
+                aria-label={`${node.label} — ${node.sub[locale]}`}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedIndex(idx)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -377,7 +379,7 @@ export function NestAiMcpDiagram({ defaultMode = 'mcp' }: { defaultMode?: Diagra
                     setSelectedIndex(idx)
                   }
                 }}
-                className="cursor-pointer focus:outline-hidden"
+                className="cursor-pointer outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <rect
                   x={-69}

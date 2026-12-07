@@ -16,8 +16,8 @@ import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 export function ArticleMetricsBar({ slug, category }: { slug: string; category: KnowledgeCategory }) {
   const t = useTranslations('KnowledgeBase')
 
-  const { data: metricsList, isPending: isMetricsPending } = useKnowledgeMetrics(true)
-  const { mutate: recordArticleView } = useIncrementViewMutation()
+  const { data: metricsList } = useKnowledgeMetrics(false)
+  const { mutate: recordArticleView, isPending: isRecordingView } = useIncrementViewMutation()
   const { mutate: recordArticleHelpful, isPending: isMarkingHelpful } = useIncrementHelpfulMutation()
   const viewRecordedRef = useRef<string | null>(null)
 
@@ -33,7 +33,7 @@ export function ArticleMetricsBar({ slug, category }: { slug: string; category: 
   }, [slug, category, recordArticleView])
 
   const currentMetric = metricsList?.find((m) => m.slug === slug)
-  const isLoadingCounts = isMetricsPending && !currentMetric
+  const isLoadingCounts = isRecordingView && !currentMetric
   const viewsCount = currentMetric?.viewsCount ?? 0
   const helpfulCount = currentMetric?.helpfulCount ?? 0
 

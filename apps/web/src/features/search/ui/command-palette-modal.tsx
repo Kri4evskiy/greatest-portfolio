@@ -185,13 +185,14 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
       if (isUnlocked || !isProtectedRoutePath(baseArticlePath)) {
         router.push(targetHref)
       } else {
-        openAuthModal(baseArticlePath)
+        openAuthModal(targetHref)
       }
     },
     [closePalette, isUnlocked, openAuthModal, query, router],
   )
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.key === 'Process') return
     if (filteredEntries.length === 0) return
 
     if (event.key === 'ArrowDown') {
@@ -237,6 +238,11 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-controls="command-palette-listbox"
+            aria-autocomplete="list"
+            aria-activedescendant={activeEntry ? `command-palette-option-${safeActiveIndex}` : undefined}
             value={query}
             onChange={(e) => updateQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
@@ -320,6 +326,9 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
         {/* Results List */}
         <div
           ref={listContainerRef}
+          id="command-palette-listbox"
+          role="listbox"
+          aria-label={t('cmdArticlesHeading')}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 [scrollbar-gutter:stable] sm:p-2.5"
         >
           {filteredEntries.length === 0 ? (

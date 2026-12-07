@@ -7,8 +7,6 @@ import {
   API_ENDPOINTS,
   type PaginatedSystemEventsResponse,
   PaginatedSystemEventsResponseSchema,
-  type SystemCapabilities,
-  SystemCapabilitiesSchema,
   type TelemetryAdminDiagnostics,
   TelemetryAdminDiagnosticsSchema,
   type TelemetryEventType,
@@ -23,9 +21,15 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import {
+  fetchSystemCapabilities,
+  SYSTEM_CAPABILITIES_QUERY_KEY,
+  systemCapabilitiesQueryOptions,
+  useSystemCapabilities,
+} from '@/shared/api/use-system-capabilities'
 import { apiClient } from '@/shared/lib/api-client'
 
-export const SYSTEM_CAPABILITIES_QUERY_KEY = ['system', 'capabilities'] as const
+export { fetchSystemCapabilities, SYSTEM_CAPABILITIES_QUERY_KEY, systemCapabilitiesQueryOptions, useSystemCapabilities }
 export const TELEMETRY_STATS_QUERY_KEY = ['telemetry', 'stats'] as const
 export const TELEMETRY_EVENTS_QUERY_KEY = ['telemetry', 'events'] as const
 export const TELEMETRY_ADMIN_DIAGNOSTICS_QUERY_KEY = ['telemetry', 'admin-diagnostics'] as const
@@ -40,10 +44,6 @@ export interface FetchPaginatedTelemetryEventsParams {
 export interface UsePaginatedTelemetryEventsParams {
   limit?: number
   eventType?: TelemetryEventType | undefined
-}
-
-export function fetchSystemCapabilities(signal?: AbortSignal): Promise<SystemCapabilities> {
-  return apiClient.get(API_ENDPOINTS.capabilities, SystemCapabilitiesSchema, { signal })
 }
 
 export function fetchTelemetryStats(signal?: AbortSignal): Promise<TelemetryStatsResponse> {
@@ -61,14 +61,6 @@ export function fetchPaginatedTelemetryEvents(
       cursor: params.cursor,
       eventType: params.eventType,
     },
-  })
-}
-
-export function systemCapabilitiesQueryOptions() {
-  return queryOptions({
-    queryKey: SYSTEM_CAPABILITIES_QUERY_KEY,
-    queryFn: ({ signal }) => fetchSystemCapabilities(signal),
-    staleTime: 1000 * 30,
   })
 }
 
@@ -154,10 +146,6 @@ export function useRefreshAdminFinopsMutation(provider: AdminFinopsProvider) {
       queryClient.setQueryData([...ADMIN_FINOPS_QUERY_KEY, provider], fresh)
     },
   })
-}
-
-export function useSystemCapabilities() {
-  return useQuery(systemCapabilitiesQueryOptions())
 }
 
 export function useTelemetryStats() {

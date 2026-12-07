@@ -16,7 +16,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { useSystemCapabilities } from '@/features/telemetry-stream/queries/use-system-observability'
+import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import {
   APP_ROUTES,

@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common'
 import { z } from 'zod'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
+import { BoundedTtlStore } from '../../common/utils/bounded-ttl-store.util.js'
 import { sanitizeLogValue } from '../../common/utils/log-sanitizer.util.js'
 import { RedisService } from '../../redis/redis.service.js'
 import { REDIS_KEYS } from '../../redis/redis-keys.js'
@@ -41,7 +42,7 @@ function isAllowedHostUrl(rawUrl: string | undefined, allowedSuffixes: readonly 
 @Injectable()
 export class WebhooksService {
   private readonly logger = new Logger(WebhooksService.name)
-  private readonly localDeliveryDedup = new Map<string, number>()
+  private readonly localDeliveryDedup = new BoundedTtlStore(MAX_LOCAL_DELIVERY_DEDUP_ENTRIES)
 
   constructor(
     @Inject(TelegramNotifierService)
@@ -97,30 +98,7 @@ export class WebhooksService {
       }
     }
 
-    const now = Date.now()
-    const compositeKey = `${provider}:${cleanId}`
-    const existingExpiry = this.localDeliveryDedup.get(compositeKey)
-    if (existingExpiry !== undefined && existingExpiry > now) {
-      return false
-    }
-
-    if (this.localDeliveryDedup.size >= MAX_LOCAL_DELIVERY_DEDUP_ENTRIES) {
-      for (const [key, exp] of this.localDeliveryDedup.entries()) {
-        if (exp <= now) {
-          this.localDeliveryDedup.delete(key)
-        }
-      }
-      while (this.localDeliveryDedup.size >= MAX_LOCAL_DELIVERY_DEDUP_ENTRIES) {
-        const oldestKey = this.localDeliveryDedup.keys().next().value
-        if (oldestKey === undefined) {
-          break
-        }
-        this.localDeliveryDedup.delete(oldestKey)
-      }
-    }
-
-    this.localDeliveryDedup.set(compositeKey, now + WEBHOOK_DELIVERY_DEDUP_TTL_SECONDS * 1_000)
-    return true
+    return this.localDeliveryDedup.claim(`${provider}:${cleanId}`, WEBHOOK_DELIVERY_DEDUP_TTL_SECONDS * 1_000)
   }
 
   /**

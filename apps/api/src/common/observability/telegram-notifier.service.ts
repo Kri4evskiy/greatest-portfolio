@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { appConfig, type TelegramTopicThreads } from '../../config/app.config.js'
+import { BoundedTtlStore } from '../utils/bounded-ttl-store.util.js'
 
 export type TelegramOpsTopic = keyof TelegramTopicThreads
 
@@ -140,7 +141,7 @@ function isSafeHttpsUrl(raw: string): boolean {
 @Injectable()
 export class TelegramNotifierService {
   private readonly logger = new Logger(TelegramNotifierService.name)
-  private readonly cooldownByKey = new Map<string, number>()
+  private readonly cooldownStore = new BoundedTtlStore(MAX_DEDUP_ENTRIES, () => (this.config.nowMs ?? Date.now)())
   private config: TelegramNotifierConfig
 
   constructor() {
@@ -161,38 +162,13 @@ export class TelegramNotifierService {
     return Boolean(this.config.botToken && this.config.adminChatId)
   }
 
-  private isSuppressedByCooldown(dedupKey: string): boolean {
-    const now = (this.config.nowMs ?? Date.now)()
-    const expiresAt = this.cooldownByKey.get(dedupKey)
-    return expiresAt !== undefined && expiresAt > now
-  }
-
-  private recordCooldown(dedupKey: string, cooldownMs: number): void {
-    const now = (this.config.nowMs ?? Date.now)()
-    if (this.cooldownByKey.size >= MAX_DEDUP_ENTRIES) {
-      for (const [key, exp] of this.cooldownByKey) {
-        if (exp <= now) {
-          this.cooldownByKey.delete(key)
-        }
-      }
-      if (this.cooldownByKey.size >= MAX_DEDUP_ENTRIES) {
-        const oldestKey = this.cooldownByKey.keys().next().value
-        if (oldestKey) {
-          this.cooldownByKey.delete(oldestKey)
-        }
-      }
-    }
-
-    this.cooldownByKey.set(dedupKey, now + cooldownMs)
-  }
-
   async sendNotification(input: TelegramNotificationInput): Promise<boolean> {
     if (!this.config.botToken || !this.config.adminChatId) {
       return false
     }
 
     const cooldownMs = input.cooldownMs ?? DEFAULT_COOLDOWN_MS
-    if (input.dedupKey && cooldownMs > 0 && this.isSuppressedByCooldown(input.dedupKey)) {
+    if (input.dedupKey && cooldownMs > 0 && this.cooldownStore.isActive(input.dedupKey)) {
       return false
     }
 
@@ -233,7 +209,7 @@ export class TelegramNotifierService {
       }
 
       if (input.dedupKey && cooldownMs > 0) {
-        this.recordCooldown(input.dedupKey, cooldownMs)
+        this.cooldownStore.set(input.dedupKey, cooldownMs)
       }
 
       return true

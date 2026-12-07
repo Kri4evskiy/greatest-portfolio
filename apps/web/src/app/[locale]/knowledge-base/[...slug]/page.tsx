@@ -30,6 +30,7 @@ import {
   type MdxArticleFrontmatter,
 } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, pickLocalized } from '@/entities/workfolio-profile/author-profile'
+import { MdxInteractiveWidget } from '@/features/kb-sandboxes/ui/mdx-client-widgets'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import {
@@ -306,7 +307,13 @@ export default async function KnowledgeCatchAllPage({ params }: CatchAllKnowledg
           <ArticleMetricsBar slug={article.slug} category={article.category} />
 
           <Suspense fallback={<ArticleBodySkeleton />}>
-            <MdxArticleRenderer hast={article.hast} codeBlocks={article.codeBlocks} />
+            <MdxArticleRenderer
+              hast={article.hast}
+              codeBlocks={article.codeBlocks}
+              renderWidget={({ name, widgetProps, childrenPayload }) => (
+                <MdxInteractiveWidget name={name} widgetProps={widgetProps} childrenPayload={childrenPayload} />
+              )}
+            />
           </Suspense>
 
           <ArticleFooterNav

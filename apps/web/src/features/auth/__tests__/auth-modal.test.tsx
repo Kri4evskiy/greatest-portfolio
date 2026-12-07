@@ -38,7 +38,7 @@ vi.mock('@/shared/i18n/navigation', () => ({
   usePathname: () => '/',
 }))
 
-vi.mock('@/features/telemetry-stream/queries/use-system-observability', () => ({
+vi.mock('@/shared/api/use-system-capabilities', () => ({
   useSystemCapabilities: () => ({
     data: { mode: capabilitiesModeRef.current },
   }),
