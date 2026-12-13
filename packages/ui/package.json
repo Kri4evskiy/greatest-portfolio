@@ -20,7 +20,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "test": "vitest run",
-    "storybook": "storybook dev -p 6006 --no-open --disable-telemetry",
+    "storybook": "storybook dev -p 6006 --disable-telemetry",
     "build-storybook": "storybook build -o storybook-static --disable-telemetry"
   },
   "dependencies": {
@@ -37,18 +37,19 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
-    "@storybook/addon-docs": "^10.6.9",
-    "@storybook/react": "^11.0.2",
-    "@storybook/react-vite": "^10.6.9",
+    "@storybook/addon-docs": "^11.0.5",
+    "@storybook/react": "^11.0.5",
+    "@storybook/react-vite": "^11.0.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "@vitejs/plugin-react": "^6.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "storybook": "^10.6.9",
+    "storybook": "^11.0.5",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },

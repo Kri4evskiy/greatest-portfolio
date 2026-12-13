@@ -36,7 +36,7 @@
 | `typecheck`  | Строгий `tsc --noEmit` (с кодогенерацией)                     | —                            | PR: `'0'`, `main`: `'1'` | Да + `prepare-codegen` | PR: `TURBO_SCM_BASE=...base.sha` + `--affected`; `main`: `pnpm run typecheck`                 |
 | `unit-tests` | Unit/Integration (`Vitest`) + API HTTP E2E                    | —                            | PR: `'0'`, `main`: `'1'` | Да + `prepare-codegen` | PR: `turbo run test --affected` + `@repo/api test:e2e`; `main`: полный `pnpm run test`        |
 | `build`      | Продакшен-сборка через `Turborepo`                            | `lint`, `typecheck`          | PR: `'0'`, `main`: `'1'` | Да                     | PR: `TURBO_SCM_BASE=...base.sha` + `--affected`; `main`: полный билд + `.turbo`/`.next/cache` |
-| `storybook`  | Сборка витрины UI-кита `@repo/ui` (`Storybook 10`)            | `lint`, `typecheck`          | PR: `'0'`, `main`: `'1'` | Да                     | PR: `TURBO_SCM_BASE=...base.sha` + `--affected`; `main`: `turbo run build-storybook`          |
+| `storybook`  | Сборка витрины UI-кита `@repo/ui` (`Storybook 11`)            | `lint`, `typecheck`          | PR: `'0'`, `main`: `'1'` | Да                     | PR: `TURBO_SCM_BASE=...base.sha` + `--affected`; `main`: `turbo run build-storybook`          |
 | `e2e`        | Браузерный E2E (`Playwright` Chromium + WebServer)            | `lint`, `typecheck`, `build` | `'1'`                    | Да + Playwright Cache  | Поднимает собранный контур `api` + `web` и прогоняет `pnpm --filter @repo/web test:e2e`       |
 
 ### Почему выбран Multi-Job DAG, а не один объединённый «быстрый» job

@@ -45,7 +45,7 @@ greatest-portfolio/
 2. **Frontend Integration (`*.integration.test.tsx`):** тестирование связки `Компонент ➔ Хук TanStack Query ➔ apiClient ➔ MSW v3`. **ЗАПРЕЩЕНО** мокировать `useQuery` / `useMutation` напрямую — мок ставится только на границе HTTP (`msw/node`).
 3. **Backend HTTP E2E (`apps/api/test/*.e2e-spec.ts`):** поднимает реальный `AppModule` в памяти и бьёт по эндпоинтам через `supertest` (проверяет `Middleware ➔ Guards ➔ Interceptors ➔ ZodValidationPipe ➔ HttpOnly Cookies ➔ SentryExceptionFilter`).
 4. **Full-Stack Browser E2E (`apps/web/e2e/specs/*.spec.ts`):** реальный Chromium против production-сборок `apps/api` и `apps/web` (`WORKFOLIO_DEMO_MODE=true`). Покрываем только критические сквозные пути (RBAC, переходы, ключевые виджеты).
-5. **Storybook 10 (`packages/ui`):** изолированная визуальная витрина UI-кита (`build-storybook` в CI). При необходимости взаимодействия внутри примитивов в будущем подключается `@storybook/addon-vitest`.
+5. **Storybook 11 (`packages/ui`):** изолированная визуальная витрина UI-кита (`build-storybook` в CI). При необходимости взаимодействия внутри примитивов в будущем подключается `@storybook/addon-vitest`.
 
 ---
 

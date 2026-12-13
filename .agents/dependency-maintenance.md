@@ -15,34 +15,9 @@
 
 ## 📌 Active Workarounds
 
-### 1. `ws` Security Overrides (`CVE-2026-140009` / `GHSA-37g9-w4hg-h9qr`)
+### 1. `@nestjs/throttler` CJS/ESM Dual-Package Workarounds (`Reflector` Bridge + `HttpException` Guard, `apps/api`)
 
-- **Добавлено:** `2026-12-02` · **Last Reviewed:** `2026-12-02`
-- **Локация:** `pnpm-workspace.yaml` (блок `overrides`)
-
-  ```yaml
-  overrides:
-    "ws@>=7.0.0 <7.5.14": "^7.5.14"
-    "ws@>=8.0.0 <8.23.0": "^8.23.0"
-  ```
-- **Причина:** `webpack-bundle-analyzer@4.10.1` (через `@next/bundle-analyzer` в `apps/web`) тянет `ws@^7.5.x` (`7.5.13`), а `storybook@10.6.9` тянет `ws@8.22.0` — обе версии уязвимы к Memory Exhaustion DoS (unbounded automatic pong responses, `GHSA-37g9-w4hg-h9qr`), что ломает CI `pnpm audit --prod --audit-level=high`.
-- **Как проверить, можно ли удалить:**
-  1. Проверить актуальные версии `@next/bundle-analyzer` (и транзитивного `webpack-bundle-analyzer`) и `storybook` через `pnpm outdated`.
-  2. Временно закомментировать блок `overrides` в `pnpm-workspace.yaml` и прогнать:
-
-     ```bash
-     pnpm install --lockfile-only
-     pnpm why ws
-     pnpm audit --audit-level=high
-     ```
-  3. **Критерий снятия:** все ветки `ws` в `pnpm why ws` имеют версии `>=7.5.14` (для `7.x`) и `>=8.23.0` (для `8.x`), а `pnpm audit --audit-level=high` возвращает `No known vulnerabilities found`.
-- **Как удалить:** удалить блок `overrides` (и комментарии над ним) в `pnpm-workspace.yaml` + пересобрать `pnpm-lock.yaml` через `pnpm install`.
-
----
-
-### 2. `@nestjs/throttler` CJS/ESM Dual-Package Workarounds (`Reflector` Bridge + `HttpException` Guard, `apps/api`)
-
-- **Добавлено:** `2026-11-28` (дополнено `2026-12-07`) · **Last Reviewed:** `2026-12-07`
+- **Добавлено:** `2026-11-28` (дополнено `2026-12-07`) · **Last Reviewed:** `2026-12-13` (`@nestjs/throttler@6.8.0` по-прежнему CommonJS — без `"type": "module"` и без ESM `exports`)
 - **Локации:**
   1. `apps/api/src/app.module.ts` (`throttlerParamTypes`, `throttlerReflectorToken`, условный provider `{ provide: throttlerReflectorToken, useExisting: Reflector }`)
   2. `apps/api/src/common/filters/sentry-exception.filter.ts` (`HttpExceptionLike` + `isHttpExceptionLike()`)
@@ -67,9 +42,9 @@
 
 ---
 
-### 3. `next-themes` React 19 Dev Script Warning (`pacocoursey/next-themes#385`)
+### 2. `next-themes` React 19 Dev Script Warning (`pacocoursey/next-themes#385`)
 
-- **Добавлено:** `2026-11-20` · **Last Reviewed:** `2026-12-02`
+- **Добавлено:** `2026-11-20` · **Last Reviewed:** `2026-12-13` (`next-themes` по-прежнему `0.4.6`)
 - **Локация:** `apps/web/src/shared/providers/theme-provider.tsx` (закомментированный блок `console.error` override со ссылкой на `pacocoursey/next-themes/issues/385`)
 - **Причина:** React 19 в `development`-режиме выдаёт предупреждение `Encountered a script tag while rendering React component` на inline `<script>` внутри клиентского `NextThemesProvider` (используется для предотвращения FOUC при SSR-гидратации).
 - **Как проверить, можно ли удалить:**
@@ -80,6 +55,24 @@
 
 ---
 
+### 3. Storybook 11 + TypeScript 7 Side-by-Side `typescript6` Workaround (`packages/ui`)
+
+- **Добавлено:** `2026-12-13` · **Last Reviewed:** `2026-12-13`
+- **Локация:** `packages/ui/package.json` (`devDependencies`: `"@typescript/native": "npm:typescript@^7.0.2"` + `"typescript": "npm:@typescript/typescript6@^6.0.2"`)
+- **Причина:** TypeScript 7 (native Go compiler) не предоставляет JS Compiler API, который Storybook 11 использует для чтения типов пропсов компонентов (Controls и Docs args table). Без side-by-side TS 6 Storybook выводит предупреждение и оставляет таблицы Controls/Docs пустыми. При такой схеме `tsc` в `packages/ui` и во всём монорепозитории остаётся на TypeScript 7, а пакет `typescript` внутри `@repo/ui` отдаёт Compiler API из TS 6 для Storybook docgen.
+- **Как проверить, можно ли удалить:**
+  1. Проверить changelog/документацию Storybook (`https://storybook.js.org/docs/configure/integration/typescript#typescript-7`) на появление нативной поддержки TypeScript 7 без `typescript6` side-by-side.
+  2. Временно заменить оба пакета в `packages/ui/package.json` обратно на `"typescript": "^7.0.2"`, выполнить `pnpm install` и прогнать:
+
+     ```bash
+     pnpm --filter @repo/ui typecheck
+     pnpm --filter @repo/ui build-storybook
+     ```
+  3. **Критерий снятия:** `build-storybook` и `storybook dev` проходят без предупреждения `Storybook found TypeScript 7...`, а в Docs/Controls отображаются пропсы компонентов.
+- **Как удалить:** убрать `"@typescript/native"` из `packages/ui/package.json`, вернуть `"typescript": "^7.0.2"`, пересобрать `pnpm-lock.yaml` через `pnpm install` и перенести запись в **Retired Workarounds**.
+
+---
+
 ## ✅ Retired Workarounds
 
-_(Пока пусто — сюда переносим закрытые пункты в формате `- YYYY-MM-DD — <название> (<причина закрытия>)`.)_
+- `2026-12-13` — **`ws` Security Overrides (`CVE-2026-140009` / `GHSA-37g9-w4hg-h9qr`)**: удалено из `pnpm-workspace.yaml` после миграции на `storybook@11.0.5` (больше не тянет `ws`) и `@next/bundle-analyzer@16.5.1` (`ws@7.5.14` резолвится напрямую, `pnpm audit --prod --audit-level=high` чист).

@@ -32,7 +32,6 @@ export function SocialAuthDivider({
   const t = useTranslations('AuthModal')
   const googleEnabled = oauthProviders?.google === true
   const githubEnabled = oauthProviders?.github === true
-  const anyProviderEnabled = googleEnabled || githubEnabled || oauthProviders?.telegram === true
   const errorCode = parseOAuthErrorCode(authError)
 
   return (
@@ -51,11 +50,6 @@ export function SocialAuthDivider({
         <span aria-hidden="true" className="w-full border-t border-border/70" />
         <span className="inline-flex shrink-0 items-center gap-1.5 bg-surface-elevated px-2.5 text-[11px] text-muted-foreground">
           <span>{t('orContinueWith')}</span>
-          {!socialAuthSlot && !anyProviderEnabled ? (
-            <span className="rounded-xs border border-border/70 px-1 py-px font-mono text-[9px] uppercase tracking-wider text-muted-foreground/80">
-              {t('socialSoon')}
-            </span>
-          ) : null}
         </span>
         <span aria-hidden="true" className="w-full border-t border-border/70" />
       </div>
