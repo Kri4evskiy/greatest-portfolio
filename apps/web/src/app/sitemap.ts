@@ -8,7 +8,7 @@ export const dynamic = 'force-static'
 const LAST_MODIFIED = new Date('2026-04-01T00:00:00.000Z')
 
 /**
- * Only emit strictly public routes (`/`, `/architecture`, and `/cv`) across all locales so search engines
+ * Only emit strictly public routes (`/`, `/architecture`, `/cv`, and `/privacy`) across all locales so search engines
  * never encounter 307 Edge Auth redirects on `/knowledge-base/**` or `/system-status`.
  */
 const PUBLIC_SITEMAP_ROUTES: ReadonlyArray<{
@@ -30,6 +30,11 @@ const PUBLIC_SITEMAP_ROUTES: ReadonlyArray<{
     pathname: APP_ROUTES.cv,
     changeFrequency: 'monthly',
     priority: 0.9,
+  },
+  {
+    pathname: APP_ROUTES.privacy,
+    changeFrequency: 'monthly',
+    priority: 0.4,
   },
 ]
 

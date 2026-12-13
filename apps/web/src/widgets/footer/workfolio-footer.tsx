@@ -100,6 +100,15 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
               /
             </span>
             <PaletteSwatches label={t('colophonPaletteLabel')} />
+            <span aria-hidden="true" className="hidden text-border sm:inline">
+              /
+            </span>
+            <Link
+              href={APP_ROUTES.privacy}
+              className="underline-offset-4 transition-colors hover:text-brand-accent hover:underline"
+            >
+              {t('privacyPolicy')}
+            </Link>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

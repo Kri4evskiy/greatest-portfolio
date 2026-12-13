@@ -4,6 +4,7 @@ export const APP_ROUTES = {
   home: '/',
   architecture: '/architecture',
   cv: '/cv',
+  privacy: '/privacy',
   authVerifyEmail: '/auth/verify-email',
   authResetPassword: '/auth/reset-password',
   systemStatus: '/system-status',

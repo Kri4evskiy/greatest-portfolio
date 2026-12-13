@@ -13,6 +13,8 @@ import { useTranslations } from 'next-intl'
 import { useMemo, useRef } from 'react'
 import { type Control, type FieldErrors, type UseFormRegister, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { Link } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { explorationStore } from '@/shared/store/use-exploration-store'
 import { buildOnboardingSyncPayload } from '../../lib/onboarding-sync'
@@ -198,6 +200,16 @@ export function AuthSignUpForm({ initialEmail, locale, onEmailChange, onRegister
           <li>{t('privacyNotice.zeroSpam')}</li>
           <li>{t('privacyNotice.minimalCookies')}</li>
         </ul>
+        <div className="mt-2 pl-5">
+          <Link
+            href={APP_ROUTES.privacy}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex text-[11px] font-medium text-foreground underline underline-offset-4 transition-colors hover:text-brand-accent"
+          >
+            {t('privacyNotice.policyLink')}
+          </Link>
+        </div>
       </div>
 
       <form onSubmit={form.handleSubmit(handleSubmit)} noValidate>

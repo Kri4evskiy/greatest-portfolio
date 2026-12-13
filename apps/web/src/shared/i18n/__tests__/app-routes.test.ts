@@ -21,6 +21,7 @@ describe('normalizeAuthRedirectPath (Open Redirect & i18n prefix guard)', () => 
     expect(normalizeAuthRedirectPath('/')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/architecture')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/cv')).toBe(APP_ROUTES.knowledgeBase)
+    expect(normalizeAuthRedirectPath('/privacy')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/knowledge-base-evil')).toBe(APP_ROUTES.knowledgeBase)
     expect(normalizeAuthRedirectPath('/system-status-evil')).toBe(APP_ROUTES.knowledgeBase)
   })
@@ -70,6 +71,9 @@ describe('route helpers', () => {
     expect(isProtectedRoutePath('/cv')).toBe(false)
     expect(isProtectedRoutePath('/ua/cv')).toBe(false)
     expect(isProtectedRoutePath('/ru/cv/')).toBe(false)
+    expect(isProtectedRoutePath('/privacy')).toBe(false)
+    expect(isProtectedRoutePath('/ua/privacy')).toBe(false)
+    expect(isProtectedRoutePath('/ru/privacy/')).toBe(false)
 
     expect(isProtectedRoutePath('/knowledge-base')).toBe(true)
     expect(isProtectedRoutePath('/ua/knowledge-base')).toBe(true)

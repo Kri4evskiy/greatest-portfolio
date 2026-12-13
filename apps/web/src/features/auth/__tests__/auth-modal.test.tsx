@@ -40,6 +40,11 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/shared/i18n/navigation', () => ({
   useRouter: () => ({ push: pushMock, replace: replaceMock, refresh: refreshMock }),
   usePathname: () => '/',
+  Link: ({ children, href, ...props }: { children: ReactNode; href: string } & Record<string, unknown>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
 }))
 
 vi.mock('@/shared/api/use-system-capabilities', () => ({

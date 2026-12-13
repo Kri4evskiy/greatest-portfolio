@@ -60,6 +60,7 @@ apps/web/
     │   ├── not-found.tsx       # Локализованный 404 RSC внутри LocaleRootLayout
     │   ├── [...rest]/page.tsx  # Catch-all неизвестных маршрутов ➔ notFound()
     │   ├── cv/page.tsx         # Страница резюме (Server Island CvDocumentShowcase + CvViewTabs)
+    │   ├── privacy/page.tsx    # Публичная SSG-страница Политики конфиденциальности (Google OAuth & GDPR)
     │   ├── auth/               # Публичные noindex-страницы verify-email/page.tsx и reset-password/page.tsx (replaceState scrubbing)
     │   ├── system-status/      # System Observability & Live API Inspector (page.tsx + loading.tsx, Edge JWT)
     │   └── knowledge-base/     # Защищённые роуты базы знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false, Edge JWT)
