@@ -23,7 +23,7 @@ Production-grade Full-Stack monorepo featuring a personal portfolio (styled in *
 
 This repository intentionally ships [`AGENTS.md`](./AGENTS.md) and domain-scoped specifications under [`.agents/`](./.agents/) as part of a disciplined **Spec-Driven, AI-Native Engineering Workflow**:
 
-- **Human Architect Ownership:** All architectural decisions (16 ADRs), `FSD-Modular` & 4-tier `NestJS` boundaries, Zero-Trust security invariants, `$0/mo` EU FinOps capacity limits, and release verifications are designed, reviewed, and owned by the author.
+- **Human Architect Ownership:** All architectural decisions (17 ADRs), `FSD-Modular` & 4-tier `NestJS` boundaries, Zero-Trust security invariants, `$0/mo` EU FinOps capacity limits, and release verifications are designed, reviewed, and owned by the author.
 - **Bounded Context Routing:** Instead of ad-hoc prompting, [`AGENTS.md`](./AGENTS.md) routes AI agents to narrow domain specs (`.agents/{frontend,backend,architecture,testing}/*`), preventing architectural drift, circular imports, and token waste.
 - **Mechanical Quality Gates:** Every change is enforced by strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, `actionlint`, and a 3-tier automated test pyramid (`Vitest` + `Supertest` + `Playwright`) in GitHub Actions.
 
@@ -219,16 +219,17 @@ The repository is engineered according to the **Zero-Friction Onboarding** princ
 4. **State Separation:** `TanStack Query v5` (server cache) + `Zustand` (client UI state)
 5. **Browser Database:** `IndexedDB` (`idb-keyval` + TanStack Query Persister with 24h TTL)
 6. **Forms & End-to-End Validation:** `React Hook Form` + `Zod` (`packages/shared-schemas`)
-7. **UI System & Documentation:** `Tailwind CSS v4` + `shadcn/ui` (Radix UI) + `Storybook 10`
+7. **UI System & Documentation:** `Tailwind CSS v4` + `Radix UI` + `Storybook 11`
 8. **Tables & Auto-Memoization:** `TanStack Table` (Tech Radar + ADR) & `React 19 Compiler` (boundary isolation `'use no memo'`)
-9. **Content & Visualization:** `MDX` + `WebP` (`<ArticleImageGrid />`) + interactive `D3.js` graphs
-10. **Core Backend:** `NestJS 12` (Native ESM, modular DI architecture)
-11. **Security:** `JWT` in `HttpOnly Cookies` (`kb_access_token`) + `RBAC` (`GUEST` / `USER` / `ADMIN`)
+9. **Content & Visualization:** `MDX` (Zero-Eval HAST + `Shiki v4`) + `WebP` media grids + interactive `D3.js` graphs
+10. **Core Backend:** `NestJS 12` (Native ESM, modular DI architecture, global `ConfigurableModuleBuilder` adapters)
+11. **Security:** `Full Auth v2` (`crypto.scrypt`, OTP, `15m` zero-PII `HttpOnly` JWT + `7d` Rotating Refresh, Google OIDC PKCE) + `RBAC` (`GUEST` / `USER` / `ADMIN`)
 12. **Database & ORM:** `PostgreSQL` (`Neon.tech` / Docker Postgres) + `Prisma 7 ORM` (Rust-free Wasm + Native ESM + `@prisma/adapter-pg`)
 13. **Microservices & Real-Time:** `@nestjs/microservices` (`apps/telemetry-ms`, TCP `:4001` in Docker Compose / VPS, graceful in-process fallback on single-container Render Free) + `Server-Sent Events (@Sse)`
 14. **Infrastructure:** `Docker` (Multi-stage builds with `turbo prune`, `node:24-alpine`) + `Docker Compose`
 15. **Observability:** **Live Production Stack** — `Sentry v11` (`workfolio-web` `/monitoring` tunnel + `workfolio-api` Node ESM `--import` & 5xx-only `SentryExceptionFilter`), `PostHog EU` (`posthog-js` `/ingest` proxy + `posthog-node` + Session Replay cross-linking), and `Telegram Admin Ops` (signed `/api/webhooks/sentry` & `/api/webhooks/posthog` + Admin-Only UI Guard on `/system-status`); graceful no-op in local `dev` unless `*_ENABLE_IN_DEV=true`
 16. **Localization (i18n):** `next-intl` (App Router RSC, `EN` default + `UA` / `RU`) + colocated `*.{en,uk,ru}.mdx` articles
+17. **Distributed Cache, Rate Limiting & Sessions:** `Redis` (`Upstash EU` TLS `rediss://` + `ioredis`: Lua `RedisThrottlerStorage`, Cache-Aside with TTL Jitter, `ZSET` Trending Leaderboard, Lua refresh rotation, Zero-SQL session revocation, single-use OAuth PKCE state)
 
 ---
 
@@ -249,7 +250,7 @@ greatest-portfolio/
 │   └── telemetry-ms/           # Telemetry & analytics microservice (@nestjs/microservices)
 ├── packages/
 │   ├── shared-schemas/         # Shared Zod schemas and TypeScript types for web and API (ESM)
-│   └── ui/                     # Workfolio UI kit (Tailwind v4 + Radix + Storybook 10)
+│   └── ui/                     # Workfolio UI kit (Tailwind v4 + Radix UI + Storybook 11)
 ├── docker/                     # Optimized 3-stage Dockerfiles (turbo prune --docker)
 ├── scripts/                    # Automation scripts (bootstrap-env.mjs, dev-runner.mjs)
 ├── AGENTS.md                   # Root AI context router
@@ -272,4 +273,4 @@ greatest-portfolio/
 - [NestJS Enterprise Modular Backend Architecture (`.agents/backend/architecture-enterprise-modular.md`)](./.agents/backend/architecture-enterprise-modular.md)
 - [Tech Debt & Post-MVP Roadmap (`.agents/tech-debt-backlog.md`)](./.agents/tech-debt-backlog.md)
 - [Testing Strategy & Enterprise Testing Guide (`.agents/testing/testing-strategy.md`)](./.agents/testing/testing-strategy.md)
-- [Full Catalog of 16 ADRs: Why, Where & How (`.agents/architecture/adr-stack.md`)](./.agents/architecture/adr-stack.md)
+- [Full Catalog of 17 ADRs: Why, Where & How (`.agents/architecture/adr-stack.md`)](./.agents/architecture/adr-stack.md)

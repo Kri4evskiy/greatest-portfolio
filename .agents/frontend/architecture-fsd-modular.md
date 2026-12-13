@@ -55,7 +55,7 @@ apps/web/
     │   ├── layout.tsx          # Провайдеры (нарезанный NextIntlClientProvider), Header, Footer, lazy Modals, metadataBase
     │   ├── opengraph-image.tsx # Локализованная OpenGraph карточка 1200×630 (Obsidian Editorial Dark + Inter TTF)
     │   ├── page.tsx            # Главная: Hero + Bento Card, Core Stack, Experience, Closing CTA (+ scoped NextIntlClientProvider)
-    │   ├── architecture/page.tsx # Публичная витрина: Case Studies, Tech Radar (16 ADR) и Engineering Backlog
+    │   ├── architecture/page.tsx # Публичная витрина: Case Studies, Tech Radar (17 ADR) и Engineering Backlog
     │   ├── error.tsx           # Локализованный Error Boundary внутри LocaleRootLayout
     │   ├── not-found.tsx       # Локализованный 404 RSC внутри LocaleRootLayout
     │   ├── [...rest]/page.tsx  # Catch-all неизвестных маршрутов ➔ notFound()

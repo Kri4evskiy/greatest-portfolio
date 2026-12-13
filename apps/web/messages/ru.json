@@ -10,7 +10,7 @@
       "overviewProfileTitle": "Профиль и опыт",
       "overviewProfileHint": "Hero, ключевой стек и коммерческий опыт",
       "overviewArchitectureTitle": "Архитектура и ADR",
-      "overviewArchitectureHint": "Кейсы, Tech Radar (16 ADR) и бэклог",
+      "overviewArchitectureHint": "Кейсы, Tech Radar (17 ADR) и бэклог",
       "knowledgeBase": "База знаний",
       "knowledgeBaseCompact": "База",
       "cv": "CV",
@@ -99,7 +99,7 @@
       "stepLabels": {
         "cmd_k": "Поиск ⌘K",
         "this_project_kb": "This Project",
-        "tech_radar_adr": "16 ADR",
+        "tech_radar_adr": "17 ADR",
         "cv_view": "CV и PDF",
         "system_status": "Live Status",
         "account_auth": "Аккаунт"
@@ -116,10 +116,10 @@
     "closing": {
       "eyebrow": "ДАЛЕЕ",
       "title": "Загляните в инженерную глубину этого портфолио",
-      "description": "Изучите архитектурные кейсы, 16 ADR и открытый инженерный бэклог без регистрации — или войдите в аккаунт для доступа к Базе знаний и живой телеметрии.",
+      "description": "Изучите архитектурные кейсы, 17 ADR и открытый инженерный бэклог без регистрации — или войдите в аккаунт для доступа к Базе знаний и живой телеметрии.",
       "unlockCta": "Открыть инженерную платформу",
       "openKbCta": "Открыть Базу знаний",
-      "architectureCta": "Архитектура и 16 ADR",
+      "architectureCta": "Архитектура и 17 ADR",
       "cvCta": "Открыть CV (PDF)"
     }
   },
@@ -422,7 +422,7 @@
     "discoverabilityDesc": "Это резюме — часть боевой платформы на Next.js 16, NestJS 12 и Upstash Redis. Загляните под капот:",
     "discoverabilityNotes": "16+ разборов архитектуры",
     "discoverabilityStatus": "Живой API, Redis и SSE",
-    "discoverabilityRadar": "Tech Radar (16 ADR)",
+    "discoverabilityRadar": "Tech Radar (17 ADR)",
     "updatedLabel": "Обновлено:",
     "missingPdfBadge": "PDF не найден в public/cv/",
     "downloadPdfBtn": "Скачать CV (PDF)",
@@ -587,11 +587,11 @@
     }
   },
   "ArchitecturePage": {
-    "metaTitle": "Архитектура, 16 ADR и инженерный бэклог — Станислав Кричевский",
-    "metaDescription": "Живые архитектурные кейсы монорепозитория, интерактивный Tech Radar (16 ADR) и прозрачный инженерный бэклог с техническими компромиссами.",
+    "metaTitle": "Архитектура, 17 ADR и инженерный бэклог — Станислав Кричевский",
+    "metaDescription": "Живые архитектурные кейсы монорепозитория, интерактивный Tech Radar (17 ADR) и прозрачный инженерный бэклог с техническими компромиссами.",
     "backToOverview": "Назад к профилю",
     "eyebrow": "АРХИТЕКТУРА И РЕШЕНИЯ",
-    "title": "Архитектура системы, 16 ADR и бэклог",
+    "title": "Архитектура системы, 17 ADR и бэклог",
     "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы войти и открыть полную MDX-статью."
   },
   "PrivacyPage": {

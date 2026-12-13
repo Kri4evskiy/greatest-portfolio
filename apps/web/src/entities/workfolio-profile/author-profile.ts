@@ -130,7 +130,7 @@ export const AUTHOR_SKILL_GROUPS: readonly AuthorSkillGroup[] = [
       'Docker',
       'Sentry & PostHog',
       'Storybook',
-      'Tailwind + shadcn/ui',
+      'Tailwind CSS v4 + Radix UI',
       'Cursor / Claude / LLM Workflows',
     ],
   },

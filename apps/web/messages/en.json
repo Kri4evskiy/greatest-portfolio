@@ -10,7 +10,7 @@
       "overviewProfileTitle": "Profile & Experience",
       "overviewProfileHint": "Hero, Core Stack & Commercial Timeline",
       "overviewArchitectureTitle": "Architecture & ADRs",
-      "overviewArchitectureHint": "Case Studies, 16-Tech Radar & Backlog",
+      "overviewArchitectureHint": "Case Studies, 17-Tech Radar & Backlog",
       "knowledgeBase": "Knowledge Base",
       "knowledgeBaseCompact": "Knowledge",
       "cv": "CV",
@@ -99,7 +99,7 @@
       "stepLabels": {
         "cmd_k": "⌘K Search",
         "this_project_kb": "This Project",
-        "tech_radar_adr": "16 ADRs",
+        "tech_radar_adr": "17 ADRs",
         "cv_view": "CV & PDF",
         "system_status": "Live Status",
         "account_auth": "Account"
@@ -116,10 +116,10 @@
     "closing": {
       "eyebrow": "NEXT STEP",
       "title": "Explore the engineering depth behind this CV",
-      "description": "Browse live architecture case studies, 16 ADRs, and the engineering backlog openly — or sign in to unlock the Knowledge Base and Live System Status.",
+      "description": "Browse live architecture case studies, 17 ADRs, and the engineering backlog openly — or sign in to unlock the Knowledge Base and Live System Status.",
       "unlockCta": "Unlock Engineering Workspace",
       "openKbCta": "Open Knowledge Base",
-      "architectureCta": "Architecture & 16 ADRs",
+      "architectureCta": "Architecture & 17 ADRs",
       "cvCta": "View CV (PDF)"
     }
   },
@@ -422,7 +422,7 @@
     "discoverabilityDesc": "This CV lives inside a production Next.js 16 + NestJS 12 + Redis monorepo. Inspect the engineering work behind it:",
     "discoverabilityNotes": "16+ Architecture Notes",
     "discoverabilityStatus": "Live API, Redis & SSE",
-    "discoverabilityRadar": "Tech Radar (16 ADRs)",
+    "discoverabilityRadar": "Tech Radar (17 ADRs)",
     "updatedLabel": "Updated:",
     "missingPdfBadge": "PDF not found in public/cv/",
     "downloadPdfBtn": "Download CV (PDF)",
@@ -587,11 +587,11 @@
     }
   },
   "ArchitecturePage": {
-    "metaTitle": "Architecture, 16 ADRs & Engineering Backlog — Stanislav Krychevskyi",
-    "metaDescription": "Live Monorepo Architecture Case Studies, interactive 16-Technology Radar (ADRs), and transparent Engineering Backlog with engineering trade-offs.",
+    "metaTitle": "Architecture, 17 ADRs & Engineering Backlog — Stanislav Krychevskyi",
+    "metaDescription": "Live Monorepo Architecture Case Studies, interactive 17-Technology Radar (ADRs), and transparent Engineering Backlog with engineering trade-offs.",
     "backToOverview": "Back to Profile",
     "eyebrow": "ARCHITECTURE & DECISIONS",
-    "title": "Monorepo Architecture, 16 ADRs & Backlog",
+    "title": "Monorepo Architecture, 17 ADRs & Backlog",
     "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to sign in and read its full MDX deep-dive."
   },
   "PrivacyPage": {

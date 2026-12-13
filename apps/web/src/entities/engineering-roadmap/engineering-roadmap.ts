@@ -156,9 +156,9 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
       ru: 'Реализован авторский редакционный визуальный язык и спокойный типографический ритм поверх 2D-палитр Tailwind v4, self-hosted шрифтов Lora + Inter + JetBrains Mono и WCAG AA токенов брендового акцента.',
     },
     rationale: {
-      en: 'Built on top of Tailwind v4, CSS-first palettes, Storybook 10 (100% coverage), and isolated MDX/Auth primitives so visual craft, hierarchy, and mobile ergonomics evolve cleanly without touching state or routing.',
-      uk: 'Побудовано поверх Tailwind v4, 2D-палітр, Storybook 10 (100% покриття) та ізольованого ядра MDX/Auth, завдяки чому візуальна якість, ієрархія та мобільна ергономіка розвиваються без переписування бізнес-логіки.',
-      ru: 'Построено поверх Tailwind v4, 2D-палитр, Storybook 10 (100% покрытие) и изолированного ядра MDX/Auth, благодаря чему визуальный вкус, иерархия и мобильная эргономика развиваются без правок бизнес-логики.',
+      en: 'Built on top of Tailwind v4, CSS-first palettes, Storybook 11 (100% coverage), and isolated MDX/Auth primitives so visual craft, hierarchy, and mobile ergonomics evolve cleanly without touching state or routing.',
+      uk: 'Побудовано поверх Tailwind v4, 2D-палітр, Storybook 11 (100% покриття) та ізольованого ядра MDX/Auth, завдяки чому візуальна якість, ієрархія та мобільна ергономіка розвиваються без переписування бізнес-логіки.',
+      ru: 'Построено поверх Tailwind v4, 2D-палитр, Storybook 11 (100% покрытие) и изолированного ядра MDX/Auth, благодаря чему визуальный вкус, иерархия и мобильная эргономика развиваются без правок бизнес-логики.',
     },
     pros: {
       en: [
@@ -442,9 +442,9 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
       ru: 'Read-Only MCP-сервер портфолио на @nestjs/mcp ($0 за токены)',
     },
     summary: {
-      en: 'Expose the 16 ADRs, commercial CV timeline, and MDX summaries via @nestjs/mcp (Streamable HTTP) in apps/api so reviewing CTOs can connect Cursor or Claude Desktop directly to the API.',
-      uk: 'Відкрити 16 ADR, комерційний досвід із CV та конспекти Бази Знань як MCP-ресурси через @nestjs/mcp (Streamable HTTP), щоб CTO міг підключити Cursor або Claude прямо до нашого API.',
-      ru: 'Отдавать 16 ADR, коммерческий опыт из CV и конспекты Базы Знаний как MCP-ресурсы через @nestjs/mcp (Streamable HTTP), чтобы тимлид мог подключить Cursor или Claude к нашему API.',
+      en: 'Expose the 17 ADRs, commercial CV timeline, and MDX summaries via @nestjs/mcp (Streamable HTTP) in apps/api so reviewing CTOs can connect Cursor or Claude Desktop directly to the API.',
+      uk: 'Відкрити 17 ADR, комерційний досвід із CV та конспекти Бази Знань як MCP-ресурси через @nestjs/mcp (Streamable HTTP), щоб CTO міг підключити Cursor або Claude прямо до нашого API.',
+      ru: 'Отдавать 17 ADR, коммерческий опыт из CV и конспекты Базы Знаний как MCP-ресурсы через @nestjs/mcp (Streamable HTTP), чтобы тимлид мог подключить Cursor или Claude к нашему API.',
     },
     rationale: {
       en: 'Strong candidate for the upcoming backend milestone: unlike a hosted chat bot, @nestjs/mcp costs $0 in server LLM tokens (inference runs inside the reviewer’s own Cursor/Claude client) and reuses our @repo/shared-schemas Zod contracts.',
@@ -468,15 +468,15 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     constraints: {
       en: [
         'Must ship strictly after @nestjs/throttler (P1) with hard per-IP quotas (e.g. 20 req/min) and SSE session caps to protect 512 MB free-tier containers.',
-        'Strictly Read-Only scope with bounded Zod limits (limit <= 16) and strict isolation of ADMIN-only NDA commercial metrics.',
+        'Strictly Read-Only scope with bounded Zod limits (limit <= 17) and strict isolation of ADMIN-only NDA commercial metrics.',
       ],
       uk: [
         'Запускати виключно після @nestjs/throttler (P1) із жорстким лімітом запитів за IP (20 req/хв) та обмеженням активних сесій.',
-        'Суворий Read-Only контур із лімітами Zod (limit <= 16) та ізоляцією закритих комерційних NDA-метрик.',
+        'Суворий Read-Only контур із лімітами Zod (limit <= 17) та ізоляцією закритих комерційних NDA-метрик.',
       ],
       ru: [
         'Внедрять строго после настройки @nestjs/throttler (P1) с жёстким лимитом по IP (20 req/мин) и потолком активных сессий.',
-        'Строго Read-Only контур без мутаций БД, с верхними лимитами в Zod (limit <= 16) и изоляцией закрытых коммерческих NDA-метрик.',
+        'Строго Read-Only контур без мутаций БД, с верхними лимитами в Zod (limit <= 17) и изоляцией закрытых коммерческих NDA-метрик.',
       ],
     },
   },

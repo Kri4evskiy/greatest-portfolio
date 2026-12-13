@@ -47,7 +47,7 @@ export function GET() {
     `- [Interactive Workfolio Home (EN)](${buildLocalizedUrl(APP_ROUTES.home, 'en')}): Profile, core engineering stack, commercial experience timeline, and live workspace preview.`,
     `- [Interactive Workfolio Home (UA)](${buildLocalizedUrl(APP_ROUTES.home, 'uk')}): Українська версія портфоліо та резюме.`,
     `- [Interactive Workfolio Home (RU)](${buildLocalizedUrl(APP_ROUTES.home, 'ru')}): Русскоязычная версия портфолио и резюме.`,
-    `- [Architecture, 16 ADRs & Engineering Backlog (EN)](${buildLocalizedUrl(APP_ROUTES.architecture, 'en')}): Public showcase of Live Monorepo Architecture Case Studies, interactive 16-Technology Radar (ADRs), and Engineering Backlog trade-offs.`,
+    `- [Architecture, 17 ADRs & Engineering Backlog (EN)](${buildLocalizedUrl(APP_ROUTES.architecture, 'en')}): Public showcase of Live Monorepo Architecture Case Studies, interactive 17-Technology Radar (ADRs), and Engineering Backlog trade-offs.`,
     `- [Full Resume / ATS CV & Interactive Viewer](${buildLocalizedUrl(APP_ROUTES.cv, 'en')}): Complete commercial timeline, hard skills matrix, and embedded PDF resume.`,
     `- [Privacy Policy (EN)](${buildLocalizedUrl(APP_ROUTES.privacy, 'en')}): Data minimization principles, strictly necessary HttpOnly JWT cookies, EU cloud processors, and deletion policy.`,
     `- [Direct Download: Original PDF Resume](${siteUrl}/cv/Stanislav_Krychevskyi_CV.pdf): Ready-to-share ATS-friendly PDF resume.`,
@@ -68,7 +68,7 @@ export function GET() {
     '',
     '## Engineering Methodology & Automated Verification',
     '',
-    '- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes `AGENTS.md` and domain-scoped specs (`.agents/`) as architectural guardrails — human-owned system design (16 ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.',
+    '- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes `AGENTS.md` and domain-scoped specs (`.agents/`) as architectural guardrails — human-owned system design (17 ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.',
     '- **Automated 4-Tier QA Pyramid:** `205` Vitest unit & integration tests across `52` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + live PostgreSQL 16 & Redis 7 `db-integration` suite + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Google OIDC PKCE, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/`, `/architecture` & `/cv` public; `/knowledge-base**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), HTTPS transactional `MailModule` (Brevo/Dev Console), timestamped exploration onboarding progress, async scrypt password hashing, and Suspense-safe `IntersectionObserver` article TOC tracking.',
     '- **Hard CI Quality Gates:** Strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, cached `actionlint`, weekly `security-audit`, and `Dependabot`.',
     '',
@@ -93,7 +93,7 @@ export function GET() {
   }
   lines.push('')
 
-  lines.push('## 16 Architecture Decision Records (Tech Radar — Engineer Proficiency)')
+  lines.push('## 17 Architecture Decision Records (Tech Radar — Engineer Proficiency)')
   lines.push('')
   for (const item of techRadar) {
     lines.push(

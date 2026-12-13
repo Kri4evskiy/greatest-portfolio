@@ -45,7 +45,7 @@ apps/web/
     │       ├── layout.tsx                # Корневой layout: next/font, Zero-FOUC palette <script>, metadataBase, нарезанный NextIntlClientProvider
     │       ├── opengraph-image.tsx       # Локализованная (EN/UA/RU + Inter TTF) карточка-превью 1200×630 (Obsidian Editorial Dark, next/og)
     │       ├── page.tsx                  # Главная страница Workfolio: Hero + Live Bento Card, Core Stack, Experience, Closing CTA (RSC)
-    │       ├── architecture/page.tsx     # Публичный роут Architecture & ADRs: Live Case Studies, 16 ADR Tech Radar, Engineering Backlog
+    │       ├── architecture/page.tsx     # Публичный роут Architecture & ADRs: Live Case Studies, 17 ADR Tech Radar, Engineering Backlog
     │       ├── error.tsx                 # Локализованный Error Boundary внутри LocaleRootLayout ('use client')
     │       ├── not-found.tsx             # Локализованная 404 страница внутри LocaleRootLayout (чистый RSC)
     │       ├── [...rest]/page.tsx        # Catch-all роут неизвестных путей внутри локали ➔ notFound()
@@ -145,7 +145,7 @@ apps/web/
    - `useUIStore` (`Zustand`) отвечает исключительно за синхронное UI-состояние: открытие `AuthModal` / `CommandPaletteModal`, фильтр `TechRadarTable`, инспектор ADR и раскрытые ветки `KnowledgeSidebar` (с SSR-безопасной гидратацией из `sessionStorage`).
 4. **Интеграция с монорепозиторием (`@repo/shared-schemas`, `@repo/ui`, `apps/api`):**
    - `@repo/shared-schemas` (`Zod v4`) — единый источник контрактов: Auth-схемы (`RegisterSchema`, `LoginSchema`, `ResetPasswordSchema` для `React Hook Form` на клиенте и `ZodValidationPipe` на бэкенде), `SessionProfileSchema`, `ArticleMetaSchema`, `TelemetryEventSchema`, `KnowledgeCategoryEnum` и константы `KB_ACCESS_COOKIE_NAME`.
-   - `@repo/ui` — дизайн-система на **Tailwind CSS v4** + **Radix UI** со 100% покрытием всех компонентов в Storybook 10.
+   - `@repo/ui` — дизайн-система на **Tailwind CSS v4** + **Radix UI** со 100% покрытием всех компонентов в Storybook 11.
    - Связь с `apps/api` идёт через same-origin `/api/*` rewrites в `next.config.ts` (`API_INTERNAL_URL`), что позволяет бесшовно передавать `HttpOnly` cookie `kb_access_token` и держать `EventSource` на `/api/telemetry/stream`.
 5. **CSS-first Tailwind CSS v4, 2D Appearance (`Mode × Palette`), Zero-CLS шрифты и осознанные Modern Web trade-offs:**
    - **Composition Root + инверсия зависимостей:** `apps/web/src/app/globals.css` запускает движок `@tailwindcss/postcss`, импортирует чистый контракт дизайн-системы `@repo/ui/theme.css` (`@theme inline`, `@custom-variant dark`) и объявляет границы сканирования `@source` для `src/`, `content/` и `packages/ui/src`.
@@ -181,14 +181,14 @@ apps/web/
 | Маршрут                              | Тип рендеринга                | Назначение                                                                                      |
 | :----------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------------- |
 | `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero + Bento Card, Core Stack, Experience, Closing CTA              |
-| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с Guest Pass), Tech Radar (16 ADR), Backlog   |
+| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с Guest Pass), Tech Radar (17 ADR), Backlog   |
 | `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим            |
 | `/[locale]/system-status`            | `SSG` + Edge JWT              | Инспектор API: матрица `/api/capabilities`, Cursor-лог событий (`SSE`), Offset-рейтинг и FinOps |
 | `/[locale]/knowledge-base`           | `SSG` + Edge JWT              | Обзорный каталог Базы Знаний с фильтром по категориям, форматам и `#тегам`                      |
 | `/[locale]/knowledge-base/[...slug]` | `SSG` + Edge JWT              | Универсальный catch-all роут: хабы тем, вкладки подтем и статьи с `TOC` и метриками             |
 | `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout             |
 | `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)           |
-| `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 16 ADR и каталога статей для AI-агентов              |
+| `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 17 ADR и каталога статей для AI-агентов              |
 | `/monitoring`                        | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)          |
 | `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                        |
 

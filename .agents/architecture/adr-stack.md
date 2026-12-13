@@ -68,13 +68,13 @@
 
 ---
 
-## 7. UI-система и Документация: `Tailwind CSS v4` + `shadcn/ui` + `Storybook 10`
+## 7. UI-система и Документация: `Tailwind CSS v4` + `Radix UI` + `Storybook 11`
 
-- **Почему выбрали (Why):** В отличие от тяжелых UI-библиотек вроде MUI или AntD (которые тащат огромный runtime в бандл и сложно кастомизируются), `shadcn/ui` дает исходный код компонентов на базе безголовых примитивов `Radix UI` (полная доступность WAI-ARIA из коробки), а `Tailwind CSS v4` (Oxide / CSS-first `@theme inline`) с нативными платформенными фичами CSS (`@starting-style`, `@container`, Cascade Layers) устраняет необходимость в JS-аниматорах и legacy-конфигах. `Storybook 10` позволяет разрабатывать и визуально проверять компоненты изолированно.
+- **Почему выбрали (Why):** В отличие от тяжелых UI-библиотек вроде MUI или AntD (которые тащат огромный runtime в бандл и сложно кастомизируются), безголовые примитивы `Radix UI` + `CVA` (с владением исходным кодом компонентов по паттерну shadcn) дают полную доступность WAI-ARIA и нулевой vendor lock-in, а `Tailwind CSS v4` (Oxide / CSS-first `@theme inline`) с нативными платформенными фичами CSS (`@starting-style`, `@container`, Cascade Layers) устраняет необходимость в JS-аниматорах и legacy-конфигах. `Storybook 11` позволяет разрабатывать и визуально проверять компоненты изолированно.
 - **Где применяется (Where):** Пакет `packages/ui` (`@repo/ui/theme.css`), потребляемый приложением `apps/web` через Composition Root `apps/web/src/app/globals.css` (`@source`).
 - **Как реализовано (How):**
-  - 2D-матрица семантических HSL-токенов (`Light / Dark / System` × `Warm Paper / Graphite / Sepia`) с Zero-FOUC `<head>`-скриптом `PALETTE_INIT_SCRIPT` и self-hosted Zero-CLS шрифтами `Inter` + `JetBrains Mono` через `next/font/google` (`font-src 'self' data:`).
-  - Все атомарные примитивы `@repo/ui` лежат в `packages/ui`, имеют 100% покрытие `.stories.tsx` в `Storybook 10` (`@tailwindcss/vite`) — актуальный каталог поддерживается в `.agents/frontend/ui-storybook.md`.
+  - 2D-матрица семантических HSL-токенов (`Light / Dark / System` × `Warm Paper / Graphite / Sepia`) с Zero-FOUC `<head>`-скриптом `PALETTE_INIT_SCRIPT` и self-hosted Zero-CLS шрифтами `Inter` + `JetBrains Mono` + `Lora` через `next/font/google` (`font-src 'self' data:`).
+  - Все атомарные примитивы `@repo/ui` на базе `Radix UI` лежат в `packages/ui`, имеют 100% покрытие `.stories.tsx` в `Storybook 11` (`@tailwindcss/vite`) — актуальный каталог поддерживается в `.agents/frontend/ui-storybook.md`.
 
 ---
 
@@ -92,34 +92,34 @@
 
 - **Почему выбрали (Why):** Обычный Markdown статичен, а хранить верстку статей в БД неудобно. `MDX` позволяет писать статьи в Markdown и прямо внутри текста рендерить живые интерактивные React-компоненты и графики `D3.js` (например, визуализацию работы Event Loop, дерева Fiber в React 18 vs 19 или архитектуры микросервисов). Формат `WebP` сжимает изображения на 30–50% лучше JPEG/PNG без потери качества.
 - **Где применяется (Where):** Раздел `/knowledge-base/[category]/[slug]`.
-- **Как реализовано (How):** Кастомные MDX-компоненты `<ArticleImageGrid />` (обертка над `next/image` с авто-оптимизацией в WebP и гибкими лейаутами сетки) и `<D3Playground />` (SVG-канвас под управлением `D3` + React `useRef`). Добавление новой статьи сводится к созданию одного `.mdx` файла в папке `content/`.
+- **Как реализовано (How):** Zero-Eval HAST-пайплайн (`remark`/`rehype` + `Shiki v4` dual-theme), адаптивные WebP-галереи поверх `next/image` и лениво загружаемые интерактивные `D3.js`-визуализации. Добавление новой статьи сводится к созданию `.mdx`-файлов в папке `content/`.
 
 ---
 
-## 10. Основной Бэкенд: `NestJS` (Модульная архитектура)
+## 10. Основной Бэкенд: `NestJS 12 ESM` (Модульная Enterprise-архитектура)
 
-- **Почему выбрали (Why):** Хотя в Next.js есть свои API Routes, для серьезного Full-Stack проекта они быстро превращаются в спагетти-код. `NestJS` предоставляет строгую Enterprise-архитектуру (`Dependency Injection`, `Modules`, `Controllers`, `Services`, `Guards`, `Interceptors`), знакомую любому бэкенд-тимлиду.
-- **Где применяется (Where):** Приложение `apps/api`.
-- **Как реализовано (How):** Разбито на изолированные доменные модули: `AuthModule`, `KnowledgeModule`, `TelemetryModule`, `PrismaModule`.
+- **Почему выбрали (Why):** API Routes в Next.js быстро теряют границы ответственности при росте домена. `NestJS 12` (Native ESM) даёт строгий DI-контейнер, предсказуемый жизненный цикл запроса (`Middleware` ➔ `Guards` ➔ `Interceptors` ➔ `Pipes` ➔ `Exception Filters`) и полноценное HTTP E2E тестирование через `Supertest`.
+- **Где применяется (Where):** Приложение `apps/api` и TCP-воркер `apps/telemetry-ms`.
+- **Как реализовано (How):** Изолированные доменные модули (`AuthModule`, `KnowledgeModule`, `TelemetryModule`, `FinopsModule`, `WebhooksModule`) поверх глобальных `ConfigurableModuleBuilder`-адаптеров (`PrismaModule`, `RedisModule`, `MailModule`), `Helmet` + `CsrfOriginMiddleware`, `ZodValidationPipe`, `TimeoutInterceptor` (15s), 5xx-only `SentryExceptionFilter` и `enableShutdownHooks()`.
 
 ---
 
-## 11. Безопасность: `JWT` в `HttpOnly Cookies` + `RBAC` (`GUEST` / `USER` / `ADMIN`)
+## 11. Безопасность: `Full Auth v2` (`HttpOnly` JWT, Rotating Refresh, `Google OIDC` & `RBAC`)
 
-- **Почему выбрали (Why):** Хранить JWT-токены в `LocalStorage` — грубая уязвимость безопасности (любой XSS-скрипт может украсть токен). Передача JWT через `HttpOnly, Secure, SameSite=Lax Cookie` делает токен физически недоступным для `document.cookie` в JavaScript, при этом браузер сам автоматически прикрепляет его к запросам на сервер и в Next.js Middleware.
-- **Где применяется (Where):** Связка `apps/api` (выпуск и валидация) и `apps/web` (проверка доступа к Базе знаний).
+- **Почему выбрали (Why):** Токены в `LocalStorage` уязвимы к XSS, а долгоживущие stateless JWT невозможно мгновенно отозвать. Связка короткого `15m` zero-PII `HttpOnly` Access JWT + `7d` rolling Refresh Token в Redis/PostgreSQL и серверного OAuth 2.0 / OIDC (`PKCE S256`) закрывает XSS, CSRF, Replay и Pre-Hijacking.
+- **Где применяется (Where):** Сквозная связка `apps/api` (`AuthModule` + `OAuthController` + `JwtRolesGuard`) и `apps/web` (`Edge Web Crypto Proxy` + `Silent Refresh`).
 - **Как реализовано (How):**
-  - До ввода микро-формы у посетителя статус `GUEST` (доступно только публичное CV в стиле Workfolio).
-  - После отправки микро-формы бэкенд выдает `HttpOnly` куку `kb_access_token` с ролью `USER` (открывается `Base of Knowledge`).
-  - При вводе секретного пасскода владельца выдается роль `ADMIN` (открывается панель управления метаданными и телеметрией). На бэке роуты защищены декоратором `@Roles(Role.USER, Role.ADMIN)` и `JwtRolesGuard`.
+  - Асинхронный `crypto.scrypt`, 6-значный OTP + одноразовые ссылки через HTTPS `MailModule` (Brevo / Dev Console), `15m` `HS256` `kb_access_token` (без `email` PII) + `7d` `kb_refresh_token` (`Path=/api/auth`, атомарная Lua-ротация с Reuse Detection и Zero-SQL отзывом `auth:revoked:*` / `auth:user:revoked-before:*`).
+  - Серверный **Google OAuth 2.0 / OIDC** (`PKCE S256`, одноразовый Redis `GETDEL` state + `auth_oauth_state` cookie, Safe Account Linking строго для верифицированных аккаунтов без повышения роли).
+  - Ролевая модель `GUEST` / `USER` / `ADMIN` с `@Roles(...)`, `JwtRolesGuard` (fail-closed) и бесшовным `Edge Proxy Silent Refresh`.
 
 ---
 
-## 12. База данных и ORM: `PostgreSQL` (`Neon.tech`) + `Prisma ORM`
+## 12. База данных и ORM: `PostgreSQL` (`Neon.tech`) + `Prisma 7 ORM`
 
 - **Почему выбрали (Why):** Реляционная БД `PostgreSQL` — индустриальный стандарт. Облачный `Neon.tech` дает бесплатный Serverless Postgres с масштабированием до нуля (Scale-to-Zero) и ветвлением БД. `Prisma ORM` обеспечивает 100% типобезопасные запросы к БД, декларативную схему и автоматическую генерацию миграций.
 - **Где применяется (Where):** Слой персистентности в `apps/api`.
-- **Как реализовано (How):** Модели в `schema.prisma`: `VisitorSession` (хранит выписанные гостевые доступы и роли), `ArticleMetrics` (просмотры, реакции `helpfulCount`, теги для каждой MDX-статьи) и `SystemEventLog` (история событий/аудит).
+- **Как реализовано (How):** `Prisma 7` (`@prisma/adapter-pg`, `pg.Pool` `max: 5` под Render 512 MB / Neon Scale-to-Zero) и доменные репозитории (`User`, `AuthSession`, `UserOAuthAccount`, `UserOnboardingStep`, `AuthToken`, `ArticleMetrics`, `SystemEventLog`) со 100% In-Memory fallback и 6-часовой автоочисткой (`DatabaseHousekeepingService`).
 
 ---
 
@@ -141,11 +141,11 @@
 
 ---
 
-## 15. Наблюдаемость (Observability): `Sentry` + `PostHog`
+## 15. Наблюдаемость (Observability): `Sentry v11` + `PostHog EU` + `Telegram Admin Ops`
 
-- **Почему выбрали (Why):** Приложение в продакшене без мониторинга — это «слепой полет». `Sentry` перехватывает необработанные исключения на фронте и в `NestJS` (с Source Maps и стектрейсом), а `PostHog` дает продуктовую аналитику (сколько тимлидов открыло форму, какие статьи читают) и Feature Flags на бесплатном тарифе.
-- **Где применяется (Where):** В `apps/web` и `apps/api`.
-- **Как реализовано (How):** `Error Boundaries` в `Next.js` + `SentryExceptionFilter` в `NestJS` для `Sentry`; легкий клиентский провайдер для `PostHog`.
+- **Почему выбрали (Why):** Продакшен без наблюдаемости — «слепой полёт», а прямые запросы браузера к `sentry.io` и `posthog.com` режутся AdBlock у ~70% пользователей. Same-origin туннели сохраняют жёсткий `'self'` CSP, а двухслойная очистка PII исключает утечку токенов, паролей и email.
+- **Где применяется (Where):** Сквозная интеграция в `apps/web` (`/monitoring`, `/ingest`) и `apps/api` (`instrument.ts`, `ObservabilityModule`, `WebhooksModule`).
+- **Как реализовано (How):** `@sentry/nextjs` (`/monitoring` + типизированный `/sentry-tunnel`, автоудаление source maps, кросс-ссылка на PostHog Replay) + `@sentry/nestjs` (ранний ESM `--import`, 5xx-only `SentryExceptionFilter`, scrubbing секретов); `PostHog EU` (`/ingest`, `identified_only` по UUID, `maskAllInputs: true`, `data-ph-no-capture`); подписанные `HMAC-SHA256` вебхуки в `Telegram Admin Ops`.
 
 ---
 
@@ -157,3 +157,13 @@
   - В `src/shared/i18n/routing.ts` настроены `defaultLocale: 'en'`, `localePrefix: { mode: 'as-needed', prefixes: { uk: '/ua' } }` и `localeDetection: false`: чистый URL `/` всегда гарантированно открывает английскую версию, а `/ua` и `/ru` — украинскую и русскую.
   - В `src/proxy.ts` объединены маршрутизация `next-intl` и проверка `HttpOnly` JWT куки `kb_access_token`.
   - Инженерные статьи хранятся по паттерну **Colocated Locale Suffix** (`<slug>.en.mdx`, `<slug>.uk.mdx`, `<slug>.ru.mdx`) с единым каноническим `slug` и автоматическим fallback на `.en.mdx`.
+
+---
+
+## 17. Распределённый кэш, Rate Limiting и сессии: `Redis` (`Upstash EU` + `ioredis`)
+
+- **Почему выбрали (Why):** Нативный клиент `ioredis` работает по стандартному протоколу RESP TCP/TLS без vendor lock-in (одинаково подключается к локальному `redis:7-alpine` в Docker и облачному `Upstash Redis EU` по `rediss://`), исполняет Lua-скрипты атомарно за 1 сетевой round-trip (исключая гонки TOCTOU) и мгновенно деградирует в ограниченный In-Memory fallback (`enableOfflineQueue: false`, `BoundedTtlStore`).
+- **Где применяется (Where):** Глобальный `RedisModule` (`apps/api/src/redis/*`), используемый модулями `Auth`, `Knowledge`, `Telemetry`, `FinOps`, `Webhooks` и `DatabaseHousekeeping`.
+- **Как реализовано (How):**
+  - `ConfigurableModuleBuilder` (`forRoot`, `isGlobal: true`) + централизованный реестр ключей `workfolio:` (`redis-keys.ts`), строгий TLS `rediss://` guard в production и маскирование кредов `redactUrlCredentials()`.
+  - Атомарный Lua `RedisThrottlerStorage` (`INCR` + `PEXPIRE`), Cache-Aside с `±10%` TTL Jitter и `O(1)` версионной инвалидацией, `Sorted Sets` (`ZSET`) Trending Articles Leaderboard, Lua-ротация refresh-токенов с Reuse Detection, мгновенный Zero-SQL отзыв сессий (`auth:revoked:*`, `auth:user:revoked-before:*`) и одноразовый OAuth PKCE state (`GETDEL`).

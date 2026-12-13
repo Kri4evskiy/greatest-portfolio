@@ -247,18 +247,19 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     ).toBe(false)
   })
 
-  it('maintains complete locale metadata and valid 16-ADR Tech Radar arrays across EN/UK/RU', () => {
+  it('maintains complete locale metadata and valid 17-ADR Tech Radar arrays across EN/UK/RU', () => {
     expect(DEFAULT_LOCALE).toBe('en')
     for (const locale of SUPPORTED_LOCALES) {
       expect(LOCALE_METADATA[locale].code).toBe(locale)
       expect(getKnowledgeCategoryLabel('this-project', locale).length).toBeGreaterThan(0)
 
       const items = getTechRadarItems(locale)
-      expect(items).toHaveLength(16)
+      expect(items).toHaveLength(17)
       for (const item of items) {
         expect(TechRadarItemSchema.safeParse(item).success).toBe(true)
       }
       expect(items.some((item) => item.id === 'tanstack-table-compiler')).toBe(true)
+      expect(items.some((item) => item.id === 'redis-upstash-ioredis')).toBe(true)
     }
   })
 
