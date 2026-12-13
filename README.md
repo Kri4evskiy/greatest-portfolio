@@ -13,7 +13,8 @@
 ![Biome](https://img.shields.io/badge/Biome-2.6-60A5FA?style=flat-square&logo=biome&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-> **Live Production (`$0/mo` EU Stack, Node.js 24 LTS):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** ([`/llms.txt`](https://greatest-workfolio.vercel.app/llms.txt) · [`/api/capabilities`](https://greatest-workfolio.vercel.app/api/capabilities)) — Frontend on **Vercel Hobby (`fra1`)** (`Next.js 16` SSG/RSC + Edge Web Crypto JWT + `/monitoring` & `/ingest` observability proxies) · Backend API on **Render Free (EU Frankfurt)** (`docker/api.Dockerfile`, `NestJS 12 ESM`, `telemetryMode: "in-process-fallback"`; full 4-container TCP `telemetry-ms` stack launches locally in 1 command via `docker compose up --build -d`) · Serverless Database on **Neon.tech (PostgreSQL 18, EU Frankfurt, Scale-to-Zero)** · Live Observability via **Sentry v11 + PostHog EU + Telegram Admin Ops**.
+> **Live Production (`$0/mo` EU Stack, Node.js 24 LTS):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** ([`/llms.txt`](https://greatest-workfolio.vercel.app/llms.txt) · [`/api/capabilities`](https://greatest-workfolio.vercel.app/api/capabilities))
+> **Vercel Hobby (`fra1`)** (Next.js 16 + Edge Web Crypto JWT) · **Render Free (EU)** (NestJS 12 ESM API) · **Neon.tech** (PostgreSQL 18, Scale-to-Zero) · **Upstash Redis EU** (TLS `rediss://`, Rate Limit & Cache) · **Sentry v11 + PostHog EU + Telegram Ops**.
 
 Production-grade Full-Stack monorepo featuring a personal portfolio (styled in **Editorial Workfolio** aesthetics) and a protected interactive **Engineering Knowledge Base**, showcasing modern enterprise architecture (`Next.js 16`, `Tailwind CSS v4`, `NestJS 12 Native ESM`, `Prisma 7 ORM`, `Microservices TCP + SSE`, `TanStack Query v5 + IndexedDB`, `D3.js`).
 
@@ -127,7 +128,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 
 ## 🔑 Local Dev / Demo Accounts & Testing RBAC (for Team Leads / Recruiters)
 
-Public routes (`/`, `/architecture`, `/cv`) open immediately with zero auth friction, while the entire **Engineering Knowledge Base** (`/knowledge-base**`) and **System Observability Inspector** (`/system-status`) are strictly guarded behind **Production JWT Authentication** (`Email + Password` with async `scrypt`, strict email verification via 6-digit OTP / magic link, `15m` HS256 `HttpOnly` Access JWT + `7d` rotating Refresh Token, and Edge Proxy Silent Refresh).
+Public routes (`/`, `/architecture`, `/cv`, `/privacy`) open immediately with zero auth friction, while the entire **Engineering Knowledge Base** (`/knowledge-base**`) and **System Observability Inspector** (`/system-status`) are strictly guarded behind **Production JWT Authentication** (`Email + Password` with async `scrypt`, strict email verification via 6-digit OTP / magic link, Google & GitHub OAuth 2.0 PKCE, `15m` HS256 `HttpOnly` Access JWT + `7d` rotating Refresh Token, and Edge Proxy Silent Refresh).
 
 When running locally (`pnpm run dev` or `docker compose up --build -d` with `WORKFOLIO_DEMO_MODE=true`), the backend automatically seeds two pre-verified accounts (both in PostgreSQL and In-Memory fallback) so reviewers can test all RBAC tiers immediately without setting up an email provider:
 
@@ -139,79 +140,75 @@ When running locally (`pnpm run dev` or `docker compose up --build -d` with `WOR
 > [!NOTE]
 > **Strict Production Isolation:** Local demo accounts, quick-fill buttons inside `AuthModal`, and `[DEV MAIL]` console OTP printing are **strictly disabled in cloud production** (`NODE_ENV=production` without `WORKFOLIO_DEMO_MODE=true`). In production, new accounts verify via HTTPS transactional email (**Brevo**), and the owner `ADMIN` account is provisioned out-of-band via `ADMIN_EMAIL=... ADMIN_PASSWORD=... pnpm --filter @repo/api seed:admin`.
 
-### Testing New Account Sign-Up Locally (Zero SMTP Required)
+<details>
+<summary><strong>Testing New Account Sign-Up Locally (Zero SMTP Required)</strong></summary>
 
 1. Open [http://localhost:3000](http://localhost:3000) and click **`Base of Knowledge`** (or **`Live Status`**) in the header — Edge Proxy redirects to `/?unlock=access&redirect=...` and opens the minimalist Privacy-First **`AuthModal`**.
 2. Either sign in instantly using the local dev quick-fill buttons / table credentials above, **or** switch to **`Sign Up`**, enter any email + password (`>= 5` chars with live 4-bar strength meter), and submit.
 3. Without `BREVO_API_KEY` (or when `MAIL_ENABLE_IN_DEV` is `false`, the local dev / Docker demo default), `MailModule` prints the **6-digit verification OTP** and **single-use verification URL** directly into the `apps/api` terminal (`[DEV MAIL]`). Enter the 6-digit code in the modal (or open the link) to verify, receive `HttpOnly` JWT cookies, and land on your requested route.
 
+</details>
+
 ---
 
-## 🛠️ Monorepo Commands (Root Directory)
+## 🛠️ Monorepo Commands & Quality Gates
 
-| Command                            | Description                                                                                                                        |
-| :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                     | Installs all `apps/*` and `packages/*` dependencies + triggers `setup`                                                             |
-| `pnpm run setup`                   | Syncs `.env`, builds `@repo/shared-schemas`, and generates `Prisma Client`                                                         |
-| `pnpm run dev`                     | **Adaptive runner:** Turborepo with automatic graceful fallback to `pnpm workspaces`                                               |
-| `pnpm run dev:pnpm`                | Force runs all services via `pnpm --parallel` (bypassing `turbo.exe`)                                                              |
-| `pnpm run dev:turbo`               | Explicitly runs via `Turborepo` (`turbo run dev`)                                                                                  |
-| `pnpm run build`                   | Production build across all packages and apps via `Turborepo`                                                                      |
-| `pnpm run build:pnpm`              | Builds the monorepo directly via `pnpm -r build` in topological dependency order                                                   |
-| `pnpm run clean-cache`             | Prunes old local `.turbo/cache` archives while preserving recent cache hits (supports `--all`, `--keep=N`, `--keep-heavy=N`)       |
-| `pnpm run typecheck`               | Strict TypeScript validation (`tsc --noEmit`) across all packages via `Turborepo`                                                  |
-| `pnpm run typecheck:pnpm`          | Typechecks packages directly via `pnpm -r typecheck`                                                                               |
-| `pnpm run lint`                    | Blazing fast linting and formatting verification via `Biome.js` (Rust)                                                             |
-| `pnpm run lint:fix`                | Automatically fixes linting and formatting issues via `Biome.js`                                                                   |
-| `pnpm run test`                    | Runs all `Vitest` unit & integration suites across `@repo/shared-schemas`, `@repo/web`, `@repo/api`, and `@repo/telemetry-ms`      |
-| `pnpm run test:coverage`           | Generates V8 coverage (`text`, `html` ➔ `coverage/index.html`, `lcov.info`) per workspace via `Turborepo`                          |
-| `pnpm run test:ui`                 | Starts interactive **Vitest UI** dashboard + live V8 coverage viewer on [http://localhost:5124](http://localhost:5124/__vitest__/) |
-| `pnpm --filter @repo/api test:e2e` | Runs full `AppModule` + `Supertest` HTTP E2E integration tests in `apps/api/test/`                                                 |
-| `pnpm --filter @repo/web test:e2e` | Runs `Playwright` POM end-to-end browser verification against compiled production `@repo/api` + `@repo/web` servers                |
-| `pnpm --filter @repo/ui storybook` | Starts the interactive `Storybook` component showcase on port `6006`                                                               |
+| Command                            | Description                                                                                                          |
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                     | Installs all `apps/*` and `packages/*` dependencies                                                                  |
+| `pnpm run dev`                     | Starts all services in parallel (Turborepo with automatic fallback to `pnpm workspaces`)                             |
+| `pnpm run build`                   | Production build across all packages and apps via `Turborepo`                                                        |
+| `pnpm run lint` / `lint:fix`       | Fast linting & formatting via `Biome.js` (Rust)                                                                      |
+| `pnpm run typecheck`               | Strict TypeScript 7 validation (`tsc --noEmit`) across all workspaces                                                |
+| `pnpm run test`                    | Runs all `Vitest` unit & integration suites (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms`) |
+| `pnpm --filter @repo/api test:e2e` | Runs full `AppModule` + `Supertest` HTTP E2E integration tests in `apps/api/test/`                                   |
+| `pnpm --filter @repo/web test:e2e` | Runs `Playwright` POM browser E2E against compiled production `@repo/api` + `@repo/web` servers                      |
+| `pnpm --filter @repo/ui storybook` | Starts the interactive **Storybook 11** component showcase on port `6006`                                            |
 
-### 🧪 Testing, Coverage & Quality Gates
+<details>
+<summary><strong>Full CLI Reference, Coverage & E2E Runbook</strong></summary>
 
-All test suites run locally in-memory without external PostgreSQL, Redis, or Docker setup (powered by `PrismaService` In-Memory fallback and `WORKFOLIO_DEMO_MODE=true`):
+All unit and HTTP E2E suites run locally in-memory without external PostgreSQL, Redis, or Docker setup (powered by `PrismaService` In-Memory fallback and `WORKFOLIO_DEMO_MODE=true`):
 
 ```bash
-# 1. Code formatting, linting & strict TypeScript typecheck
-pnpm run lint && pnpm run typecheck
+# Bootstrap .env, @repo/shared-schemas build & Prisma Client
+pnpm run setup
 
-# 2. Fast Unit & Integration tests (Vitest + RTL + MSW v3 + NestJS SWC)
-pnpm run test
+# Direct pnpm workspace runners (bypassing turbo.exe if needed)
+pnpm run dev:pnpm
+pnpm run build:pnpm
+pnpm run typecheck:pnpm
+pnpm run clean-cache # prunes old .turbo/cache archives (--all, --keep=N)
 
-# 3. Code Coverage via V8 (per-package via Turborepo, or unified report from repo root ➔ opens coverage/index.html)
+# Code Coverage via V8 (per-package or unified report -> coverage/index.html) + Vitest UI (:5124)
 pnpm run test:coverage
 pnpm exec vitest run --coverage
-
-# (Optional) Interactive Vitest UI browser dashboard + module graph + Coverage tab on port 5124
 pnpm run test:ui
 
-# 4. Backend HTTP E2E (Full NestJS AppModule + Guards + Pipes + HttpOnly Cookies via Supertest)
-pnpm --filter @repo/api test:e2e
-
-# 5. Full-Stack Browser E2E (Playwright Chromium against compiled prod servers)
-pnpm --filter @repo/web exec playwright install chromium   # one-time browser binary setup
+# Full-Stack Browser E2E (Playwright Chromium against compiled prod servers)
+pnpm --filter @repo/web exec playwright install chromium
 pnpm run build && pnpm run test:e2e
 ```
 
 > [!TIP]
 > **IDE Testing Explorer:** [vitest.config.ts](./vitest.config.ts) indexes `packages/*` and `apps/*`, while [`.vscode/settings.json`](./.vscode/settings.json) binds Playwright to [`apps/web/playwright.config.ts`](./apps/web/playwright.config.ts) so all `Vitest` and `Playwright` tests appear natively inside the IDE Testing sidebar.
 
-### 🛡️ DX Resilience & Windows Smart App Control (SAC)
+</details>
 
-Modern Windows 11 installations enforce **Smart App Control (SAC)**, which may block unsigned ecosystem binaries (such as `turbo.exe` inside `@turbo/windows-64`, raising error `spawn UNKNOWN / 0x800711C7`).
+<details>
+<summary><strong>DX Resilience & Windows Smart App Control (SAC)</strong></summary>
 
-The repository is engineered according to the **Zero-Friction Onboarding** principle:
+Modern Windows 11 installations enforce **Smart App Control (SAC)**, which may block unsigned ecosystem binaries (such as `turbo.exe` inside `@turbo/windows-64`, raising `spawn UNKNOWN / 0x800711C7`).
 
-- The `scripts/dev-runner.mjs` script performs a pre-flight probe on Turborepo availability.
-- If the system blocks the binary, the runner logs a clear warning and **transparently falls back to native `pnpm workspaces`**, guaranteeing any reviewer or engineer can run the project in a single command on any machine.
-- In CI/CD and Docker (Linux), native `Turborepo`, `turbo prune`, and Vercel remote caching operate unconditionally at 100% speed.
+- `scripts/dev-runner.mjs` performs a pre-flight probe on Turborepo availability.
+- If the OS blocks the binary, the runner logs a clear warning and **transparently falls back to native `pnpm workspaces`**, guaranteeing 1-command onboarding on any machine.
+- In CI/CD and Docker (Linux), native `Turborepo`, `turbo prune`, and remote caching operate at 100% speed.
+
+</details>
 
 ---
 
-## 🏛️ Architectural Stack (16 Architecture Decision Records — ADRs)
+## 🏛️ Architectural Stack (17 Architecture Decision Records — ADRs)
 
 1. **Monorepo Orchestration:** `pnpm` Workspaces + `Turborepo`
 2. **DX & Code Quality:** `TypeScript (Strict)` + `Biome.js` + `Lefthook` + `Vitest/Playwright` (lean `pre-commit` gate preserving caching + 3-tier testing pyramid)
@@ -223,7 +220,7 @@ The repository is engineered according to the **Zero-Friction Onboarding** princ
 8. **Tables & Auto-Memoization:** `TanStack Table` (Tech Radar + ADR) & `React 19 Compiler` (boundary isolation `'use no memo'`)
 9. **Content & Visualization:** `MDX` (Zero-Eval HAST + `Shiki v4`) + `WebP` media grids + interactive `D3.js` graphs
 10. **Core Backend:** `NestJS 12` (Native ESM, modular DI architecture, global `ConfigurableModuleBuilder` adapters)
-11. **Security:** `Full Auth v2` (`crypto.scrypt`, OTP, `15m` zero-PII `HttpOnly` JWT + `7d` Rotating Refresh, Google OIDC PKCE) + `RBAC` (`GUEST` / `USER` / `ADMIN`)
+11. **Security:** `Full Auth` (`crypto.scrypt`, OTP, `15m` zero-PII `HttpOnly` JWT + `7d` Rotating Refresh, Google OIDC & GitHub OAuth 2.0 PKCE) + `RBAC` (`GUEST` / `USER` / `ADMIN`)
 12. **Database & ORM:** `PostgreSQL` (`Neon.tech` / Docker Postgres) + `Prisma 7 ORM` (Rust-free Wasm + Native ESM + `@prisma/adapter-pg`)
 13. **Microservices & Real-Time:** `@nestjs/microservices` (`apps/telemetry-ms`, TCP `:4001` in Docker Compose / VPS, graceful in-process fallback on single-container Render Free) + `Server-Sent Events (@Sse)`
 14. **Infrastructure:** `Docker` (Multi-stage builds with `turbo prune`, `node:24-alpine`) + `Docker Compose`
@@ -239,6 +236,8 @@ The repository is engineered according to the **Zero-Friction Onboarding** princ
 greatest-portfolio/
 ├── .agents/                    # Hierarchical AI context and ADR documentation system
 │   ├── tech-debt-backlog.md    # Product backlog, tech debt, and Post-MVP roadmap
+│   ├── dependency-maintenance.md # Upstream workarounds and monthly dependency audit log
+│   ├── skills/                 # Reusable domain skills (Workfolio, React/Next, RHF, Planning)
 │   ├── architecture/           # ADR catalog, CI/CD, shared contracts, Docker & Observability
 │   ├── testing/                # Testing pyramid guide (Vitest, SWC ESM, MSW v3, Supertest, Playwright)
 │   ├── frontend/               # Next.js rules, Workfolio UI, Storybook, State, Auth
@@ -246,17 +245,17 @@ greatest-portfolio/
 ├── .github/                    # GitHub Actions CI/CD (ci.yml, security-audit.yml, api-keep-alive.yml, setup-workspace)
 ├── apps/
 │   ├── web/                    # Next.js 16 App Router (FSD-Modular: app ➔ widgets ➔ features ➔ entities ➔ shared)
-│   ├── api/                    # Core NestJS 12 backend (ESM) + Prisma + SSE Stream
+│   ├── api/                    # Core NestJS 12 backend (ESM) + Prisma + Redis + SSE Stream
 │   └── telemetry-ms/           # Telemetry & analytics microservice (@nestjs/microservices)
 ├── packages/
 │   ├── shared-schemas/         # Shared Zod schemas and TypeScript types for web and API (ESM)
 │   └── ui/                     # Workfolio UI kit (Tailwind v4 + Radix UI + Storybook 11)
 ├── docker/                     # Optimized 3-stage Dockerfiles (turbo prune --docker)
-├── scripts/                    # Automation scripts (bootstrap-env.mjs, dev-runner.mjs)
+├── scripts/                    # Automation scripts (bootstrap-env.mjs, dev-runner.mjs, clean-cache.mjs)
 ├── AGENTS.md                   # Root AI context router
 ├── biome.json                  # Unified Rust-based linter and formatter
 ├── docker-compose.yml          # Zero-friction local reviewer demo stack (WORKFOLIO_DEMO_MODE=true)
-├── docker-compose.prod.yml     # Strict production stack (fail-fast secrets & isolated Postgres)
+├── docker-compose.prod.yml     # Strict production stack (fail-fast secrets & isolated Postgres & Redis)
 ├── lefthook.yml                # Pre-commit Git hooks (Biome check + Typecheck)
 ├── pnpm-workspace.yaml         # Monorepo package boundaries and allowBuilds security list
 ├── tsconfig.base.json          # Root strict TypeScript configuration
