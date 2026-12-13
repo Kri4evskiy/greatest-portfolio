@@ -53,6 +53,7 @@ describe('SystemCapabilitiesSchema', () => {
       sentryObservability: false,
       posthogAnalytics: false,
     },
+    oauthProviders: { google: false, github: false, telegram: false },
     timestamp: VALID_ISO,
   }
 
@@ -73,6 +74,7 @@ describe('SystemCapabilitiesSchema', () => {
         sentryObservability: true,
         posthogAnalytics: true,
       },
+      oauthProviders: { google: false, github: false, telegram: false },
     }
     expect(SystemCapabilitiesSchema.parse(prodPayload)).toEqual(prodPayload)
   })

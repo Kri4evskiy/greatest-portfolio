@@ -33,6 +33,7 @@ model User {
   sessions              AuthSession[]
   onboardingSteps       UserOnboardingStep[]
   authTokens            AuthToken[]
+  oauthAccounts         UserOAuthAccount[]
 
   @@index([lastLoginAt])
   @@index([createdAt])
@@ -83,6 +84,20 @@ model AuthToken {
   @@index([userId, type, consumedAt])
   @@index([expiresAt])
   @@index([consumedAt])
+}
+
+model UserOAuthAccount {
+  id                String   @id @default(uuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  email             String?
+  createdAt         DateTime @default(now())
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model ArticleMetrics {

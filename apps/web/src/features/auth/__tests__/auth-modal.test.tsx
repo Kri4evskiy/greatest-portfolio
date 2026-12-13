@@ -17,6 +17,8 @@ const {
   resendMutateAsyncMock,
   forgotMutateAsyncMock,
   capabilitiesModeRef,
+  oauthProvidersRef,
+  searchParamsRef,
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   replaceMock: vi.fn(),
@@ -27,10 +29,12 @@ const {
   resendMutateAsyncMock: vi.fn(),
   forgotMutateAsyncMock: vi.fn(),
   capabilitiesModeRef: { current: 'production' as 'production' | 'development' | 'demo' },
+  oauthProvidersRef: { current: { google: false, github: false, telegram: false } },
+  searchParamsRef: { current: new URLSearchParams() },
 }))
 
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => searchParamsRef.current,
 }))
 
 vi.mock('@/shared/i18n/navigation', () => ({
@@ -40,7 +44,7 @@ vi.mock('@/shared/i18n/navigation', () => ({
 
 vi.mock('@/shared/api/use-system-capabilities', () => ({
   useSystemCapabilities: () => ({
-    data: { mode: capabilitiesModeRef.current },
+    data: { mode: capabilitiesModeRef.current, oauthProviders: oauthProvidersRef.current },
   }),
 }))
 
@@ -95,6 +99,8 @@ function renderWithProviders(ui: ReactNode, queryClient = new QueryClient()) {
 describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & Capability-Gated Dev Box)', () => {
   beforeEach(() => {
     capabilitiesModeRef.current = 'production'
+    oauthProvidersRef.current = { google: false, github: false, telegram: false }
+    searchParamsRef.current = new URLSearchParams()
     uiStore.getState().actions.openAuthModal('/knowledge-base', 'signin')
   })
 
@@ -253,5 +259,29 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
         value: originalLocation,
       })
     }
+  })
+
+  it('renders capability-gated Google OAuth link, Demo Mode credential autofill, and authError banner', () => {
+    capabilitiesModeRef.current = 'demo'
+    oauthProvidersRef.current = { google: true, github: false, telegram: false }
+    searchParamsRef.current = new URLSearchParams('authError=oauth_cancelled')
+
+    renderWithProviders(<AuthModal />)
+
+    // Demo mode exposes the local credential autofill box
+    expect(screen.getByTestId('auth-local-demo-box')).toBeTruthy()
+    fireEvent.click(screen.getByText('Fill Local Admin'))
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('admin@workfolio.dev')
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('WorkfolioAdmin2026!')
+
+    // Google OAuth anchor points to the same-origin backend start route with redirect & locale
+    const googleLink = screen.getByTestId('auth-oauth-google')
+    expect(googleLink.tagName).toBe('A')
+    expect(googleLink.getAttribute('href')).toBe('/api/auth/oauth/google?redirect=%2Fknowledge-base&locale=en')
+
+    // OAuth callback error banner renders localized feedback
+    const oauthAlert = screen.getByTestId('auth-oauth-error')
+    expect(oauthAlert).toHaveAttribute('role', 'alert')
+    expect(oauthAlert.textContent).toContain('cancelled')
   })
 })

@@ -77,6 +77,16 @@ export function AuthModalLoader() {
 
     completedRefreshQueryRef.current = null
 
+    // OAuth callback failure (`/?authError=<code>`): surface the error inside AuthModal.
+    if (searchParams.get('authError') && !isUnlocked) {
+      if (handledUnlockQueryRef.current !== 'authError') {
+        handledUnlockQueryRef.current = 'authError'
+        openAuthModal(null, 'signin')
+        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'oauth_error' })
+      }
+      return undefined
+    }
+
     if (isAuthRedirectTarget(unlockParam)) {
       if (handledUnlockQueryRef.current === querySignature) {
         return undefined

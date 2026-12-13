@@ -79,11 +79,12 @@ apps/api/
     │   └── redis-throttler.storage.ts # Собственный ThrottlerStorage с атомарным Lua-скриптом (INCR + PEXPIRE) + In-Memory fallback
     │
     └── modules/                    # Изолированные доменные модули (Domain Modules)
-        ├── auth/                   # Full Auth v2 (Email+Password scrypt, Strict Verification OTP/Link, Forgot/Reset, 15m Access sub+sid без email, 7d Rotating Refresh + authUserRevokedBefore, Onboarding Sync)
+        ├── auth/                   # Full Auth v2 (Email+Password scrypt, Strict Verification OTP/Link, Forgot/Reset, 15m Access + 7d Rotating Refresh, Google OIDC PKCE, Onboarding Sync)
         │   ├── __tests__/          # auth.service.spec.ts, auth.controller.spec.ts, jwt-roles.guard.spec.ts
         │   ├── decorators/         # @Roles(...)
         │   ├── dto/                # Реэкспорт схем/типов из @repo/shared-schemas
         │   ├── guards/             # JwtRolesGuard
+        │   ├── oauth/              # Social OAuth 2.0 / OIDC: google-oauth.service.ts, oauth.controller.ts, oauth.util.ts (+ __tests__)
         │   ├── auth-crypto.util.ts # Чистые крипто/токен хелперы (SHA-256, HMAC-SHA256 OTP, Lua refresh script, localized URL)
         │   ├── auth.controller.ts
         │   ├── auth.service.ts
@@ -200,6 +201,8 @@ apps/api/
 | `GET /api/auth/me`                     | Public (`60/min`)                                              | Профиль пользователя + онбординг (`GUEST` без сессии; `401` при протухшем `15m` access и активном `kb_has_refresh=1`)  |
 | `POST /api/auth/logout`                | Public (`60/min`, CSRF Origin guard)                           | Мгновенный отзыв текущей сессии в Redis/БД (`auth:revoked:<sid>`) и очистка всех 3 auth-кук                            |
 | `POST /api/auth/logout-all`            | `@Roles('USER', 'ADMIN')` (`5/min`)                            | Мгновенный отзыв всех устройств пользователя (`auth:user:revoked-before:<uid>` + очистка всех `auth:rt:<sid>`)         |
+| `GET /api/auth/oauth/google`           | Public (`10/min`)                                              | Старт Google OIDC Authorization Code + PKCE `S256` (state в Redis/cookie `auth_oauth_state`)                           |
+| `GET /api/auth/oauth/google/callback`  | Public (`10/min`, CSRF state cookie)                           | Обмен `code` на ID Token, проверка `iss/aud/exp/nonce` + `email_verified`, Safe Account Linking ➔ `HttpOnly` куки      |
 | `POST /api/users/me/onboarding/sync`   | `@Roles('USER', 'ADMIN')` (`30/min`)                           | Идемпотентный мердж 6 шагов онбординга с серверным clamping таймстемпов и расчётом `onboardingCompletedAt`             |
 | `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only, Redis Cache-Aside `60s ± 10%`)    | Список метрик статей Базы Знаний (`O(1)` versioned invalidation)                                                       |
 | `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`, cache `<= 200`)  | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                                             |

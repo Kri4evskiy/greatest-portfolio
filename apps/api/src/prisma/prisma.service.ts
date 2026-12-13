@@ -325,6 +325,19 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.auth.findUserById(userId)
   }
 
+  findUserByOAuthAccount(provider: string, providerAccountId: string): Promise<StoredUser | null> {
+    return this.auth.findUserByOAuthAccount(provider, providerAccountId)
+  }
+
+  linkOAuthAccount(data: {
+    userId: string
+    provider: string
+    providerAccountId: string
+    email?: string | null | undefined
+  }): Promise<void> {
+    return this.auth.linkOAuthAccount(data)
+  }
+
   markUserEmailVerified(userId: string, verifiedAt?: Date): Promise<StoredUser | null> {
     return this.auth.markUserEmailVerified(userId, verifiedAt)
   }

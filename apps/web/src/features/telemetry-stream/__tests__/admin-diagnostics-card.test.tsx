@@ -41,6 +41,7 @@ function renderCardWithProfile(profile: SessionProfile, mode: 'production' | 'de
       sentryObservability: mode === 'production',
       posthogAnalytics: mode === 'production',
     },
+    oauthProviders: { google: false, github: false, telegram: false },
     timestamp: '2026-12-02T18:00:00.000Z',
   })
 

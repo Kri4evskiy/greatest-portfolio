@@ -101,10 +101,12 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   const clearUnlockSearchParams = useCallback(() => {
     const hasUnlockParam = isAuthRedirectTarget(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock))
     const hasRefreshParam = isAuthRedirectTarget(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh))
-    if (!hasUnlockParam && !hasRefreshParam) {
+    const hasAuthErrorParam = searchParams.has('authError')
+    if (!hasUnlockParam && !hasRefreshParam && !hasAuthErrorParam) {
       return
     }
     const nextParams = new URLSearchParams(searchParams.toString())
+    nextParams.delete('authError')
     nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.unlock)
     nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.refresh)
     nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.redirect)
@@ -278,7 +280,15 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
           />
         ) : null}
 
-        {isPrimaryView ? <SocialAuthDivider socialAuthSlot={socialAuthSlot} /> : null}
+        {isPrimaryView ? (
+          <SocialAuthDivider
+            socialAuthSlot={socialAuthSlot}
+            oauthProviders={capabilities?.oauthProviders}
+            redirectPath={pendingRedirectPath ? normalizeAuthRedirectPath(pendingRedirectPath) : undefined}
+            locale={locale}
+            authError={searchParams.get('authError')}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

@@ -207,6 +207,14 @@
     "forgotLink": "Забыли пароль?",
     "orContinueWith": "или продолжить через",
     "socialSoon": "Скоро",
+    "googleSignIn": "Продолжить через Google",
+    "oauthErrors": {
+      "oauth_failed": "Не удалось войти через Google. Попробуйте ещё раз или используйте email и пароль.",
+      "oauth_cancelled": "Вход отменён. Вы можете повторить попытку в любой момент.",
+      "oauth_email_unverified": "Email в вашем Google-аккаунте не подтверждён, поэтому войти с ним нельзя.",
+      "oauth_account_conflict": "Аккаунт с этим email уже существует, но ещё не подтверждён. Сначала подтвердите его через пароль.",
+      "oauth_not_configured": "Вход через Google сейчас недоступен."
+    },
     "privacyNotice": {
       "title": "Минимум данных · Без спама",
       "onlyEmail": "Мы не собираем никаких лишних данных — нужен только ваш email.",

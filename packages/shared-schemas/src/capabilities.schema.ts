@@ -21,6 +21,24 @@ export const SystemIntegrationsSchema = z.object({
 })
 export type SystemIntegrations = z.infer<typeof SystemIntegrationsSchema>
 
+export const OAuthProvidersSchema = z.object({
+  google: z.boolean(),
+  github: z.boolean(),
+  telegram: z.boolean(),
+})
+export type OAuthProviders = z.infer<typeof OAuthProvidersSchema>
+
+/** Query-param error codes appended by the backend OAuth callback (/?authError=<code>). */
+export const OAUTH_ERROR_CODES = [
+  'oauth_failed',
+  'oauth_cancelled',
+  'oauth_email_unverified',
+  'oauth_account_conflict',
+  'oauth_not_configured',
+] as const
+export const OAuthErrorCodeSchema = z.enum(OAUTH_ERROR_CODES)
+export type OAuthErrorCode = z.infer<typeof OAuthErrorCodeSchema>
+
 export const SystemCapabilitiesSchema = z.object({
   status: z.literal('ok'),
   mode: SystemModeEnum,
@@ -29,6 +47,7 @@ export const SystemCapabilitiesSchema = z.object({
   telemetryMode: TelemetryModeEnum,
   telemetryTcpConnected: z.boolean(),
   integrations: SystemIntegrationsSchema,
+  oauthProviders: OAuthProvidersSchema.default({ google: false, github: false, telegram: false }),
   timestamp: z.iso.datetime(),
 })
 export type SystemCapabilities = z.infer<typeof SystemCapabilitiesSchema>

@@ -38,6 +38,10 @@ const SENSITIVE_BODY_KEYS = new Set([
   'sentryfinopstoken',
   'posthogpersonalapikey',
   'brevoapikey',
+  'googleclientsecret',
+  'githubclientsecret',
+  'codeverifier',
+  'idtoken',
 ])
 
 /**

@@ -22,6 +22,11 @@ export class AppController {
     return {
       status: 'ok',
       databaseConnected: this.prisma.isDatabaseConnected(),
+      oauthProviders: {
+        google: Boolean(appConfig.oauth.google),
+        github: false,
+        telegram: false,
+      },
       timestamp: new Date().toISOString(),
     }
   }
@@ -42,6 +47,11 @@ export class AppController {
       integrations: {
         ...appConfig.integrations,
         redisCache: redisReady,
+      },
+      oauthProviders: {
+        google: Boolean(appConfig.oauth.google),
+        github: false,
+        telegram: false,
       },
       timestamp: new Date().toISOString(),
     })

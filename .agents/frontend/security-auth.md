@@ -21,7 +21,7 @@
   - **Privacy & Zero-Spam Notice** отображается строго на вкладке **Sign Up** (только email, ноль маркетинговых писем, строго технические `HttpOnly` JWT cookies).
   - **Zero-CLS 4-сегментный `PasswordStrengthMeter`** (`features/auth/ui/password-strength-meter.tsx`): оценивает 5 критериев (длина `>= 8`, `a-z`, `A-Z`, `0-9`, спецсимвол) + анти-повтор (`1AaAaAaAaAaA`), не блокирует отправку (минимум `5` символов по `PasswordSchema`), всегда рендерит 4 плашки + фиксированную строку статуса `h-4` без скачков вёрстки.
   - **Enterprise Form Reset:** при переключении вкладок внутри открытой модалки `email` переносится, а пароли очищаются; при закрытии модалки полностью сбрасываются все формы, ошибки и флаги `showPassword`.
-  - **Extension Slot:** проп `socialAuthSlot` зарезервирован под будущий OAuth (Google / GitHub) без переделки верстки.
+  - **Capability-Gated Social OAuth (`SocialAuthDivider`):** кнопка `Google` активируется динамически на основании `capabilities.oauthProviders.google` (full-document переход на `/api/auth/oauth/google?redirect=...&locale=...`), а callback-ошибки `?authError=...` автоматически открывают `AuthModal` через `AuthModalLoader` с локализованным alert-баннером; при отключённом провайдере сохраняется disabled-состояние. Проп `socialAuthSlot` остаётся для тестовых/будущих расширений (`GitHub` / `Telegram`).
 - **Выделенные `noindex`-маршруты (`/auth/verify-email`, `/auth/reset-password`):**
   - Немедленно вычищают `?token=` из адресной строки через `window.history.replaceState({}, '', window.location.pathname)` до отправки запроса (защита от утечки в `Referer` и историю браузера).
   - Оба роута используют `data-ph-no-capture="true"` и единый паттерн `NextIntlClientProvider locale={resolvedLocale}`.

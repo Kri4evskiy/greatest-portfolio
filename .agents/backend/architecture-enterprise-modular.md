@@ -68,11 +68,12 @@ apps/api/
     │
     └── modules/                    # Доменные модули (Domain Modules)
         │
-        ├── auth/                   # Модуль Full Auth v2 (Email+Password scrypt, Strict Verification, Reset Password, 15m Access + 7d Rotating Refresh, Onboarding Sync)
+        ├── auth/                   # Модуль Full Auth v2 (Email+Password scrypt, Strict Verification, Reset Password, 15m Access + 7d Rotating Refresh, Google OIDC PKCE, Onboarding Sync)
         │   ├── __tests__/          # auth.service.spec.ts, auth.controller.spec.ts, jwt-roles.guard.spec.ts
         │   ├── guards/             # jwt-roles.guard.ts
         │   ├── decorators/         # roles.decorator.ts (@Roles)
         │   ├── dto/                # auth.dto.ts (реэкспорт из @repo/shared-schemas)
+        │   ├── oauth/              # google-oauth.service.ts, oauth.controller.ts, oauth.util.ts (+ __tests__)
         │   ├── auth-crypto.util.ts # Чистые крипто/токен хелперы (SHA-256, HMAC-SHA256 OTP, Lua refresh script)
         │   ├── auth.controller.ts
         │   ├── auth.service.ts

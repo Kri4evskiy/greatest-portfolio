@@ -192,6 +192,7 @@ export class AuthRepository {
   private readonly memoryAuthSessions = new Map<string, StoredAuthSession>()
   private readonly memoryOnboardingSteps = new Map<string, Map<ExplorationMilestone, StoredOnboardingStep>>()
   private readonly memoryAuthTokens = new Map<string, StoredAuthToken>()
+  private readonly memoryOAuthLinks = new Map<string, string>()
 
   constructor(private readonly getClient: PrismaClientAccessor) {}
 
@@ -1097,6 +1098,56 @@ export class AuthRepository {
     }
     existing.consumedAt = now
     return true
+  }
+
+  // ============================================================================
+  // Social OAuth Account Links (provider subject -> User)
+  // ============================================================================
+
+  async findUserByOAuthAccount(provider: string, providerAccountId: string): Promise<StoredUser | null> {
+    const client = this.getClient()
+    if (client) {
+      const link = await client.userOAuthAccount.findUnique({
+        where: { provider_providerAccountId: { provider, providerAccountId } },
+        include: { user: true },
+      })
+      return link ? mapPrismaUser(link.user) : null
+    }
+
+    const userId = this.memoryOAuthLinks.get(`${provider}:${providerAccountId}`)
+    return userId ? (this.memoryUsers.get(userId) ?? null) : null
+  }
+
+  /** Idempotently links a provider subject to a user (unique per provider + subject). */
+  async linkOAuthAccount(data: {
+    userId: string
+    provider: string
+    providerAccountId: string
+    email?: string | null | undefined
+  }): Promise<void> {
+    const client = this.getClient()
+    if (client) {
+      await client.userOAuthAccount.upsert({
+        where: { provider_providerAccountId: { provider: data.provider, providerAccountId: data.providerAccountId } },
+        update: {},
+        create: {
+          userId: data.userId,
+          provider: data.provider,
+          providerAccountId: data.providerAccountId,
+          email: data.email ?? null,
+        },
+      })
+      return
+    }
+
+    const key = `${data.provider}:${data.providerAccountId}`
+    if (!this.memoryOAuthLinks.has(key) && this.memoryOAuthLinks.size >= MAX_MEMORY_USERS) {
+      const oldest = this.memoryOAuthLinks.keys().next().value
+      if (oldest !== undefined) {
+        this.memoryOAuthLinks.delete(oldest)
+      }
+    }
+    this.memoryOAuthLinks.set(key, data.userId)
   }
 
   /**

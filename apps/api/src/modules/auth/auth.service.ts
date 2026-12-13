@@ -673,6 +673,51 @@ export class AuthService {
   }
 
   /**
+   * Issues the standard Dual-Token session for a user already authenticated by a trusted social
+   * provider (Google OIDC). Requires a verified email (`emailVerifiedAt !== null`) and never
+   * touches the role — OAuth can never promote an account.
+   */
+  async issueSocialSession(
+    user: StoredUser,
+    provider: 'google',
+    userAgent?: string | undefined,
+  ): Promise<IssuedAuthSession> {
+    if (!user.emailVerifiedAt) {
+      throw new ForbiddenException({ message: 'Email address is not verified.', code: 'EMAIL_NOT_VERIFIED' })
+    }
+
+    const wasAlreadyCompleted = user.onboardingCompletedAt !== null
+    const onboarding = await this.prisma.syncUserOnboardingSteps(user.id, {
+      steps: [{ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: new Date().toISOString() }],
+      source: 'web',
+    })
+    if (!wasAlreadyCompleted && onboarding.completedAt !== null) {
+      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
+        trigger: `oauth_${provider}`,
+      })
+    }
+
+    const freshUser = (await this.prisma.findUserById(user.id)) ?? user
+    const issued = await this.createVerifiedSession(freshUser, userAgent, onboarding)
+
+    await this.telemetry.publishEvent({
+      type: 'USER_AUTHENTICATED',
+      message: 'Member signed in',
+    })
+
+    this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userLoginSucceeded, {
+      role: freshUser.role,
+      method: provider,
+    })
+
+    if (freshUser.role === ROLES.ADMIN) {
+      this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.adminLoginSucceeded, { method: provider })
+    }
+
+    return issued
+  }
+
+  /**
    * Sends a single-use password reset link (15m TTL) for verified accounts.
    * Always returns a neutral response to prevent User Enumeration.
    */

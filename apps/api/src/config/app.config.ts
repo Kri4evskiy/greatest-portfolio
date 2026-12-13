@@ -90,6 +90,9 @@ const AppEnvSchema = z.object({
   MAIL_FROM: z.string().trim().optional(),
   BREVO_API_KEY: z.string().trim().optional(),
   MAIL_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
+  // Optional Social OAuth 2.0 / OIDC (Authorization Code + PKCE, strictly server-side)
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
   // Optional Read-Only Cloud FinOps credentials (strictly ADMIN-only, 15m Redis cache, 0 idle polling)
   UPSTASH_EMAIL: z.string().trim().optional(),
   UPSTASH_API_KEY: z.string().trim().optional(),
@@ -114,6 +117,15 @@ export interface MailConfig {
   brevoApiKey: string | undefined
   isProduction: boolean
   enableExternalInDev: boolean
+}
+
+export interface OAuthProviderConfig {
+  clientId: string
+  clientSecret: string
+}
+
+export interface OAuthConfig {
+  google: OAuthProviderConfig | undefined
 }
 
 export interface FinopsCloudConfig {
@@ -163,6 +175,7 @@ export interface AppConfig {
   telegramAdminChatId: string | undefined
   telegramThreads: TelegramTopicThreads
   mail: MailConfig
+  oauth: OAuthConfig
   finops: FinopsCloudConfig
   integrations: SystemIntegrations
 }
@@ -264,6 +277,12 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       brevoApiKey: data.BREVO_API_KEY || undefined,
       isProduction: isProduction && !isDemoMode,
       enableExternalInDev: data.MAIL_ENABLE_IN_DEV === 'true',
+    },
+    oauth: {
+      google:
+        data.GOOGLE_CLIENT_ID && data.GOOGLE_CLIENT_SECRET
+          ? { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET }
+          : undefined,
     },
     finops: {
       upstashEmail: data.UPSTASH_EMAIL || undefined,

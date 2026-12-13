@@ -207,6 +207,14 @@
     "forgotLink": "Forgot password?",
     "orContinueWith": "or continue with",
     "socialSoon": "Soon",
+    "googleSignIn": "Continue with Google",
+    "oauthErrors": {
+      "oauth_failed": "Google sign-in failed. Please try again or use email and password.",
+      "oauth_cancelled": "Sign-in was cancelled. You can try again at any time.",
+      "oauth_email_unverified": "Your Google email is not verified, so we cannot sign you in with it.",
+      "oauth_account_conflict": "An account with this email already exists but is not verified yet. Verify it with your password first.",
+      "oauth_not_configured": "Google sign-in is not available right now."
+    },
     "privacyNotice": {
       "title": "Privacy-first · Zero spam",
       "onlyEmail": "We only ask for your email — no name, phone, or profile tracking.",
