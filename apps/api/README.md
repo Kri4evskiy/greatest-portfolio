@@ -84,7 +84,7 @@ apps/api/
         │   ├── decorators/         # @Roles(...)
         │   ├── dto/                # Реэкспорт схем/типов из @repo/shared-schemas
         │   ├── guards/             # JwtRolesGuard
-        │   ├── oauth/              # Social OAuth 2.0 / OIDC: google-oauth.service.ts, oauth.controller.ts, oauth.util.ts (+ __tests__)
+        │   ├── oauth/              # Social OAuth 2.0 / OIDC: google-oauth.service.ts, github-oauth.service.ts, oauth-flow.helper.ts, oauth.controller.ts, oauth.util.ts (+ __tests__)
         │   ├── auth-crypto.util.ts # Чистые крипто/токен хелперы (SHA-256, HMAC-SHA256 OTP, Lua refresh script, localized URL)
         │   ├── auth.controller.ts
         │   ├── auth.service.ts
@@ -203,6 +203,8 @@ apps/api/
 | `POST /api/auth/logout-all`            | `@Roles('USER', 'ADMIN')` (`5/min`)                            | Мгновенный отзыв всех устройств пользователя (`auth:user:revoked-before:<uid>` + очистка всех `auth:rt:<sid>`)         |
 | `GET /api/auth/oauth/google`           | Public (`10/min`)                                              | Старт Google OIDC Authorization Code + PKCE `S256` (state в Redis/cookie `auth_oauth_state`)                           |
 | `GET /api/auth/oauth/google/callback`  | Public (`10/min`, CSRF state cookie)                           | Обмен `code` на ID Token, проверка `iss/aud/exp/nonce` + `email_verified`, Safe Account Linking ➔ `HttpOnly` куки      |
+| `GET /api/auth/oauth/github`           | Public (`10/min`)                                              | Старт GitHub OAuth 2.0 Authorization Code + PKCE `S256` (`scope=user:email`, state в Redis/cookie `auth_oauth_state`)  |
+| `GET /api/auth/oauth/github/callback`  | Public (`10/min`, CSRF state cookie)                           | Обмен `code` на токен, проверка primary verified email (`/user` + `/user/emails`), Safe Account Linking ➔ `HttpOnly`   |
 | `POST /api/users/me/onboarding/sync`   | `@Roles('USER', 'ADMIN')` (`30/min`)                           | Идемпотентный мердж 6 шагов онбординга с серверным clamping таймстемпов и расчётом `onboardingCompletedAt`             |
 | `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only, Redis Cache-Aside `60s ± 10%`)    | Список метрик статей Базы Знаний (`O(1)` versioned invalidation)                                                       |
 | `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`, cache `<= 200`)  | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                                             |

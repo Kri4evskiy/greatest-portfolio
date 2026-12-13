@@ -266,9 +266,9 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     }
   })
 
-  it('renders capability-gated Google OAuth link, Demo Mode credential autofill, and authError banner', () => {
+  it('renders capability-gated Google & GitHub OAuth links, Demo Mode credential autofill, and authError banner', () => {
     capabilitiesModeRef.current = 'demo'
-    oauthProvidersRef.current = { google: true, github: false, telegram: false }
+    oauthProvidersRef.current = { google: true, github: true, telegram: false }
     searchParamsRef.current = new URLSearchParams('authError=oauth_cancelled')
 
     renderWithProviders(<AuthModal />)
@@ -279,10 +279,14 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('admin@workfolio.dev')
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('WorkfolioAdmin2026!')
 
-    // Google OAuth anchor points to the same-origin backend start route with redirect & locale
+    // Google & GitHub OAuth anchors point to the same-origin backend start routes with redirect & locale
     const googleLink = screen.getByTestId('auth-oauth-google')
     expect(googleLink.tagName).toBe('A')
     expect(googleLink.getAttribute('href')).toBe('/api/auth/oauth/google?redirect=%2Fknowledge-base&locale=en')
+
+    const githubLink = screen.getByTestId('auth-oauth-github')
+    expect(githubLink.tagName).toBe('A')
+    expect(githubLink.getAttribute('href')).toBe('/api/auth/oauth/github?redirect=%2Fknowledge-base&locale=en')
 
     // OAuth callback error banner renders localized feedback
     const oauthAlert = screen.getByTestId('auth-oauth-error')

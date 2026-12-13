@@ -31,7 +31,8 @@ export function SocialAuthDivider({
 }: SocialAuthDividerProps) {
   const t = useTranslations('AuthModal')
   const googleEnabled = oauthProviders?.google === true
-  const anyProviderEnabled = googleEnabled || oauthProviders?.github === true || oauthProviders?.telegram === true
+  const githubEnabled = oauthProviders?.github === true
+  const anyProviderEnabled = googleEnabled || githubEnabled || oauthProviders?.telegram === true
   const errorCode = parseOAuthErrorCode(authError)
 
   return (
@@ -87,17 +88,31 @@ export function SocialAuthDivider({
               <span>Google</span>
             </Button>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled
-            aria-disabled="true"
-            className={DISABLED_BUTTON_CLASS}
-          >
-            <GithubIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>GitHub</span>
-          </Button>
+          {githubEnabled ? (
+            <Button variant="outline" size="sm" asChild className={ENABLED_BUTTON_CLASS}>
+              <a
+                href={buildOAuthStartHref(OAUTH_PROVIDERS.github, redirectPath, locale)}
+                aria-label={t('githubSignIn')}
+                data-testid="auth-oauth-github"
+                rel="nofollow"
+              >
+                <GithubIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>GitHub</span>
+              </a>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled
+              aria-disabled="true"
+              className={DISABLED_BUTTON_CLASS}
+            >
+              <GithubIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>GitHub</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"

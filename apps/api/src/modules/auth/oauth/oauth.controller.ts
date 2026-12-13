@@ -15,12 +15,16 @@ import type { CookieOptions, Request, Response } from 'express'
 import { extractCookieString } from '../../../common/utils/express-request.util.js'
 import { normalizeUserAgent } from '../../../common/utils/log-sanitizer.util.js'
 import { appConfig } from '../../../config/app.config.js'
+import { GitHubOAuthService } from './github-oauth.service.js'
 import { GoogleOAuthService } from './google-oauth.service.js'
 import { OAUTH_STATE_COOKIE_NAME, OAUTH_STATE_COOKIE_PATH, OAUTH_STATE_TTL_SECONDS } from './oauth.util.js'
+import type { OAuthCallbackResult } from './oauth-flow.helper.js'
 
 function firstQueryString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 && value.length <= 2_048 ? value : undefined
 }
+
+type OAuthProviderService = GoogleOAuthService | GitHubOAuthService
 
 /**
  * Social OAuth 2.0 / OIDC endpoints (Authorization Code + PKCE `S256`, strictly server-side).
@@ -29,7 +33,10 @@ function firstQueryString(value: unknown): string | undefined {
  */
 @Controller('auth/oauth')
 export class OAuthController {
-  constructor(@Inject(GoogleOAuthService) private readonly google: GoogleOAuthService) {}
+  constructor(
+    @Inject(GoogleOAuthService) private readonly google: GoogleOAuthService,
+    @Inject(GitHubOAuthService) private readonly github: GitHubOAuthService,
+  ) {}
 
   private cookieOptions(path: string, maxAge?: number | undefined): CookieOptions {
     return {
@@ -41,26 +48,22 @@ export class OAuthController {
     }
   }
 
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
-  @Get('google')
-  async startGoogle(
-    @Query(AUTH_OAUTH_QUERY_PARAMS.locale) rawLocale: unknown,
-    @Query(AUTH_OAUTH_QUERY_PARAMS.redirect) rawRedirect: unknown,
-    @Res() res: Response,
+  private async handleStart(
+    service: OAuthProviderService,
+    rawLocale: unknown,
+    rawRedirect: unknown,
+    res: Response,
   ): Promise<void> {
     res.setHeader('Cache-Control', 'no-store, private')
     const locale = SupportedLocaleEnum.safeParse(firstQueryString(rawLocale)).data ?? DEFAULT_LOCALE
 
-    if (!this.google.isConfigured()) {
-      res.redirect(302, this.google.buildFailureRedirect(locale, 'oauth_not_configured'))
+    if (!service.isConfigured()) {
+      res.redirect(302, service.buildFailureRedirect(locale, 'oauth_not_configured'))
       return
     }
 
     try {
-      const { authorizationUrl, stateNonce } = await this.google.startAuthorization(
-        locale,
-        firstQueryString(rawRedirect),
-      )
+      const { authorizationUrl, stateNonce } = await service.startAuthorization(locale, firstQueryString(rawRedirect))
       res.cookie(
         OAUTH_STATE_COOKIE_NAME,
         stateNonce,
@@ -68,31 +71,11 @@ export class OAuthController {
       )
       res.redirect(302, authorizationUrl)
     } catch {
-      res.redirect(302, this.google.buildFailureRedirect(locale, 'oauth_failed'))
+      res.redirect(302, service.buildFailureRedirect(locale, 'oauth_failed'))
     }
   }
 
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
-  @Get('google/callback')
-  async googleCallback(
-    @Query('code') code: unknown,
-    @Query('state') state: unknown,
-    @Query('error') providerError: unknown,
-    @Req() req: Request,
-    @Res() res: Response,
-  ): Promise<void> {
-    res.setHeader('Cache-Control', 'no-store, private')
-    // State cookie is single-use regardless of the outcome.
-    res.clearCookie(OAUTH_STATE_COOKIE_NAME, this.cookieOptions(OAUTH_STATE_COOKIE_PATH))
-
-    const result = await this.google.handleCallback({
-      code: firstQueryString(code),
-      state: firstQueryString(state),
-      providerError: firstQueryString(providerError),
-      cookieNonce: extractCookieString(req, OAUTH_STATE_COOKIE_NAME),
-      userAgent: normalizeUserAgent(req.headers['user-agent']),
-    })
-
+  private applyCallbackResult(result: OAuthCallbackResult, res: Response): void {
     if (result.ok) {
       const { accessToken, refreshToken, sessionMaxAgeMs } = result.issued
       res.cookie(
@@ -105,5 +88,71 @@ export class OAuthController {
     }
 
     res.redirect(302, result.redirectUrl)
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Get('google')
+  async startGoogle(
+    @Query(AUTH_OAUTH_QUERY_PARAMS.locale) rawLocale: unknown,
+    @Query(AUTH_OAUTH_QUERY_PARAMS.redirect) rawRedirect: unknown,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.handleStart(this.google, rawLocale, rawRedirect, res)
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Get('google/callback')
+  async googleCallback(
+    @Query('code') code: unknown,
+    @Query('state') state: unknown,
+    @Query('error') providerError: unknown,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    res.setHeader('Cache-Control', 'no-store, private')
+    res.clearCookie(OAUTH_STATE_COOKIE_NAME, this.cookieOptions(OAUTH_STATE_COOKIE_PATH))
+
+    const result = await this.google.handleCallback({
+      code: firstQueryString(code),
+      state: firstQueryString(state),
+      providerError: firstQueryString(providerError),
+      cookieNonce: extractCookieString(req, OAUTH_STATE_COOKIE_NAME),
+      userAgent: normalizeUserAgent(req.headers['user-agent']),
+    })
+
+    this.applyCallbackResult(result, res)
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Get('github')
+  async startGitHub(
+    @Query(AUTH_OAUTH_QUERY_PARAMS.locale) rawLocale: unknown,
+    @Query(AUTH_OAUTH_QUERY_PARAMS.redirect) rawRedirect: unknown,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.handleStart(this.github, rawLocale, rawRedirect, res)
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Get('github/callback')
+  async githubCallback(
+    @Query('code') code: unknown,
+    @Query('state') state: unknown,
+    @Query('error') providerError: unknown,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    res.setHeader('Cache-Control', 'no-store, private')
+    res.clearCookie(OAUTH_STATE_COOKIE_NAME, this.cookieOptions(OAUTH_STATE_COOKIE_PATH))
+
+    const result = await this.github.handleCallback({
+      code: firstQueryString(code),
+      state: firstQueryString(state),
+      providerError: firstQueryString(providerError),
+      cookieNonce: extractCookieString(req, OAUTH_STATE_COOKIE_NAME),
+      userAgent: normalizeUserAgent(req.headers['user-agent']),
+    })
+
+    this.applyCallbackResult(result, res)
   }
 }

@@ -73,7 +73,7 @@ apps/api/
         │   ├── guards/             # jwt-roles.guard.ts
         │   ├── decorators/         # roles.decorator.ts (@Roles)
         │   ├── dto/                # auth.dto.ts (реэкспорт из @repo/shared-schemas)
-        │   ├── oauth/              # google-oauth.service.ts, oauth.controller.ts, oauth.util.ts (+ __tests__)
+        │   ├── oauth/              # google-oauth.service.ts, github-oauth.service.ts, oauth-flow.helper.ts, oauth.controller.ts, oauth.util.ts (+ __tests__)
         │   ├── auth-crypto.util.ts # Чистые крипто/токен хелперы (SHA-256, HMAC-SHA256 OTP, Lua refresh script)
         │   ├── auth.controller.ts
         │   ├── auth.service.ts

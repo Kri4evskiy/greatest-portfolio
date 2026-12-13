@@ -93,6 +93,8 @@ const AppEnvSchema = z.object({
   // Optional Social OAuth 2.0 / OIDC (Authorization Code + PKCE, strictly server-side)
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  GITHUB_CLIENT_ID: z.string().trim().optional(),
+  GITHUB_CLIENT_SECRET: z.string().trim().optional(),
   // Optional Read-Only Cloud FinOps credentials (strictly ADMIN-only, 15m Redis cache, 0 idle polling)
   UPSTASH_EMAIL: z.string().trim().optional(),
   UPSTASH_API_KEY: z.string().trim().optional(),
@@ -126,6 +128,7 @@ export interface OAuthProviderConfig {
 
 export interface OAuthConfig {
   google: OAuthProviderConfig | undefined
+  github: OAuthProviderConfig | undefined
 }
 
 export interface FinopsCloudConfig {
@@ -282,6 +285,10 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       google:
         data.GOOGLE_CLIENT_ID && data.GOOGLE_CLIENT_SECRET
           ? { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET }
+          : undefined,
+      github:
+        data.GITHUB_CLIENT_ID && data.GITHUB_CLIENT_SECRET
+          ? { clientId: data.GITHUB_CLIENT_ID, clientSecret: data.GITHUB_CLIENT_SECRET }
           : undefined,
     },
     finops: {

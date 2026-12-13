@@ -674,12 +674,12 @@ export class AuthService {
 
   /**
    * Issues the standard Dual-Token session for a user already authenticated by a trusted social
-   * provider (Google OIDC). Requires a verified email (`emailVerifiedAt !== null`) and never
-   * touches the role — OAuth can never promote an account.
+   * provider (Google OIDC / GitHub OAuth 2.0). Requires a verified email (`emailVerifiedAt !== null`)
+   * and never touches the role — OAuth can never promote an account.
    */
   async issueSocialSession(
     user: StoredUser,
-    provider: 'google',
+    provider: 'google' | 'github',
     userAgent?: string | undefined,
   ): Promise<IssuedAuthSession> {
     if (!user.emailVerifiedAt) {

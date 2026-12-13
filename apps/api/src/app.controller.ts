@@ -24,7 +24,7 @@ export class AppController {
       databaseConnected: this.prisma.isDatabaseConnected(),
       oauthProviders: {
         google: Boolean(appConfig.oauth.google),
-        github: false,
+        github: Boolean(appConfig.oauth.github),
         telegram: false,
       },
       timestamp: new Date().toISOString(),
@@ -50,7 +50,7 @@ export class AppController {
       },
       oauthProviders: {
         google: Boolean(appConfig.oauth.google),
-        github: false,
+        github: Boolean(appConfig.oauth.github),
         telegram: false,
       },
       timestamp: new Date().toISOString(),

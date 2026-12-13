@@ -208,12 +208,13 @@
     "orContinueWith": "or continue with",
     "socialSoon": "Soon",
     "googleSignIn": "Continue with Google",
+    "githubSignIn": "Continue with GitHub",
     "oauthErrors": {
-      "oauth_failed": "Google sign-in failed. Please try again or use email and password.",
+      "oauth_failed": "Social sign-in failed. Please try again or use email and password.",
       "oauth_cancelled": "Sign-in was cancelled. You can try again at any time.",
-      "oauth_email_unverified": "Your Google email is not verified, so we cannot sign you in with it.",
+      "oauth_email_unverified": "Your provider account has no verified primary email, so we cannot sign you in with it.",
       "oauth_account_conflict": "An account with this email already exists but is not verified yet. Verify it with your password first.",
-      "oauth_not_configured": "Google sign-in is not available right now."
+      "oauth_not_configured": "This social sign-in provider is not available right now."
     },
     "privacyNotice": {
       "title": "Privacy-first · Zero spam",
