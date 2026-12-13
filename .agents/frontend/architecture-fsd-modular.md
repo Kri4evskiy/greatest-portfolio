@@ -73,7 +73,7 @@ apps/web/
     │
     ├── features/               # [Слой 3: User Scenarios & Interactions]
     │   │                       # Интерактивные фичи с действиями пользователя
-    │   ├── auth/               # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,auth-session-effects,clear-client-auth-state,onboarding-sync}.ts + queries/use-visitor-profile
+    │   ├── auth/               # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,auth-session-effects,clear-client-auth-state,oauth-helpers,onboarding-sync}.ts + queries/use-visitor-profile
     │   ├── search/             # CommandPaletteLoader (Cmd+K, next/dynamic),
     │   │                       # lib/filter-command-entries.ts (MiniSearch), ui/{command-palette-modal,command-palette-item},
     │   │                       # + __tests__/filter-command-entries.test.ts

@@ -1,3 +1,5 @@
+import { AUTH_OAUTH_QUERY_PARAMS } from '@repo/shared-schemas'
+
 export const APP_ROUTES = {
   home: '/',
   architecture: '/architecture',
@@ -11,7 +13,8 @@ export const APP_ROUTES = {
 export const AUTH_REDIRECT_QUERY_PARAMS = {
   unlock: 'unlock',
   refresh: 'refresh',
-  redirect: 'redirect',
+  redirect: AUTH_OAUTH_QUERY_PARAMS.redirect,
+  authError: AUTH_OAUTH_QUERY_PARAMS.authError,
 } as const
 
 export const AUTH_REDIRECT_TARGETS = {

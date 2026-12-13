@@ -1,10 +1,11 @@
 'use client'
 
-import { OAUTH_ERROR_CODES, type OAuthErrorCode, type OAuthProviders } from '@repo/shared-schemas'
+import { OAUTH_PROVIDERS, type OAuthProviders } from '@repo/shared-schemas'
 import { Button } from '@repo/ui'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 import { GithubIcon, GoogleIcon, TelegramIcon } from '@/shared/ui/brand-icons'
+import { buildOAuthStartHref, parseOAuthErrorCode } from '../lib/oauth-helpers'
 
 export interface SocialAuthDividerProps {
   /** Extension slot reserved for custom Social OAuth buttons (overrides the built-in provider row). */
@@ -20,22 +21,6 @@ export interface SocialAuthDividerProps {
 
 const DISABLED_BUTTON_CLASS = 'h-9 cursor-not-allowed gap-1.5 text-xs opacity-60'
 const ENABLED_BUTTON_CLASS = 'h-9 gap-1.5 text-xs'
-
-export function parseOAuthErrorCode(raw: string | null | undefined): OAuthErrorCode | null {
-  return OAUTH_ERROR_CODES.find((code) => code === raw) ?? null
-}
-
-function buildOAuthStartHref(provider: 'google', redirectPath: string | undefined, locale: string | undefined): string {
-  const params = new URLSearchParams()
-  if (redirectPath) {
-    params.set('redirect', redirectPath)
-  }
-  if (locale) {
-    params.set('locale', locale)
-  }
-  const query = params.toString()
-  return `/api/auth/oauth/${provider}${query ? `?${query}` : ''}`
-}
 
 export function SocialAuthDivider({
   socialAuthSlot,
@@ -80,7 +65,7 @@ export function SocialAuthDivider({
             <Button variant="outline" size="sm" asChild className={ENABLED_BUTTON_CLASS}>
               {/* Full document navigation: the backend 302s to Google and back, setting HttpOnly cookies. */}
               <a
-                href={buildOAuthStartHref('google', redirectPath, locale)}
+                href={buildOAuthStartHref(OAUTH_PROVIDERS.google, redirectPath, locale)}
                 aria-label={t('googleSignIn')}
                 data-testid="auth-oauth-google"
                 rel="nofollow"

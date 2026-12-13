@@ -1,10 +1,15 @@
-import { CLIENT_ANALYTICS_EVENTS, type ClientAnalyticsEventName } from '@repo/shared-schemas'
+import {
+  AUTH_MODAL_SOURCES,
+  CLIENT_ANALYTICS_EVENTS,
+  type ClientAnalyticsEventName,
+  type ClientAnalyticsEventPayloads,
+} from '@repo/shared-schemas'
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
 import { isWebPosthogEnabled } from '@/shared/config/posthog/posthog.config'
 import { isWebSentryEnabled } from '@/shared/config/sentry/sentry.config'
 
-export { CLIENT_ANALYTICS_EVENTS }
+export { AUTH_MODAL_SOURCES, CLIENT_ANALYTICS_EVENTS }
 export type AnalyticsEventName = ClientAnalyticsEventName
 
 /**
@@ -12,10 +17,7 @@ export type AnalyticsEventName = ClientAnalyticsEventName
  * Stays silent in development/test by default so free-tier quotas are never burned,
  * unless explicitly opted in via `NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV=true`.
  */
-export function trackEvent(
-  event: AnalyticsEventName,
-  properties?: Record<string, string | number | boolean | null | undefined>,
-): void {
+export function trackEvent<E extends AnalyticsEventName>(event: E, properties: ClientAnalyticsEventPayloads[E]): void {
   if (typeof window === 'undefined') {
     return
   }

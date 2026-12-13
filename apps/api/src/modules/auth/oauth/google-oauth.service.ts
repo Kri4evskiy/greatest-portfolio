@@ -1,6 +1,16 @@
 import { randomBytes } from 'node:crypto'
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
-import { DEFAULT_LOCALE, LOCALE_METADATA, type OAuthErrorCode, ROLES, type SupportedLocale } from '@repo/shared-schemas'
+import {
+  API_ENDPOINTS,
+  AUTH_OAUTH_QUERY_PARAMS,
+  DEFAULT_LOCALE,
+  LOCALE_METADATA,
+  OAUTH_PROVIDERS,
+  type OAuthErrorCode,
+  ROLES,
+  resolveEndpoint,
+  type SupportedLocale,
+} from '@repo/shared-schemas'
 import * as Sentry from '@sentry/nestjs'
 import { z } from 'zod'
 import { BoundedTtlStore } from '../../../common/utils/bounded-ttl-store.util.js'
@@ -35,7 +45,7 @@ return value
 `
 
 const OAuthStateRecordSchema = z.object({
-  provider: z.literal('google'),
+  provider: z.literal(OAUTH_PROVIDERS.google),
   nonce: z.string(),
   codeVerifier: z.string(),
   redirectPath: z.string(),
@@ -77,11 +87,11 @@ export class GoogleOAuthService {
   }
 
   private get redirectUri(): string {
-    return `${appConfig.publicWebOrigin}/api/auth/oauth/google/callback`
+    return `${appConfig.publicWebOrigin}${resolveEndpoint(API_ENDPOINTS.authOAuthCallback, { provider: OAUTH_PROVIDERS.google })}`
   }
 
   buildFailureRedirect(locale: SupportedLocale, errorCode: OAuthErrorCode): string {
-    return `${appConfig.publicWebOrigin}${LOCALE_METADATA[locale].urlPrefix}/?authError=${errorCode}`
+    return `${appConfig.publicWebOrigin}${LOCALE_METADATA[locale].urlPrefix}/?${AUTH_OAUTH_QUERY_PARAMS.authError}=${errorCode}`
   }
 
   private async saveState(nonce: string, record: OAuthStateRecord): Promise<void> {
@@ -145,7 +155,7 @@ export class GoogleOAuthService {
     const codeVerifier = randomUrlToken(48)
 
     await this.saveState(stateNonce, {
-      provider: 'google',
+      provider: OAUTH_PROVIDERS.google,
       nonce: oidcNonce,
       codeVerifier,
       redirectPath: sanitizeOAuthRedirectPath(rawRedirectPath),
@@ -289,7 +299,7 @@ export class GoogleOAuthService {
       }
 
       const user = await this.resolveUser(claims.sub, claims.email)
-      const issued = await this.authService.issueSocialSession(user, 'google', input.userAgent)
+      const issued = await this.authService.issueSocialSession(user, OAUTH_PROVIDERS.google, input.userAgent)
 
       return {
         ok: true,

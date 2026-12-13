@@ -21,6 +21,19 @@ export const SystemIntegrationsSchema = z.object({
 })
 export type SystemIntegrations = z.infer<typeof SystemIntegrationsSchema>
 
+export const OAUTH_PROVIDERS = {
+  google: 'google',
+  github: 'github',
+  telegram: 'telegram',
+} as const
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[keyof typeof OAUTH_PROVIDERS]
+
+export const AUTH_OAUTH_QUERY_PARAMS = {
+  authError: 'authError',
+  redirect: 'redirect',
+  locale: 'locale',
+} as const
+
 export const OAuthProvidersSchema = z.object({
   google: z.boolean(),
   github: z.boolean(),

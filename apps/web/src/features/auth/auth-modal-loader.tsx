@@ -7,10 +7,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget, normalizeAuthRedirectPath } from '@/shared/i18n/app-routes'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
-import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { AUTH_MODAL_SOURCES, CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
 import { useIsAuthModalOpen, useUIActions } from '@/shared/store/use-ui-store'
 import { broadcastAuthSessionChange } from './lib/auth-cross-tab-sync'
+import { parseOAuthErrorCode } from './lib/oauth-helpers'
 import { VISITOR_PROFILE_QUERY_KEY } from './queries/use-visitor-profile'
 
 const LazyAuthModal = dynamic(() => import('./auth-modal').then((m) => m.AuthModal), {
@@ -67,7 +68,7 @@ export function AuthModalLoader() {
 
         // Refresh failed (7d session expired or revoked) -> graceful fallback to AuthModal
         openAuthModal(safeRedirect, 'signin')
-        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'silent_refresh_fallback' })
+        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.silentRefreshFallback })
       })
 
       return () => {
@@ -77,12 +78,13 @@ export function AuthModalLoader() {
 
     completedRefreshQueryRef.current = null
 
-    // OAuth callback failure (`/?authError=<code>`): surface the error inside AuthModal.
-    if (searchParams.get('authError') && !isUnlocked) {
-      if (handledUnlockQueryRef.current !== 'authError') {
-        handledUnlockQueryRef.current = 'authError'
+    // OAuth callback failure (`/?authError=<code>`): surface valid OAuth errors inside AuthModal.
+    const authErrorCode = parseOAuthErrorCode(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.authError))
+    if (authErrorCode && !isUnlocked) {
+      if (handledUnlockQueryRef.current !== authErrorCode) {
+        handledUnlockQueryRef.current = authErrorCode
         openAuthModal(null, 'signin')
-        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'oauth_error' })
+        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.oauthError })
       }
       return undefined
     }
@@ -105,7 +107,7 @@ export function AuthModalLoader() {
       }
 
       openAuthModal(normalizeAuthRedirectPath(redirectParam), 'signin')
-      trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'middleware_redirect' })
+      trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.middlewareRedirect })
     } else {
       handledUnlockQueryRef.current = null
     }

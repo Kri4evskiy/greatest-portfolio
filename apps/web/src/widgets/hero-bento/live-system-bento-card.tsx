@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  type AuthModalOpenSource,
   EXPLORATION_MILESTONES,
   EXPLORATION_STEPS,
   type ExplorationMilestone,
@@ -70,7 +71,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel 
   const isApiOnline = Boolean(capabilities) && !isCapabilitiesError
   const statusText = isApiOnline ? (isRedisLive ? t('statusOnline') : t('statusFallback')) : t('statusOffline')
 
-  const openProtectedTarget = (href: string, source: string) => {
+  const openProtectedTarget = (href: string, source: AuthModalOpenSource) => {
     if (isUnlocked) {
       router.push(href)
       return

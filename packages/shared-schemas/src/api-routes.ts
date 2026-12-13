@@ -11,6 +11,8 @@ export const API_ENDPOINTS = {
   authMe: '/api/auth/me',
   authLogout: '/api/auth/logout',
   authLogoutAll: '/api/auth/logout-all',
+  authOAuthStart: '/api/auth/oauth/:provider',
+  authOAuthCallback: '/api/auth/oauth/:provider/callback',
   userOnboardingSync: '/api/users/me/onboarding/sync',
   knowledgeMetrics: '/api/knowledge/metrics',
   knowledgeMetricsPaginated: '/api/knowledge/metrics/paginated',

@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, Query, Req, Res } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import {
+  AUTH_OAUTH_QUERY_PARAMS,
   DEFAULT_LOCALE,
   KB_ACCESS_COOKIE_MAX_AGE_MS,
   KB_ACCESS_COOKIE_NAME,
@@ -43,8 +44,8 @@ export class OAuthController {
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Get('google')
   async startGoogle(
-    @Query('locale') rawLocale: unknown,
-    @Query('redirect') rawRedirect: unknown,
+    @Query(AUTH_OAUTH_QUERY_PARAMS.locale) rawLocale: unknown,
+    @Query(AUTH_OAUTH_QUERY_PARAMS.redirect) rawRedirect: unknown,
     @Res() res: Response,
   ): Promise<void> {
     res.setHeader('Cache-Control', 'no-store, private')

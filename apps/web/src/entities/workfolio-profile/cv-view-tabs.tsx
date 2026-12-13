@@ -1,6 +1,6 @@
 'use client'
 
-import { EXPLORATION_STEPS } from '@repo/shared-schemas'
+import { type AuthModalOpenSource, EXPLORATION_STEPS } from '@repo/shared-schemas'
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
 import { ArrowUpRight, Download, ExternalLink, FileText, LayoutList, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -175,7 +175,7 @@ export function CvDiscoverabilityLinks({ notesLabel, statusLabel, radarLabel }: 
   const { isUnlocked } = useCachedAuth()
   const { openAuthModal } = useUIActions()
 
-  const handleProtectedNavigate = (targetHref: string, source: string) => {
+  const handleProtectedNavigate = (targetHref: string, source: AuthModalOpenSource) => {
     if (isUnlocked) {
       router.push(targetHref)
       return

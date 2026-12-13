@@ -1,3 +1,5 @@
+import type { OAuthProvider } from './capabilities.schema.js'
+
 /**
  * Single Source of Truth for PostHog product & security analytics events across `apps/web` and `apps/api`.
  * - Eliminates scattered magic strings across client & server codebases.
@@ -18,6 +20,22 @@ export const CLIENT_ANALYTICS_EVENTS = {
   themeToggled: 'theme_toggled',
   paletteChanged: 'palette_changed',
 } as const
+
+export const AUTH_MODAL_SOURCES = {
+  oauthError: 'oauth_error',
+  silentRefreshFallback: 'silent_refresh_fallback',
+  middlewareRedirect: 'middleware_redirect',
+  heroPrimaryCta: 'hero_primary_cta',
+  homeClosingCta: 'home_closing_cta',
+  footerSseStatus: 'footer_sse_status',
+} as const
+
+export type AuthModalOpenSource =
+  | (typeof AUTH_MODAL_SOURCES)[keyof typeof AUTH_MODAL_SOURCES]
+  | `case_study_${string}`
+  | `header_${string}`
+  | `bento_${string}`
+  | `cv_${string}`
 
 export const SERVER_ANALYTICS_EVENTS = {
   userRegistered: 'user_registered',
@@ -51,6 +69,21 @@ export const POSTHOG_WEBHOOK_MATCHED_EVENTS = [
   SERVER_ANALYTICS_EVENTS.rateLimitTriggered,
   CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded,
 ] as const
+
+export interface ClientAnalyticsEventPayloads {
+  [CLIENT_ANALYTICS_EVENTS.authModalOpened]: { source: AuthModalOpenSource }
+  [CLIENT_ANALYTICS_EVENTS.authSignUpSubmitted]: { locale: string }
+  [CLIENT_ANALYTICS_EVENTS.authLoginSubmitted]: { mode: 'password' | OAuthProvider }
+  [CLIENT_ANALYTICS_EVENTS.authPasswordResetRequested]: { locale: string }
+  [CLIENT_ANALYTICS_EVENTS.adrPopoverInspected]: { adrNumber: number; name: string }
+  [CLIENT_ANALYTICS_EVENTS.articleRead]: { slug: string; category: string }
+  [CLIENT_ANALYTICS_EVENTS.articleHelpfulClicked]: { slug: string; category: string }
+  [CLIENT_ANALYTICS_EVENTS.commandPaletteArticleSelected]: { routePath: string; query: string }
+  [CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded]: { source: string; fileName: string }
+  [CLIENT_ANALYTICS_EVENTS.languageSwitched]: { from: string; to: string; pathname: string }
+  [CLIENT_ANALYTICS_EVENTS.themeToggled]: { theme: string }
+  [CLIENT_ANALYTICS_EVENTS.paletteChanged]: { palette: string; source?: string }
+}
 
 export type ClientAnalyticsEventName = (typeof CLIENT_ANALYTICS_EVENTS)[keyof typeof CLIENT_ANALYTICS_EVENTS]
 export type ServerAnalyticsEventName = (typeof SERVER_ANALYTICS_EVENTS)[keyof typeof SERVER_ANALYTICS_EVENTS]
