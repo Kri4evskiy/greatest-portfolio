@@ -34,6 +34,14 @@ describe('url-redaction', () => {
     expect(redactSensitiveUrl('/system-status?tab=redis&password=my-secret&secret=top')).toBe(
       '/system-status?tab=redis&password=[Filtered]&secret=[Filtered]',
     )
+
+    expect(
+      redactSensitiveUrl(
+        'https://greatest-workfolio.vercel.app/api/auth/oauth/google/callback?code=oauth_code_1&state=csrf_state_1&locale=en',
+      ),
+    ).toBe(
+      'https://greatest-workfolio.vercel.app/api/auth/oauth/google/callback?code=[Filtered]&state=[Filtered]&locale=en',
+    )
   })
 
   it('builds safe pageview URLs without leaking auth tokens', () => {

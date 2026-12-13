@@ -111,4 +111,35 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
       note: 'debug rediss://[Filtered]@eu1-demo.upstash.io:6379',
     })
   })
+
+  it('scrubs OAuth callback query_string, request url params, and snake_case OAuth body secrets', () => {
+    const event: ErrorEvent = {
+      type: undefined,
+      request: {
+        url: 'https://workfolio-api.onrender.com/api/auth/oauth/github/callback?code=gh_once_code&state=csrf_nonce_123&locale=ru',
+        query_string: 'code=gh_once_code&state=csrf_nonce_123&locale=ru',
+        data: {
+          client_secret: 'GOCSPX-secret',
+          code_verifier: 'pkce-verifier-value',
+          access_token: 'gho_provider_token',
+          id_token: 'eyJ.google.idtoken',
+          provider: 'github',
+        },
+      },
+    }
+
+    const sanitized = sanitizeSentryEvent(event)
+
+    expect(sanitized.request?.url).toBe(
+      'https://workfolio-api.onrender.com/api/auth/oauth/github/callback?code=[Filtered]&state=[Filtered]&locale=ru',
+    )
+    expect(sanitized.request?.query_string).toBe('code=[Filtered]&state=[Filtered]&locale=ru')
+    expect(sanitized.request?.data).toEqual({
+      client_secret: '[Filtered]',
+      code_verifier: '[Filtered]',
+      access_token: '[Filtered]',
+      id_token: '[Filtered]',
+      provider: 'github',
+    })
+  })
 })

@@ -1,6 +1,15 @@
 const SENSITIVE_AUTH_PATHNAME_REGEX = /(?:^|\/)auth\/(?:reset-password|verify-email)(?:\/|$)/i
-const SENSITIVE_QUERY_KEYS = new Set(['token', 'code', 'secret', 'password', 'resettoken', 'verificationtoken'])
-const SENSITIVE_QUERY_TOKEN_REGEX = /([?&#](?:token|code|secret|password|resetToken|verificationToken)=)[^&#\s]+/gi
+const SENSITIVE_QUERY_KEYS = new Set([
+  'token',
+  'code',
+  'state',
+  'secret',
+  'password',
+  'resettoken',
+  'verificationtoken',
+])
+const SENSITIVE_QUERY_TOKEN_REGEX =
+  /([?&#](?:token|code|state|secret|password|resetToken|verificationToken)=)[^&#\s]+/gi
 
 const URL_BEARING_PROPERTY_KEYS = [
   '$current_url',

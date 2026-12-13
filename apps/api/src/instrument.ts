@@ -40,9 +40,75 @@ const SENSITIVE_BODY_KEYS = new Set([
   'brevoapikey',
   'googleclientsecret',
   'githubclientsecret',
+  'clientsecret',
+  'client_secret',
   'codeverifier',
+  'code_verifier',
   'idtoken',
+  'id_token',
+  'accesstoken',
+  'access_token',
+  'refresh_token',
 ])
+
+const SENSITIVE_QUERY_KEYS = new Set([
+  'code',
+  'state',
+  'token',
+  'secret',
+  'password',
+  'client_secret',
+  'code_verifier',
+  'id_token',
+  'access_token',
+])
+
+function redactQueryString(rawQuery: string): string {
+  return rawQuery
+    .split('&')
+    .map((segment) => {
+      const eqIndex = segment.indexOf('=')
+      if (eqIndex <= 0) {
+        return segment
+      }
+      const rawKey = segment.slice(0, eqIndex)
+      let normalizedKey = rawKey.toLowerCase()
+      try {
+        normalizedKey = decodeURIComponent(rawKey).toLowerCase()
+      } catch {
+        // Preserve raw key when malformed
+      }
+      return SENSITIVE_QUERY_KEYS.has(normalizedKey) ? `${rawKey}=[Filtered]` : segment
+    })
+    .join('&')
+}
+
+function redactRequestUrl(rawUrl: string): string {
+  const qIndex = rawUrl.indexOf('?')
+  if (qIndex === -1) {
+    return redactSensitiveErrorText(rawUrl)
+  }
+  const base = rawUrl.slice(0, qIndex)
+  const rest = rawUrl.slice(qIndex + 1)
+  const hashIndex = rest.indexOf('#')
+  const queryPart = hashIndex === -1 ? rest : rest.slice(0, hashIndex)
+  const hashPart = hashIndex === -1 ? '' : rest.slice(hashIndex)
+  return `${redactSensitiveErrorText(base)}?${redactQueryString(queryPart)}${hashPart}`
+}
+
+function redactQueryParams(
+  query: NonNullable<NonNullable<ErrorEvent['request']>['query_string']>,
+): NonNullable<NonNullable<ErrorEvent['request']>['query_string']> {
+  if (typeof query === 'string') {
+    return redactQueryString(query)
+  }
+  if (Array.isArray(query)) {
+    return query.map(([k, v]): [string, string] => [k, SENSITIVE_QUERY_KEYS.has(k.toLowerCase()) ? '[Filtered]' : v])
+  }
+  return Object.fromEntries(
+    Object.entries(query).map(([k, v]) => [k, SENSITIVE_QUERY_KEYS.has(k.toLowerCase()) ? '[Filtered]' : String(v)]),
+  )
+}
 
 /**
  * Scrubs sensitive authentication headers, cookies, request payload keys, Bearer/Basic tokens,
@@ -72,6 +138,14 @@ export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
 
   if (event.request) {
     delete event.request.cookies
+
+    if (typeof event.request.url === 'string') {
+      event.request.url = redactRequestUrl(event.request.url)
+    }
+
+    if (event.request.query_string !== undefined) {
+      event.request.query_string = redactQueryParams(event.request.query_string)
+    }
 
     if (event.request.headers) {
       const sanitizedHeaders: Record<string, string> = {}
