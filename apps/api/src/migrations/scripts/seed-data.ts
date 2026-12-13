@@ -84,6 +84,7 @@ export const KNOWN_KNOWLEDGE_SLUGS: ReadonlySet<string> = new Set([
   'others--security--zero-trust-web-security-in-ai-agent-era',
   'react--compiler--auto-memoization-rules',
   'react--compiler--debugging-opt-out-directives',
+  'react-hook-form-enterprise-guide',
   'react--react-19--form-actions-optimistic-ui',
   'react--react-19--use-hook-actions-rsc',
   'testing--backend--backend-integration-database-and-contract-testing',
@@ -101,8 +102,10 @@ export const KNOWN_KNOWLEDGE_SLUGS: ReadonlySet<string> = new Set([
   'this-project--monorepo-docker--pnpm-turborepo-tsconfig-biome',
   'this-project--observability--posthog-modern-ui-identification-and-replays',
   'this-project--observability--sentry-modern-ui-and-fullstack-tracing',
+  'this-project--security--production-auth-scrypt-dual-token-otp',
   'this-project--security--production-security-hardening-csp-helmet-throttler',
   'this-project--testing-qa--vitest-playwright-enterprise-testing-pyramid',
+  'zod-v4-deep-dive-pitfalls',
 ])
 
 export const KNOWN_KNOWLEDGE_CATEGORY_BY_SLUG: ReadonlyMap<string, KnowledgeCategory> = (() => {
@@ -112,8 +115,10 @@ export const KNOWN_KNOWLEDGE_CATEGORY_BY_SLUG: ReadonlyMap<string, KnowledgeCate
     categoryMap.set(seed.slug, seed.category)
   }
 
-  // Legacy flat slug outside INITIAL_ARTICLE_SEEDS
+  // Flat metricSlugs outside INITIAL_ARTICLE_SEEDS
   categoryMap.set('gof-design-patterns-in-typescript-and-nestjs', 'typescript')
+  categoryMap.set('react-hook-form-enterprise-guide', 'react')
+  categoryMap.set('zod-v4-deep-dive-pitfalls', 'typescript')
 
   for (const slug of KNOWN_KNOWLEDGE_SLUGS) {
     if (categoryMap.has(slug)) {

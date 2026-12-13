@@ -47,7 +47,7 @@ apps/api/
     ├── migrations/                 # Слой управления сидированием БД
     │   └── scripts/
     │       ├── seed-admin.ts       # Идемпотентный CLI-скрипт создания/повышения ADMIN (`pnpm --filter @repo/api seed:admin`)
-    │       ├── seed-data.ts        # Единый источник INITIAL_ARTICLE_SEEDS (10 слагов) + KNOWN_KNOWLEDGE_SLUGS allowlist (30 слагов)
+    │       ├── seed-data.ts        # Единый источник INITIAL_ARTICLE_SEEDS (10 слагов) + KNOWN_KNOWLEDGE_SLUGS allowlist (39 слагов)
     │       └── seed.ts             # Идемпотентный CLI-скрипт (Pool + PrismaPg, upsert в ArticleMetrics)
     │
     ├── mail/                       # Транзакционная почта строго по HTTPS 443 (@Global() ConfigurableModuleBuilder; Render Free блокирует SMTP)
