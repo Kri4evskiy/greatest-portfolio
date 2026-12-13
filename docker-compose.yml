@@ -43,6 +43,8 @@ services:
     # Loopback-only host port for local inspection; zero host ports in docker-compose.prod.yml
     ports:
       - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
     networks:
       - backend-network
     healthcheck:
@@ -108,6 +110,8 @@ services:
       DIRECT_URL: postgresql://postgres:postgres@postgres:5432/workfolio_db?schema=public
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       TELEMETRY_MS_HOST: telemetry-ms
       TELEMETRY_MS_PORT: 4001
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
@@ -160,3 +164,4 @@ networks:
 
 volumes:
   postgres_data:
+  redis_data:
