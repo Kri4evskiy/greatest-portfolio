@@ -87,7 +87,7 @@ EU Cloud (`https://eu.posthog.com` / `https://eu.i.posthog.com`, hard-cap `1 000
 - **`AdminDiagnosticsCard` (`apps/web/src/features/telemetry-stream/ui/admin-diagnostics-card.tsx`):**
   - Декорирована `data-ph-no-capture="true"` (админские метрики никогда не попадают в Session Replay).
   - `useAdminDiagnostics(isAdmin)` передаёт **`enabled: isAdmin`** в `TanStack Query` — для `GUEST`/`USER` вообще не уходит ни одного `403`-запроса.
-  - Кнопка `Unlock Admin Mode` передаёт `APP_ROUTES.systemStatus` в `openGuestPassModal(...)`, и `GuestPassModal` оставляет пользователя на `/system-status` после входа (без редиректа в `/knowledge-base`).
+  - Кнопка `Unlock Admin Mode` передаёт `APP_ROUTES.systemStatus` в `openAuthModal(...)`, и `AuthModal` оставляет пользователя на `/system-status` после входа (без редиректа в `/knowledge-base`).
   - **Гигиена поверхности атаки:** искусственные эндпоинты/кнопки генерации 500 ошибок в продакшене не оставляются.
 
 ---

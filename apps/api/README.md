@@ -157,7 +157,7 @@ apps/api/
    - В `main.ts` (`apps/api` и `apps/telemetry-ms`) активирован `app.enableShutdownHooks()`, а в `TelemetryService.onModuleDestroy()` поток SSE обернут в `takeUntil(this.shutdown$)` с закрытием `telemetryClient.close()`, чтобы при `SIGTERM` в Docker/Render активные `interval(15000)` SSE-стримы и `pg.Pool` закрывались за `< 200 мс` без зависания контейнера до `SIGKILL`.
 3. **Почему нет `app.useGlobalPipes(new ValidationPipe())`:**
    - Вместо дублирования DTO-классов с `class-validator`, монорепозиторий использует **единый контракт на базе `Zod v4`** в пакете `@repo/shared-schemas`.
-   - TypeScript-типы `z.infer<...>` стираются после компиляции, поэтому `reflect-metadata` не видит схему в runtime. Для этого наш `ZodValidationPipe` принимает конкретную Zod-схему точечно в параметре (`@Body(new ZodValidationPipe(GuestPassFormSchema))`), а файлы `modules/*/dto/*.dto.ts` служат доменными реэкспортами из `@repo/shared-schemas`.
+   - TypeScript-типы `z.infer<...>` стираются после компиляции, поэтому `reflect-metadata` не видит схему в runtime. Для этого наш `ZodValidationPipe` принимает конкретную Zod-схему точечно в параметре (`@Body(new ZodValidationPipe(LoginSchema))`), а файлы `modules/*/dto/*.dto.ts` служат доменными реэкспортами из `@repo/shared-schemas`.
 4. **Мост для `@nestjs/throttler` в `AppModule`:**
    - `@nestjs/core@12` работает на нативном ESM, тогда как `@nestjs/throttler@6.7.1` публикуется как CommonJS. В `AppModule` добавлен явный мост токена `Reflector` через `Reflect.getMetadata('design:paramtypes', ThrottlerGuard)?.[2]`, чтобы DI работал одинаково и в `tsx watch`, и в скомпилированном `dist/`.
 

@@ -14,7 +14,7 @@
     - Для `useQuery` / `useInfiniteQuery` дополнительно работает механизм **Tracked Properties** (`notifyOnChangeProps: 'tracked'`): библиотека отслеживает через getter'ы, к каким именно полям обратился компонент, и не ре-рендерит его при изменении неиспользуемых полей (например `isFetching` или `dataUpdatedAt`). **Запрещено** пробрасывать весь объект `query` целиком или делать `{ ...query }` (это считывает все getter'ы и отключает оптимизацию).
     - В компонентах **всегда деструктуризируй** только нужные поля (`const { data, isPending, isError, refetch } = use*Query()` и `const { mutateAsync, reset, isPending, isError, error } = use*Mutation()`) — это даёт стабильные зависимости в `useEffect` / `useCallback`, сохраняет Tracked Properties и идеально дружит с `React 19 Compiler`. (Если в одном компоненте несколько запросов, используй явные алиасы при деструктуризации: `const { data: capabilities, isPending: isCapabilitiesPending } = useSystemCapabilities()`.)
 - **Клиентский UI-стейт (`Zustand`):** Только синхронное состояние интерфейса, не принадлежащее серверу:
-  - [`apps/web/src/shared/store/use-ui-store.ts`](../../apps/web/src/shared/store/use-ui-store.ts): модалки `Guest Pass` и `Cmd+K`, выбранная технология в `ADR Inspector` и фильтры `Tech Radar`, состояние открытых веток сайдбара Базы Знаний (`expandedKbFolders`), активная палитра `palette` (с императивным вызовом `uiStore.getState().actions.syncPaletteFromStorage()` в `ThemeProvider` без лишней подписки на стор).
+  - [`apps/web/src/shared/store/use-ui-store.ts`](../../apps/web/src/shared/store/use-ui-store.ts): модалки `AuthModal` и `Cmd+K`, выбранная технология в `ADR Inspector` и фильтры `Tech Radar`, состояние открытых веток сайдбара Базы Знаний (`expandedKbFolders`), активная палитра `palette` (с императивным вызовом `uiStore.getState().actions.syncPaletteFromStorage()` в `ThemeProvider` без лишней подписки на стор).
   - **ЗАПРЕЩЕНО** сохранять ответы `fetch` / `axios` или JWT-токены внутри `Zustand`.
 
 ### Стандарт написания Zustand-сторов (Обязательно для всех новых сторов)
@@ -39,5 +39,5 @@
 ## 3. Формы и валидация (`React Hook Form` + `Zod`)
 
 - Все формы строятся исключительно на `react-hook-form` + `@hookform/resolvers/zod`.
-- Схемы валидации импортируются напрямую из `@repo/shared-schemas` (например, `GuestPassFormSchema`).
+- Схемы валидации импортируются напрямую из `@repo/shared-schemas` (например, `LoginSchema`, `RegisterSchema`).
 - Инпуты работают без лишних ререндеров всего дерева формы; кнопки сабмита блокируются на время `isSubmitting` / `mutation.isPending` и поддерживают Optimistic UI для реакций на статьи.

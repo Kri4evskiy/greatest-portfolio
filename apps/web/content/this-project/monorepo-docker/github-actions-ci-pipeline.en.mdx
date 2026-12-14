@@ -249,7 +249,7 @@ Setting `prepare-codegen: "true"` in `typecheck` and `unit-tests` builds `@repo/
      - **`github-actions`** (`directory: "/"`, `open-pull-requests-limit: 5`, prefix `chore(ci)`).
 4. **Full Test Gates (`unit-tests` & `e2e`) — Shipped:**
    - `unit-tests` runs in parallel in Stage 1 (`prepare-codegen: "true"`, `turbo run test --affected`, plus `pnpm --filter @repo/api test:e2e`).
-   - `e2e` runs in Stage 2 (`needs: [ lint, typecheck, build ]`), restoring `.turbo` + `~/.cache/ms-playwright`, verifying `GuestPassModal` -> `HttpOnly` JWT cookie -> `.mdx` unlock & `/system-status`, and uploading failure traces via `actions/upload-artifact@v7`.
+   - `e2e` runs in Stage 2 (`needs: [ lint, typecheck, build ]`), restoring `.turbo` + `~/.cache/ms-playwright`, verifying `AuthModal` -> `HttpOnly` JWT cookie -> `.mdx` unlock & `/system-status`, and uploading failure traces via `actions/upload-artifact@v7`.
 5. **Next Evolution — Decoupled Continuous Deployment (CD):** separate per-service CD workflows (`apps/web` to Vercel with Remote Cache; `apps/api` and `apps/telemetry-ms` via `docker/*.Dockerfile` + `turbo prune --docker`) so editing `.mdx` notes never rebuilds backend Docker images.
 
 ---

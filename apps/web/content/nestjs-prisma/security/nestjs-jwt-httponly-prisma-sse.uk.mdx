@@ -21,7 +21,7 @@ tldr:
 
 У нашому монорепозиторії реалізована схема **HttpOnly Cookie + Dual-Layer RBAC**:
 
-1. При сабміті мікро-форми `POST /api/auth/guest-pass` бекенд **NestJS** створює запис `VisitorSession` у PostgreSQL через **Prisma ORM**.
+1. При сабміті `POST /api/auth/login` бекенд **NestJS** перевіряє облікові дані (`scrypt`) та створює запис `AuthSession` у PostgreSQL через **Prisma ORM**.
 2. Сервер підписує JWT та виставляє `Set-Cookie` з прапорцями `HttpOnly`, `SameSite=Lax` та `Secure`.
 3. **Рівень 1 (Next.js Edge Proxy):** До рендеру будь-якої сторінки `/knowledge-base/*` перевіряє наявність і структуру куки на Edge.
 4. **Рівень 2 (NestJS `JwtRolesGuard`):** Перевіряє криптографічний підпис JWT та роль (`USER` / `ADMIN`) при запитах до `/api/knowledge/*`.

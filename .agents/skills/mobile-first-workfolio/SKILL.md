@@ -16,7 +16,7 @@ Use this skill whenever adding UI sections, Knowledge Base topics/articles, navi
   3. **Right:** Compact utility cluster (`⌘K` search trigger, `ContactPopover` with 1-click Copy Email, `ThemeToggle`, `LanguageSwitcher`, active `USER`/`ADMIN` session Popover pill, and `MobileNavSheet` on `< lg`)
 - **Keep public pages focused & route-split instead of long anchor-scrolling pages:**
   - `/` (`WorkfolioHomePage`): Statement Hero + `LiveSystemBentoCard`, Core Engineering Stack, Commercial Experience, and `WorkfolioClosingCta` (no floating `PageSectionNavigator` or brittle numeric section prefixes).
-  - `/architecture` (`ArchitecturePage`): Public route hosting Live Monorepo Case Studies (click unlocks via `GuestPassModal`), `TechRadarTable` (16 ADRs), and `EngineeringRoadmapBoard`.
+  - `/architecture` (`ArchitecturePage`): Public route hosting Live Monorepo Case Studies (click opens `AuthModal`), `TechRadarTable` (16 ADRs), and `EngineeringRoadmapBoard`.
 
 ## 2. Responsive Data Views (`< md` Cards vs `>= md` Tables / Canvases)
 

@@ -28,16 +28,16 @@ We solved this at the monorepo architecture level (`pnpm workspaces` + `Turborep
 Instead of writing `class-validator` decorators on the backend and separate `React Hook Form` schemas on the frontend, we export a single `Zod` schema:
 
 ```typescript title="packages/shared-schemas/src/auth.schema.ts"
-export const GuestPassFormSchema = z.object({
-  displayName: z.string().trim().min(2).max(50),
-  visitorType: VisitorRoleTypeEnum,
-  adminPasscode: z.string().trim().max(100).optional(),
+export const LoginSchema = z.object({
+  email: NormalizedEmailSchema,
+  password: createSignInPasswordSchema(),
+  onboarding: OnboardingSyncInputSchema.optional(),
 })
-export type GuestPassFormInput = z.infer<typeof GuestPassFormSchema>
+export type LoginInput = z.infer<typeof LoginSchema>
 ```
 
-- **On the frontend (`apps/web`):** The schema is passed directly into `zodResolver(GuestPassFormSchema)`.
-- **On the backend (`apps/api`):** The exact same schema is validated inside `ZodValidationPipe(GuestPassFormSchema)`.
+- **On the frontend (`apps/web`):** The schema is passed directly into `zodResolver(LoginSchema)`.
+- **On the backend (`apps/api`):** The exact same schema is validated inside `ZodValidationPipe(LoginSchema)`.
 
 <ArticleImageGrid />
 

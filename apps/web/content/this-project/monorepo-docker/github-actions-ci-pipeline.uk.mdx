@@ -249,7 +249,7 @@ concurrency:
      - **`github-actions`** (`directory: "/"`, `open-pull-requests-limit: 5`, префікс `chore(ci)`).
 4. **Тестові шлюзи (`unit-tests` та `e2e`) — Впроваджено:**
    - `unit-tests` виконується паралельно у Stage 1 (`prepare-codegen: "true"`, `turbo run test --affected` + `pnpm --filter @repo/api test:e2e`).
-   - `e2e` запускається у Stage 2 (`needs: [ lint, typecheck, build ]`), відновлює `.turbo` і `~/.cache/ms-playwright`, перевіряє RBAC-флоу (`GuestPassModal` -> `HttpOnly` кука -> відкриття `.mdx` та `/system-status`) і завантажує звіти/трейси через `actions/upload-artifact@v7` при падінні.
+   - `e2e` запускається у Stage 2 (`needs: [ lint, typecheck, build ]`), відновлює `.turbo` і `~/.cache/ms-playwright`, перевіряє RBAC-флоу (`AuthModal` -> `HttpOnly` кука -> відкриття `.mdx` та `/system-status`) і завантажує звіти/трейси через `actions/upload-artifact@v7` при падінні.
 5. **Наступний крок — роздільний CD (Continuous Delivery):** окремі per-service деплої (`apps/web` на Vercel із Remote Cache; `apps/api` і `apps/telemetry-ms` через `docker/*.Dockerfile` із `turbo prune --docker`), щоб додавання нових `.mdx`-конспектів не перезбирало Docker-образи бекенду.
 
 ---

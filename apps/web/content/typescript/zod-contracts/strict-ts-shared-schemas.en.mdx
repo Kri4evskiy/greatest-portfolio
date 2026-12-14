@@ -22,16 +22,16 @@ When `Next.js` and `NestJS` maintain separate TypeScript interfaces by hand, ren
 ## 2. Single Source of Truth in `@repo/shared-schemas`
 
 ```typescript title="packages/shared-schemas/src/auth.schema.ts"
-export const GuestPassFormSchema = z.object({
-  displayName: z.string().trim().min(2).max(50),
-  visitorType: VisitorRoleTypeEnum,
-  adminPasscode: z.string().trim().max(100).optional(),
+export const LoginSchema = z.object({
+  email: NormalizedEmailSchema,
+  password: createSignInPasswordSchema(),
+  onboarding: OnboardingSyncInputSchema.optional(),
 })
-export type GuestPassFormInput = z.infer<typeof GuestPassFormSchema>
+export type LoginInput = z.infer<typeof LoginSchema>
 ```
 
 | Layer | Integration Point | Guarantee |
 | :--- | :--- | :--- |
 | **Compile Time (`tsc`)** | `noUncheckedIndexedAccess` + `z.infer` | Any renamed property fails `pnpm turbo typecheck` immediately |
-| **Client (`apps/web`)** | `zodResolver(GuestPassFormSchema)` | Synchronous form validation before network request |
-| **Server (`apps/api`)** | `ZodValidationPipe(GuestPassFormSchema)` | Zero-trust runtime payload sanitization in NestJS |
+| **Client (`apps/web`)** | `zodResolver(LoginSchema)` | Synchronous form validation before network request |
+| **Server (`apps/api`)** | `ZodValidationPipe(LoginSchema)` | Zero-trust runtime payload sanitization in NestJS |

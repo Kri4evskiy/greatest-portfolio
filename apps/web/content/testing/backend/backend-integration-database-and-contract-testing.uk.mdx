@@ -100,17 +100,17 @@ describe('Auth & Knowledge HTTP Pipeline (Integration)', () => {
     await app.close()
   })
 
-  it('rejects invalid GuestPass payload via ZodValidationPipe (400)', async () => {
+  it('rejects invalid LoginSchema payload via ZodValidationPipe (400)', async () => {
     await request(app.getHttpServer())
-      .post('/api/auth/guest-pass')
-      .send({ displayName: 'A', visitorType: 'INVALID_ROLE' })
+      .post('/api/auth/login')
+      .send({ email: 'not-an-email', password: '' })
       .expect(400)
   })
 
   it('issues HttpOnly cookie and grants access to protected /api/knowledge/metrics', async () => {
     const loginRes = await request(app.getHttpServer())
-      .post('/api/auth/guest-pass')
-      .send({ displayName: 'Team Lead', visitorType: 'TEAM_LEAD' })
+      .post('/api/auth/login')
+      .send({ email: 'demo@workfolio.dev', password: 'DemoPassword123!' })
       .expect(200)
 
     const cookies = loginRes.headers['set-cookie'] ?? []

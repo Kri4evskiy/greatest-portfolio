@@ -18,7 +18,7 @@ apps/web/
 ├── content/                              # Colocated MDX-статьи (*.{en,uk,ru}.mdx) по категориям
 ├── e2e/                                  # Playwright E2E (Page Object Model + test.step)
 │   ├── fixtures/app.fixture.ts           # Типизированные фикстуры страниц
-│   ├── pages/                            # Page Objects (guest-pass.page.ts, system-status.page.ts)
+│   ├── pages/                            # Page Objects (auth-modal.page.ts, system-status.page.ts)
 │   └── specs/                            # Спеки сценариев (rbac-and-observability.spec.ts)
 ├── messages/                             # Словари UI-переводов next-intl (en.json, uk.json, ru.json)
 ├── playwright.config.ts                  # Конфигурация Playwright + multi-service WebServer
@@ -168,8 +168,8 @@ apps/web/
    - Токен `kb_access_token` хранится только в `HttpOnly, SameSite=Lax` (`Secure` в prod) cookie — он физически недоступен из `document.cookie` или `LocalStorage`.
    - На Edge перед рендерингом `/knowledge-base` проверяется `alg === 'HS256'`, `exp` и криптографическая подпись через нативный `crypto.subtle.verify` с кэшированием `CryptoKey` (`0 KB` внешних JWT-библиотек).
 3. **RBAC UI, Open Redirect и санитизация контента:**
-   - Доступ к Базе Знаний и закрытым кейсам контролируется на уровне UI (`WorkfolioHeader`, `CaseStudyReadButton` с открытием `GuestPassModal` в 1 клик) и на уровне Edge (`src/proxy.ts`) + API (`JwtRolesGuard`), а публичный SSE-стрим и фронтенд не экспонируют чувствительные поля и админские секреты.
-   - `GuestPassModal` нормализует `?redirect=` через `normalizeAuthRedirectPath` (разрешены строго внутренние защищённые пути `/knowledge-base*` и `/system-status*`).
+   - Доступ к Базе Знаний и закрытым кейсам контролируется на уровне UI (`WorkfolioHeader`, `CaseStudyReadButton` с открытием `AuthModal`) и на уровне Edge (`src/proxy.ts`) + API (`JwtRolesGuard`), а публичный SSE-стрим и фронтенд не экспонируют чувствительные поля и админские секреты.
+   - `AuthModal` нормализует `?redirect=` через `normalizeAuthRedirectPath` (разрешены строго внутренние защищённые пути `/knowledge-base*` и `/system-status*`).
    - `link-sanitizer.ts` (`classifySafeMarkdownLink`, `isSafeMarkdownImageSrc`) блокирует `javascript:`, `data:` и protocol-relative `//` ссылки в Markdown.
 
 ---
@@ -181,7 +181,7 @@ apps/web/
 | Маршрут                              | Тип рендеринга                | Назначение                                                                                      |
 | :----------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------------- |
 | `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero + Bento Card, Core Stack, Experience, Closing CTA              |
-| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с Guest Pass), Tech Radar (17 ADR), Backlog   |
+| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с AuthModal), Tech Radar (17 ADR), Backlog    |
 | `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим            |
 | `/[locale]/system-status`            | `SSG` + Edge JWT              | Инспектор API: матрица `/api/capabilities`, Cursor-лог событий (`SSE`), Offset-рейтинг и FinOps |
 | `/[locale]/knowledge-base`           | `SSG` + Edge JWT              | Обзорный каталог Базы Знаний с фильтром по категориям, форматам и `#тегам`                      |

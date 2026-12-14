@@ -21,7 +21,7 @@ Storing `accessToken` in `window.localStorage` or `sessionStorage` exposes the a
 
 Our monorepo implements **HttpOnly Cookie + Dual-Layer RBAC**:
 
-1. When `POST /api/auth/guest-pass` is submitted, **NestJS** records a `VisitorSession` in PostgreSQL via **Prisma ORM**.
+1. When `POST /api/auth/login` is submitted, **NestJS** verifies credentials (`scrypt`) and records an `AuthSession` in PostgreSQL via **Prisma ORM**.
 2. The server signs a JWT and sets `Set-Cookie` with `HttpOnly`, `SameSite=Lax`, and `Secure`.
 3. **Layer 1 (Next.js Edge Proxy):** Verifies cookie structure at the Edge before rendering `/knowledge-base/*`.
 4. **Layer 2 (NestJS `JwtRolesGuard`):** Verifies the cryptographic signature and role (`USER` / `ADMIN`) on `/api/knowledge/*`.

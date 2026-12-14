@@ -50,7 +50,7 @@ export const UnlockedKnowledgeBase: Story = {
 
 export const Destructive: Story = {
   args: {
-    children: 'Revoke Guest Pass',
+    children: 'Sign Out',
     variant: 'destructive',
   },
 }

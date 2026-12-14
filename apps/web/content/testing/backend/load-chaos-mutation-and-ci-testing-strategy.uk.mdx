@@ -66,11 +66,11 @@ export default function () {
   check(health, { 'health is 200': (r) => r.status === 200 })
 
   const login = http.post(
-    'http://127.0.0.1:4000/api/auth/guest-pass',
-    JSON.stringify({ displayName: 'Load Bot', visitorType: 'DEVELOPER' }),
+    'http://127.0.0.1:4000/api/auth/login',
+    JSON.stringify({ email: 'demo@workfolio.dev', password: 'DemoPassword123!' }),
     { headers: { 'Content-Type': 'application/json' } },
   )
-  check(login, { 'guest-pass issued': (r) => r.status === 200 })
+  check(login, { 'login succeeded': (r) => r.status === 200 })
 
   const metrics = http.get('http://127.0.0.1:4000/api/knowledge/metrics')
   check(metrics, { 'metrics loaded': (r) => r.status === 200 })

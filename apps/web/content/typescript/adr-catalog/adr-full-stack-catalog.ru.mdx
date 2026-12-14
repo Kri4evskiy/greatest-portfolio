@@ -28,16 +28,16 @@ tldr:
 Вместо того чтобы писать `class-validator` декораторы на бэкенде и отдельные схемы для `React Hook Form` на фронтенде, мы экспортируем одну схему `Zod`:
 
 ```typescript title="packages/shared-schemas/src/auth.schema.ts"
-export const GuestPassFormSchema = z.object({
-  displayName: z.string().trim().min(2).max(50),
-  visitorType: VisitorRoleTypeEnum,
-  adminPasscode: z.string().trim().max(100).optional(),
+export const LoginSchema = z.object({
+  email: NormalizedEmailSchema,
+  password: createSignInPasswordSchema(),
+  onboarding: OnboardingSyncInputSchema.optional(),
 })
-export type GuestPassFormInput = z.infer<typeof GuestPassFormSchema>
+export type LoginInput = z.infer<typeof LoginSchema>
 ```
 
-- **На фронтенде (`apps/web`):** Схема передается напрямую в `zodResolver(GuestPassFormSchema)`.
-- **На бэкенде (`apps/api`):** Та же самая схема передается в кастомный `ZodValidationPipe(GuestPassFormSchema)`.
+- **На фронтенде (`apps/web`):** Схема передается напрямую в `zodResolver(LoginSchema)`.
+- **На бэкенде (`apps/api`):** Та же самая схема передается в кастомный `ZodValidationPipe(LoginSchema)`.
 
 <ArticleImageGrid />
 

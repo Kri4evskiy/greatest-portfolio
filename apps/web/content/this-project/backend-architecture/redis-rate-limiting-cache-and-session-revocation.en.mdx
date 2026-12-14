@@ -18,7 +18,7 @@ tldr:
 
 > [!TIP]
 > **Looking for the general Redis Fundamentals & Caching Playbook?**
-> Unlock the domain study notes to read [**Caching Strategies & Redis Patterns Playbook**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns) alongside the email/auth deep-dive [**Production Auth: scrypt, Dual-Token & OTP**](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp).
+> Read [**Caching Strategies & Redis Patterns Playbook**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns) alongside the email/auth deep-dive [**Production Auth: scrypt, Dual-Token & OTP**](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp).
 
 ---
 
@@ -57,6 +57,7 @@ Every key automatically receives the `workfolio:` prefix inside `RedisService`, 
 | `auth:rt:<sid>` & `auth:rt:used:<sid>:<hash>` | String (`7d` refresh TTL) | Active SHA-256 refresh token + rotated-hash reuse trap |
 | `auth:revoked:<sid>` | String (`15m` access TTL) | Instant single-session access JWT blacklist |
 | `auth:user:revoked-before:<userId>` | Epoch ms (`15m` TTL) | Instant O(1) user-wide revocation on password reset or reuse theft |
+| `auth:oauth:state:<nonce>` | String (`10m` TTL, `GETDEL`) | Single-use OAuth 2.0 / OIDC PKCE `state` + `codeVerifier` for Google & GitHub login |
 | `auth:mail:cooldown:<kind>:<emailHash>` | `SET 1 EX 60 NX` | Email resend throttle (`verify` / `reset`) |
 | `admin:finops:tab:<provider>` & `refresh-lock` | JSON (`15m`) / lock | Zero-idle-polling FinOps snapshots + refresh mutex |
 | `webhook:delivery:<provider>:<deliveryId>` | `SET 1 EX 600 NX` | `10m` idempotent Sentry / PostHog webhook deduplication |

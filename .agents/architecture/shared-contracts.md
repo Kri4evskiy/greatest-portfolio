@@ -15,17 +15,16 @@
 - `RoleEnum = z.enum(['GUEST', 'USER', 'ADMIN'])`
 - `VisitorRoleType = z.enum(['TEAM_LEAD', 'RECRUITER', 'DEVELOPER', 'FOUNDER', 'OTHER'])`
 
-### 2. Микро-форма получения доступа (`auth.schema.ts`)
+### 2. Контракты аутентификации и профиля (`auth.schema.ts`)
 
-- `GuestPassFormSchema`:
-  - `displayName`: `z.string().trim().min(2).max(50)` — имя посетителя (в 1 клик для тимлида/рекрутера).
-  - `visitorType`: `VisitorRoleType` — роль посетителя в компании.
-  - `adminPasscode`: `z.string().trim().max(100).optional()` — опциональный секретный ключ владельца для повышения роли до `ADMIN`.
+- `RegisterSchema`, `LoginSchema`, `VerifyEmailSchema`, `ResendVerificationSchema`, `ForgotPasswordSchema`, `ResetPasswordSchema`:
+  - `email`: `NormalizedEmailSchema` (`trim().toLowerCase().max(254)` + `z.email()`).
+  - `password` / `newPassword`: `PasswordSchema` (`min(5).max(128)`), `code`: `OtpCodeSchema` (`/^\d{6}$/`).
+  - `onboarding`: опциональный `OnboardingSyncInputSchema` для бесшовного `pre_signup_merge`.
 - `SessionProfileSchema`:
   - `id`: `z.uuid().nullable()`
   - `displayName`: `z.string().nullable()`
-  - `visitorType`: `VisitorRoleType.nullable()`
-  - `role`: `RoleEnum`
+  - `role`: `RoleEnum` (`GUEST` | `USER` | `ADMIN`)
   - `expiresAt`: `z.iso.datetime().nullable()`
 
 ### 3. Метаданные Базы Знаний (`knowledge.schema.ts`)

@@ -32,7 +32,7 @@ apps/web/
 ├── playwright.config.ts        # Playwright E2E + multi-service WebServer (IPv4-first NODE_OPTIONS)
 ├── e2e/                        # E2E-тесты по паттерну POM (Page Object Model) + test.step
 │   ├── fixtures/app.fixture.ts # Типизированные фикстуры страниц (guestPassPage, systemStatusPage)
-│   ├── pages/                  # Page Objects (guest-pass.page.ts, system-status.page.ts)
+│   ├── pages/                  # Page Objects (auth-modal.page.ts, system-status.page.ts)
 │   └── specs/                  # Спеки сценариев (rbac-and-observability.spec.ts)
 │
 └── src/

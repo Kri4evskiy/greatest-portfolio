@@ -63,8 +63,8 @@
 ## 6. Валидация и Формы: `React Hook Form` + `Zod`
 
 - **Почему выбрали (Why):** `React Hook Form` работает на неуправляемых (`uncontrolled`) инпутах через `ref`, поэтому ввод текста не вызывает ререндер всей формы на каждое нажатие клавиши. `Zod` позволяет описать схему валидации один раз и автоматически вывести из неё TypeScript-тип (`z.infer<typeof schema>`).
-- **Где применяется (Where):** Микро-форма «Получить Guest Pass» для тимлида, форма фильтров в базе знаний и валидация входящих DTO на бэкенде в `NestJS`.
-- **Как реализовано (How):** Схема `GuestPassFormSchema` лежит в `packages/shared-schemas`. На фронте она подключена через `@hookform/resolvers/zod`, а на бэке в `NestJS` — через кастомный `ZodValidationPipe`. Двойная защита: клиент + сервер.
+- **Где применяется (Where):** Формы аутентификации (`AuthModal`, `/auth/*`), форма фильтров в базе знаний и валидация входящих DTO на бэкенде в `NestJS`.
+- **Как реализовано (How):** Схемы (`LoginSchema`, `RegisterSchema`, `VerifyEmailSchema`, `ForgotPasswordSchema`, `ResetPasswordSchema`) лежат в `packages/shared-schemas`. На фронте они подключены через `@hookform/resolvers/zod`, а на бэке в `NestJS` — через кастомный `ZodValidationPipe`. Двойная защита: клиент + сервер.
 
 ---
 

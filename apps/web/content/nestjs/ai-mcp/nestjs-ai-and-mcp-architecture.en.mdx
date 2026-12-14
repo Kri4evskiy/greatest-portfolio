@@ -12,7 +12,7 @@ tldr:
   - "@nestjs/ai (AiModule) handles outbound LLM calls inside NestJS: global token ceilings (maxOutputTokens), pricing tracking, timeouts, automatic provider fallbacks, and @AgentFunction tools validated with Zod."
   - "@nestjs/mcp handles inbound agent connections (Model Context Protocol over Streamable HTTP / SSE): external clients like Cursor or Claude Desktop query your structured resources while paying for their own LLM inference ($0 server token cost)."
   - "Because both packages build on native NestJS DI and execution pipelines, existing @UseGuards(JwtRolesGuard), @nestjs/throttler, and @repo/shared-schemas Zod contracts apply with zero glue code."
-  - "Pragmatic Workfolio decision: evaluate a strictly read-only, rate-limited @nestjs/mcp showcase ($0 cost) for the backend milestone while keeping paid @nestjs/ai chat agents deferred behind Guest Pass."
+  - "Pragmatic Workfolio decision: evaluate a strictly read-only, rate-limited @nestjs/mcp showcase ($0 cost) for the backend milestone while keeping paid @nestjs/ai chat agents deferred behind HttpOnly JWT Auth (`AuthModal`)."
 ---
 
 ## 1. Why NestJS Introduced `@nestjs/ai` and `@nestjs/mcp`
@@ -224,4 +224,4 @@ export class PortfolioMcpProvider {
 
 > [!TIP] Our Pragmatic Engineering Verdict (Tracked in `/#roadmap`)
 > 1. **Record `@nestjs/mcp` in the Backend Roadmap (`$0` Showcase):** Once we complete the editorial visual redesign and enable `@nestjs/throttler` (`P1`), exposing a read-only `@nestjs/mcp` endpoint for our 16 ADRs and CV is a high-signal full-stack showcase with zero ongoing LLM bills.
-> 2. **Keep Live `@nestjs/ai` Chat Deferred (`YAGNI`):** On the web UI, our static `Cmd+K` index already searches titles, `#tags`, and `h2/h3` sections in `< 5 ms` offline for `$0`. If we ever add a conversational assistant later, `AiModule.forRoot` + `Guest Pass` `HttpOnly` cookie + `maxOutputTokens` is our ready-made blueprint.
+> 2. **Keep Live `@nestjs/ai` Chat Deferred (`YAGNI`):** On the web UI, our static `Cmd+K` index already searches titles, `#tags`, and `h2/h3` sections in `< 5 ms` offline for `$0`. If we ever add a conversational assistant later, `AiModule.forRoot` + `HttpOnly` JWT cookie (`AuthModal`) + `maxOutputTokens` is our ready-made blueprint.

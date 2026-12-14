@@ -18,7 +18,7 @@ tldr:
 
 > [!TIP]
 > **Шукаєте загальну теорію Redis і стратегій кешування?**
-> У закритій Базі Знань доступний фундаментальний конспект [**Caching Strategies & Redis Patterns Playbook**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns) і детальний розбір поштової/парольної автентифікації [**Production Auth: scrypt, Dual-Token & OTP**](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp).
+> У Базі Знань доступний фундаментальний конспект [**Caching Strategies & Redis Patterns Playbook**](/knowledge-base/architecture-devops/caching/caching-strategies-and-redis-patterns) і детальний розбір поштової/парольної автентифікації [**Production Auth: scrypt, Dual-Token & OTP**](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp).
 
 ---
 
@@ -57,6 +57,7 @@ tldr:
 | `auth:rt:<sid>` і `auth:rt:used:<sid>:<hash>` | String (TTL `7d`) | Активний SHA-256 геш refresh-токена та пастка повторного використання |
 | `auth:revoked:<sid>` | String (TTL `15m`) | Миттєвий чорний список access JWT для конкретної сесії |
 | `auth:user:revoked-before:<userId>` | Epoch ms (TTL `15m`) | Глобальне `O(1)` відкликання всіх токенів при зміні пароля/крадіжці |
+| `auth:oauth:state:<nonce>` | String (TTL `10m`, `GETDEL`) | Одноразовий OAuth 2.0 / OIDC PKCE `state` + `codeVerifier` для входу через Google та GitHub |
 | `auth:mail:cooldown:<kind>:<emailHash>` | `SET 1 EX 60 NX` | Кулдаун повторного надсилання листів (`verify` / `reset`) |
 | `admin:finops:tab:<provider>` і `refresh-lock` | JSON (`15m`) / lock | Знімки FinOps (нульовий idle-полінг) + м'ютекс оновлення |
 | `webhook:delivery:<provider>:<deliveryId>` | `SET 1 EX 600 NX` | `10m` ідемпотентна дедуплікація вебхуків Sentry / PostHog |

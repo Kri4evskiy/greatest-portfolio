@@ -11,7 +11,7 @@
    - Справа: `ThemeToggle`, адаптивный `LanguageSwitcher` (компактная циклическая кнопка на `< sm`, сегментированный переключатель `EN | UA | RU` на `>= sm`), **главная кнопка `Base of Knowledge`** и единственная быстрая кнопка **`ADR`** (на главной программно скроллит к `#tech-radar`, внутри Базы Знаний заменяется на `CV`).
    - Центральный список якорных ссылок из хедера **вынесен** в отдельный парящий навигатор страницы (`PageSectionNavigator`), чтобы не перегружать шапку на мобильных и планшетных экранах.
    - **Индикация доступа на кнопке `Base of Knowledge`:**
-     - Для роли `GUEST`: иконка замка `🔒 Base of Knowledge` + бейдж `Protected`. Клик открывает микро-модалку получения `Guest Pass` в 1 клик.
+     - Для роли `GUEST`: иконка замка `🔒 Base of Knowledge` + бейдж `Protected`. Клик открывает модалку аутентификации `AuthModal`.
      - Для ролей `USER` / `ADMIN`: иконка открытого замка `🔓 Base of Knowledge` + роль и прямой переход в `/knowledge-base`.
        1.1. **Боковой Навигатор Секций (`PageSectionNavigator` + `useSectionNavigation`):**
    - Отслеживает текущую видимую секцию (`about`, `projects`, `experience`, `tech-radar`, `roadmap`) через пассивный `scroll`-слушатель с троттлингом на `requestAnimationFrame` (`ScrollSpy`).
