@@ -12,7 +12,7 @@ type Story = StoryObj<typeof Input>
 
 export const Default: Story = {
   args: {
-    placeholder: 'Filter 16 stack technologies or search ADR...',
+    placeholder: 'Filter 17 stack technologies or search ADR...',
     variant: 'default',
   },
 }

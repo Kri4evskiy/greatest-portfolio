@@ -164,7 +164,7 @@ import { z } from 'zod'
 const AdrQuerySchema = z.object({
   domain: z.enum(['frontend', 'backend', 'security', 'devops', 'all']).default('all'),
   locale: SupportedLocaleEnum.default('en'),
-  limit: z.number().int().min(1).max(16).default(8),
+  limit: z.number().int().min(1).max(17).default(8),
 })
 
 @Injectable()
@@ -185,7 +185,7 @@ export class PortfolioMcpProvider {
 
   @McpTool({
     name: 'query_portfolio_adrs',
-    description: 'Inspect the 16 Architectural Decision Records (ADRs) powering this monorepo',
+    description: 'Inspect the 17 Architectural Decision Records (ADRs) powering this monorepo',
     parameters: AdrQuerySchema,
   })
   queryAdrs(params: z.infer<typeof AdrQuerySchema>) {
@@ -194,7 +194,7 @@ export class PortfolioMcpProvider {
       domain: params.domain,
       locale: params.locale,
       limit: params.limit,
-      totalAdrs: 16,
+      totalAdrs: 17,
     }
   }
 }
@@ -205,7 +205,7 @@ export class PortfolioMcpProvider {
 > [!WARNING] Never Expose an Unrestricted MCP Endpoint to the Public Internet
 > Even without LLM token costs, a public MCP server is still an HTTP/SSE surface on your container. Before shipping `@nestjs/mcp` in `apps/api`, four strict engineering constraints are mandatory:
 
-- [x] **1. Strictly Read-Only Capability Scope:** Expose only curated public/guest snapshots (`16 ADRs`, `CV timeline`, `MDX frontmatter & TL;DRs`). Never register database mutation tools, filesystem writers, or internal container diagnostics.
+- [x] **1. Strictly Read-Only Capability Scope:** Expose only curated public/guest snapshots (`17 ADRs`, `CV timeline`, `MDX frontmatter & TL;DRs`). Never register database mutation tools, filesystem writers, or internal container diagnostics.
 - [x] **2. Hard IP Rate Limiting (`@nestjs/throttler`):** Enforce strict per-IP quotas (e.g., `20 req/min`) and cap concurrent `SSE` / `Streamable HTTP` connections so automated scanners cannot exhaust free-tier container RAM (`512 MB` on Render Free).
 - [x] **3. Bounded `Zod` Input & Payload Ceilings:** Cap string lengths (`.max(60)`), array sizes, and `limit <= 16` on every `@McpTool` schema to prevent oversized serialization spikes.
 - [x] **4. NDA Boundary Preservation:** Public MCP responses must strip `ADMIN`-only commercial metrics, preserving strict separation between public snapshots and private data.
@@ -223,5 +223,5 @@ export class PortfolioMcpProvider {
 | **Workfolio Status** | **Evaluating (`P2` Backend Showcase)** | **Consciously Deferred (`P3`)** | Not needed (`Cmd+K` covers UI search) |
 
 > [!TIP] Our Pragmatic Engineering Verdict (Tracked in `/#roadmap`)
-> 1. **Record `@nestjs/mcp` in the Backend Roadmap (`$0` Showcase):** Once we complete the editorial visual redesign and enable `@nestjs/throttler` (`P1`), exposing a read-only `@nestjs/mcp` endpoint for our 16 ADRs and CV is a high-signal full-stack showcase with zero ongoing LLM bills.
+> 1. **Record `@nestjs/mcp` in the Backend Roadmap (`$0` Showcase):** Once we complete the editorial visual redesign and enable `@nestjs/throttler` (`P1`), exposing a read-only `@nestjs/mcp` endpoint for our 17 ADRs and CV is a high-signal full-stack showcase with zero ongoing LLM bills.
 > 2. **Keep Live `@nestjs/ai` Chat Deferred (`YAGNI`):** On the web UI, our static `Cmd+K` index already searches titles, `#tags`, and `h2/h3` sections in `< 5 ms` offline for `$0`. If we ever add a conversational assistant later, `AiModule.forRoot` + `HttpOnly` JWT cookie (`AuthModal`) + `maxOutputTokens` is our ready-made blueprint.

@@ -37,7 +37,7 @@ Rather than overloading slow end-to-end browsers with schema edge cases or relyi
 
 | Tier & Layer | Runner & Libraries | Location | Key Guarantees Verified |
 | :--- | :--- | :--- | :--- |
-| **Contracts (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` (`3` files, `22` tests) | `resolveEndpoint`, Zod defaults/bounds (`offset <= 500`, `nextOffset`), `sanitizeLogValue` ANSI/CR/LF stripping, integrity of 16 localized ADRs |
+| **Contracts (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` (`3` files, `22` tests) | `resolveEndpoint`, Zod defaults/bounds (`offset <= 500`, `nextOffset`), `sanitizeLogValue` ANSI/CR/LF stripping, integrity of 17 localized ADRs |
 | **Telemetry Unit (`Tier 1`)** | `Vitest` (Node) | `apps/telemetry-ms/src/**/__tests__/` (`2` files, `6` tests) | Schema validation, bounded 50-event ring, loopback `127.0.0.1:4001` config guard |
 | **Web Unit & RTL (`Tier 1–2`)** | `Vitest` + `RTL` + `jsdom` + `MSW v3` | `apps/web/src/**/__tests__/` (`20` files, `69` tests) | `verifyEdgeJwtHs256`, `CommandPalette` IME & `#hash` preservation, `DesktopArticleToc` `IntersectionObserver` + Suspense discovery, `useTelemetryStream` `visibilitychange` pause/resume, `AdminFinopsControlPlane` `<TabsContent>` + `<Activity>` zero-idle-polling, `AuthModal` privacy scoping |
 | **API Unit (`Tier 1`)** | `Vitest` + `unplugin-swc` | `apps/api/src/**/__tests__/*.spec.ts` (`25` files, `98` tests) | `BoundedTtlStore`, `CsrfOriginMiddleware` (`415` on zero-length non-JSON), `app.config` & `TRUST_PROXY_HOPS`, `scrypt` / OTP / `AuthService`, `JwtRolesGuard`, `RedisService` cold ZSET & Circuit Breaker |

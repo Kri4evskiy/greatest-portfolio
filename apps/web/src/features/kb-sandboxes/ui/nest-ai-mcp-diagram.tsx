@@ -122,7 +122,7 @@ const MCP_NODES: readonly DiagramNode[] = [
   {
     id: 'mcp-data',
     step: '04',
-    label: '16 ADRs • CV • MDX',
+    label: '17 ADRs • CV • MDX',
     sub: {
       en: 'Public Snapshot (No NDA)',
       uk: 'Публічний зріз без NDA',
@@ -133,8 +133,8 @@ const MCP_NODES: readonly DiagramNode[] = [
     badge: 'Deterministic JSON',
     description: {
       en: 'Returns deterministic, structured facts from our ADR matrix, commercial CV timeline, and MDX frontmatter while keeping ADMIN-only NDA metrics isolated.',
-      uk: 'Повертає точні структуровані дані з матриці 16 ADR, досвіду роботи та MDX-метаданих, ізолюючи закриті комерційні NDA-поля.',
-      ru: 'Отдаёт детерминированные факты из матрицы 16 ADR, коммерческого опыта CV и MDX-метаданных, строго изолируя закрытые NDA-метрики.',
+      uk: 'Повертає точні структуровані дані з матриці 17 ADR, досвіду роботи та MDX-метаданих, ізолюючи закриті комерційні NDA-поля.',
+      ru: 'Отдаёт детерминированные факты из матрицы 17 ADR, коммерческого опыта CV и MDX-метаданных, строго изолируя закрытые NDA-метрики.',
     },
   },
 ]

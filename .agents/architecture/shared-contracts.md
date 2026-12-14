@@ -89,4 +89,4 @@
 
 ### 9. Тестирование контрактов (`src/__tests__/`)
 
-- Регрессионные unit-тесты на `Vitest` (`api-routes.test.ts`, `contracts.test.ts` и `log-sanitizer.util.spec.ts`) покрывают `resolveEndpoint`, `sanitizeLogValue`, валидацию `SystemCapabilitiesSchema`, `PaginatedArticleMetricsQuerySchema` (defaults & bounds), `SystemEventsQuerySchema` и целостность 16 локализованных ADR в `tech-radar.schema.ts` (см. `.agents/testing/testing-strategy.md`).
+- Регрессионные unit-тесты на `Vitest` (`api-routes.test.ts`, `contracts.test.ts` и `log-sanitizer.util.spec.ts`) покрывают `resolveEndpoint`, `sanitizeLogValue`, валидацию `SystemCapabilitiesSchema`, `PaginatedArticleMetricsQuerySchema` (defaults & bounds), `SystemEventsQuerySchema` и целостность 17 локализованных ADR в `tech-radar.schema.ts` (см. `.agents/testing/testing-strategy.md`).

@@ -17,7 +17,7 @@ export const ProjectCaseStudy: Story = {
       <CardHeader>
         <div className="flex items-center justify-between">
           <Badge variant="core">Full-Stack Monorepo</Badge>
-          <span className="text-xs text-muted-foreground">ADR #1–#16</span>
+          <span className="text-xs text-muted-foreground">ADR #1–#17</span>
         </div>
         <CardTitle className="mt-2">Enterprise Portfolio & Knowledge Base</CardTitle>
         <CardDescription>
