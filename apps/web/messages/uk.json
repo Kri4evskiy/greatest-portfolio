@@ -669,6 +669,28 @@
     "shellPlaceholderTitle": "Слот інтерактивного канвасу готовий",
     "shellPlaceholderBody": "Захист Edge Auth, route-level code splitting і двостороння синхронізація з Базою знань активні. Інтерактивний модуль пісочниці підключається в цей слот у наступному батчі.",
     "metaTitle": "Engineering Lab | Інтерактивні пісочниці",
-    "metaDescription": "Захищені інтерактивні пісочниці: нодовий конструктор XYFlow, Redis rate limiting і високонавантажений фронтенд."
+    "metaDescription": "Захищені інтерактивні пісочниці: нодовий конструктор XYFlow, Redis rate limiting і високонавантажений фронтенд.",
+    "xyflow": {
+      "modeLabel": "Режим",
+      "modeControlled": "Controlled",
+      "modeUncontrolled": "Uncontrolled",
+      "presetLabel": "Пресет",
+      "presets": {
+        "monorepo": "Монорепо",
+        "edge-auth": "Edge Auth",
+        "flow-basics": "Основи Flow"
+      },
+      "addNode": "Додати вузол",
+      "undo": "Скасувати",
+      "redo": "Повторити",
+      "reset": "Скинути",
+      "exportJson": "Експорт JSON",
+      "exported": "JSON скопійовано",
+      "uncontrolledNote": "Внутрішній стор XYFlow · 0 ре-рендерів батька при drag",
+      "cycleBlocked": "З'єднання відхилено: цикли заборонені в цьому DAG.",
+      "openLinkedArticle": "Відкрити пов'язану статтю",
+      "dismiss": "Закрити",
+      "canvasHint": "Перетягуйте вузли, з'єднуйте хендли (цикли блокуються) або клікніть по вузлу, щоб відкрити пов'язану статтю."
+    }
   }
 }

@@ -24,6 +24,7 @@
     "@tanstack/react-query-persist-client": "^5.108.7",
     "@tanstack/react-table": "^9.3.1",
     "@types/hast": "^3.0.5",
+    "@xyflow/react": "^13.1.0",
     "axios": "^1.22.0",
     "d3": "^7.9.2",
     "gray-matter": "^4.0.3",

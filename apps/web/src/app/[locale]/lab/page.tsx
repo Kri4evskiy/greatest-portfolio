@@ -3,7 +3,7 @@ import { Badge } from '@repo/ui'
 import { ArrowUpRight, BookOpen, Cpu, FlaskConical, Server } from 'lucide-react'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
-import { getAllLabs, pickLabCopy } from '@/entities/interactive-lab'
+import { getAllLabs, pickLabCopy } from '@/entities/interactive-lab/lab-registry'
 import { buildLabPath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 

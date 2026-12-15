@@ -24,7 +24,7 @@ export const LAB_REGISTRY: readonly LabDefinition[] = [
     slug: 'xyflow-architecture',
     tier: 'client-island',
     wave: 1,
-    status: 'preview',
+    status: 'live',
     title: {
       en: 'XYFlow Interactive Node Builder',
       ru: 'XYFlow Интерактивный нодовый конструктор',

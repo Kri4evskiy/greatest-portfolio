@@ -1,0 +1,55 @@
+'use client'
+
+import { FlaskConical } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { useTranslations } from 'next-intl'
+
+const XyflowArchitectureLab = dynamic(
+  () => import('./xyflow-architecture-lab').then((mod) => mod.XyflowArchitectureLab),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[28rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
+        Loading @xyflow/react canvas...
+      </div>
+    ),
+  },
+)
+
+interface LabWorkspaceLoaderProps {
+  readonly slug: string
+  readonly techStack: readonly string[]
+}
+
+export function LabWorkspaceLoader({ slug, techStack }: LabWorkspaceLoaderProps) {
+  const t = useTranslations('EngineeringLab')
+
+  if (slug === 'xyflow-architecture') {
+    return <XyflowArchitectureLab />
+  }
+
+  return (
+    <div
+      data-testid={`lab-canvas-${slug}`}
+      className="flex min-h-[26rem] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-subtle/50 p-8 text-center"
+    >
+      <div className="max-w-md space-y-3">
+        <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border/80 bg-card text-brand-accent">
+          <FlaskConical aria-hidden="true" className="h-5 w-5" />
+        </span>
+        <h2 className="text-base font-semibold text-foreground">{t('shellPlaceholderTitle')}</h2>
+        <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{t('shellPlaceholderBody')}</p>
+        <div className="flex flex-wrap justify-center gap-1.5 pt-2">
+          {techStack.map((tech) => (
+            <span
+              key={tech}
+              className="rounded-sm border border-border/70 bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+            >
+              {tech}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

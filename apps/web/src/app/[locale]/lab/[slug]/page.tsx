@@ -1,13 +1,16 @@
 import { DEFAULT_LOCALE, getKnowledgeCategoryLabel, SupportedLocaleEnum } from '@repo/shared-schemas'
 import { Badge } from '@repo/ui'
-import { ArrowLeft, ArrowUpRight, BookOpen, Clock, Cpu, FlaskConical, Server } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, Clock, Cpu, Server } from 'lucide-react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getTranslations } from 'next-intl/server'
-import { getLabBySlug, normalizeLabBackArticlePath, pickLabCopy } from '@/entities/interactive-lab'
+import { NextIntlClientProvider } from 'next-intl'
+import { getMessages, getTranslations } from 'next-intl/server'
+import { getLabBySlug, normalizeLabBackArticlePath, pickLabCopy } from '@/entities/interactive-lab/lab-registry'
 import { getArticleByPathSegments, type MdxArticleFrontmatter } from '@/entities/knowledge-content'
+import { LabWorkspaceLoader } from '@/features/interactive-labs/ui/lab-workspace-loader'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 
 interface EngineeringLabDetailPageProps {
   params: Promise<{ locale: string; slug: string }>
@@ -47,7 +50,11 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
     notFound()
   }
 
-  const t = await getTranslations({ locale: resolvedLocale, namespace: 'EngineeringLab' })
+  const [t, messages] = await Promise.all([
+    getTranslations({ locale: resolvedLocale, namespace: 'EngineeringLab' }),
+    getMessages({ locale: resolvedLocale }),
+  ])
+  const labClientMessages = pickIntlMessages(messages, ['EngineeringLab'])
   const backRoutePath = normalizeLabBackArticlePath(query.from)
   const backArticle = backRoutePath ? getArticleByPathSegments(backRoutePath.split('/'), resolvedLocale) : null
 
@@ -113,29 +120,10 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
             </p>
           </header>
 
-          {/* Interactive Canvas Mount Slot (Wave 1 modules mount here in Batch 2 & Batch 3) */}
-          <div
-            data-testid={`lab-canvas-${lab.slug}`}
-            className="flex min-h-[26rem] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-subtle/50 p-8 text-center"
-          >
-            <div className="max-w-md space-y-3">
-              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border/80 bg-card text-brand-accent">
-                <FlaskConical aria-hidden="true" className="h-5 w-5" />
-              </span>
-              <h2 className="text-base font-semibold text-foreground">{t('shellPlaceholderTitle')}</h2>
-              <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{t('shellPlaceholderBody')}</p>
-              <div className="flex flex-wrap justify-center gap-1.5 pt-2">
-                {lab.techStack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="rounded-sm border border-border/70 bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+          {/* Interactive Canvas Mount Slot (route-level code splitting via next/dynamic) */}
+          <NextIntlClientProvider locale={resolvedLocale} messages={labClientMessages}>
+            <LabWorkspaceLoader slug={lab.slug} techStack={lab.techStack} />
+          </NextIntlClientProvider>
         </section>
 
         {/* Bidirectional Lab -> KB Sidebar */}
