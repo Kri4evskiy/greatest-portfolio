@@ -7,7 +7,6 @@
     "tierLiveBackend": "Live Backend",
     "statusPreview": "Shell Ready",
     "statusLive": "Live",
-    "waveBadge": "Wave {wave}",
     "relatedArticlesCount": "{count} linked notes",
     "standaloneLabLabel": "Standalone lab",
     "openLabCta": "Open workspace",

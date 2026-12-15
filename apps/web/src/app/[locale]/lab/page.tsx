@@ -66,9 +66,6 @@ export default async function EngineeringLabHubPage({ params }: EngineeringLabHu
                       )}
                       {isBackend ? t('tierLiveBackend') : t('tierClientIsland')}
                     </Badge>
-                    <Badge variant="secondary" className="font-mono text-[10px]">
-                      {t('waveBadge', { wave: lab.wave })}
-                    </Badge>
                   </div>
                   <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     {lab.status === 'live' ? t('statusLive') : t('statusPreview')}

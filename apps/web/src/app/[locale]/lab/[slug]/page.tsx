@@ -106,16 +106,6 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
             )}
             {isBackend ? t('tierLiveBackend') : t('tierClientIsland')}
           </Badge>
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            {t('waveBadge', { wave: lab.wave })}
-          </Badge>
-          {!hasSidebar && hasCapabilities && lab.backendCapabilities
-            ? lab.backendCapabilities.map((cap) => (
-                <Badge key={cap} variant="outline" className="font-mono text-[10px]">
-                  {cap}
-                </Badge>
-              ))
-            : null}
         </div>
       </div>
 
