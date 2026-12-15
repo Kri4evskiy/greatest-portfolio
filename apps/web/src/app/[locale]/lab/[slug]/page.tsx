@@ -68,6 +68,8 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
   }
 
   const isBackend = lab.tier === 'live-backend'
+  const hasCapabilities = Boolean(lab.backendCapabilities && lab.backendCapabilities.length > 0)
+  const hasSidebar = relatedArticles.length > 0 || hasCapabilities
 
   return (
     <div className="mx-auto max-w-[84rem] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -109,8 +111,8 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
         </div>
       </div>
 
-      {/* Main Split Layout: Full-Canvas Workspace + Linked Knowledge Base Rail */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      {/* Main Split Layout: Full-Canvas Workspace + Optional Linked Knowledge Base Rail */}
+      <div className={hasSidebar ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start' : 'space-y-6'}>
         <section className="space-y-4">
           <header className="space-y-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -141,51 +143,57 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
           />
         </section>
 
-        {/* Bidirectional Lab -> KB Sidebar */}
-        <aside className="space-y-5 rounded-xl border border-border/80 bg-card p-5">
-          <div className="space-y-1">
-            <h2 className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
-              <BookOpen aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
-              <span>{t('relatedArticlesHeading')}</span>
-            </h2>
-            <p className="text-xs leading-relaxed text-muted-foreground">{t('relatedArticlesHint')}</p>
-          </div>
+        {/* Bidirectional Lab -> KB Sidebar (rendered only when authentic linked notes or capabilities exist) */}
+        {hasSidebar ? (
+          <aside className="space-y-5 rounded-xl border border-border/80 bg-card p-5">
+            {relatedArticles.length > 0 ? (
+              <>
+                <div className="space-y-1">
+                  <h2 className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
+                    <BookOpen aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
+                    <span>{t('relatedArticlesHeading')}</span>
+                  </h2>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{t('relatedArticlesHint')}</p>
+                </div>
 
-          <ul className="divide-y divide-border/60">
-            {relatedArticles.map((article) => (
-              <li key={article.routePath} className="py-3 first:pt-0 last:pb-0">
-                <Link href={buildKnowledgeBasePath(article.routePath)} className="group block space-y-1">
-                  <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
-                    <span>{getKnowledgeCategoryLabel(article.category, resolvedLocale)}</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock aria-hidden="true" className="h-3 w-3" />
-                      {article.readingTime}
-                    </span>
-                  </div>
-                  <p className="flex items-start justify-between gap-2 text-xs font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
-                    <span>{article.title}</span>
-                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" />
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                <ul className="divide-y divide-border/60">
+                  {relatedArticles.map((article) => (
+                    <li key={article.routePath} className="py-3 first:pt-0 last:pb-0">
+                      <Link href={buildKnowledgeBasePath(article.routePath)} className="group block space-y-1">
+                        <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
+                          <span>{getKnowledgeCategoryLabel(article.category, resolvedLocale)}</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock aria-hidden="true" className="h-3 w-3" />
+                            {article.readingTime}
+                          </span>
+                        </div>
+                        <p className="flex items-start justify-between gap-2 text-xs font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
+                          <span>{article.title}</span>
+                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" />
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
 
-          {lab.backendCapabilities && lab.backendCapabilities.length > 0 ? (
-            <div className="space-y-2 border-t border-border/60 pt-4">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                {t('capabilitiesHeading')}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {lab.backendCapabilities.map((cap) => (
-                  <Badge key={cap} variant="outline" className="font-mono text-[10px]">
-                    {cap}
-                  </Badge>
-                ))}
+            {hasCapabilities && lab.backendCapabilities ? (
+              <div className={relatedArticles.length > 0 ? 'space-y-2 border-t border-border/60 pt-4' : 'space-y-2'}>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  {t('capabilitiesHeading')}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {lab.backendCapabilities.map((cap) => (
+                    <Badge key={cap} variant="outline" className="font-mono text-[10px]">
+                      {cap}
+                    </Badge>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : null}
-        </aside>
+            ) : null}
+          </aside>
+        ) : null}
       </div>
     </div>
   )

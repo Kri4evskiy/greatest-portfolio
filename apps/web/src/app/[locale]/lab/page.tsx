@@ -97,7 +97,9 @@ export default async function EngineeringLabHubPage({ params }: EngineeringLabHu
               <div className="mt-5 flex items-center justify-between border-t border-border/60 pt-3.5 font-mono text-xs">
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
-                  {t('relatedArticlesCount', { count: lab.relatedArticlePaths.length })}
+                  {lab.relatedArticlePaths.length > 0
+                    ? t('relatedArticlesCount', { count: lab.relatedArticlePaths.length })
+                    : t('standaloneLabLabel')}
                 </span>
                 <span className="inline-flex items-center gap-1 font-medium text-foreground transition-colors group-hover:text-brand-accent">
                   <span>{t('openLabCta')}</span>

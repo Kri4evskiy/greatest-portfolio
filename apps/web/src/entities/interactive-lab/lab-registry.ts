@@ -44,11 +44,7 @@ export const LAB_REGISTRY: readonly LabDefinition[] = [
       uk: 'Інтерактивний канвас @xyflow/react: Controlled vs Uncontrolled режими, drag-and-drop пресети архітектури, валідація циклів та експорт JSON.',
     },
     techStack: ['@xyflow/react', 'React 19', 'TypeScript 7'],
-    relatedArticlePaths: [
-      'technologies/xyflow/react-flow-controlled-vs-uncontrolled-guide',
-      'this-project/monorepo-docker/pnpm-turborepo-tsconfig-biome',
-      'this-project/frontend-architecture/edge-web-crypto-jwt-proxy',
-    ],
+    relatedArticlePaths: ['technologies/xyflow/react-flow-controlled-vs-uncontrolled-guide'],
     guide: {
       howItWorks: {
         en: 'Runs @xyflow/react inside an isolated client island (0 KB graph runtime on Knowledge Base routes). Switching between Controlled and Uncontrolled modes changes who owns node positions: React state with full Undo/Redo history & BFS cycle validation vs XYFlow internal Zustand store with zero parent re-renders on drag.',
@@ -91,7 +87,6 @@ export const LAB_REGISTRY: readonly LabDefinition[] = [
     relatedArticlePaths: [
       'this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation',
       'architecture-devops/caching/caching-strategies-and-redis-patterns',
-      'this-project/security/production-security-hardening-csp-helmet-throttler',
     ],
     backendCapabilities: ['redisCache', 'rateLimiter'],
     guide: {
@@ -133,11 +128,7 @@ export const LAB_REGISTRY: readonly LabDefinition[] = [
       uk: 'Генерація до 50 000 SKU у Web Worker, віртуалізація @tanstack/react-virtual (60 FPS), фасетний пошук і потік 5 000 под/с через rAF Ring Buffer vs Naive React.',
     },
     techStack: ['Web Worker', '@tanstack/react-virtual', 'rAF Ring Buffer', 'React 19'],
-    relatedArticlePaths: [
-      'this-project/frontend-architecture/react-compiler-config-boundaries',
-      'this-project/frontend-architecture/rsc-locale-slicing-client-islands',
-      'architecture-devops/offline-bundle/indexeddb-bundle-diet-docker',
-    ],
+    relatedArticlePaths: [],
     guide: {
       howItWorks: {
         en: 'A dedicated ES-module Web Worker (sku-catalog.worker.ts) generates up to 50 000 SKUs and runs faceted filtering/sorting off the Main Thread (0 ms UI freeze). @tanstack/react-virtual mounts only ~14 visible DOM rows regardless of catalog size, while the live price/stock firehose pushes up to 10 000 events/s into a bounded RingTickBuffer that coalesces duplicate SKU updates once per requestAnimationFrame.',

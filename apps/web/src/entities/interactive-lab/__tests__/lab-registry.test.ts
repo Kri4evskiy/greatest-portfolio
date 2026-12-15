@@ -13,7 +13,6 @@ describe('LAB_REGISTRY & KB <-> Lab integrity', () => {
     for (const lab of labs) {
       expect(slugs.has(lab.slug)).toBe(false)
       slugs.add(lab.slug)
-      expect(lab.relatedArticlePaths.length).toBeGreaterThan(0)
 
       for (const routePath of lab.relatedArticlePaths) {
         const segments = routePath.split('/')

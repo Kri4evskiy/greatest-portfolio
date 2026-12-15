@@ -9,6 +9,7 @@
     "statusLive": "Live",
     "waveBadge": "Wave {wave}",
     "relatedArticlesCount": "{count} linked notes",
+    "standaloneLabLabel": "Standalone lab",
     "openLabCta": "Open workspace",
     "backToAllLabs": "All Labs",
     "backToArticle": "Back to Article",

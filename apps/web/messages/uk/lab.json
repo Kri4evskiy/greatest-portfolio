@@ -9,6 +9,7 @@
     "statusLive": "Live",
     "waveBadge": "Хвиля {wave}",
     "relatedArticlesCount": "{count} пов'яз. статей",
+    "standaloneLabLabel": "Автономний стенд",
     "openLabCta": "Відкрити стенд",
     "backToAllLabs": "Усі лабораторії",
     "backToArticle": "Назад до статті",
