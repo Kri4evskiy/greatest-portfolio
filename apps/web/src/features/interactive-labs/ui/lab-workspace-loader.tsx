@@ -16,6 +16,15 @@ const XyflowArchitectureLab = dynamic(
   },
 )
 
+const RedisPlaygroundLab = dynamic(() => import('./redis-playground-lab').then((mod) => mod.RedisPlaygroundLab), {
+  ssr: false,
+  loading: () => (
+    <div className="flex min-h-[26rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
+      Loading Redis Playground...
+    </div>
+  ),
+})
+
 interface LabWorkspaceLoaderProps {
   readonly slug: string
   readonly techStack: readonly string[]
@@ -26,6 +35,9 @@ export function LabWorkspaceLoader({ slug, techStack }: LabWorkspaceLoaderProps)
 
   if (slug === 'xyflow-architecture') {
     return <XyflowArchitectureLab />
+  }
+  if (slug === 'redis-playground') {
+    return <RedisPlaygroundLab />
   }
 
   return (

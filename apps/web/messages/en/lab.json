@@ -40,6 +40,34 @@
       "openLinkedArticle": "Open linked article",
       "dismiss": "Close",
       "canvasHint": "Drag nodes, connect handles (cycles blocked), or click any node to inspect its linked Knowledge Base note."
+    },
+    "redis": {
+      "backendRedisLive": "Upstash Redis Live · Lua Rate Limit & Cache-Aside",
+      "backendFallback": "In-Memory Fallback Mode (Redis unavailable locally)",
+      "freeTierNote": "Free-Tier safe · bounded @Throttle & 1-request batch",
+      "burstTitle": "Cache-Aside & Lua Rate Limiter Burst",
+      "burstDescription": "Sends 10 sequential requests to GET /api/lab/redis/probe (limit: 6 req / 15s). Request #1 bypasses cache (MISS), #2–#6 hit cache (HIT), and #7–#10 trigger real HTTP 429.",
+      "burstCta": "Burst 10 requests",
+      "running": "Running...",
+      "colOutcome": "Outcome",
+      "colLatency": "Latency",
+      "burstEmptyHint": "Click \"Burst 10 requests\" to observe real Cache MISS -> Cache HIT -> 429 Too Many Requests with Server-Timing headers.",
+      "batchTitle": "Controlled Batch Throughput Benchmark",
+      "batchDescription": "Sends 1 compressed request with up to 5 000 synthetic events into a Token Bucket / Backpressure pipeline on NestJS without flooding Render Free with 5 000 HTTP calls.",
+      "batchCta": "Run Batch Benchmark",
+      "eventsLabel": "Events",
+      "bucketLabel": "Bucket cap",
+      "batchRateLimited": "Rate limit reached (3 runs / 30s). Wait a few seconds and retry.",
+      "batchError": "Failed to execute batch benchmark. Check API connectivity.",
+      "metricThroughput": "Throughput",
+      "metricBackpressure": "Backpressure",
+      "acceptedVsThrottled": "accepted / throttled",
+      "metricChunkLatency": "Chunk latency",
+      "metricRamDelta": "Heap RAM delta",
+      "batchPreview": "Plan: {events} events ({chunks} chunks × 250) · Bucket cap {bucket} (+150/chunk) ➔ expected {accepted} accepted / {throttled} backpressured",
+      "configChangedHint": "Params changed — click Run",
+      "acceptedLabel": "accepted",
+      "batchEmptyHint": "Choose Events & Bucket cap above, then click \"Run Batch Benchmark\" to send 1 POST request to NestJS and measure real server throughput, p50/p95 latency, and V8 heap delta."
     }
   }
 }

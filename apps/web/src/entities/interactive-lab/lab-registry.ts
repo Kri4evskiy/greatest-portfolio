@@ -46,7 +46,7 @@ export const LAB_REGISTRY: readonly LabDefinition[] = [
     slug: 'redis-playground',
     tier: 'live-backend',
     wave: 1,
-    status: 'preview',
+    status: 'live',
     title: {
       en: 'Redis Rate Limiter, Cache-Aside & Batch Benchmark',
       ru: 'Redis Rate Limiter, Cache-Aside и Batch-бенчмарк',

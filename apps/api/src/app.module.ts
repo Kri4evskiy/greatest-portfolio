@@ -12,6 +12,7 @@ import { MailModule } from './mail/mail.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { FinopsModule } from './modules/finops/finops.module.js'
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js'
+import { LabModule } from './modules/lab/lab.module.js'
 import { TelemetryModule } from './modules/telemetry/telemetry.module.js'
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js'
 import { PrismaModule } from './prisma/prisma.module.js'
@@ -55,6 +56,7 @@ const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | und
     AuthModule,
     FinopsModule,
     KnowledgeModule,
+    LabModule,
     WebhooksModule,
   ],
   controllers: [AppController],

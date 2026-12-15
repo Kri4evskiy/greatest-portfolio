@@ -24,6 +24,8 @@ export const API_ENDPOINTS = {
   telemetryStream: '/api/telemetry/stream',
   telemetryAdminDiagnostics: '/api/telemetry/admin-diagnostics',
   adminFinopsProvider: '/api/admin/finops/:provider',
+  labRedisProbe: '/api/lab/redis/probe',
+  labRedisBatchBenchmark: '/api/lab/redis/batch-benchmark',
 } as const
 
 export type ApiEndpointPath = (typeof API_ENDPOINTS)[keyof typeof API_ENDPOINTS]

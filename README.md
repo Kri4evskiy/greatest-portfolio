@@ -128,14 +128,14 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 
 ## 🔑 Local Dev / Demo Accounts & Testing RBAC (for Team Leads / Recruiters)
 
-Public routes (`/`, `/architecture`, `/cv`, `/privacy`) open immediately with zero auth friction, while the entire **Engineering Knowledge Base** (`/knowledge-base**`) and **System Observability Inspector** (`/system-status`) are strictly guarded behind **Production JWT Authentication** (`Email + Password` with async `scrypt`, strict email verification via 6-digit OTP / magic link, Google & GitHub OAuth 2.0 PKCE, `15m` HS256 `HttpOnly` Access JWT + `7d` rotating Refresh Token, and Edge Proxy Silent Refresh).
+Public routes (`/`, `/architecture`, `/cv`, `/privacy`) open immediately with zero auth friction, while the **Engineering Knowledge Base** (`/knowledge-base**`), **Interactive Engineering Lab** (`/lab**`), and **System Observability Inspector** (`/system-status`) are strictly guarded behind **Production JWT Authentication** (`Email + Password` with async `scrypt`, strict email verification via 6-digit OTP / magic link, Google & GitHub OAuth 2.0 PKCE, `15m` HS256 `HttpOnly` Access JWT + `7d` rotating Refresh Token, and Edge Proxy Silent Refresh).
 
 When running locally (`pnpm run dev` or `docker compose up --build -d` with `WORKFOLIO_DEMO_MODE=true`), the backend automatically seeds two pre-verified accounts (both in PostgreSQL and In-Memory fallback) so reviewers can test all RBAC tiers immediately without setting up an email provider:
 
-| Role        | Email                 | Password              | Access Scope                                                                                                                                      |
-| :---------- | :-------------------- | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **`USER`**  | `demo@workfolio.dev`  | `WorkfolioDemo2026!`  | Full Knowledge Base (`/knowledge-base**`), article reactions, multi-device onboarding sync, and public `/system-status` modules.                  |
-| **`ADMIN`** | `admin@workfolio.dev` | `WorkfolioAdmin2026!` | Everything in `USER` **plus** Admin-Only Diagnostics (`/api/telemetry/admin-diagnostics`) and the Cloud FinOps Control Plane (`@Roles('ADMIN')`). |
+| Role        | Email                 | Password              | Access Scope                                                                                                                                                             |
+| :---------- | :-------------------- | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`USER`**  | `demo@workfolio.dev`  | `WorkfolioDemo2026!`  | Full Knowledge Base (`/knowledge-base**`), Interactive Engineering Lab (`/lab**`), article reactions, multi-device onboarding sync, and public `/system-status` modules. |
+| **`ADMIN`** | `admin@workfolio.dev` | `WorkfolioAdmin2026!` | Everything in `USER` **plus** Admin-Only Diagnostics (`/api/telemetry/admin-diagnostics`) and the Cloud FinOps Control Plane (`@Roles('ADMIN')`).                        |
 
 > [!NOTE]
 > **Strict Production Isolation:** Local demo accounts, quick-fill buttons inside `AuthModal`, and `[DEV MAIL]` console OTP printing are **strictly disabled in cloud production** (`NODE_ENV=production` without `WORKFOLIO_DEMO_MODE=true`). In production, new accounts verify via HTTPS transactional email (**Brevo**), and the owner `ADMIN` account is provisioned out-of-band via `ADMIN_EMAIL=... ADMIN_PASSWORD=... pnpm --filter @repo/api seed:admin`.

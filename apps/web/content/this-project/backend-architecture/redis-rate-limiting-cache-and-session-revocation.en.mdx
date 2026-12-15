@@ -61,6 +61,7 @@ Every key automatically receives the `workfolio:` prefix inside `RedisService`, 
 | `auth:mail:cooldown:<kind>:<emailHash>` | `SET 1 EX 60 NX` | Email resend throttle (`verify` / `reset`) |
 | `admin:finops:tab:<provider>` & `refresh-lock` | JSON (`15m`) / lock | Zero-idle-polling FinOps snapshots + refresh mutex |
 | `webhook:delivery:<provider>:<deliveryId>` | `SET 1 EX 600 NX` | `10m` idempotent Sentry / PostHog webhook deduplication |
+| `lab:redis:probe:<actorKey>` & `lab:redis:batch:<actorKey>` | JSON (`15s` / `30s` Jitter) | Interactive `/lab/redis-playground` Cache-Aside probe & 5k batch summary |
 | `db:housekeeping:lock` | `SET 1 NX EX` | Distributed singleton lock for `AuthHousekeepingService` cron cleanup |
 
 ---

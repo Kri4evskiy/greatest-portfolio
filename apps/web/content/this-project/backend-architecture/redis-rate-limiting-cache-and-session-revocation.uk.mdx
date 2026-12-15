@@ -61,6 +61,7 @@ tldr:
 | `auth:mail:cooldown:<kind>:<emailHash>` | `SET 1 EX 60 NX` | Кулдаун повторного надсилання листів (`verify` / `reset`) |
 | `admin:finops:tab:<provider>` і `refresh-lock` | JSON (`15m`) / lock | Знімки FinOps (нульовий idle-полінг) + м'ютекс оновлення |
 | `webhook:delivery:<provider>:<deliveryId>` | `SET 1 EX 600 NX` | `10m` ідемпотентна дедуплікація вебхуків Sentry / PostHog |
+| `lab:redis:probe:<actorKey>` & `lab:redis:batch:<actorKey>` | JSON (`15s` / `30s` Jitter) | Інтерактивна проба Cache-Aside та зведення 5k батчу в `/lab/redis-playground` |
 | `db:housekeeping:lock` | `SET 1 NX EX` | Розподілене блокування cron-очищення `AuthHousekeepingService` |
 
 ---

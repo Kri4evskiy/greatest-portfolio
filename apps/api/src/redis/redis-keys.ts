@@ -39,5 +39,8 @@ export const REDIS_KEYS = {
   webhookDeliveryDedup: (provider: 'sentry' | 'posthog', deliveryId: string): string =>
     `webhook:delivery:${provider}:${deliveryId}`,
 
+  labRedisProbe: (actorKey: string): string => `lab:redis:probe:${actorKey}`,
+  labBatchSummary: (actorKey: string): string => `lab:redis:batch:${actorKey}`,
+
   dbHousekeepingLock: 'db:housekeeping:lock',
 } as const

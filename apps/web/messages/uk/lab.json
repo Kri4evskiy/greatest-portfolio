@@ -40,6 +40,34 @@
       "openLinkedArticle": "Відкрити пов'язану статтю",
       "dismiss": "Закрити",
       "canvasHint": "Перетягуйте вузли, з'єднуйте хендли (цикли блокуються) або клікніть по вузлу, щоб відкрити пов'язану статтю."
+    },
+    "redis": {
+      "backendRedisLive": "Upstash Redis Live · Lua Rate Limit та Cache-Aside",
+      "backendFallback": "In-Memory Fallback режим (Redis не підключено локально)",
+      "freeTierNote": "Безпечно для Free-Tier · суворий @Throttle та 1 батч-запит",
+      "burstTitle": "Burst-тест Cache-Aside та Lua Rate Limiter",
+      "burstDescription": "Надсилає 10 послідовних запитів на GET /api/lab/redis/probe (ліміт: 6 req / 15s). Запит #1 обходить кеш (MISS), #2–#6 читають із кешу (HIT), а #7–#10 отримують реальний HTTP 429.",
+      "burstCta": "Burst 10 запитів",
+      "running": "Виконується...",
+      "colOutcome": "Результат",
+      "colLatency": "Затримка",
+      "burstEmptyHint": "Натисніть «Burst 10 запитів», щоб побачити реальний перехід Cache MISS -> Cache HIT -> 429 Too Many Requests із заголовками Server-Timing.",
+      "batchTitle": "Контрольований Batch-бенчмарк пропускної здатності",
+      "batchDescription": "Надсилає 1 стиснутий запит до 5 000 синтетичних подій у пайплайн Token Bucket / Backpressure на NestJS без DDoS на Render Free.",
+      "batchCta": "Запустити Batch-бенчмарк",
+      "eventsLabel": "Подій",
+      "bucketLabel": "Ємність bucket",
+      "batchRateLimited": "Спрацював ліміт (3 запуски / 30с). Зачекайте кілька секунд.",
+      "batchError": "Не вдалося виконати батч-бенчмарк. Перевірте доступність API.",
+      "metricThroughput": "Пропускна здатність",
+      "metricBackpressure": "Backpressure",
+      "acceptedVsThrottled": "прийнято / відкинуто",
+      "metricChunkLatency": "Затримка чанка",
+      "metricRamDelta": "Дельта Heap RAM",
+      "batchPreview": "План: {events} подій ({chunks} чанків × 250) · Bucket {bucket} (+150/чанк) ➔ очікується {accepted} прийнято / {throttled} відкинуто",
+      "configChangedHint": "Параметри змінено — натисніть Запуск",
+      "acceptedLabel": "прийнято",
+      "batchEmptyHint": "Оберіть кількість подій та ємність bucket вище, потім натисніть «Запустити Batch-бенчмарк» — піде 1 POST-запит на NestJS із реальним заміром events/sec, p50/p95 та дельти V8 RAM."
     }
   }
 }
