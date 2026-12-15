@@ -11,12 +11,12 @@ import {
   EditorialSectionHeader,
   HairlineList,
   HairlineRow,
-  Input,
+  SearchInput,
   Tabs,
   TabsList,
   TabsTrigger,
 } from '@repo/ui'
-import { ArrowUpRight, Search } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useMemo } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -124,7 +124,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
               setCategoryFilter(matched)
             }
           }}
-          className="min-w-0 overflow-x-auto"
+          className="min-w-0 overflow-x-auto overflow-y-hidden"
         >
           <TabsList variant="underline" className="w-max border-b-0">
             {CATEGORIES.map((category) => (
@@ -135,15 +135,13 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
           </TabsList>
         </Tabs>
 
-        <div className="relative w-full lg:mb-2 lg:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('searchPlaceholder')}
-            className="h-8 bg-surface-subtle/50 pl-8 text-base sm:text-xs"
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          placeholder={t('searchPlaceholder')}
+          containerClassName="w-full lg:mb-2 lg:w-64"
+          className="h-8 bg-surface-subtle/50 text-base sm:text-xs"
+        />
       </div>
 
       {/* Mobile Hairline View (< md) — Zero horizontal scroll */}

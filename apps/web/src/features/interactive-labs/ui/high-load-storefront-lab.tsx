@@ -1,8 +1,19 @@
 'use client'
 
-import { Badge, Button } from '@repo/ui'
+import {
+  Badge,
+  Button,
+  SearchInput,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@repo/ui'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Activity, AlertTriangle, Cpu, Gauge, Layers, Pause, Play, Search, Zap } from 'lucide-react'
+import { Activity, AlertTriangle, Cpu, Gauge, Layers, Pause, Play, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import type { SkuWorkerRequest, SkuWorkerResponse } from '../lib/sku-catalog.worker'
@@ -391,22 +402,25 @@ export function HighLoadStorefrontLab() {
 
           {/* Stream Trigger */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-md border border-border/80 bg-surface-subtle/60 p-0.5">
+            <ToggleGroup
+              type="single"
+              size="xs"
+              value={String(streamRate)}
+              onValueChange={(nextValue) => {
+                if (!nextValue) return
+                const parsed = Number(nextValue) as StreamRateOption
+                if (STREAM_RATE_OPTIONS.includes(parsed)) {
+                  setStreamRate(parsed)
+                }
+              }}
+              aria-label={t('hudStream')}
+            >
               {STREAM_RATE_OPTIONS.map((rate) => (
-                <button
-                  key={rate}
-                  type="button"
-                  onClick={() => setStreamRate(rate)}
-                  className={`rounded-sm px-2 py-1 font-mono text-[11px] transition-colors ${
-                    streamRate === rate
-                      ? 'bg-card font-semibold text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
+                <ToggleGroupItem key={rate} value={String(rate)} className="font-mono">
                   {(rate / 1000).toFixed(0)}k/s
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
             <Button
               type="button"
               size="sm"
@@ -429,77 +443,76 @@ export function HighLoadStorefrontLab() {
         </div>
 
         {/* Catalog Size + Faceted Filters */}
-        <div className="grid gap-2.5 border-t border-border/60 pt-3 sm:grid-cols-2 lg:grid-cols-[auto_minmax(0,1.4fr)_auto_auto_auto]">
-          <div className="flex items-center gap-1 rounded-md border border-border/80 bg-surface-subtle/60 p-0.5">
+        <div className="grid gap-2.5 border-t border-border/60 pt-3 sm:grid-cols-2 lg:grid-cols-[auto_minmax(0,1.4fr)_10.5rem_10.5rem_11rem] lg:items-center">
+          <ToggleGroup
+            type="single"
+            size="xs"
+            value={String(catalogSize)}
+            onValueChange={(nextValue) => {
+              if (!nextValue) return
+              const parsed = Number(nextValue) as CatalogSizeOption
+              if (CATALOG_SIZE_OPTIONS.includes(parsed)) {
+                setCatalogSize(parsed)
+              }
+            }}
+            aria-label="Catalog size"
+          >
             {CATALOG_SIZE_OPTIONS.map((size) => (
-              <button
-                key={size}
-                type="button"
-                onClick={() => setCatalogSize(size)}
-                className={`rounded-sm px-2 py-1 font-mono text-[11px] transition-colors ${
-                  catalogSize === size
-                    ? 'bg-card font-semibold text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
+              <ToggleGroupItem key={size} value={String(size)} className="font-mono">
                 {(size / 1000).toFixed(0)}k SKU
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
 
-          <label className="relative flex items-center">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('searchPlaceholder')}
-              className="h-8 w-full rounded-md border border-border/80 bg-background pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
-            />
-          </label>
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder={t('searchPlaceholder')}
+            className="h-8 text-xs"
+          />
 
-          <select
-            aria-label={t('categoryLabel')}
-            value={category}
-            onChange={(event) => setCategory(event.target.value as SkuCategory | 'all')}
-            className="h-8 rounded-md border border-border/80 bg-background px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
-          >
-            <option value="all">{t('allCategories')}</option>
-            {SKU_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          <Select value={category} onValueChange={(nextValue) => setCategory(nextValue as SkuCategory | 'all')}>
+            <SelectTrigger size="sm" aria-label={t('categoryLabel')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('allCategories')}</SelectItem>
+              {SKU_CATEGORIES.map((cat) => (
+                <SelectItem key={cat} value={cat} className="capitalize">
+                  {cat}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-          <select
-            aria-label={t('stockLabel')}
+          <Select
             value={stockStatus}
-            onChange={(event) => setStockStatus(event.target.value as SkuStockStatus | 'all')}
-            className="h-8 rounded-md border border-border/80 bg-background px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
+            onValueChange={(nextValue) => setStockStatus(nextValue as SkuStockStatus | 'all')}
           >
-            <option value="all">{t('allStock')}</option>
-            {SKU_STOCK_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {stockLabels[status]}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger size="sm" aria-label={t('stockLabel')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('allStock')}</SelectItem>
+              {SKU_STOCK_STATUSES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {stockLabels[status]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-          <select
-            aria-label={t('sortLabel')}
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as SkuSortBy)}
-            className="h-8 rounded-md border border-border/80 bg-background px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
-          >
-            <option value="id">{t('sortById')}</option>
-            <option value="price_asc">{t('sortPriceAsc')}</option>
-            <option value="price_desc">{t('sortPriceDesc')}</option>
-            <option value="stock_asc">{t('sortStockAsc')}</option>
-          </select>
+          <Select value={sortBy} onValueChange={(nextValue) => setSortBy(nextValue as SkuSortBy)}>
+            <SelectTrigger size="sm" aria-label={t('sortLabel')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="id">{t('sortById')}</SelectItem>
+              <SelectItem value="price_asc">{t('sortPriceAsc')}</SelectItem>
+              <SelectItem value="price_desc">{t('sortPriceDesc')}</SelectItem>
+              <SelectItem value="stock_asc">{t('sortStockAsc')}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {renderMode === 'naive' ? (

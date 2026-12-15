@@ -211,7 +211,7 @@ export function AdminFinopsControlPlane() {
         }}
         className="w-full"
       >
-        <div className="overflow-x-auto border-b border-border/70">
+        <div className="overflow-x-auto overflow-y-hidden border-b border-border/70">
           <TabsList variant="underline" className="w-max border-b-0">
             {ADMIN_FINOPS_PROVIDERS.map((provider) => (
               <TabsTrigger key={provider} value={provider} variant="underline" className="font-mono">

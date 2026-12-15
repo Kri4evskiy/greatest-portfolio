@@ -103,7 +103,7 @@ export function EngineeringRoadmapBoard({ items }: { items: readonly LocalizedRo
             setActiveFilter(matched.id)
           }
         }}
-        className="overflow-x-auto border-b border-border/70"
+        className="overflow-x-auto overflow-y-hidden border-b border-border/70"
       >
         <TabsList variant="underline" className="w-max border-b-0">
           {filterTabs.map((tab) => (

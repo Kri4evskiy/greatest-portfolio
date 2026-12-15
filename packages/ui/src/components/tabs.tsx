@@ -26,7 +26,7 @@ const tabsTriggerVariants = cva(
       variant: {
         pill: 'rounded-md px-3 py-1 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
         underline:
-          '-mb-px rounded-none border-b-2 border-transparent px-0.5 pb-2.5 pt-1 text-muted-foreground hover:text-foreground data-[state=active]:border-brand-accent data-[state=active]:text-foreground',
+          'rounded-none border-b-2 border-transparent px-0.5 pb-2.5 pt-1 text-muted-foreground hover:text-foreground data-[state=active]:border-brand-accent data-[state=active]:text-foreground',
       },
     },
     defaultVariants: {
