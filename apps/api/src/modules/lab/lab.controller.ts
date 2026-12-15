@@ -12,9 +12,6 @@ import {
   RwaMetricsQuerySchema,
   type RwaMetricsResponse,
   type SessionProfile,
-  type SiweVerifyRequest,
-  SiweVerifyRequestSchema,
-  type SiweVerifyResponse,
 } from '@repo/shared-schemas'
 import type { Request, Response } from 'express'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
@@ -26,7 +23,6 @@ import { RwaLabService } from './rwa-lab.service.js'
 const ProbeQueryPipe = new ZodValidationPipe(RedisProbeQuerySchema)
 const BatchBenchmarkBodyPipe = new ZodValidationPipe(RedisBatchBenchmarkRequestSchema)
 const RwaMetricsQueryPipe = new ZodValidationPipe(RwaMetricsQuerySchema)
-const SiweVerifyBodyPipe = new ZodValidationPipe(SiweVerifyRequestSchema)
 
 @Controller('lab')
 @UseGuards(JwtRolesGuard)
@@ -90,15 +86,5 @@ export class LabController {
     res.setHeader('Server-Timing', `rwa;desc="${result.source}";dur=${result.durationMs}`)
     res.setHeader('Cache-Control', 'no-store')
     return result
-  }
-
-  /**
-   * Read-only EIP-4361 (Sign-In with Ethereum) message format & expiration validator.
-   */
-  @Post('rwa/verify-siwe')
-  @Throttle({ default: { limit: 15, ttl: 60_000 } })
-  @HttpCode(HttpStatus.OK)
-  verifySiweMessage(@Body(SiweVerifyBodyPipe) body: SiweVerifyRequest): SiweVerifyResponse {
-    return this.rwaLabService.verifySiweMessage(body)
   }
 }

@@ -18,13 +18,12 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@repo/ui'
-import { Activity, RefreshCw, RotateCcw, ShieldCheck, TrendingUp } from 'lucide-react'
+import { Activity, RefreshCw, RotateCcw, ShieldCheck, TrendingUp, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiClientError, apiClient } from '@/shared/lib/api-client'
 import { formatUsdCompact, formatUsdPrice } from '../lib/rwa-format'
 import { RwaD3Chart } from './rwa/rwa-d3-chart'
-import { RwaSiweInspector } from './rwa/rwa-siwe-inspector'
 
 const RWA_PAIRS: readonly { readonly value: RwaMarketPair; readonly label: string }[] = [
   { value: 'PAXGUSDT', label: 'PAXG / USDT (Paxos Gold RWA)' },
@@ -46,12 +45,16 @@ export function RwaOnchainExplorerLab() {
   const [brushDomain, setBrushDomain] = useState<[number, number] | null>(null)
 
   const fetchMetrics = useCallback(
-    async (targetPair: RwaMarketPair, targetRange: RwaRange) => {
+    async (targetPair: RwaMarketPair, targetRange: RwaRange, bypassCache = false) => {
       setIsLoading(true)
       setErrorMessage(null)
       try {
         const data = await apiClient.get(API_ENDPOINTS.labRwaMetrics, RwaMetricsResponseSchema, {
-          params: { pair: targetPair, range: targetRange },
+          params: {
+            pair: targetPair,
+            range: targetRange,
+            ...(bypassCache ? { bypassCache: 'true' } : {}),
+          },
         })
         setMetrics(data)
         setBrushDomain(null)
@@ -69,7 +72,7 @@ export function RwaOnchainExplorerLab() {
   )
 
   useEffect(() => {
-    void fetchMetrics(pair, range)
+    void fetchMetrics(pair, range, false)
   }, [pair, range, fetchMetrics])
 
   return (
@@ -115,10 +118,21 @@ export function RwaOnchainExplorerLab() {
             size="sm"
             variant="outline"
             disabled={isLoading}
-            onClick={() => void fetchMetrics(pair, range)}
+            onClick={() => void fetchMetrics(pair, range, false)}
           >
             <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             {t('refresh')}
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="accent"
+            disabled={isLoading}
+            onClick={() => void fetchMetrics(pair, range, true)}
+          >
+            <Zap aria-hidden="true" className="h-3.5 w-3.5" />
+            {t('forceLive')}
           </Button>
 
           {brushDomain ? (
@@ -198,7 +212,7 @@ export function RwaOnchainExplorerLab() {
         </div>
       </div>
 
-      {/* Main D3.js Interactive Chart + Brush */}
+      {/* Main D3.js Interactive Chart + Volume Histogram + SMA + Brush */}
       {errorMessage ? (
         <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-card text-xs text-destructive">
           {errorMessage}
@@ -214,9 +228,6 @@ export function RwaOnchainExplorerLab() {
           onBrushDomainChange={setBrushDomain}
         />
       ) : null}
-
-      {/* Read-Only EIP-4361 (SIWE) Spec Inspector */}
-      <RwaSiweInspector />
     </div>
   )
 }

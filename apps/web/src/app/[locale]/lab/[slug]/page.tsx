@@ -69,7 +69,8 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
 
   const isBackend = lab.tier === 'live-backend'
   const hasCapabilities = Boolean(lab.backendCapabilities && lab.backendCapabilities.length > 0)
-  const hasSidebar = relatedArticles.length > 0 || hasCapabilities
+  // Render the right-hand rail only when authentic linked Knowledge Base articles exist
+  const hasSidebar = relatedArticles.length > 0
 
   return (
     <div className="mx-auto max-w-[84rem] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -108,6 +109,13 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
           <Badge variant="secondary" className="font-mono text-[10px]">
             {t('waveBadge', { wave: lab.wave })}
           </Badge>
+          {!hasSidebar && hasCapabilities && lab.backendCapabilities
+            ? lab.backendCapabilities.map((cap) => (
+                <Badge key={cap} variant="outline" className="font-mono text-[10px]">
+                  {cap}
+                </Badge>
+              ))
+            : null}
         </div>
       </div>
 

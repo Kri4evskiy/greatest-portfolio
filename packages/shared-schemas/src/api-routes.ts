@@ -27,7 +27,6 @@ export const API_ENDPOINTS = {
   labRedisProbe: '/api/lab/redis/probe',
   labRedisBatchBenchmark: '/api/lab/redis/batch-benchmark',
   labRwaMetrics: '/api/lab/rwa/metrics',
-  labRwaVerifySiwe: '/api/lab/rwa/verify-siwe',
 } as const
 
 export type ApiEndpointPath = (typeof API_ENDPOINTS)[keyof typeof API_ENDPOINTS]

@@ -114,7 +114,8 @@
     "rwa": {
       "pairLabel": "Trading Pair",
       "rangeLabel": "Time range",
-      "refresh": "Refresh",
+      "refresh": "Refresh (Cache)",
+      "forceLive": "Force Live",
       "resetZoom": "Reset zoom",
       "rateLimited": "Rate limit reached (20 req / min). Wait a few seconds.",
       "fetchError": "Unable to load market data. Check API connectivity.",
@@ -125,17 +126,8 @@
       "kpiSafety": "Security Posture",
       "kpiSafetyValue": "Read-Only · 0 Keys · 0 Tx",
       "kpiCacheTtl": "Redis cache TTL: {ttl}s",
-      "chartHint": "Hover to inspect exact daily close & volume. Drag the brush timeline below to zoom.",
-      "brushLabel": "Timeline Brush (drag to zoom focus chart)",
-      "siweTitle": "EIP-4361 (SIWE) Read-Only Message Inspector",
-      "siweDescription": "Validates Sign-In with Ethereum message grammar, address format, domain binding, and expiration via NestJS (0 wallet signing, 0 gas).",
-      "siweLoadValid": "Valid sample",
-      "siweLoadExpired": "Expired sample",
-      "siweVerifyCta": "Verify via NestJS",
-      "verifying": "Verifying...",
-      "siweError": "Verification request failed. Make sure the API server is running.",
-      "siweStatusValid": "Valid EIP-4361 message",
-      "siweStatusInvalid": "Invalid EIP-4361 message"
+      "chartHint": "Hover to inspect exact daily close, SMA & volume. Drag the brush timeline below to zoom.",
+      "brushLabel": "Timeline Brush (drag to zoom focus chart)"
     }
   }
 }

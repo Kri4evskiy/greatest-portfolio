@@ -6,9 +6,6 @@ import type {
   RwaMetricsQuery,
   RwaMetricsResponse,
   RwaRange,
-  SiweParsedFields,
-  SiweVerifyRequest,
-  SiweVerifyResponse,
 } from '@repo/shared-schemas'
 import { RedisService } from '../../redis/redis.service.js'
 import { REDIS_KEYS } from '../../redis/redis-keys.js'
@@ -74,8 +71,6 @@ interface CachedRwaSnapshot {
   readonly expiresAtMs: number
 }
 
-const ETH_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/
-
 @Injectable()
 export class RwaLabService {
   private readonly logger = new Logger(RwaLabService.name)
@@ -101,37 +96,39 @@ export class RwaLabService {
 
   async getRwaMetrics(query: RwaMetricsQuery): Promise<RwaMetricsResponse> {
     const startedAt = performance.now()
-    const { pair, range } = query
+    const { pair, range, bypassCache } = query
     const cacheKey = REDIS_KEYS.labRwaMetrics(pair, range)
     const nowMs = Date.now()
     const circuitState = this.getCircuitState(nowMs)
 
-    // 1. Redis Cache-Aside (60s TTL)
-    if (this.redis.isReady()) {
-      const cachedRaw = await this.redis.get(cacheKey)
-      if (cachedRaw) {
-        try {
-          const parsed = JSON.parse(cachedRaw) as CachedRwaSnapshot['payload']
+    // 1. Redis Cache-Aside (60s TTL) unless explicitly bypassed for live inspection
+    if (!bypassCache) {
+      if (this.redis.isReady()) {
+        const cachedRaw = await this.redis.get(cacheKey)
+        if (cachedRaw) {
+          try {
+            const parsed = JSON.parse(cachedRaw) as CachedRwaSnapshot['payload']
+            return {
+              ...parsed,
+              source: 'redis-cache',
+              circuitState,
+              durationMs: Number((performance.now() - startedAt).toFixed(2)),
+              timestamp: new Date().toISOString(),
+            }
+          } catch {
+            // Ignore malformed cache entry and fall through
+          }
+        }
+      } else {
+        const localEntry = this.localCache.get(cacheKey)
+        if (localEntry && localEntry.expiresAtMs > nowMs) {
           return {
-            ...parsed,
+            ...localEntry.payload,
             source: 'redis-cache',
             circuitState,
             durationMs: Number((performance.now() - startedAt).toFixed(2)),
             timestamp: new Date().toISOString(),
           }
-        } catch {
-          // Ignore malformed cache entry and fall through
-        }
-      }
-    } else {
-      const localEntry = this.localCache.get(cacheKey)
-      if (localEntry && localEntry.expiresAtMs > nowMs) {
-        return {
-          ...localEntry.payload,
-          source: 'redis-cache',
-          circuitState,
-          durationMs: Number((performance.now() - startedAt).toFixed(2)),
-          timestamp: new Date().toISOString(),
         }
       }
     }
@@ -197,90 +194,6 @@ export class RwaLabService {
       circuitState: this.getCircuitState(),
       durationMs: Number((performance.now() - startedAt).toFixed(2)),
       timestamp: new Date().toISOString(),
-    }
-  }
-
-  /**
-   * Pure read-only EIP-4361 (Sign-In with Ethereum) message parser & spec validator.
-   * Zero private keys, zero wallet transactions, zero gas.
-   */
-  verifySiweMessage(dto: SiweVerifyRequest): SiweVerifyResponse {
-    const lines = dto.message.replace(/\r\n/g, '\n').split('\n')
-    const headerLine = lines[0]?.trim() ?? ''
-    const addressLine = lines[1]?.trim() ?? ''
-
-    const headerSuffix = ' wants you to sign in with your Ethereum account:'
-    const hasValidHeader = headerLine.endsWith(headerSuffix) && headerLine.length > headerSuffix.length
-    const domain = hasValidHeader ? headerLine.slice(0, -headerSuffix.length).trim() : ''
-
-    const extractField = (prefix: string): string | null => {
-      const matched = lines.find((line) => line.startsWith(prefix))
-      return matched ? matched.slice(prefix.length).trim() : null
-    }
-
-    const uri = extractField('URI: ')
-    const version = extractField('Version: ')
-    const chainIdRaw = extractField('Chain ID: ')
-    const nonce = extractField('Nonce: ')
-    const issuedAt = extractField('Issued At: ')
-    const expirationTime = extractField('Expiration Time: ')
-
-    const chainId = chainIdRaw ? Number.parseInt(chainIdRaw, 10) : Number.NaN
-    const issuedAtMs = issuedAt ? Date.parse(issuedAt) : Number.NaN
-    const expirationMs = expirationTime ? Date.parse(expirationTime) : null
-
-    const formatValid = Boolean(
-      hasValidHeader &&
-        uri &&
-        version &&
-        Number.isInteger(chainId) &&
-        chainId > 0 &&
-        nonce &&
-        nonce.length >= 8 &&
-        !Number.isNaN(issuedAtMs) &&
-        (expirationMs === null || !Number.isNaN(expirationMs)),
-    )
-
-    const addressValid = ETH_ADDRESS_REGEX.test(addressLine)
-    const domainMatches = dto.expectedDomain
-      ? domain.toLowerCase() === dto.expectedDomain.toLowerCase()
-      : Boolean(domain)
-    const versionValid = version === '1'
-    const notExpired = expirationMs === null ? true : expirationMs > Date.now()
-
-    const parsed: SiweParsedFields | null =
-      formatValid && uri && version && nonce && issuedAt
-        ? {
-            domain,
-            address: addressLine,
-            uri,
-            version,
-            chainId,
-            nonce,
-            issuedAt,
-            expirationTime,
-          }
-        : null
-
-    const valid = formatValid && addressValid && domainMatches && versionValid && notExpired
-    let errorReason: string | null = null
-    if (!formatValid) errorReason = 'Message does not conform to EIP-4361 required fields.'
-    else if (!addressValid) errorReason = 'Invalid Ethereum address format (expected 0x + 40 hex chars).'
-    else if (!domainMatches) errorReason = `Domain mismatch: expected "${dto.expectedDomain}", got "${domain}".`
-    else if (!versionValid) errorReason = `Unsupported SIWE version "${version}" (expected "1").`
-    else if (!notExpired) errorReason = 'SIWE message has expired (Expiration Time is in the past).'
-
-    return {
-      valid,
-      checks: {
-        formatValid,
-        addressValid,
-        domainMatches,
-        versionValid,
-        notExpired,
-      },
-      parsed,
-      errorReason,
     }
   }
 

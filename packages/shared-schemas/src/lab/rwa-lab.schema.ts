@@ -15,6 +15,10 @@ export type RwaDataSource = z.infer<typeof RwaDataSourceEnum>
 export const RwaMetricsQuerySchema = z.object({
   pair: RwaMarketPairEnum.default('PAXGUSDT'),
   range: RwaRangeEnum.default('90d'),
+  bypassCache: z
+    .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+    .optional()
+    .transform((val) => val === true || val === 'true' || val === '1'),
 })
 export type RwaMetricsQuery = z.infer<typeof RwaMetricsQuerySchema>
 
@@ -43,35 +47,3 @@ export const RwaMetricsResponseSchema = z.object({
   timestamp: z.iso.datetime(),
 })
 export type RwaMetricsResponse = z.infer<typeof RwaMetricsResponseSchema>
-
-export const SiweVerifyRequestSchema = z.object({
-  message: z.string().trim().min(20).max(2_000),
-  expectedDomain: z.string().trim().min(1).max(255).optional(),
-})
-export type SiweVerifyRequest = z.infer<typeof SiweVerifyRequestSchema>
-
-export const SiweParsedFieldsSchema = z.object({
-  domain: z.string(),
-  address: z.string(),
-  uri: z.string(),
-  version: z.string(),
-  chainId: z.number().int().positive(),
-  nonce: z.string(),
-  issuedAt: z.string(),
-  expirationTime: z.string().nullable(),
-})
-export type SiweParsedFields = z.infer<typeof SiweParsedFieldsSchema>
-
-export const SiweVerifyResponseSchema = z.object({
-  valid: z.boolean(),
-  checks: z.object({
-    formatValid: z.boolean(),
-    addressValid: z.boolean(),
-    domainMatches: z.boolean(),
-    versionValid: z.boolean(),
-    notExpired: z.boolean(),
-  }),
-  parsed: SiweParsedFieldsSchema.nullable(),
-  errorReason: z.string().nullable(),
-})
-export type SiweVerifyResponse = z.infer<typeof SiweVerifyResponseSchema>
