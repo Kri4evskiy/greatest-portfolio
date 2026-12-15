@@ -1,7 +1,9 @@
 import { API_ENDPOINTS, ROLES, SessionProfileSchema } from '@repo/shared-schemas'
 import axios from 'axios'
 
-const AUTH_REFRESH_TIMEOUT_MS = 16_000
+// Accommodates Render Free cold starts (~20-40s) so the browser never aborts POST /api/auth/refresh
+// before receiving the rotated HttpOnly `Set-Cookie`, preventing false REFRESH_TOKEN_REUSE_DETECTED alerts.
+const AUTH_REFRESH_TIMEOUT_MS = 45_000
 const AUTH_REFRESH_LOCK_NAME = 'workfolio_auth_refresh'
 const AUTH_LAST_REFRESHED_STORAGE_KEY = 'workfolio:auth:last_refreshed_at'
 const CROSS_TAB_REFRESH_COALESCE_WINDOW_MS = 5_000
