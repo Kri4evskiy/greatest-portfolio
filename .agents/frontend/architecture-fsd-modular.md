@@ -84,7 +84,7 @@ apps/web/
     │   │                       # ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,admin-finops-control-plane,live-event-log-card,knowledge-leaderboard-card},
     │   │                       # ui/table/{observability-data-table,knowledge-leaderboard-columns,live-event-log-columns}
     │   │                       # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx,admin-finops-control-plane.test.tsx} (RTL + MSW v3)
-    │   ├── interactive-labs/   # Интерактивные песочницы /lab/* (LabWorkspaceLoader через next/dynamic ssr:false, XyflowArchitectureLab, RedisPlaygroundLab, HighLoadStorefrontLab, RwaOnchainExplorerLab, lib/{xyflow-presets,sku-catalog-engine,sku-catalog.worker}.ts + __tests__/{xyflow-presets,sku-catalog-engine}.test.ts)
+    │   ├── interactive-labs/   # Интерактивные песочницы /lab/* (LabWorkspaceLoader через next/dynamic ssr:false, XyflowArchitectureLab, RedisPlaygroundLab, HighLoadStorefrontLab, RwaOnchainExplorerLab + ui/rwa/{rwa-d3-chart,rwa-siwe-inspector}.tsx, lib/{xyflow-presets,sku-catalog-engine,sku-catalog.worker,rwa-format}.ts + __tests__/{xyflow-presets,sku-catalog-engine}.test.ts)
     │   └── kb-sandboxes/       # Интерактивные песочницы в статьях (next/dynamic, точечный D3, MCP)
     │
     ├── entities/               # [Слой 4: Business Data Representation]
@@ -97,7 +97,7 @@ apps/web/
     │   ├── knowledge-content/  # mdx-fs-loader (primitive React.cache), mdx-ast-parser (remark/rehype HAST), mdx-search-index,
     │   │                       # link-sanitizer, shiki-highlighter (FIFO), default-trending-slugs, mdx-types
     │   ├── workfolio-profile/  # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
-    │   ├── interactive-lab/    # lab-registry.ts (LAB_REGISTRY, Wave 1/2, tier, guide, relatedArticlePaths, KB ↔ Lab sync + __tests__/lab-registry.test.ts) + ui/lab-guide-accordion.tsx (Zero-JS RSC <details> гайд)
+    │   ├── interactive-lab/    # lab-types.ts + catalog/*.ts (1 файл на лабу) + тонкий lab-registry.ts (+ __tests__/lab-registry.test.ts) + ui/lab-guide-accordion.tsx (Zero-JS RSC <details> гайд)
     │   └── engineering-roadmap/# engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}
     │
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]

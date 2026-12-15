@@ -2,9 +2,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common'
 import type {
   RwaCircuitState,
   RwaDataPoint,
+  RwaMarketPair,
   RwaMetricsQuery,
   RwaMetricsResponse,
-  RwaProtocol,
   RwaRange,
   SiweParsedFields,
   SiweVerifyRequest,
@@ -14,44 +14,52 @@ import { RedisService } from '../../redis/redis.service.js'
 import { REDIS_KEYS } from '../../redis/redis-keys.js'
 
 const RWA_CACHE_TTL_SECONDS = 60
-const EXTERNAL_FETCH_TIMEOUT_MS = 2_500
+const EXTERNAL_FETCH_TIMEOUT_MS = 3_000
 const CIRCUIT_FAILURE_THRESHOLD = 2
 const CIRCUIT_OPEN_DURATION_MS = 60_000
 const MAX_FALLBACK_CACHE_ENTRIES = 24
 
-interface RwaProtocolMeta {
-  readonly name: string
+interface RwaPairMeta {
+  readonly label: string
   readonly assetClass: string
   readonly chain: string
-  readonly baseTvlUsd: number
-  readonly baseApyPct: number
-  readonly growthDrift: number
+  readonly basePriceUsd: number
+  readonly baseVolumeUsd: number
+  readonly volatility: number
 }
 
-const RWA_PROTOCOL_CATALOG: Readonly<Record<RwaProtocol, RwaProtocolMeta>> = {
-  'ondo-finance': {
-    name: 'Ondo Finance (OUSG / USDY)',
-    assetClass: 'Tokenized US Treasuries',
+const RWA_PAIR_CATALOG: Readonly<Record<RwaMarketPair, RwaPairMeta>> = {
+  PAXGUSDT: {
+    label: 'PAXG / USDT (Paxos Gold)',
+    assetClass: 'Tokenized Physical Gold (RWA)',
+    chain: 'Ethereum ERC-20',
+    basePriceUsd: 2_680,
+    baseVolumeUsd: 24_500_000,
+    volatility: 0.008,
+  },
+  ONDOUSDT: {
+    label: 'ONDO / USDT (Ondo Finance)',
+    assetClass: 'RWA Treasuries Governance',
     chain: 'Ethereum · Multi-chain',
-    baseTvlUsd: 640_000_000,
-    baseApyPct: 4.85,
-    growthDrift: 0.0018,
+    basePriceUsd: 1.35,
+    baseVolumeUsd: 145_000_000,
+    volatility: 0.032,
   },
-  'blackrock-buidl': {
-    name: 'BlackRock BUIDL',
-    assetClass: 'Institutional Treasury Fund',
-    chain: 'Ethereum · Arbitrum',
-    baseTvlUsd: 520_000_000,
-    baseApyPct: 4.92,
-    growthDrift: 0.0021,
+  ETHUSDT: {
+    label: 'ETH / USDT (Ethereum)',
+    assetClass: 'RWA Settlement Layer L1',
+    chain: 'Ethereum Mainnet',
+    basePriceUsd: 3_250,
+    baseVolumeUsd: 12_400_000_000,
+    volatility: 0.024,
   },
-  centrifuge: {
-    name: 'Centrifuge Pools',
-    assetClass: 'Tokenized Private Credit',
-    chain: 'Ethereum · Base',
-    baseTvlUsd: 290_000_000,
-    baseApyPct: 6.45,
-    growthDrift: 0.0011,
+  BTCUSDT: {
+    label: 'BTC / USDT (Bitcoin)',
+    assetClass: 'Digital Macro Benchmark',
+    chain: 'Bitcoin L1',
+    basePriceUsd: 96_000,
+    baseVolumeUsd: 28_000_000_000,
+    volatility: 0.02,
   },
 }
 
@@ -64,11 +72,6 @@ const RANGE_TO_DAYS: Readonly<Record<RwaRange, number>> = {
 interface CachedRwaSnapshot {
   readonly payload: Omit<RwaMetricsResponse, 'source' | 'circuitState' | 'durationMs' | 'timestamp'>
   readonly expiresAtMs: number
-}
-
-interface DefiLlamaTvlPoint {
-  date?: unknown
-  totalLiquidityUSD?: unknown
 }
 
 const ETH_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/
@@ -98,8 +101,8 @@ export class RwaLabService {
 
   async getRwaMetrics(query: RwaMetricsQuery): Promise<RwaMetricsResponse> {
     const startedAt = performance.now()
-    const { protocol, range } = query
-    const cacheKey = REDIS_KEYS.labRwaMetrics(protocol, range)
+    const { pair, range } = query
+    const cacheKey = REDIS_KEYS.labRwaMetrics(pair, range)
     const nowMs = Date.now()
     const circuitState = this.getCircuitState(nowMs)
 
@@ -133,15 +136,15 @@ export class RwaLabService {
       }
     }
 
-    // 2. Live Read-Only External Fetch guarded by Circuit Breaker
+    // 2. Live Read-Only External Fetch (~3 KB klines) guarded by Circuit Breaker
     let points: RwaDataPoint[] | null = null
     let source: RwaMetricsResponse['source'] = 'synthetic-fallback'
 
     if (circuitState !== 'OPEN') {
-      points = await this.fetchDefiLlamaSeries(protocol, range)
+      points = await this.fetchBinanceVisionKlines(pair, range)
       if (points && points.length >= 2) {
         this.recordSuccess()
-        source = 'defillama-live'
+        source = 'binance-live'
       } else {
         this.recordFailure(nowMs)
       }
@@ -149,28 +152,28 @@ export class RwaLabService {
 
     // 3. Deterministic graceful fallback when offline or Circuit Breaker is OPEN
     if (!points || points.length < 2) {
-      points = this.buildSyntheticSeries(protocol, range, nowMs)
+      points = this.buildSyntheticSeries(pair, range, nowMs)
       source = 'synthetic-fallback'
     }
 
-    const meta = RWA_PROTOCOL_CATALOG[protocol]
+    const meta = RWA_PAIR_CATALOG[pair]
     const firstPoint = points[0]
     const lastPoint = points[points.length - 1]
-    const firstTvl = firstPoint?.tvlUsd ?? meta.baseTvlUsd
-    const latestTvlUsd = lastPoint?.tvlUsd ?? meta.baseTvlUsd
-    const changePct = firstTvl > 0 ? Number((((latestTvlUsd - firstTvl) / firstTvl) * 100).toFixed(2)) : 0
-    const currentApyPct = lastPoint?.apyPct ?? meta.baseApyPct
+    const firstPrice = firstPoint?.priceUsd ?? meta.basePriceUsd
+    const latestPriceUsd = lastPoint?.priceUsd ?? meta.basePriceUsd
+    const changePct = firstPrice > 0 ? Number((((latestPriceUsd - firstPrice) / firstPrice) * 100).toFixed(2)) : 0
+    const latestVolumeUsd = lastPoint?.volumeUsd ?? meta.baseVolumeUsd
 
     const snapshotPayload: CachedRwaSnapshot['payload'] = {
-      protocol,
-      protocolName: meta.name,
+      pair,
+      pairLabel: meta.label,
       assetClass: meta.assetClass,
       chain: meta.chain,
       range,
       cacheTtlSeconds: RWA_CACHE_TTL_SECONDS,
-      latestTvlUsd,
+      latestPriceUsd,
       changePct,
-      currentApyPct,
+      latestVolumeUsd,
       points,
     }
 
@@ -281,9 +284,16 @@ export class RwaLabService {
     }
   }
 
-  private async fetchDefiLlamaSeries(protocol: RwaProtocol, range: RwaRange): Promise<RwaDataPoint[] | null> {
+  /**
+   * Fetches compact daily klines (~3 KB) from Binance's official public market-data-only host
+   * (`data-api.binance.vision`, no API keys, no geo-blocks).
+   * Kline tuple: [openTime, open, high, low, close, volume, closeTime, quoteAssetVolume, ...]
+   */
+  private async fetchBinanceVisionKlines(pair: RwaMarketPair, range: RwaRange): Promise<RwaDataPoint[] | null> {
     try {
-      const response = await fetch(`https://api.llama.fi/protocol/${encodeURIComponent(protocol)}`, {
+      const days = RANGE_TO_DAYS[range]
+      const url = `https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(pair)}&interval=1d&limit=${days}`
+      const response = await fetch(url, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
@@ -291,63 +301,55 @@ export class RwaLabService {
       if (!response.ok) {
         return null
       }
-      const data = (await response.json()) as { tvl?: DefiLlamaTvlPoint[] }
-      const rawTvl = Array.isArray(data.tvl) ? data.tvl : []
-      if (rawTvl.length < 2) {
+      const rows = (await response.json()) as unknown
+      if (!Array.isArray(rows) || rows.length < 2) {
         return null
       }
 
-      const days = RANGE_TO_DAYS[range]
-      const meta = RWA_PROTOCOL_CATALOG[protocol]
-      const sliced = rawTvl.slice(-days)
       const points: RwaDataPoint[] = []
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length < 8) continue
+        const openTimeMs = typeof row[0] === 'number' ? row[0] : Number(row[0])
+        const closePrice = Number(row[4])
+        const quoteVolumeUsd = Number(row[7])
+        if (!Number.isFinite(openTimeMs) || !Number.isFinite(closePrice) || closePrice < 0) continue
 
-      for (let i = 0; i < sliced.length; i++) {
-        const entry = sliced[i]
-        const unixSec = typeof entry?.date === 'number' ? entry.date : Number.NaN
-        const usd = typeof entry?.totalLiquidityUSD === 'number' ? entry.totalLiquidityUSD : Number.NaN
-        if (!Number.isFinite(unixSec) || !Number.isFinite(usd) || usd < 0) continue
-
-        const timestampMs = unixSec * 1_000
-        const dateStr = new Date(timestampMs).toISOString().slice(0, 10)
-        // Smooth treasury yield oscillation around protocol baseline APY
-        const apyPct = Number((meta.baseApyPct + Math.sin(i * 0.25) * 0.14).toFixed(2))
         points.push({
-          date: dateStr,
-          timestamp: timestampMs,
-          tvlUsd: Math.round(usd),
-          apyPct: Math.max(0, apyPct),
+          date: new Date(openTimeMs).toISOString().slice(0, 10),
+          timestamp: Math.round(openTimeMs),
+          priceUsd: Number(closePrice.toFixed(closePrice < 10 ? 4 : 2)),
+          volumeUsd: Number.isFinite(quoteVolumeUsd) && quoteVolumeUsd >= 0 ? Math.round(quoteVolumeUsd) : 0,
         })
       }
 
       return points.length >= 2 ? points : null
     } catch (error) {
       this.logger.debug(
-        `Read-only RWA fetch failed for ${protocol}: ${error instanceof Error ? error.message : 'unknown error'}`,
+        `Read-only klines fetch failed for ${pair}: ${error instanceof Error ? error.message : 'unknown error'}`,
       )
       return null
     }
   }
 
-  private buildSyntheticSeries(protocol: RwaProtocol, range: RwaRange, nowMs: number): RwaDataPoint[] {
-    const meta = RWA_PROTOCOL_CATALOG[protocol]
+  private buildSyntheticSeries(pair: RwaMarketPair, range: RwaRange, nowMs: number): RwaDataPoint[] {
+    const meta = RWA_PAIR_CATALOG[pair]
     const days = RANGE_TO_DAYS[range]
     const dayMs = 86_400_000
     const points: RwaDataPoint[] = []
-    let currentTvl = meta.baseTvlUsd
+    let currentPrice = meta.basePriceUsd
 
     for (let i = days - 1; i >= 0; i--) {
       const ts = nowMs - i * dayMs
       const idx = days - 1 - i
-      const wave = Math.sin(idx * 0.22) * 0.008 + Math.cos(idx * 0.09) * 0.004
-      currentTvl = Math.max(10_000_000, currentTvl * (1 + meta.growthDrift + wave))
-      const apyPct = Number((meta.baseApyPct + Math.sin(idx * 0.2) * 0.18).toFixed(2))
+      const wave = Math.sin(idx * 0.25) * meta.volatility + Math.cos(idx * 0.11) * (meta.volatility * 0.5)
+      currentPrice = Math.max(0.05, currentPrice * (1 + wave * 0.35))
+      const volumeUsd = Math.round(meta.baseVolumeUsd * (0.85 + Math.abs(Math.sin(idx * 0.4)) * 0.45))
 
       points.push({
         date: new Date(ts).toISOString().slice(0, 10),
         timestamp: ts,
-        tvlUsd: Math.round(currentTvl),
-        apyPct: Math.max(0, apyPct),
+        priceUsd: Number(currentPrice.toFixed(currentPrice < 10 ? 4 : 2)),
+        volumeUsd,
       })
     }
 
