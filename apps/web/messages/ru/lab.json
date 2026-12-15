@@ -127,6 +127,30 @@
       "kpiCacheTtl": "Кэш Redis TTL: {ttl}с",
       "chartHint": "Наведите курсор для точной цены, SMA и объёма. Выделите интервал ниже для зума.",
       "brushLabel": "Таймлайн Brush (выделите область для зума)"
+    },
+    "compiler": {
+      "hudCommits": "Ре-рендеры узлов",
+      "hudCommitsHint": "Всего выполнений компонентов после сброса",
+      "hudSaved": "Пропущено Memo",
+      "hudSavedHint": "Поддеревьев сохранено React 19 Compiler",
+      "hudLastCommit": "Бюджет коммита",
+      "hudLastSummary": "Отрендерено {rendered} из {total} узлов",
+      "hudWaiting": "Нажмите триггер ниже для замера",
+      "modeLabel": "Режим мемоизации",
+      "modeCompiler": "React 19 Compiler",
+      "modeLegacy": "Legacy (Без Memo)",
+      "modeOptOut": "\"use no memo\" Opt-Out",
+      "reset": "Сбросить",
+      "triggerCounter": "Счётчик ({count})",
+      "triggerFilter": "Переключить фильтр",
+      "triggerTheme": "Сменить тему графика",
+      "triggerQuery": "Инвалидировать Query",
+      "statusRendered": "Ре-рендер",
+      "statusSkipped": "Пропущен · Memo",
+      "statusOptOut": "Opt-Out ре-рендер",
+      "statusIdle": "Смонтирован",
+      "nodeCommits": "Коммиты",
+      "logTitle": "Трассировка последних коммитов"
     }
   }
 }

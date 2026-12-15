@@ -127,6 +127,30 @@
       "kpiCacheTtl": "Redis cache TTL: {ttl}s",
       "chartHint": "Hover to inspect exact daily close, SMA & volume. Drag the brush timeline below to zoom.",
       "brushLabel": "Timeline Brush (drag to zoom focus chart)"
+    },
+    "compiler": {
+      "hudCommits": "Node Re-renders",
+      "hudCommitsHint": "Total component executions since reset",
+      "hudSaved": "Skipped by Memo",
+      "hudSavedHint": "Subtrees preserved by React 19 Compiler",
+      "hudLastCommit": "Last Commit Cost",
+      "hudLastSummary": "{rendered} / {total} nodes rendered",
+      "hudWaiting": "Trigger an action below to measure",
+      "modeLabel": "Memoization mode",
+      "modeCompiler": "React 19 Compiler",
+      "modeLegacy": "Legacy (No Memo)",
+      "modeOptOut": "\"use no memo\" Opt-Out",
+      "reset": "Reset",
+      "triggerCounter": "Increment Counter ({count})",
+      "triggerFilter": "Toggle Filter Tag",
+      "triggerTheme": "Toggle Chart Theme",
+      "triggerQuery": "Invalidate TanStack Query",
+      "statusRendered": "Re-rendered",
+      "statusSkipped": "Memoized · Skipped",
+      "statusOptOut": "Opt-Out Re-render",
+      "statusIdle": "Mounted",
+      "nodeCommits": "Commits",
+      "logTitle": "Recent Commit Trace"
     }
   }
 }

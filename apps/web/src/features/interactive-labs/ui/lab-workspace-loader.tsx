@@ -49,6 +49,15 @@ const RwaOnchainExplorerLab = dynamic(
   },
 )
 
+const ReactCompilerLab = dynamic(() => import('./react-compiler-lab').then((mod) => mod.ReactCompilerLab), {
+  ssr: false,
+  loading: () => (
+    <div className="flex min-h-[26rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
+      Loading React 19 Compiler Render Tree...
+    </div>
+  ),
+})
+
 interface LabWorkspaceLoaderProps {
   readonly slug: string
   readonly techStack: readonly string[]
@@ -68,6 +77,9 @@ export function LabWorkspaceLoader({ slug, techStack }: LabWorkspaceLoaderProps)
   }
   if (slug === 'rwa-onchain-explorer') {
     return <RwaOnchainExplorerLab />
+  }
+  if (slug === 'react-compiler') {
+    return <ReactCompilerLab />
   }
 
   return (

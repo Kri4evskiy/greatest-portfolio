@@ -127,6 +127,30 @@
       "kpiCacheTtl": "Кеш Redis TTL: {ttl}с",
       "chartHint": "Наведіть курсор для точної ціни, SMA та обсягу. Виділіть інтервал нижче для зуму.",
       "brushLabel": "Таймлайн Brush (виділіть область для зуму)"
+    },
+    "compiler": {
+      "hudCommits": "Ре-рендери вузлів",
+      "hudCommitsHint": "Усього виконань компонентів після скидання",
+      "hudSaved": "Пропущено Memo",
+      "hudSavedHint": "Піддерев збережено React 19 Compiler",
+      "hudLastCommit": "Бюджет коміту",
+      "hudLastSummary": "Відрендерено {rendered} із {total} вузлів",
+      "hudWaiting": "Натисніть тригер нижче для заміру",
+      "modeLabel": "Режим мемоїзації",
+      "modeCompiler": "React 19 Compiler",
+      "modeLegacy": "Legacy (Без Memo)",
+      "modeOptOut": "\"use no memo\" Opt-Out",
+      "reset": "Скинути",
+      "triggerCounter": "Лічильник ({count})",
+      "triggerFilter": "Перемкнути фільтр",
+      "triggerTheme": "Змінити тему графіка",
+      "triggerQuery": "Інвалідувати Query",
+      "statusRendered": "Ре-рендер",
+      "statusSkipped": "Пропущено · Memo",
+      "statusOptOut": "Opt-Out ре-рендер",
+      "statusIdle": "Змонтовано",
+      "nodeCommits": "Коміти",
+      "logTitle": "Трасування останніх комітів"
     }
   }
 }

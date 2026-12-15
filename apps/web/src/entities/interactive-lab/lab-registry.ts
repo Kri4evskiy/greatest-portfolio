@@ -1,5 +1,6 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
 import { HIGH_LOAD_STOREFRONT_LAB } from './catalog/high-load-storefront'
+import { REACT_COMPILER_LAB } from './catalog/react-compiler'
 import { REDIS_PLAYGROUND_LAB } from './catalog/redis-playground'
 import { RWA_ONCHAIN_EXPLORER_LAB } from './catalog/rwa-onchain-explorer'
 import { XYFLOW_ARCHITECTURE_LAB } from './catalog/xyflow-architecture'
@@ -20,6 +21,7 @@ export const LAB_REGISTRY: readonly LabDefinition[] = [
   REDIS_PLAYGROUND_LAB,
   HIGH_LOAD_STOREFRONT_LAB,
   RWA_ONCHAIN_EXPLORER_LAB,
+  REACT_COMPILER_LAB,
 ] as const
 
 const SAFE_ARTICLE_ROUTE_PATH_REGEX = /^[a-z0-9-]+(?:\/[a-z0-9-]+)+$/
