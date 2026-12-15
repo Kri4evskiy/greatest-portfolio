@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '@/shared/lib/api-client'
 import { uiStore } from '@/shared/store/use-ui-store'
-import enMessages from '../../../../messages/en.json'
+import enMessages from '../../../../messages/en/auth.json'
 
 const {
   pushMock,

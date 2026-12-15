@@ -1,0 +1,86 @@
+{
+  "Metadata": {
+    "title": "Станіслав Кричевський — Senior Frontend / Fullstack Engineer та База Знань",
+    "description": "Інтерактивне Workfolio CV та Інженерна База Знань Станіслава Кричевського (5+ років: React, Next.js 16, NestJS, TypeScript, XYFlow, D3.js, Prisma, AI Workflows)."
+  },
+  "Header": {
+    "routes": {
+      "overview": "Огляд",
+      "overviewMenuTitle": "Workfolio",
+      "overviewProfileTitle": "Профіль та досвід",
+      "overviewProfileHint": "Hero, ключовий стек та комерційний досвід",
+      "overviewArchitectureTitle": "Архітектура та ADR",
+      "overviewArchitectureHint": "Кейси, Tech Radar (17 ADR) та беклог",
+      "knowledgeBase": "База знань",
+      "knowledgeBaseCompact": "База",
+      "cv": "CV",
+      "liveStatus": "Статус",
+      "lab": "Lab"
+    },
+    "contact": {
+      "trigger": "Контакти",
+      "aria": "Швидкі контакти та прямі посилання",
+      "status": "Відкритий до Senior Frontend / Fullstack",
+      "location": "Київ / Віддалено",
+      "copyEmail": "Скопіювати email",
+      "emailCopied": "Скопійовано",
+      "fastReply": "Найшвидша відповідь",
+      "viewCv": "Переглянути та скачати CV (PDF)"
+    },
+    "menu": {
+      "openAria": "Відкрити меню навігації",
+      "title": "Навігація",
+      "sessionLabel": "Активна сесія",
+      "unlockAccess": "Вхід / Реєстрація",
+      "settings": "Налаштування",
+      "settingsSoon": "Скоро",
+      "signOut": "Вийти"
+    },
+    "guestBanner": "Гостьовий режим. Увійдіть в акаунт для повного доступу.",
+    "languageLabel": "Мова",
+    "themeToggle": "Оформлення: тема та палітра",
+    "appearance": {
+      "title": "Оформлення",
+      "modeLabel": "Тема",
+      "modeLight": "Світла",
+      "modeDark": "Темна",
+      "modeSystem": "Система",
+      "paletteLabel": "Палітра",
+      "paletteDefault": "Warm Paper",
+      "paletteDefaultHint": "Теплий папір і теракота",
+      "paletteGraphite": "Graphite",
+      "paletteGraphiteHint": "Холодний сланець і кобальт",
+      "paletteSepia": "Sepia",
+      "paletteSepiaHint": "Книжкова сепія та бордо"
+    },
+    "scrollToTop": "Догори",
+    "searchPlaceholder": "Пошук...",
+    "searchAria": "Відкрити глобальний пошук (Ctrl+K)"
+  },
+  "Footer": {
+    "contactPrompt": "Відкритий до пропозицій на позиції Senior Frontend / Fullstack",
+    "waitingPulse": "/api/telemetry/stream • Очікування пульсу...",
+    "inspectLiveApi": "Інспектор API",
+    "copyEmail": "Скопіювати email",
+    "emailCopied": "Скопійовано",
+    "colophonTypography": "Inter · JetBrains Mono · Lora",
+    "colophonPaletteLabel": "Палітра",
+    "colophonStack": "Next.js 16 · NestJS 12 ESM · Prisma 7 · Upstash Redis · SSE",
+    "privacyPolicy": "Політика конфіденційності"
+  },
+  "NotFound": {
+    "badge": "404 • Сторінку не знайдено",
+    "title": "Такої сторінки немає у Workfolio",
+    "description": "Запитана адреса не відповідає жодному розділу Workfolio CV або інженерному конспекту Бази Знань. Скористайтеся глобальним пошуком ⌘K або поверніться до основних розділів.",
+    "backHomeBtn": "На головну Workfolio CV",
+    "openKbBtn": "Відкрити Базу Знань"
+  },
+  "ErrorPage": {
+    "badge": "Межа помилок • Перехоплено виняток",
+    "title": "Сталася помилка під час відображення розділу",
+    "description": "Локалізований запобіжник React перехопив непередбачений збій рендерингу, зберігши шапку, тему та навігацію сайту.",
+    "digestLabel": "Код помилки (Digest):",
+    "retryBtn": "Спробувати знову",
+    "backHomeBtn": "Повернутися на головну"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "CvPage": {
+    "metaTitle": "Станислав Кричевский — CV / Резюме (PDF и полный профиль)",
+    "metaDescription": "Просмотр и скачивание актуального PDF-резюме Станислава Кричевского (Senior Frontend / Fullstack Engineer, 5+ лет React, Next.js, TypeScript, NestJS).",
+    "backToWorkfolio": "На главную Workfolio",
+    "discoverabilityLabel": "Работает внутри живого Full-Stack монорепозитория",
+    "discoverabilityDesc": "Это резюме — часть боевой платформы на Next.js 16, NestJS 12 и Upstash Redis. Загляните под капот:",
+    "discoverabilityNotes": "16+ разборов архитектуры",
+    "discoverabilityStatus": "Живой API, Redis и SSE",
+    "discoverabilityRadar": "Tech Radar (17 ADR)",
+    "updatedLabel": "Обновлено:",
+    "missingPdfBadge": "PDF не найден в public/cv/",
+    "downloadPdfBtn": "Скачать CV (PDF)",
+    "openFullscreenBtn": "Открыть PDF в новой вкладке",
+    "tabPdfPreview": "Оригинал PDF-документа",
+    "tabStructuredCv": "Полная веб-версия (ATS)",
+    "mobileViewerHint": "Переключение между встроенным PDF и текстовой версией",
+    "mobilePdfBanner": "Мобильные браузеры могут показывать только 1-ю страницу внутри встроенного фрейма. Откройте PDF на весь экран или переключитесь на веб-версию:",
+    "pdfFallbackText": "Ваш браузер не поддерживает встроенный просмотр PDF. Нажмите кнопку ниже, чтобы скачать полное резюме.",
+    "summaryHeading": "О себе (Summary)",
+    "hardSkillsHeading": "Технические навыки (Hard Skills)",
+    "experienceHeading": "Коммерческий опыт (2020 – 2026)",
+    "educationHeading": "Образование",
+    "coursesHeading": "Курсы",
+    "languagesHeading": "Языки"
+  }
+}

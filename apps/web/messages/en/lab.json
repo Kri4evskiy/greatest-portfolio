@@ -1,0 +1,45 @@
+{
+  "EngineeringLab": {
+    "eyebrow": "ENGINEERING LAB",
+    "title": "Interactive Architecture & Systems Playgrounds",
+    "description": "Isolated full-canvas sandboxes separated from static Knowledge Base articles (0 KB graph runtime on documentation routes) with bidirectional KB ↔ Lab navigation.",
+    "tierClientIsland": "Client Island",
+    "tierLiveBackend": "Live Backend",
+    "statusPreview": "Shell Ready",
+    "statusLive": "Live",
+    "waveBadge": "Wave {wave}",
+    "relatedArticlesCount": "{count} linked notes",
+    "openLabCta": "Open workspace",
+    "backToAllLabs": "All Labs",
+    "backToArticle": "Back to Article",
+    "relatedArticlesHeading": "Linked Knowledge Base Notes",
+    "relatedArticlesHint": "Read the underlying theory or return to the article you came from.",
+    "capabilitiesHeading": "Backend Capabilities",
+    "shellPlaceholderTitle": "Interactive canvas slot ready",
+    "shellPlaceholderBody": "The Edge-protected workspace, route-level code splitting, and bidirectional Knowledge Base links are active. The interactive playground module plugs directly into this canvas in the next batch.",
+    "metaTitle": "Engineering Lab | Interactive Playgrounds",
+    "metaDescription": "Protected interactive playgrounds for XYFlow node graphs, Redis rate limiting, and high-load frontend architecture.",
+    "xyflow": {
+      "modeLabel": "Mode",
+      "modeControlled": "Controlled",
+      "modeUncontrolled": "Uncontrolled",
+      "presetLabel": "Preset",
+      "presets": {
+        "monorepo": "Monorepo",
+        "edge-auth": "Edge Auth",
+        "flow-basics": "Flow Basics"
+      },
+      "addNode": "Add node",
+      "undo": "Undo",
+      "redo": "Redo",
+      "reset": "Reset",
+      "exportJson": "Export JSON",
+      "exported": "Copied JSON",
+      "uncontrolledNote": "Internal XYFlow store · 0 parent re-renders on drag",
+      "cycleBlocked": "Connection blocked: cycles are disallowed in this DAG.",
+      "openLinkedArticle": "Open linked article",
+      "dismiss": "Close",
+      "canvasHint": "Drag nodes, connect handles (cycles blocked), or click any node to inspect its linked Knowledge Base note."
+    }
+  }
+}

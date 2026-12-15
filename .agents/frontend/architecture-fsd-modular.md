@@ -105,7 +105,7 @@ apps/web/
         ├── api/                # use-system-capabilities.ts, search-index-client.ts (shared TanStack/fetch helpers без cross-feature связей)
         ├── config/             # env.ts (Zod env + fail-closed Edge JWT) + sentry/* + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/              # Read-only auth subscriber (use-cached-auth.ts) и декларативный use-track-exploration.ts
-        ├── i18n/               # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
+        ├── i18n/               # app-routes.ts (+ __tests__/app-routes.test.ts), load-messages.ts (+ __tests__/messages-parity.test.ts), pick-messages.ts, navigation.ts, routing.ts, request.ts
         ├── lib/                # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, url-redaction.ts (+ __tests__/url-redaction.test.ts), seo.ts, analytics.ts, palette.ts
         ├── providers/          # ThemeProvider, PostHogProvider (/ingest EU proxy + SPA pageviews + before_send URL redaction), QueryProvider (IDB allowlist + __tests__/query-provider.test.tsx)
         ├── store/              # Zustand: use-ui-store (+ __tests__), use-exploration-store (Explored X/6 + __tests__)

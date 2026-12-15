@@ -6,7 +6,7 @@ import { HttpResponse, http } from 'msw'
 import { setupServer } from 'msw/node'
 import { NextIntlClientProvider } from 'next-intl'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import enMessages from '../../../../messages/en.json'
+import enMessages from '../../../../messages/en/system-status.json'
 import { AdminFinopsControlPlane } from '../ui/admin-finops-control-plane'
 
 const server = setupServer()

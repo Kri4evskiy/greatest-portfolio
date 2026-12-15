@@ -1,0 +1,86 @@
+{
+  "ArchitecturePage": {
+    "metaTitle": "Архитектура, 17 ADR и инженерный бэклог — Станислав Кричевский",
+    "metaDescription": "Живые архитектурные кейсы монорепозитория, интерактивный Tech Radar (17 ADR) и прозрачный инженерный бэклог с техническими компромиссами.",
+    "backToOverview": "Назад к профилю",
+    "eyebrow": "АРХИТЕКТУРА И РЕШЕНИЯ",
+    "title": "Архитектура системы, 17 ADR и бэклог",
+    "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы войти и открыть полную MDX-статью."
+  },
+  "Projects": {
+    "indexLabel": "ИЗБРАННАЯ АРХИТЕКТУРА",
+    "flagshipBadge": "Флагманский монорепо",
+    "title": "Живые архитектурные кейсы этого монорепозитория",
+    "subtitle": "Интерактивные модули, реализованные прямо в этом проекте с переходом к подробным MDX-конспектам и D3.js симуляциям.",
+    "readUnlocked": "Читать инженерный разбор в Базе Знаний",
+    "readLocked": "🔒 Войти и открыть статью",
+    "items": {
+      "this-project-engine": {
+        "title": "Эта платформа: 3-уровневый движок MDX, серверный Shiki и поиск Cmd+K",
+        "subtitle": "Как с нуля спроектирован этот портал CV + Вторая память: свёрнутый мультислаг-сайдбар, вкладки подтем, 0 КБ клиентского JS на подсветку кода, RSC-индекс поиска и Mobile-First навигатор.",
+        "metrics": "Флагманский разбор • 0 KB Highlight JS • <5ms Cmd+K"
+      },
+      "monorepo-adr": {
+        "title": "Enterprise Monorepo & End-to-End Zod Contracts",
+        "subtitle": "Единый граф сборки pnpm + Turborepo для Next.js 16, NestJS 12 (Native ESM) и микросервиса телеметрии со сквозной типизацией без кодогенерации OpenAPI.",
+        "metrics": "-68% времени CI • 0 рассинхронизаций API"
+      },
+      "react19-compiler-d3": {
+        "title": "React 18 vs React 19 Compiler & Interactive D3.js Simulations",
+        "subtitle": "Глубокое исследование автоматической мемоизации в React 19, хука use() и визуализация графа рендера на базе D3.js + Zustand.",
+        "metrics": "-42% лишних ререндеров • 60 FPS SVG Graph"
+      },
+      "zero-trust-jwt-sse": {
+        "title": "Zero-Trust Auth (JWT HttpOnly Cookies) & Real-Time SSE Telemetry",
+        "subtitle": "Защита от XSS через HttpOnly куки, проверка ролей на уровне Next.js Edge Proxy + NestJS Guards и реактивный стрим событий из TCP-микросервиса.",
+        "metrics": "0 XSS token leaks • <15ms Edge RBAC check"
+      },
+      "offline-first-compiler-docker": {
+        "title": "IndexedDB Offline-First Cache, React 19 Compiler & Multi-Stage Docker",
+        "subtitle": "Персистентный кэш TanStack Query в IndexedDB (отдача за 0 мс в авиарежиме), React 19 Compiler + RSC-диета бандла и 3-ступенчатая сборка с turbo prune.",
+        "metrics": "0ms Offline Reads • -32% JS Bundle"
+      }
+    }
+  },
+  "TechRadar": {
+    "indexLabel": "TECH RADAR",
+    "title": "Tech Radar Database (17 Architecture Decision Records)",
+    "subtitle": "Интерактивная база данных стека на движке TanStack Table. Нажмите «Почему / Где / Как» на любой строке для просмотра ADR.",
+    "shownCount": "Показано: {filtered} из {total}",
+    "allDomains": "Все домены (17)",
+    "searchPlaceholder": "Поиск по стеку или ADR...",
+    "colTech": "Технология / Инструмент",
+    "colDomain": "Домен",
+    "colStatus": "Статус",
+    "colExp": "Опыт",
+    "yearsSuffix": "{years}+ лет",
+    "inspectBtn": "Почему / Где / Как",
+    "emptyResult": "Ничего не найдено по вашему запросу.",
+    "dialogExpBadge": "{years}+ лет опыта • {level}",
+    "whyHeading": "1. ПОЧЕМУ ВЫБРАНО (WHY)",
+    "whereHeading": "2. ГДЕ ПРИМЕНЕНО В МОНОРЕПОЗИТОРИИ (WHERE)",
+    "howHeading": "3. КАК РЕАЛИЗОВАНО (HOW)"
+  },
+  "Roadmap": {
+    "indexLabel": "ИНЖЕНЕРНЫЙ БЭКЛОГ",
+    "title": "Инженерный бэклог, Tech Debt и архитектурные компромиссы",
+    "subtitle": "Живой реестр следующих улучшений, технического долга, продуктовых идей и аргументов — почему одни задачи в приоритете, а другие осознанно отложены.",
+    "filterAll": "Все пункты",
+    "statusPlanned": "В очереди (Next)",
+    "statusEvaluating": "Оценка идеи",
+    "statusDeferred": "Отложено (Trade-off)",
+    "statusShipped": "Уже реализовано",
+    "kindUiUx": "UI / Дизайн",
+    "kindTechDebt": "Tech Debt",
+    "kindArchitecture": "Архитектура",
+    "kindIdea": "Идея фичи",
+    "kindDevops": "DevOps и QA",
+    "effortLabel": "Объём",
+    "showArgumentsBtn": "Показать аргументы За и Против",
+    "hideArgumentsBtn": "Скрыть аргументы",
+    "rationaleHeading": "Инженерная аргументация (Почему сейчас / Почему отложено)",
+    "prosHeading": "Ценность и аргументы «За»",
+    "constraintsHeading": "Ограничения, цена и компромиссы",
+    "sourceNote": "Добавлять новые идеи, техдолг и аргументы можно напрямую в файле:"
+  }
+}

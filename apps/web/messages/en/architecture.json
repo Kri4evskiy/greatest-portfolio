@@ -1,0 +1,86 @@
+{
+  "ArchitecturePage": {
+    "metaTitle": "Architecture, 17 ADRs & Engineering Backlog — Stanislav Krychevskyi",
+    "metaDescription": "Live Monorepo Architecture Case Studies, interactive 17-Technology Radar (ADRs), and transparent Engineering Backlog with engineering trade-offs.",
+    "backToOverview": "Back to Profile",
+    "eyebrow": "ARCHITECTURE & DECISIONS",
+    "title": "Monorepo Architecture, 17 ADRs & Backlog",
+    "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to sign in and read its full MDX deep-dive."
+  },
+  "Projects": {
+    "indexLabel": "SELECTED ARCHITECTURE",
+    "flagshipBadge": "Flagship Monorepo",
+    "title": "Live Monorepo Architecture Case Studies",
+    "subtitle": "Interactive modules built directly inside this repository, linked to in-depth MDX notes and D3.js simulations.",
+    "readUnlocked": "Read engineering deep-dive in Knowledge Base",
+    "readLocked": "🔒 Sign in to open article",
+    "items": {
+      "this-project-engine": {
+        "title": "This Platform: 3-Tier Multi-Slug MDX Engine, Server Shiki & Cmd+K Search",
+        "subtitle": "How this dual-purpose CV & Second Brain was architected from scratch: folded multi-slug sidebar, subtopic tabs, 0 KB client JS syntax highlighting, RSC search index, and Mobile-First section navigator.",
+        "metrics": "Flagship Architecture • 0 KB Highlight JS • <5ms Cmd+K"
+      },
+      "monorepo-adr": {
+        "title": "Enterprise Monorepo & End-to-End Zod Contracts",
+        "subtitle": "Unified pnpm + Turborepo build graph for Next.js 16, NestJS 12 (Native ESM), and the telemetry microservice with end-to-end type safety and zero OpenAPI codegen.",
+        "metrics": "-68% CI build time • 0 API schema drift"
+      },
+      "react19-compiler-d3": {
+        "title": "React 18 vs React 19 Compiler & Interactive D3.js Simulations",
+        "subtitle": "Deep dive into automatic memoization in React 19, the use() hook, and an interactive render pipeline visualization powered by D3.js + Zustand.",
+        "metrics": "-42% wasted re-renders • 60 FPS SVG Graph"
+      },
+      "zero-trust-jwt-sse": {
+        "title": "Zero-Trust Auth (JWT HttpOnly Cookies) & Real-Time SSE Telemetry",
+        "subtitle": "XSS protection via HttpOnly cookies, dual-layer RBAC in Next.js Edge Proxy + NestJS Guards, and reactive event streaming from a TCP microservice.",
+        "metrics": "0 XSS token leaks • <15ms Edge RBAC check"
+      },
+      "offline-first-compiler-docker": {
+        "title": "IndexedDB Offline-First Cache, React 19 Compiler & Multi-Stage Docker",
+        "subtitle": "Persistent TanStack Query cache in IndexedDB (0ms offline reads), React 19 Compiler + RSC bundle diet, and 3-stage Docker builds with turbo prune.",
+        "metrics": "0ms Offline Reads • -32% JS Bundle"
+      }
+    }
+  },
+  "TechRadar": {
+    "indexLabel": "TECH RADAR",
+    "title": "Tech Radar Database (17 Architecture Decision Records)",
+    "subtitle": "Interactive tech-stack database powered by TanStack Table. Click \"Why / Where / How\" on any row to inspect its ADR.",
+    "shownCount": "Showing: {filtered} of {total}",
+    "allDomains": "All Domains (17)",
+    "searchPlaceholder": "Search stack or ADR...",
+    "colTech": "Technology / Tool",
+    "colDomain": "Domain",
+    "colStatus": "Status",
+    "colExp": "Exp",
+    "yearsSuffix": "{years}+ yrs",
+    "inspectBtn": "Why / Where / How",
+    "emptyResult": "No technologies match your search query.",
+    "dialogExpBadge": "{years}+ yrs exp • {level}",
+    "whyHeading": "1. WHY IT WAS CHOSEN (WHY)",
+    "whereHeading": "2. WHERE IT IS USED IN MONOREPO (WHERE)",
+    "howHeading": "3. HOW IT IS IMPLEMENTED (HOW)"
+  },
+  "Roadmap": {
+    "indexLabel": "ENGINEERING BACKLOG",
+    "title": "Engineering Backlog, Tech Debt & Trade-offs",
+    "subtitle": "Living registry of upcoming upgrades, known tech debt, product ideas, and explicit engineering arguments on why certain features are prioritized or deferred.",
+    "filterAll": "All Items",
+    "statusPlanned": "Planned Next",
+    "statusEvaluating": "Evaluating Idea",
+    "statusDeferred": "Deferred (Trade-off)",
+    "statusShipped": "Shipped Foundation",
+    "kindUiUx": "UI / Editorial Design",
+    "kindTechDebt": "Tech Debt",
+    "kindArchitecture": "Architecture",
+    "kindIdea": "Product Idea",
+    "kindDevops": "DevOps & QA",
+    "effortLabel": "Effort",
+    "showArgumentsBtn": "Inspect Arguments & Trade-offs",
+    "hideArgumentsBtn": "Hide Arguments & Trade-offs",
+    "rationaleHeading": "Engineering Rationale (Why Now / Why Deferred)",
+    "prosHeading": "Value & Arguments For",
+    "constraintsHeading": "Constraints, Cost & Trade-offs",
+    "sourceNote": "Add new ideas, tech debt, and arguments directly in:"
+  }
+}

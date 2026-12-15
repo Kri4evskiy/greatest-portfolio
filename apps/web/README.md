@@ -20,7 +20,7 @@ apps/web/
 │   ├── fixtures/app.fixture.ts           # Типизированные фикстуры страниц
 │   ├── pages/                            # Page Objects (auth-modal.page.ts, system-status.page.ts)
 │   └── specs/                            # Спеки сценариев (rbac-and-observability.spec.ts)
-├── messages/                             # Словари UI-переводов next-intl (en.json, uk.json, ru.json)
+├── messages/                             # Доменные словари UI-переводов next-intl ({en,ru,uk}/*.json + локальный AGENTS.md роутер)
 ├── playwright.config.ts                  # Конфигурация Playwright + multi-service WebServer
 ├── vitest.config.ts                      # Конфигурация Vitest + jsdom + tsconfig paths
 ├── vitest.setup.ts                       # @testing-library/jest-dom + afterEach(cleanup)
@@ -87,7 +87,7 @@ apps/web/
         ├── api/                          # use-system-capabilities.ts (shared SYSTEM_CAPABILITIES_QUERY_KEY + useSystemCapabilities), search-index-client.ts (Zod + in-flight dedup)
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/                        # Read-only auth cache subscriber (use-cached-auth.ts на useSyncExternalStore) и декларативный use-track-exploration.ts
-        ├── i18n/                         # app-routes.ts (Strict Edge Auth policy + __tests__/app-routes.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
+        ├── i18n/                         # app-routes.ts (+ __tests__/app-routes.test.ts), load-messages.ts (+ __tests__/messages-parity.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, url-redaction.ts (+ __tests__/url-redaction.test.ts), seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews + before_send URL redaction), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
         ├── store/                        # useUIStore (+ __tests__/use-ui-store.test.ts), useExplorationStore (Explored X/6 в sessionStorage + __tests__/use-exploration-store.test.ts)

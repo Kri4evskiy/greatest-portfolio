@@ -1,0 +1,77 @@
+{
+  "Hero": {
+    "statusLine": "Открыт к ролям Senior Frontend / Fullstack · Киев / Удалённо · 5+ лет",
+    "headlinePrefix": "Senior Full-Stack инженер, создающий",
+    "headlineAccent": "надёжные",
+    "headlineSuffix": "веб-системы.",
+    "lead": "5+ лет коммерческой разработки высоконагруженных интерфейсов на React и Next.js, визуальных графов (XYFlow, D3.js) и строго типизированных бэкендов на NestJS с измеримым ускорением LCP/TTI.",
+    "description": "Frontend Engineer с 5+ годами коммерческого опыта в экосистеме React и Next.js с компетенциями Fullstack (Node.js, NestJS, Python, PostgreSQL). Специализируюсь на оптимизации производительности (-15–40% LCP/TTI), визуальных графах и воркфлоу (XYFlow, D3.js), строгой сквозной типизации и AI-инжиниринге (Cursor, Claude, LLM workflows).",
+    "ctaPrimary": "Изучить архитектуру",
+    "ctaSecondary": "Открыть CV (PDF)",
+    "capabilitiesIndex": "КОМПЕТЕНЦИИ",
+    "capabilitiesTitle": "Ключевой инженерный стек",
+    "capabilitiesSubtitle": "Production TypeScript-экосистема: от конвейера рендера браузера до распределённого кэширования и CI-гейтов.",
+    "bento": {
+      "statusOnline": "API · Redis · SSE Онлайн",
+      "statusFallback": "API · In-Memory · SSE",
+      "statusOffline": "SSG-оболочка · Offline-First",
+      "inspectStatus": "Инспектор",
+      "platformHeading": "Инженерная платформа",
+      "platformBadgeLocked": "Защищено · Edge JWT",
+      "platformBadgeUnlocked": "Открыто · {role}",
+      "trendingHeading": "Популярные заметки",
+      "trendingRedisBadge": "Redis ZSET",
+      "trendingCuratedBadge": "Флагманские",
+      "doorNotesTitle": "This Project · 16+ разборов",
+      "doorNotesMeta": "Архитектурный blueprint · 0 КБ JS подсветки",
+      "doorKbTitle": "База знаний · Полный Second Brain",
+      "doorKbMeta": "React, Next.js 16, NestJS, DevOps, SQL",
+      "doorStatusTitle": "System Status · Живая телеметрия",
+      "doorStatusMeta": "SSE-стрим, Capabilities, Redis и Postgres",
+      "doorLabTitle": "Interactive Lab · XYFlow и Redis",
+      "doorLabMeta": "Изолированные песочницы · связь KB ↔ Lab",
+      "unlockCta": "Войти и открыть доступ",
+      "unlockHint": "Подтверждение email · HttpOnly JWT · Без спама",
+      "openWorkspaceCta": "Открыть Базу знаний",
+      "progressLabel": "Исследовано {done} / {total} живых систем",
+      "progressAllDone": "Все 6 живых систем исследованы",
+      "nextPrefix": "Далее:",
+      "stepLabels": {
+        "cmd_k": "Поиск ⌘K",
+        "this_project_kb": "This Project",
+        "tech_radar_adr": "17 ADR",
+        "cv_view": "CV и PDF",
+        "system_status": "Live Status",
+        "account_auth": "Аккаунт"
+      },
+      "nextSteps": {
+        "cmd_k": "Откройте поиск ⌘K по статьям и ADR",
+        "this_project_kb": "Прочитайте разбор из This Project",
+        "tech_radar_adr": "Откройте любой ADR в Tech Radar",
+        "cv_view": "Откройте витрину PDF и ATS резюме",
+        "system_status": "Проверьте живой API, Redis и SSE",
+        "account_auth": "Войдите в аккаунт для доступа к платформе"
+      }
+    },
+    "closing": {
+      "eyebrow": "ДАЛЕЕ",
+      "title": "Загляните в инженерную глубину этого портфолио",
+      "description": "Изучите архитектурные кейсы, 17 ADR и открытый инженерный бэклог без регистрации — или войдите в аккаунт для доступа к Базе знаний и живой телеметрии.",
+      "unlockCta": "Открыть инженерную платформу",
+      "openKbCta": "Открыть Базу знаний",
+      "architectureCta": "Архитектура и 17 ADR",
+      "cvCta": "Открыть CV (PDF)"
+    }
+  },
+  "Experience": {
+    "indexLabel": "ОПЫТ",
+    "title": "Коммерческий опыт (5+ лет)",
+    "subtitle": "Продакшен-опыт в высоконагруженном e-commerce (50k+ DAU), визуальных SaaS-конструкторах и токенизации активов (RWA).",
+    "projectsLabel": "Проекты",
+    "showEarlierRoles": "Показать ранний коммерческий опыт (2020 – 2022 • {count} компании)",
+    "hideEarlierRoles": "Свернуть ранний коммерческий опыт (2020 – 2022)",
+    "educationHeading": "Образование",
+    "languagesHeading": "Языки и Инженерный процесс",
+    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot и структурированные LLM-воркфлоу"
+  }
+}

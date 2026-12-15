@@ -1,0 +1,86 @@
+{
+  "Metadata": {
+    "title": "Stanislav Krychevskyi — Senior Frontend / Fullstack Engineer & Knowledge Base",
+    "description": "Interactive Workfolio CV and Engineering Knowledge Base by Stanislav Krychevskyi (5+ yrs React, Next.js 16, NestJS, TypeScript, XYFlow, D3.js, Prisma, AI Workflows)."
+  },
+  "Header": {
+    "routes": {
+      "overview": "Overview",
+      "overviewMenuTitle": "Workfolio",
+      "overviewProfileTitle": "Profile & Experience",
+      "overviewProfileHint": "Hero, Core Stack & Commercial Timeline",
+      "overviewArchitectureTitle": "Architecture & ADRs",
+      "overviewArchitectureHint": "Case Studies, 17-Tech Radar & Backlog",
+      "knowledgeBase": "Knowledge Base",
+      "knowledgeBaseCompact": "Knowledge",
+      "cv": "CV",
+      "liveStatus": "Live Status",
+      "lab": "Lab"
+    },
+    "contact": {
+      "trigger": "Contact",
+      "aria": "Quick contact & direct links",
+      "status": "Open to Senior Frontend / Fullstack",
+      "location": "Kyiv / Remote",
+      "copyEmail": "Copy email",
+      "emailCopied": "Copied",
+      "fastReply": "Fastest reply",
+      "viewCv": "View & download CV (PDF)"
+    },
+    "menu": {
+      "openAria": "Open navigation menu",
+      "title": "Navigation",
+      "sessionLabel": "Active session",
+      "unlockAccess": "Sign In / Sign Up",
+      "settings": "Settings",
+      "settingsSoon": "Soon",
+      "signOut": "Sign out"
+    },
+    "guestBanner": "Guest mode. Sign in to unlock the full workspace.",
+    "languageLabel": "Language",
+    "themeToggle": "Appearance: theme & palette",
+    "appearance": {
+      "title": "Appearance",
+      "modeLabel": "Theme",
+      "modeLight": "Light",
+      "modeDark": "Dark",
+      "modeSystem": "System",
+      "paletteLabel": "Palette",
+      "paletteDefault": "Warm Paper",
+      "paletteDefaultHint": "Warm ivory & terracotta",
+      "paletteGraphite": "Graphite",
+      "paletteGraphiteHint": "Cool slate & cobalt",
+      "paletteSepia": "Sepia",
+      "paletteSepiaHint": "Book paper & burgundy"
+    },
+    "scrollToTop": "Back to top",
+    "searchPlaceholder": "Search notes...",
+    "searchAria": "Open global search (Ctrl+K)"
+  },
+  "Footer": {
+    "contactPrompt": "Available for Senior Frontend / Fullstack conversations",
+    "waitingPulse": "/api/telemetry/stream • Waiting for pulse...",
+    "inspectLiveApi": "Inspect Live API",
+    "copyEmail": "Copy email",
+    "emailCopied": "Copied",
+    "colophonTypography": "Inter · JetBrains Mono · Lora",
+    "colophonPaletteLabel": "Palette",
+    "colophonStack": "Next.js 16 · NestJS 12 ESM · Prisma 7 · Upstash Redis · SSE",
+    "privacyPolicy": "Privacy Policy"
+  },
+  "NotFound": {
+    "badge": "404 • Route Not Found",
+    "title": "This page does not exist in Workfolio",
+    "description": "The requested URL could not be matched to any Workfolio CV section or Knowledge Base engineering note. Use ⌘K global search or return to the main hubs below.",
+    "backHomeBtn": "Back to Workfolio CV",
+    "openKbBtn": "Explore Knowledge Base"
+  },
+  "ErrorPage": {
+    "badge": "Runtime Boundary • Caught Exception",
+    "title": "Something went wrong while rendering this view",
+    "description": "The localized React error boundary intercepted an unexpected runtime failure while preserving the active layout and navigation.",
+    "digestLabel": "Error Digest:",
+    "retryBtn": "Try Again",
+    "backHomeBtn": "Return to Home"
+  }
+}

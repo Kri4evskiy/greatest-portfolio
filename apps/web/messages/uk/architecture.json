@@ -1,0 +1,86 @@
+{
+  "ArchitecturePage": {
+    "metaTitle": "Архітектура, 17 ADR та інженерний беклог — Станіслав Кричевський",
+    "metaDescription": "Живі архітектурні кейси монорепозиторію, інтерактивний Tech Radar (17 ADR) та прозорий інженерний беклог із технічними компромісами.",
+    "backToOverview": "Назад до профілю",
+    "eyebrow": "АРХІТЕКТУРА ТА РІШЕННЯ",
+    "title": "Архітектура системи, 17 ADR та беклог",
+    "subtitle": "Відкритий розбір кожного технологічного рішення, компромісів монорепозиторію та живих кейсів. Натисніть на будь-який кейс, щоб увійти й відкрити повну MDX-статтю."
+  },
+  "Projects": {
+    "indexLabel": "ВИБРАНА АРХІТЕКТУРА",
+    "flagshipBadge": "Флагманський монорепо",
+    "title": "Живі архітектурні кейси цього монорепозиторію",
+    "subtitle": "Інтерактивні модулі, реалізовані прямо в цьому проєкті з переходом до детальних MDX-конспектів і D3.js симуляцій.",
+    "readUnlocked": "Читати інженерний розбір у Базі Знань",
+    "readLocked": "🔒 Увійти та відкрити статтю",
+    "items": {
+      "this-project-engine": {
+        "title": "Ця платформа: 3-рівневий рушій MDX, серверний Shiki та пошук Cmd+K",
+        "subtitle": "Як із нуля спроєктовано цей портал CV + Друга пам’ять: згорнутий мультислаг-сайдбар, вкладки підтем, 0 КБ клієнтського JS на підсвічування коду, RSC-індекс пошуку та Mobile-First навігатор.",
+        "metrics": "Флагманський розбір • 0 KB Highlight JS • <5ms Cmd+K"
+      },
+      "monorepo-adr": {
+        "title": "Enterprise Monorepo & End-to-End Zod Contracts",
+        "subtitle": "Єдиний граф збірки pnpm + Turborepo для Next.js 16, NestJS 12 (Native ESM) і мікросервісу телеметрії з наскрізною типізацією без кодогенерації OpenAPI.",
+        "metrics": "-68% часу CI • 0 розсинхронізацій API"
+      },
+      "react19-compiler-d3": {
+        "title": "React 18 vs React 19 Compiler & Interactive D3.js Simulations",
+        "subtitle": "Глибоке дослідження автоматичної мемоїзації в React 19, хука use() та візуалізація графа рендеру на базі D3.js + Zustand.",
+        "metrics": "-42% зайвих ререндерів • 60 FPS SVG Graph"
+      },
+      "zero-trust-jwt-sse": {
+        "title": "Zero-Trust Auth (JWT HttpOnly Cookies) & Real-Time SSE Telemetry",
+        "subtitle": "Захист від XSS через HttpOnly куки, перевірка ролей на рівні Next.js Edge Proxy + NestJS Guards та реактивний стрім подій із TCP-мікросервісу.",
+        "metrics": "0 витоків токенів XSS • <15мс перевірка RBAC"
+      },
+      "offline-first-compiler-docker": {
+        "title": "IndexedDB Offline-First Cache, React 19 Compiler & Multi-Stage Docker",
+        "subtitle": "Персистентний кеш TanStack Query в IndexedDB (віддача за 0 мс в авіарежимі), React 19 Compiler + RSC-дієта бандла та 3-ступенева збірка з turbo prune.",
+        "metrics": "0ms Offline Reads • -32% JS Bundle"
+      }
+    }
+  },
+  "TechRadar": {
+    "indexLabel": "TECH RADAR",
+    "title": "Tech Radar Database (17 Architecture Decision Records)",
+    "subtitle": "Інтерактивна база даних стеку на рушії TanStack Table. Натисніть «Чому / Де / Як» на будь-якому рядку для перегляду ADR.",
+    "shownCount": "Показано: {filtered} з {total}",
+    "allDomains": "Усі домени (17)",
+    "searchPlaceholder": "Пошук по стеку або ADR...",
+    "colTech": "Технологія / Інструмент",
+    "colDomain": "Домен",
+    "colStatus": "Статус",
+    "colExp": "Досвід",
+    "yearsSuffix": "{years}+ р.",
+    "inspectBtn": "Чому / Де / Як",
+    "emptyResult": "Нічого не знайдено за вашим запитом.",
+    "dialogExpBadge": "{years}+ років досвіду • {level}",
+    "whyHeading": "1. ЧОМУ ОБРАНО (WHY)",
+    "whereHeading": "2. ДЕ ЗАСТОСОВАНО В МОНОРЕПОЗИТОРІЇ (WHERE)",
+    "howHeading": "3. ЯК РЕАЛІЗОВАНО (HOW)"
+  },
+  "Roadmap": {
+    "indexLabel": "ІНЖЕНЕРНИЙ БЕКЛОГ",
+    "title": "Інженерний беклог, Tech Debt та архітектурні компроміси",
+    "subtitle": "Живий реєстр наступних оновлень, технічного боргу, продуктових ідей та аргументів — чому певні фічі в пріоритеті або свідомо відкладені.",
+    "filterAll": "Усі пункти",
+    "statusPlanned": "У черзі (Next)",
+    "statusEvaluating": "Оцінка ідеї",
+    "statusDeferred": "Відкладено (Trade-off)",
+    "statusShipped": "Вже реалізовано",
+    "kindUiUx": "UI / Дизайн",
+    "kindTechDebt": "Tech Debt",
+    "kindArchitecture": "Архітектура",
+    "kindIdea": "Ідея фічі",
+    "kindDevops": "DevOps та QA",
+    "effortLabel": "Обсяг",
+    "showArgumentsBtn": "Показати аргументи За та Проти",
+    "hideArgumentsBtn": "Сховати аргументи",
+    "rationaleHeading": "Інженерна аргументація (Чому зараз / Чому відкладено)",
+    "prosHeading": "Цінність та аргументи «За»",
+    "constraintsHeading": "Обмеження, вартість та компроміси",
+    "sourceNote": "Додавати нові ідеї, техборг та аргументи можна напряму у файлі:"
+  }
+}

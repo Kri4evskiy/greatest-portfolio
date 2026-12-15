@@ -1,0 +1,45 @@
+{
+  "EngineeringLab": {
+    "eyebrow": "ENGINEERING LAB",
+    "title": "Интерактивные архитектурные песочницы",
+    "description": "Изолированные полноэкранные песочницы, отделённые от статических статей Базы знаний (0 КБ тяжёлого JS на страницах документации) с двусторонней навигацией KB ↔ Lab.",
+    "tierClientIsland": "Client Island",
+    "tierLiveBackend": "Live Backend",
+    "statusPreview": "Каркас готов",
+    "statusLive": "Live",
+    "waveBadge": "Волна {wave}",
+    "relatedArticlesCount": "{count} связ. статей",
+    "openLabCta": "Открыть стенд",
+    "backToAllLabs": "Все лаборатории",
+    "backToArticle": "Назад к статье",
+    "relatedArticlesHeading": "Связанные статьи Базы знаний",
+    "relatedArticlesHint": "Изучите теорию и архитектурный контекст или вернитесь к статье, из которой перешли.",
+    "capabilitiesHeading": "Требования бэкенда",
+    "shellPlaceholderTitle": "Слот интерактивного канваса готов",
+    "shellPlaceholderBody": "Защита Edge Auth, route-level code splitting и двусторонняя синхронизация с Базой знаний активны. Интерактивный модуль песочницы подключается в этот слот в следующем батче.",
+    "metaTitle": "Engineering Lab | Интерактивные песочницы",
+    "metaDescription": "Защищённые интерактивные песочницы: нодовый конструктор XYFlow, Redis rate limiting и высоконагруженный фронтенд.",
+    "xyflow": {
+      "modeLabel": "Режим",
+      "modeControlled": "Controlled",
+      "modeUncontrolled": "Uncontrolled",
+      "presetLabel": "Пресет",
+      "presets": {
+        "monorepo": "Монорепо",
+        "edge-auth": "Edge Auth",
+        "flow-basics": "Основы Flow"
+      },
+      "addNode": "Добавить узел",
+      "undo": "Отменить",
+      "redo": "Повторить",
+      "reset": "Сбросить",
+      "exportJson": "Экспорт JSON",
+      "exported": "JSON скопирован",
+      "uncontrolledNote": "Внутренний стор XYFlow · 0 ре-рендеров родителя при drag",
+      "cycleBlocked": "Соединение отклонено: циклы запрещены в этом DAG.",
+      "openLinkedArticle": "Открыть связанную статью",
+      "dismiss": "Закрыть",
+      "canvasHint": "Перетаскивайте узлы, соединяйте хэндлы (циклы блокируются) или кликните по узлу, чтобы открыть связанную статью."
+    }
+  }
+}

@@ -6,7 +6,7 @@ import { setupServer } from 'msw/node'
 import { NextIntlClientProvider } from 'next-intl'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { makeQueryClient } from '@/shared/providers/query-provider'
-import enMessages from '../../../../messages/en.json'
+import enMessages from '../../../../messages/en/system-status.json'
 import { KnowledgeLeaderboardCard } from '../ui/knowledge-leaderboard-card'
 
 const ALL_METRICS: readonly ArticleMeta[] = [

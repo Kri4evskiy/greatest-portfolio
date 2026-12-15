@@ -79,7 +79,7 @@ Render Free блокирует исходящие SMTP-порты (`25`/`465`/`5
 ## 5. UX-спецификация `AuthModal` (Batch D — Минимализм и Privacy-First)
 
 1. **Полное удаление упоминаний `"1-click"` / `"Guest Pass"`:**
-   - Во всём UI (`AuthModal`, Header, Hero Bento Card, Closing CTA, `/[locale]/messages/{en,ru,uk}.json`), в `llms.txt` и документации убрать все формулировки `1-click` / `Guest Pass` — в продакшене работает полноценная JWT-аутентификация.
+   - Во всём UI (`AuthModal`, Header, Hero Bento Card, Closing CTA, `apps/web/messages/{en,ru,uk}/*.json`), в `llms.txt` и документации убрать все формулировки `1-click` / `Guest Pass` — в продакшене работает полноценная JWT-аутентификация.
 2. **Минималистичный дизайн и чёткое разделение режимов:**
    - В шапке модального окна — компактный segmented switch **`Sign In` / `Sign Up`** (без визуального шума, без выбора ролей, без сниппетов и без `Admin Passcode`):
      - **`Sign In`:** 2 поля (`Email`, `Password` + toggle показа пароля) + ссылка `Forgot password?`.

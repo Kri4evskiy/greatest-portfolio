@@ -1,0 +1,27 @@
+{
+  "CvPage": {
+    "metaTitle": "Stanislav Krychevskyi — CV / Resume (PDF & Full Profile)",
+    "metaDescription": "View and download the latest PDF resume of Stanislav Krychevskyi (Senior Frontend / Fullstack Engineer, 5+ years React, Next.js, TypeScript, NestJS).",
+    "backToWorkfolio": "Back to Workfolio Home",
+    "discoverabilityLabel": "Built as a Live Full-Stack Monorepo",
+    "discoverabilityDesc": "This CV lives inside a production Next.js 16 + NestJS 12 + Redis monorepo. Inspect the engineering work behind it:",
+    "discoverabilityNotes": "16+ Architecture Notes",
+    "discoverabilityStatus": "Live API, Redis & SSE",
+    "discoverabilityRadar": "Tech Radar (17 ADRs)",
+    "updatedLabel": "Updated:",
+    "missingPdfBadge": "PDF not found in public/cv/",
+    "downloadPdfBtn": "Download CV (PDF)",
+    "openFullscreenBtn": "Open PDF in New Tab",
+    "tabPdfPreview": "Original PDF Document",
+    "tabStructuredCv": "Full Web / ATS Version",
+    "mobileViewerHint": "Switch between embedded PDF and copyable text view",
+    "mobilePdfBanner": "Mobile browsers may show only Page 1 inside embedded PDF frames. Open fullscreen or switch to the Web Version to read both pages comfortably:",
+    "pdfFallbackText": "Your browser does not support inline PDF rendering. Click below to download the full 2-page PDF directly.",
+    "summaryHeading": "Summary",
+    "hardSkillsHeading": "Hard Skills",
+    "experienceHeading": "Commercial Experience (2020 – 2026)",
+    "educationHeading": "Education",
+    "coursesHeading": "Courses",
+    "languagesHeading": "Languages"
+  }
+}

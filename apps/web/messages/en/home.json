@@ -1,0 +1,77 @@
+{
+  "Hero": {
+    "statusLine": "Open to Senior Frontend / Fullstack roles · Kyiv / Remote · 5+ yrs",
+    "headlinePrefix": "Senior Full-Stack Engineer building",
+    "headlineAccent": "resilient",
+    "headlineSuffix": "web systems.",
+    "lead": "5+ years crafting high-load React & Next.js interfaces, interactive node/data visualizations (XYFlow, D3.js), and strictly typed NestJS backends with measurable LCP/TTI gains.",
+    "description": "Frontend Engineer with 5+ years of commercial experience specializing in the React & Next.js ecosystem with Fullstack capabilities (Node.js, NestJS, Python, PostgreSQL). Focused on performance optimization (-15–40% LCP/TTI), interactive data & workflow visualization (XYFlow, D3.js), strict typesafe architectures, and AI-assisted engineering (Cursor, Claude, LLM workflows).",
+    "ctaPrimary": "Explore Architecture",
+    "ctaSecondary": "View CV (PDF)",
+    "capabilitiesIndex": "CAPABILITIES",
+    "capabilitiesTitle": "Core engineering stack",
+    "capabilitiesSubtitle": "Production TypeScript ecosystem from browser rendering pipelines to distributed caching and CI quality gates.",
+    "bento": {
+      "statusOnline": "API · Redis · SSE Live",
+      "statusFallback": "API · In-Memory · SSE",
+      "statusOffline": "Static SSG Shell · Offline-First",
+      "inspectStatus": "Inspect",
+      "platformHeading": "Engineering Workspace",
+      "platformBadgeLocked": "Protected · Edge JWT",
+      "platformBadgeUnlocked": "Unlocked · {role}",
+      "trendingHeading": "Trending Notes",
+      "trendingRedisBadge": "Redis ZSET",
+      "trendingCuratedBadge": "Featured",
+      "doorNotesTitle": "This Project · 16+ Deep-Dives",
+      "doorNotesMeta": "Architecture blueprint · 0 KB Highlight JS",
+      "doorKbTitle": "Knowledge Base · Full Second Brain",
+      "doorKbMeta": "React, Next.js 16, NestJS, DevOps, SQL",
+      "doorStatusTitle": "System Status · Live Telemetry",
+      "doorStatusMeta": "SSE stream, Capabilities, Redis & Postgres",
+      "doorLabTitle": "Interactive Lab · XYFlow & Redis",
+      "doorLabMeta": "Isolated sandboxes · KB ↔ Lab sync",
+      "unlockCta": "Sign in to unlock",
+      "unlockHint": "Email verification · HttpOnly JWT · Zero spam",
+      "openWorkspaceCta": "Open Knowledge Base",
+      "progressLabel": "Explored {done} / {total} live systems",
+      "progressAllDone": "All 6 live systems explored",
+      "nextPrefix": "Next:",
+      "stepLabels": {
+        "cmd_k": "⌘K Search",
+        "this_project_kb": "This Project",
+        "tech_radar_adr": "17 ADRs",
+        "cv_view": "CV & PDF",
+        "system_status": "Live Status",
+        "account_auth": "Account"
+      },
+      "nextSteps": {
+        "cmd_k": "Press ⌘K to search notes & ADRs",
+        "this_project_kb": "Read a This Project deep-dive",
+        "tech_radar_adr": "Inspect an ADR in Tech Radar",
+        "cv_view": "Open the PDF & ATS CV showcase",
+        "system_status": "Inspect live API, Redis & SSE",
+        "account_auth": "Sign in to unlock the full workspace"
+      }
+    },
+    "closing": {
+      "eyebrow": "NEXT STEP",
+      "title": "Explore the engineering depth behind this CV",
+      "description": "Browse live architecture case studies, 17 ADRs, and the engineering backlog openly — or sign in to unlock the Knowledge Base and Live System Status.",
+      "unlockCta": "Unlock Engineering Workspace",
+      "openKbCta": "Open Knowledge Base",
+      "architectureCta": "Architecture & 17 ADRs",
+      "cvCta": "View CV (PDF)"
+    }
+  },
+  "Experience": {
+    "indexLabel": "EXPERIENCE",
+    "title": "Commercial Experience (5+ Years)",
+    "subtitle": "Production track record across high-load e-commerce (50k+ DAU), visual workflow SaaS, and RWA tokenization.",
+    "projectsLabel": "Projects",
+    "showEarlierRoles": "Show earlier commercial roles (2020 – 2022 • {count} companies)",
+    "hideEarlierRoles": "Collapse earlier commercial roles (2020 – 2022)",
+    "educationHeading": "Education",
+    "languagesHeading": "Languages & Workflow",
+    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot & structured LLM workflows"
+  }
+}
