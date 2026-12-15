@@ -9,9 +9,17 @@ interface CopyEmailButtonProps {
   copiedLabel: string
   className?: string | undefined
   showEmail?: boolean | undefined
+  onCopied?: (() => void) | undefined
 }
 
-export function CopyEmailButton({ email, copyLabel, copiedLabel, className, showEmail = true }: CopyEmailButtonProps) {
+export function CopyEmailButton({
+  email,
+  copyLabel,
+  copiedLabel,
+  className,
+  showEmail = true,
+  onCopied,
+}: CopyEmailButtonProps) {
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -27,6 +35,7 @@ export function CopyEmailButton({ email, copyLabel, copiedLabel, className, show
     try {
       await navigator.clipboard.writeText(email)
       setCopied(true)
+      onCopied?.()
       if (timerRef.current) {
         clearTimeout(timerRef.current)
       }

@@ -5,6 +5,7 @@ import {
   markExplorationStep,
 } from '@repo/shared-schemas'
 import { create, type StoreApi } from 'zustand'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import {
   clearExplorationProgressFromSession,
   mergeExplorationProgress,
@@ -63,11 +64,12 @@ const useExplorationStoreBase = create<ExplorationStore>((set) => ({
     markExplored: (milestone) =>
       set((state) => {
         const base = state.hasHydrated ? state.progress : readExplorationProgressFromSession()
-        if (state.hasHydrated && base.steps[milestone] !== null) {
-          return state
+        if (base.steps[milestone] !== null) {
+          return state.hasHydrated ? state : { progress: base, hasHydrated: true }
         }
         const next = markExplorationStep(base, milestone)
         persistExplorationProgressToSession(next)
+        trackEvent(CLIENT_ANALYTICS_EVENTS.onboardingMilestoneReached, { step: milestone })
         return {
           progress: next,
           hasHydrated: true,

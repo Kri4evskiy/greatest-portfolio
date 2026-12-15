@@ -1,6 +1,8 @@
 'use client'
 
 import { usePathname, useSearchParams } from 'next/navigation'
+import { useLocale } from 'next-intl'
+import { useTheme } from 'next-themes'
 import posthog from 'posthog-js'
 import { PostHogProvider as PHProvider } from 'posthog-js/react'
 import { type ReactNode, Suspense, useEffect } from 'react'
@@ -34,6 +36,7 @@ function ensurePosthogInitialized(): boolean {
     person_profiles: 'identified_only',
     capture_pageview: false,
     capture_pageleave: true,
+    capture_dead_clicks: true,
     session_recording: {
       maskAllInputs: true,
     },
@@ -42,6 +45,26 @@ function ensurePosthogInitialized(): boolean {
 
   isPosthogInitialized = true
   return true
+}
+
+function PostHogSuperPropertiesSync(): null {
+  const locale = useLocale()
+  const { resolvedTheme } = useTheme()
+
+  useEffect(() => {
+    if (!ensurePosthogInitialized()) {
+      return
+    }
+
+    const palette = document.documentElement.dataset.palette
+    posthog.register({
+      locale,
+      ...(resolvedTheme ? { theme: resolvedTheme } : {}),
+      ...(palette ? { palette } : {}),
+    })
+  }, [locale, resolvedTheme])
+
+  return null
 }
 
 function PostHogPageView(): null {
@@ -61,12 +84,10 @@ function PostHogPageView(): null {
 }
 
 export function PostHogProvider({ children }: { children: ReactNode }) {
-  useEffect(() => {
-    ensurePosthogInitialized()
-  }, [])
-
   return (
     <PHProvider client={posthog}>
+      {/* Mounted before PostHogPageView so Super Properties (locale/theme/palette) are registered before the initial $pageview */}
+      <PostHogSuperPropertiesSync />
       <Suspense fallback={null}>
         <PostHogPageView />
       </Suspense>

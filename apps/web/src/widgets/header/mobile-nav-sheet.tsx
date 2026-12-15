@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { AUTHOR_CONTACTS } from '@/entities/workfolio-profile/author-contacts'
 import { isRouteActive } from '@/shared/i18n/app-routes'
 import { Link, usePathname } from '@/shared/i18n/navigation'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { GithubIcon, LinkedinIcon } from '@/shared/ui/brand-icons'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
 import { MOBILE_NAV_ROUTES } from './header-nav-config'
@@ -31,6 +32,12 @@ function MobileDirectContacts() {
           email={AUTHOR_CONTACTS.email}
           copyLabel={t('contact.copyEmail')}
           copiedLabel={t('contact.emailCopied')}
+          onCopied={() =>
+            trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+              channel: 'copy_email',
+              source: 'mobile_nav_sheet',
+            })
+          }
           className="flex w-full items-center justify-between gap-2 text-xs text-foreground"
         />
       </div>
@@ -40,6 +47,12 @@ function MobileDirectContacts() {
           href={AUTHOR_CONTACTS.telegramUrl}
           target="_blank"
           rel="noreferrer"
+          onClick={() =>
+            trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+              channel: 'telegram',
+              source: 'mobile_nav_sheet',
+            })
+          }
           className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
         >
           <Send className="h-3 w-3" />
@@ -49,6 +62,12 @@ function MobileDirectContacts() {
           href={AUTHOR_CONTACTS.linkedinUrl}
           target="_blank"
           rel="noreferrer"
+          onClick={() =>
+            trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+              channel: 'linkedin',
+              source: 'mobile_nav_sheet',
+            })
+          }
           className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
         >
           <LinkedinIcon className="h-3 w-3" />
@@ -58,6 +77,12 @@ function MobileDirectContacts() {
           href={AUTHOR_CONTACTS.githubUrl}
           target="_blank"
           rel="noreferrer"
+          onClick={() =>
+            trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+              channel: 'github',
+              source: 'mobile_nav_sheet',
+            })
+          }
           className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
         >
           <GithubIcon className="h-3 w-3" />

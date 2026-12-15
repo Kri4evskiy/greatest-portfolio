@@ -4,6 +4,7 @@ import { OAUTH_PROVIDERS, type OAuthProviders } from '@repo/shared-schemas'
 import { Button } from '@repo/ui'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { GithubIcon, GoogleIcon, TelegramIcon } from '@/shared/ui/brand-icons'
 import { buildOAuthStartHref, parseOAuthErrorCode } from '../lib/oauth-helpers'
 
@@ -64,6 +65,7 @@ export function SocialAuthDivider({
                 aria-label={t('googleSignIn')}
                 data-testid="auth-oauth-google"
                 rel="nofollow"
+                onClick={() => trackEvent(CLIENT_ANALYTICS_EVENTS.authLoginSubmitted, { mode: OAUTH_PROVIDERS.google })}
               >
                 <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>Google</span>
@@ -89,6 +91,7 @@ export function SocialAuthDivider({
                 aria-label={t('githubSignIn')}
                 data-testid="auth-oauth-github"
                 rel="nofollow"
+                onClick={() => trackEvent(CLIENT_ANALYTICS_EVENTS.authLoginSubmitted, { mode: OAUTH_PROVIDERS.github })}
               >
                 <GithubIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>GitHub</span>

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const {
   identifyMock,
+  registerMock,
   resetMock,
   getDistinctIdMock,
   getPropertyMock,
@@ -13,6 +14,7 @@ const {
   syncOnboardingMutateMock,
 } = vi.hoisted(() => ({
   identifyMock: vi.fn(),
+  registerMock: vi.fn(),
   resetMock: vi.fn(),
   getDistinctIdMock: vi.fn<() => string>(() => 'anon-device-1'),
   getPropertyMock: vi.fn<(key: string) => unknown>(() => 'anon-device-1'),
@@ -25,6 +27,7 @@ const {
 vi.mock('posthog-js', () => ({
   default: {
     identify: identifyMock,
+    register: registerMock,
     reset: resetMock,
     get_distinct_id: getDistinctIdMock,
     get_property: getPropertyMock,
@@ -116,6 +119,7 @@ describe('ObservabilityIdentityBridge (PostHog identify/reset, no email PII, Sen
     rerender(<ObservabilityIdentityBridge />)
 
     expect(resetMock).toHaveBeenCalledTimes(1)
+    expect(registerMock).toHaveBeenLastCalledWith(expect.objectContaining({ auth_state: 'guest' }))
     expect(setUserMock).toHaveBeenCalledWith(null)
     expect(setTagMock).toHaveBeenCalledWith('role', 'GUEST')
   })
@@ -132,6 +136,7 @@ describe('ObservabilityIdentityBridge (PostHog identify/reset, no email PII, Sen
     render(<ObservabilityIdentityBridge />)
 
     expect(resetMock).toHaveBeenCalledTimes(1)
+    expect(registerMock).toHaveBeenLastCalledWith(expect.objectContaining({ auth_state: 'guest' }))
     expect(setUserMock).toHaveBeenCalledWith(null)
     expect(setTagMock).toHaveBeenCalledWith('role', 'GUEST')
   })

@@ -11,6 +11,21 @@ import { useExplorationActions, useExplorationProgress } from '@/shared/store/us
 import { buildOnboardingSyncPayload, getUnsyncedMilestones } from './lib/onboarding-sync'
 import { useSyncOnboardingMutation, useVisitorProfile } from './queries/use-visitor-profile'
 
+function readDocumentContextSuperProperties(): Record<string, string> {
+  if (typeof document === 'undefined') {
+    return {}
+  }
+  const root = document.documentElement
+  const locale = root.lang?.trim()
+  const theme = root.classList.contains('dark') ? 'dark' : 'light'
+  const palette = root.dataset.palette?.trim()
+  return {
+    ...(locale ? { locale } : {}),
+    theme,
+    ...(palette ? { palette } : {}),
+  }
+}
+
 /**
  * Detects whether PostHog still holds a persisted `identify()` state from a previous session
  * (for example, after an auth cookie expires across tabs/days).
@@ -49,7 +64,6 @@ export function ObservabilityIdentityBridge(): null {
   const syncInFlightRef = useRef(false)
 
   const isAuthenticated = Boolean(profile?.id && profile.role !== 'GUEST')
-  useTrackExploration(EXPLORATION_STEPS.ACCOUNT_AUTH, isAuthenticated)
 
   // 1. Hydrate server onboarding progress whenever `GET /api/auth/me` returns an onboarding snapshot
   useEffect(() => {
@@ -73,6 +87,9 @@ export function ObservabilityIdentityBridge(): null {
       }
     }
   }, [hydrateFromServer, profile])
+
+  // Record ACCOUNT_AUTH only after server onboarding hydration so fresh tabs never re-fire the milestone event
+  useTrackExploration(EXPLORATION_STEPS.ACCOUNT_AUTH, isAuthenticated)
 
   // 2. Push ONLY newly completed local milestones to the backend (avoids redundant Neon writes)
   useEffect(() => {
@@ -125,6 +142,9 @@ export function ObservabilityIdentityBridge(): null {
           name: profile.displayName ?? 'Member',
           role: profile.role,
         })
+        posthog.register?.({
+          auth_state: profile.role.toLowerCase(),
+        })
       }
 
       if (isWebSentryEnabled()) {
@@ -154,6 +174,15 @@ export function ObservabilityIdentityBridge(): null {
       }
 
       lastSignatureRef.current = null
+    }
+
+    if (profile.role === 'GUEST' && posthogEnabled) {
+      // `posthog.reset()` wipes all Super Properties along with distinct_id; re-register
+      // non-PII UI context (`locale`, `theme`, `palette`, `auth_state: 'guest'`) immediately.
+      posthog.register?.({
+        ...readDocumentContextSuperProperties(),
+        auth_state: 'guest',
+      })
     }
   }, [profile])
 

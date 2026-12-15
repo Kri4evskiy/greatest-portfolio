@@ -2,7 +2,6 @@ import { DEFAULT_DEV_JWT_SECRET, resolveJwtSecret } from '@repo/shared-schemas'
 import { z } from 'zod'
 
 const DEFAULT_SITE_URL = 'http://localhost:3000'
-const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
 const MIN_PROD_JWT_SECRET_LENGTH = 32
 
 let hasWarnedMissingSiteUrl = false
@@ -30,7 +29,6 @@ const WebEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.string().trim().optional(),
   NEXT_PUBLIC_API_URL: z.string().trim().optional(),
   NEXT_PUBLIC_POSTHOG_KEY: z.string().trim().optional(),
-  NEXT_PUBLIC_POSTHOG_HOST: z.string().trim().optional(),
   NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
   NEXT_PUBLIC_SENTRY_DSN: z.string().trim().optional(),
   NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
@@ -85,13 +83,4 @@ export function resolvePublicSiteUrl(env: NodeJS.ProcessEnv = process.env): stri
   }
 
   return DEFAULT_SITE_URL
-}
-
-export function resolvePublicPosthogHost(env: NodeJS.ProcessEnv = process.env): string {
-  const raw = env.NEXT_PUBLIC_POSTHOG_HOST?.trim()
-  if (!raw) {
-    return DEFAULT_POSTHOG_HOST
-  }
-  const normalized = raw.replace(/\/+$/, '')
-  return parseSafeHttpOrigin(normalized) ? normalized : DEFAULT_POSTHOG_HOST
 }

@@ -12,7 +12,7 @@ tldr:
   - "**PostHog Free Tier** даёт `1 000 000` событий/мес, `5 000` web Session Replays/мес (считаются по количеству записей, а не по минутам!), `1 000 000` feature flags/мес и 1 год хранения с жёстким hard-cap."
   - "На фронте (`posthog-js`) проксирование через **`/ingest` (`next.config.ts` `rewrites()` + `skipTrailingSlashRedirect: true` + исключение в `src/proxy.ts`)** в **EU Cloud (`eu.i.posthog.com`)** сохраняет строгий `'self'` CSP и не даёт uBlock/Brave срезать ~70% трафика."
   - "`<ObservabilityIdentityBridge />` сочетает `person_profiles: 'identified_only'` с дедупликацией `identify()`, очисткой тегов Sentry при logout и детектом протухшего `localStorage`-профиля (`distinct_id !== $device_id`), а `maskAllInputs: true`, `data-ph-no-capture` и `before_send` URL-редакция защищают секреты и одноразовые `?token=` ссылки."
-  - "На бэкенде (`apps/api`, `posthog-node`) `PostHogService implements OnModuleDestroy` сбрасывает батчи через `await client.shutdown()`, склеивает серверные события (`user_registered`, `user_email_verified`, `admin_login_succeeded`) с карточкой браузера по единому `distinctId: profile.id`, метит анонимные security-события `$process_person_profile: false` и принимает подписанные вебхуки (`X-PostHog-Webhook-Secret`) в Telegram `#alerts` с 30-секундным anti-spam cooldown."
+  - "На бекенде (`apps/api`, `posthog-node`) `PostHogService implements OnModuleDestroy` сбрасывает батчи через `await client.shutdown()`, склеивает серверные события (`user_registered`, `user_email_verified`, `admin_login_succeeded`) с карточкой браузера по единому `distinctId: profile.id`, метит анонимные security-события `$process_person_profile: false` и принимает подписанные вебхуки (`X-PostHog-Webhook-Secret`) в тихий Telegram `#visitors` с 30-секундным anti-spam cooldown."
 ---
 
 > [!TIP]
@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
 }
 ```
 
-В `apps/web/src/shared/config/posthog/posthog.config.ts` задаём `api_host: '/ingest'` и `ui_host: 'https://eu.posthog.com'` (чтобы `get_session_replay_url()` строил валидные ссылки на EU-дашборд).
+В `apps/web/src/shared/config/posthog/posthog.config.ts` объявлены константы `POSTHOG_INGEST_PROXY_PATH = '/ingest'` и `POSTHOG_EU_UI_HOST = 'https://eu.posthog.com'`, которые `PostHogProvider` (`apps/web/src/shared/providers/posthog-provider.tsx`) передаёт в `posthog.init(...)` вместе с `capture_dead_clicks: true` и глобальными **Super Properties** (`posthog.register({ locale, theme, palette })` + `auth_state` из `<ObservabilityIdentityBridge />`). Это позволяет резать любую воронку по языку и статусу авторизации с нулевым расходом квоты.
 
 > [!WARNING]
 > **Две критичные проверки для Next.js 16 + `next-intl`:**
@@ -128,9 +128,9 @@ useEffect(() => {
 - `AuthModal`, страницы `/auth/*`, `AdminDiagnosticsCard` и `AdminFinopsControlPlane` помечены `data-ph-no-capture="true"`, чтобы учётные данные и админские метрики никогда не записывались в Session Replay.
 - В PostHog **Project Settings ➔ Session Replay ➔ URL Trigger Groups** запись ограничена регулярным выражением боевого домена (`https://greatest-workfolio\.vercel\.app(/.*)?`).
 
-### Паттерн 6: Связка со Sentry и подписанные Telegram-алерты
+### Паттерн 6: Связка со Sentry и ненавязчивые Telegram-сигналы
 - `apps/web/src/instrumentation-client.ts` подкладывает `posthog.get_session_replay_url({ withTimestamp: true })` в `Sentry.beforeSend`.
-- В PostHog **Data Pipelines ➔ HTTP Webhook Destination** настроен форвардинг ключевых событий (`rate_limit_triggered`, `cv_pdf_downloaded`) на **`POST /api/webhooks/posthog`** с секретным заголовком (`X-PostHog-Webhook-Secret`, заданным в секции **Secret headers**, чтобы он был замаскирован). `WebhooksService` проверяет секрет через fail-closed `SHA-256` `crypto.timingSafeEqual` и отправляет уведомление в Telegram `#alerts` с **30-секундным cooldown** на пару `event + actor`, чтобы двойные клики не спамили в чат!
+- Чтобы Telegram не превращался в шумную ленту микро-кликов, реальные алерты со звуком оставлены строго для инцидентов (Sentry `#errors` и `REFRESH_TOKEN_REUSE_DETECTED` в `#alerts`). В PostHog **Data Pipelines ➔ HTTP Webhook Destination** матчится только `cv_pdf_downloaded` (`POST /api/webhooks/posthog`, проверка секрета `X-PostHog-Webhook-Secret` через `SHA-256` `crypto.timingSafeEqual`), который уходит в `#visitors` с флагом **`disable_notification: true`** (`silent: true`) и 30-секундным cooldown. Шумные `rate_limit_triggered` и `article_helpful_recorded` анализируются непосредственно в воронках PostHog.
 
 ---
 
@@ -142,8 +142,8 @@ useEffect(() => {
 
 | Слой | SDK | Какие события отправляет | Почему именно этот слой |
 | :--- | :--- | :--- | :--- |
-| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, `auth_modal_opened`, `auth_sign_up_submitted`, `auth_login_submitted`, `command_palette_article_selected`, `cv_pdf_downloaded`, Session Replays, Web Vitals | Знает о DOM, рендере, SPA-переходах и таймингах браузера |
-| **Backend (`apps/api`)** | `posthog-node` | `user_registered`, `user_email_verified`, `user_login_succeeded`, `admin_login_succeeded`, `refresh_token_reuse_detected`, `article_helpful_recorded`, `rate_limit_triggered` | Нельзя заблокировать или сфальсифицировать; фиксирует реальные серверные транзакции и security-события |
+| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, Dead Clicks, `auth_modal_opened`, `auth_sign_up_submitted`, `auth_login_submitted` (password + OAuth), `cv_pdf_downloaded`, `external_contact_clicked`, `onboarding_milestone_reached`, `article_read`, `command_palette_article_selected`, Session Replays | Знает о DOM, рендере, SPA-переходах, Super Properties (`locale`/`theme`/`auth_state`) и намерениях пользователя |
+| **Backend (`apps/api`)** | `posthog-node` | `user_registered`, `user_email_verified`, `user_login_succeeded`, `user_login_failed`, `admin_login_succeeded`, `onboarding_completed`, `refresh_token_reuse_detected`, `article_helpful_recorded`, `rate_limit_triggered` | Нельзя заблокировать или сфальсифицировать; фиксирует реальные серверные транзакции и security-события |
 
 ### Реализованный `PostHogService` (`apps/api/src/common/observability/posthog.service.ts`)
 
@@ -208,8 +208,18 @@ export class PostHogService implements OnModuleDestroy {
 | **`Analytics ➔ Web Analytics`** | Лёгкая замена Google Analytics | Уникальные посетители, источники трафика (`LinkedIn`, `GitHub`, `Telegram`, `Google`), популярные страницы (`/cv`, `/knowledge-base/this-project/...`), отказы. |
 | **`People ➔ Persons`** | Именованные профили и когорты | Кликни на любого авторизованного пользователя (`user.id` + `displayName`, без email PII): внутри видны **и браузерные (`web`), и серверные (`posthog-node`) события в одной ленте**, плюс вкладка **Recordings** прямо в карточке! |
 | **`Session Replay`** | Видеозаписи визитов + DevTools-логи | Фильтр по **Rage clicks**, **Console errors** или `role`; включи **Skip inactivity**, чтобы сразу переходить к реальным кликам и смотреть синхронные вкладки Console / Network. |
-| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Собери главную воронку: `$pageview (/)` ➔ `user_email_verified` ➔ `command_palette_article_selected` ➔ `article_helpful_recorded`. |
-| **`Data Pipelines ➔ Destinations`** | Доставка вебхуков в реальном времени | Управление HTTP Webhook, который шлёт `rate_limit_triggered` / `cv_pdf_downloaded` на `POST /api/webhooks/posthog` с замаскированным `Secret headers`. |
+| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Собери 2 главные воронки: **1) Recruiter Conversion** (`$pageview` ➔ `/cv` ➔ `cv_pdf_downloaded` OR `external_contact_clicked`) и **2) Engineering Activation** (`auth_modal_opened` ➔ `user_email_verified`/`user_login_succeeded` ➔ `article_read`/`$pageview (/lab/)` ➔ `article_helpful_recorded`/`onboarding_completed`), с разбивкой по `locale` и `$initial_utm_source`. |
+| **`Data Pipelines ➔ Destinations`** | Доставка вебхуков в реальном времени | Управление HTTP Webhook, который шлёт только `cv_pdf_downloaded` на `POST /api/webhooks/posthog` (тихий пуш в `#visitors`, без бот-шума `rate_limit_triggered`). |
+
+### Архитектурные Trade-offs на Free Tier
+- **Инициализация в `PostHogProvider`, а не в `instrumentation-client.ts`:** мы осознанно держим `posthog.init()` внутри `PostHogProvider` вместе с `useLocale()` / `useTheme()` и `<PostHogPageView />`, чтобы `before_send` и `buildSafePageviewUrl` гарантированно редактировали `?token=` на auth-страницах и сразу прокидывали Super Properties (`locale`, `theme`, `palette`).
+- **Без дубля `lab_opened` через `useEffect` (*You Might Not Need an Effect*):** переходы на `/lab/*` уже фиксируются через `$pageview` с `$pathname`, а взаимодействия внутри 5 лаб покрываются Session Replay и Dead Clicks — без лишнего эффекта в загрузчике и двойного расхода событий.
+- **Тихий Telegram + Weekly Digest в PostHog:** отказ от real-time пушей на лайки статей и одиночные `429` сохраняет высокий Signal-to-Noise Ratio в Telegram, а обзор воронок выносится в бесплатную еженедельную подписку на дашборд PostHog.
+- **Жизненный цикл `posthog.register()` и `posthog.reset()` при Logout:** вызов `posthog.reset()` очищает и `distinct_id`, и все Super Properties — поэтому `<ObservabilityIdentityBridge />` сразу после `reset()` повторно регистрирует не-PII контекст (`locale`, `theme`, `palette`, `auth_state: 'guest'`).
+
+> [!WARNING]
+> **Частая ловушка в PostHog UI (`Settings ➔ Project ➔ Filter out internal and test users`):**
+> Фильтры в этом разделе описывают трафик, который нужно **ОСТАВИТЬ** (*keep*), а не исключить! Правильная конфигурация: **`role ≠ ADMIN`** + **`Host = greatest-workfolio.vercel.app`** (`equals`, а НЕ `≠`!), плюс включённый тумблер **`Enable this filter on all new insights`** и клик по **`Turn on for existing insights`**. При переезде на кастомный домен этот фильтр и `URL Trigger Groups` нужно обновить, а для быстрой проверки на проде открывать сайт в режиме инкогнито и проверять `POST /ingest/e/` (`200 OK`) во вкладке `DevTools ➔ Network`.
 
 ### Проверка математики Free Tier (почему «много событий» и длинный Replay не съедают лимит)
 Когда открываешь свою тестовую сессию в `People ➔ Persons`, ~25 событий (`Pageview`, `Pageleave`, `Web vitals`, `Identify`, `user_login_succeeded`) или видео длиной `48 минут` могут показаться «дорогими» — на практике всё наоборот:

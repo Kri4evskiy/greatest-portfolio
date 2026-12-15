@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { AUTHOR_CONTACTS } from '@/entities/workfolio-profile/author-contacts'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { GithubIcon, LinkedinIcon } from '@/shared/ui/brand-icons'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
 
@@ -66,11 +67,23 @@ export function ContactPopover() {
               email={AUTHOR_CONTACTS.email}
               copyLabel={t('contact.copyEmail')}
               copiedLabel={t('contact.emailCopied')}
+              onCopied={() =>
+                trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+                  channel: 'copy_email',
+                  source: 'header_contact_popover',
+                })
+              }
               className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left text-xs text-foreground transition-colors hover:text-brand-accent"
             />
             <a
               href={`mailto:${AUTHOR_CONTACTS.email}`}
               aria-label={`Email ${AUTHOR_CONTACTS.email}`}
+              onClick={() =>
+                trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+                  channel: 'email',
+                  source: 'header_contact_popover',
+                })
+              }
               className="shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <Mail className="h-3.5 w-3.5" />
@@ -83,7 +96,13 @@ export function ContactPopover() {
               href={AUTHOR_CONTACTS.telegramUrl}
               target="_blank"
               rel="noreferrer"
-              onClick={() => setPopoverOpen(false)}
+              onClick={() => {
+                trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+                  channel: 'telegram',
+                  source: 'header_contact_popover',
+                })
+                setPopoverOpen(false)
+              }}
               className="group flex items-center justify-between py-2 text-foreground transition-colors hover:text-brand-accent"
             >
               <span className="flex items-center gap-2">
@@ -98,7 +117,13 @@ export function ContactPopover() {
               href={AUTHOR_CONTACTS.linkedinUrl}
               target="_blank"
               rel="noreferrer"
-              onClick={() => setPopoverOpen(false)}
+              onClick={() => {
+                trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+                  channel: 'linkedin',
+                  source: 'header_contact_popover',
+                })
+                setPopoverOpen(false)
+              }}
               className="group flex items-center justify-between py-2 text-foreground transition-colors hover:text-brand-accent"
             >
               <span className="flex items-center gap-2">
@@ -112,7 +137,13 @@ export function ContactPopover() {
               href={AUTHOR_CONTACTS.githubUrl}
               target="_blank"
               rel="noreferrer"
-              onClick={() => setPopoverOpen(false)}
+              onClick={() => {
+                trackEvent(CLIENT_ANALYTICS_EVENTS.externalContactClicked, {
+                  channel: 'github',
+                  source: 'header_contact_popover',
+                })
+                setPopoverOpen(false)
+              }}
               className="group flex items-center justify-between py-2 text-foreground transition-colors hover:text-brand-accent"
             >
               <span className="flex items-center gap-2">

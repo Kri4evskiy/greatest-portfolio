@@ -12,7 +12,7 @@ tldr:
   - "**PostHog Free Tier** grants `1,000,000` events/mo, `5,000` web Session Replays/mo (billed per recording, not per minute!), `1,000,000` feature flags/mo, and 1-year retention on a hard-capped free plan."
   - "On the frontend (`posthog-js`), routing through **`/ingest` (`next.config.ts` `rewrites()` + `skipTrailingSlashRedirect: true` + `src/proxy.ts` exclusion)** to **EU Cloud (`eu.i.posthog.com`)** keeps `'self'` CSP intact and stops uBlock/Brave from dropping ~70% of traffic."
   - "`<ObservabilityIdentityBridge />` pairs `person_profiles: 'identified_only'` with `posthog.identify(profile.id, ...)` deduplication, Sentry tag cleanup on logout, and stale persisted identity detection (`distinct_id !== $device_id`) while `maskAllInputs: true`, `data-ph-no-capture`, and `before_send` URL redaction protect secrets and single-use `?token=` links."
-  - "On the backend (`apps/api`, `posthog-node`), `PostHogService implements OnModuleDestroy` flushes batches via `await client.shutdown()`, stitches server transactions (`user_registered`, `user_email_verified`, `admin_login_succeeded`) onto browser Person cards via `distinctId: profile.id`, tags anonymous security events with `$process_person_profile: false`, and forwards matched PostHog HTTP Destination webhooks (`X-PostHog-Webhook-Secret`) to Telegram `#alerts` with a 30s anti-spam cooldown."
+  - "On the backend (`apps/api`, `posthog-node`), `PostHogService implements OnModuleDestroy` flushes batches via `await client.shutdown()`, stitches server transactions (`user_registered`, `user_email_verified`, `admin_login_succeeded`) onto browser Person cards via `distinctId: profile.id`, tags anonymous security events with `$process_person_profile: false`, and forwards matched PostHog HTTP Destination webhooks (`X-PostHog-Webhook-Secret`) to silent Telegram `#visitors` with a 30s anti-spam cooldown."
 ---
 
 > [!TIP]
@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
 }
 ```
 
-Initialize `posthog-js` (`apps/web/src/shared/config/posthog/posthog.config.ts`) with `api_host: '/ingest'` and `ui_host: 'https://eu.posthog.com'` (so `get_session_replay_url()` still generates working links to your EU dashboard).
+Constants `POSTHOG_INGEST_PROXY_PATH = '/ingest'` and `POSTHOG_EU_UI_HOST = 'https://eu.posthog.com'` live in `apps/web/src/shared/config/posthog/posthog.config.ts` and are wired into `posthog.init(...)` inside `apps/web/src/shared/providers/posthog-provider.tsx` alongside `capture_dead_clicks: true` and global **Super Properties** (`posthog.register({ locale, theme, palette })` + `auth_state` from `<ObservabilityIdentityBridge />`). This lets you slice any funnel by language or auth state at zero extra event cost.
 
 > [!WARNING]
 > **Two Critical Next.js 16 + `next-intl` Checks:**
@@ -128,9 +128,9 @@ Critically, `<PostHogPageView />` is mounted above page children — so it runs 
 - `AuthModal`, `/auth/*` pages, `AdminDiagnosticsCard`, and `AdminFinopsControlPlane` carry `data-ph-no-capture="true"` so PostHog Session Replay never records credentials or private operational metrics.
 - In PostHog Project Settings ➔ Session Replay ➔ **URL Trigger Groups**, restrict recording strictly to your production domain regex (`https://greatest-workfolio\.vercel\.app(/.*)?`).
 
-### Pattern 6: Cross-Linking Replays to Sentry & Signed Telegram Alerts
+### Pattern 6: Cross-Linking Replays to Sentry & Low-Noise Telegram Signals
 - `apps/web/src/instrumentation-client.ts` attaches `posthog.get_session_replay_url({ withTimestamp: true })` inside `Sentry.beforeSend`.
-- A PostHog **Data Pipelines ➔ HTTP Webhook Destination** forwards high-signal events (e.g., `rate_limit_triggered`, `cv_pdf_downloaded`) to **`POST /api/webhooks/posthog`** with a secret header (`X-PostHog-Webhook-Secret`, configured under **Secret headers** in PostHog so it stays masked). `WebhooksService` verifies the header with fail-closed `SHA-256` `crypto.timingSafeEqual` and notifies Telegram `#alerts` with a **30-second per-event+actor cooldown** so rapid double-clicks never spam your chat!
+- To keep Telegram high-signal rather than a noisy click stream, audible real-time alerts are reserved strictly for incidents (Sentry `#errors` and `REFRESH_TOKEN_REUSE_DETECTED` in `#alerts`). PostHog's **Data Pipelines ➔ HTTP Webhook Destination** matches only `cv_pdf_downloaded` (`POST /api/webhooks/posthog`, verified via fail-closed `SHA-256` `crypto.timingSafeEqual` on `X-PostHog-Webhook-Secret`), routing it silently (`disable_notification: true`) to `#visitors` with a 30-second cooldown. High-noise events (`rate_limit_triggered`, `article_helpful_recorded`) stay in PostHog funnels without pinging chat.
 
 ---
 
@@ -142,8 +142,8 @@ Browser analytics excels at **UX telemetry** (clicks, scroll depth, Session Repl
 
 | Layer | SDK | Events Emitted | Why This Layer Owns Them |
 | :--- | :--- | :--- | :--- |
-| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, `auth_modal_opened`, `auth_sign_up_submitted`, `auth_login_submitted`, `command_palette_article_selected`, `cv_pdf_downloaded`, Session Replays, Web Vitals | Owns DOM context, SPA transitions, UI interactions, and browser timing |
-| **Backend (`apps/api`)** | `posthog-node` | `user_registered`, `user_email_verified`, `user_login_succeeded`, `admin_login_succeeded`, `refresh_token_reuse_detected`, `article_helpful_recorded`, `rate_limit_triggered` | Unblockable, tamper-proof source of truth for server transactions and security alerts |
+| **Frontend (`apps/web`)** | `posthog-js` | `$pageview`, `$pageleave`, Dead Clicks, `auth_modal_opened`, `auth_sign_up_submitted`, `auth_login_submitted` (password + OAuth), `cv_pdf_downloaded`, `external_contact_clicked`, `onboarding_milestone_reached`, `article_read`, `command_palette_article_selected`, Session Replays | Owns DOM context, SPA transitions, Super Properties (`locale`/`theme`/`auth_state`), and user intent |
+| **Backend (`apps/api`)** | `posthog-node` | `user_registered`, `user_email_verified`, `user_login_succeeded`, `user_login_failed`, `admin_login_succeeded`, `onboarding_completed`, `refresh_token_reuse_detected`, `article_helpful_recorded`, `rate_limit_triggered` | Unblockable, tamper-proof source of truth for server transactions and security alerts |
 
 ### Shipped `PostHogService` (`apps/api/src/common/observability/posthog.service.ts`)
 
@@ -208,8 +208,18 @@ export class PostHogService implements OnModuleDestroy {
 | **`Analytics ➔ Web Analytics`** | Lightweight GA-style traffic overview | Unique visitors, top referrers (`LinkedIn`, `GitHub`, `Telegram`, `Google`), top pages (`/cv`, `/knowledge-base/this-project/...`), bounce rate. |
 | **`People ➔ Persons`** | Named visitor profiles & cohorts | Click any identified person (`user.id` + `displayName`, never email PII) to see **both `web` AND `posthog-node` events stitched into one chronological timeline**, plus the **Recordings** tab right inside their profile! |
 | **`Session Replay`** | Video recordings + DevTools logs | Filter by **Rage clicks**, **Console errors**, or `role`; turn on **Skip inactivity** to jump straight to actual clicks and inspect synchronized Console & Network tabs. |
-| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Build 1 core funnel: `$pageview (/)` ➔ `user_email_verified` ➔ `command_palette_article_selected` ➔ `article_helpful_recorded`. |
-| **`Data Pipelines ➔ Destinations`** | Real-time Webhook routing | Manage the HTTP Webhook sending `rate_limit_triggered` / `cv_pdf_downloaded` to `POST /api/webhooks/posthog` with masked `Secret headers`. |
+| **`Analytics ➔ Product Analytics`** | `Trends`, `Funnels`, `User Paths`, **`HogQL SQL`** | Build 2 core funnels: **1) Recruiter Conversion** (`$pageview` ➔ `/cv` ➔ `cv_pdf_downloaded` OR `external_contact_clicked`) and **2) Engineering Activation** (`auth_modal_opened` ➔ `user_email_verified`/`user_login_succeeded` ➔ `article_read`/`$pageview (/lab/)` ➔ `article_helpful_recorded`/`onboarding_completed`), broken down by `locale` and `$initial_utm_source`. |
+| **`Data Pipelines ➔ Destinations`** | Real-time Webhook routing | Manage the HTTP Webhook sending only `cv_pdf_downloaded` to `POST /api/webhooks/posthog` (silent `#visitors` push, excluding noisy `rate_limit_triggered` bot hits). |
+
+### Architectural Trade-offs on the Free Tier
+- **Initializing inside `PostHogProvider` rather than `instrumentation-client.ts`:** keeping `posthog.init()` inside `PostHogProvider` alongside `useLocale()`, `useTheme()`, and `<PostHogPageView />` guarantees `before_send` and `buildSafePageviewUrl` redact `?token=` on auth pages while registering `locale`/`theme`/`palette` Super Properties cleanly.
+- **No redundant `lab_opened` `useEffect` (*You Might Not Need an Effect*):** visits to `/lab/*` are already captured by `$pageview` (`$pathname contains /lab/`), while interactions across all 5 labs are covered by Session Replay and Dead Clicks — avoiding duplicate events and unnecessary mount effects.
+- **Silent Telegram + PostHog Weekly Digest:** dropping real-time pings for article likes and single `429` hits preserves Telegram's signal-to-noise ratio, while funnel reviews move to PostHog's free weekly Dashboard Subscription.
+- **Lifecycle of `posthog.register()` vs `posthog.reset()` on Logout:** `posthog.reset()` wipes both `distinct_id` and every registered Super Property — so `<ObservabilityIdentityBridge />` immediately re-registers non-PII UI context (`locale`, `theme`, `palette`, `auth_state: 'guest'`) right after `reset()`.
+
+> [!WARNING]
+> **Common PostHog UI Pitfall (`Settings ➔ Project ➔ Filter out internal and test users`):**
+> Filters in this section define the traffic you want to **KEEP**, not exclude! The right setup is **`role ≠ ADMIN`** + **`Host = greatest-workfolio.vercel.app`** (`equals`, NOT `≠`!), with **`Enable this filter on all new insights`** toggled ON and **`Turn on for existing insights`** clicked. Remember to update both this filter and Replay `URL Trigger Groups` when migrating to a custom domain, and verify live ingestion in an incognito window by checking `POST /ingest/e/` (`200 OK`) in `DevTools ➔ Network`.
 
 ### Free Tier Quota Reality Check (Why Busy Timelines Don't Burn Your Plan)
 When you inspect a test session in `People ➔ Persons`, seeing ~25 events (`Pageview`, `Pageleave`, `Web vitals`, `Identify`, `user_login_succeeded`) or a `48-minute` Session Recording can look scary at first — here is the actual math:
