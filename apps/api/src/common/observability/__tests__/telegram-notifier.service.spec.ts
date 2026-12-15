@@ -69,10 +69,11 @@ describe('TelegramNotifierService (zero-dep fetch, topic routing, HTML escaping 
     expect(sentDuplicate).toBe(false)
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    // After cooldown expires -> sent again, and rejects non-https actionButton URLs
+    // After cooldown expires -> sent again, supports silent mode, and rejects non-https actionButton URLs
     fakeNow += 61_000
     const sentAfterCooldown = await notifier.sendNotification({
       topic: 'alerts',
+      silent: true,
       dedupKey: 'sentry:issue-1',
       cooldownMs: 60_000,
       html: 'Recovered',
@@ -81,6 +82,7 @@ describe('TelegramNotifierService (zero-dep fetch, topic routing, HTML escaping 
     expect(sentAfterCooldown).toBe(true)
     const secondBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)) as Record<string, unknown>
     expect(secondBody.message_thread_id).toBe(7)
+    expect(secondBody.disable_notification).toBe(true)
     expect(secondBody.reply_markup).toBeUndefined()
   })
 

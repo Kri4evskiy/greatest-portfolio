@@ -14,6 +14,7 @@ export interface TelegramNotificationInput {
   html: string
   dedupKey?: string | undefined
   cooldownMs?: number | undefined
+  silent?: boolean | undefined
   actionButton?: TelegramActionButton | undefined
 }
 
@@ -184,6 +185,10 @@ export class TelegramNotifierService {
 
     if (threadId !== undefined) {
       payload.message_thread_id = threadId
+    }
+
+    if (input.silent) {
+      payload.disable_notification = true
     }
 
     if (input.actionButton && isSafeHttpsUrl(input.actionButton.url)) {

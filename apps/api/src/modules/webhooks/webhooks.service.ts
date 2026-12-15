@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common'
+import { CLIENT_ANALYTICS_EVENTS } from '@repo/shared-schemas'
 import { z } from 'zod'
 import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
 import { BoundedTtlStore } from '../../common/utils/bounded-ttl-store.util.js'
@@ -242,7 +243,11 @@ export class WebhooksService {
 
     this.logger.log(`[Webhook:PostHog] event=${sanitizeLogValue(eventName, 64)}`)
 
-    const lines = ['📊 <b>PostHog Alert</b>', `Event: <code>${escapeTelegramHtml(eventName.slice(0, 80))}</code>`]
+    const isVisitorSignal = eventName === CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded
+    const lines = [
+      isVisitorSignal ? '📄 <b>PostHog Visitor Signal</b>' : '📊 <b>PostHog Alert</b>',
+      `Event: <code>${escapeTelegramHtml(eventName.slice(0, 80))}</code>`,
+    ]
     if (actorName) {
       lines.push(`Person: <b>${escapeTelegramHtml(actorName.slice(0, 120))}</b>`)
     }
@@ -252,7 +257,8 @@ export class WebhooksService {
 
     void this.telegram
       .sendNotification({
-        topic: 'alerts',
+        topic: isVisitorSignal ? 'visitors' : 'alerts',
+        silent: isVisitorSignal,
         dedupKey: `posthog:${eventName}:${actorName ?? 'anon'}`,
         cooldownMs: 30_000,
         html: lines.join('\n'),

@@ -73,10 +73,28 @@ describe('WebhooksService (HMAC-SHA256 Sentry & constant-time PostHog webhook ve
     expect(sendNotification).toHaveBeenLastCalledWith(
       expect.objectContaining({
         topic: 'alerts',
+        silent: false,
       }),
     )
     const secondCallArg = sendNotification.mock.calls[1]?.[0]
     expect(secondCallArg?.actionButton).toBeUndefined()
+
+    // Business visitor signal (`cv_pdf_downloaded`) routes silently to `#visitors` instead of `#alerts`
+    await service.handlePosthogWebhook({
+      event: {
+        event: 'cv_pdf_downloaded',
+        distinct_id: 'anon-123',
+        url: 'https://eu.posthog.com/project/1/events/abc',
+      },
+    })
+
+    expect(sendNotification).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        topic: 'visitors',
+        silent: true,
+        actionButton: { text: 'Open in PostHog', url: 'https://eu.posthog.com/project/1/events/abc' },
+      }),
+    )
   })
 
   it('enforces replay window, Zod record validation, Redis delivery deduplication, and non-blocking Telegram dispatch', async () => {

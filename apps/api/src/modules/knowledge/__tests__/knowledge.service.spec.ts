@@ -53,7 +53,7 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
       setJsonWithJitter: vi.fn(),
     } as unknown as RedisService
 
-    const service = new KnowledgeService(prisma, telemetry, undefined, undefined, redis)
+    const service = new KnowledgeService(prisma, telemetry, undefined, redis)
 
     // Cache HIT: zero Prisma queries
     const hit = await service.getPaginatedMetrics({ limit: 5, offset: 0, sortBy: 'viewsCount' })
@@ -84,7 +84,7 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
       setIfNotExists: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false),
     } as unknown as RedisService
 
-    const service = new KnowledgeService(prisma, telemetry, undefined, undefined, redis)
+    const service = new KnowledgeService(prisma, telemetry, undefined, redis)
 
     await service.recordView('adr-full-stack-catalog', 'others', SAMPLE_ACTOR)
     expect(prisma.incrementArticleView).toHaveBeenCalledWith('adr-full-stack-catalog', 'typescript')
@@ -121,7 +121,7 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
       zAddBatch: vi.fn().mockResolvedValue(true),
     } as unknown as RedisService
 
-    const service = new KnowledgeService(prisma, telemetry, undefined, undefined, redis)
+    const service = new KnowledgeService(prisma, telemetry, undefined, redis)
     const trending = await service.getTrendingArticles(2)
 
     expect(trending.source).toBe('redis-zset')
@@ -165,7 +165,7 @@ describe('KnowledgeService (Redis Cache-Aside, Dedup & Sorted Sets Leaderboard)'
       setIfNotExists: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
     } as unknown as RedisService
 
-    const service = new KnowledgeService(prisma, telemetry, undefined, undefined, redis)
+    const service = new KnowledgeService(prisma, telemetry, undefined, redis)
 
     await service.recordView('adr-full-stack-catalog', 'typescript', SAMPLE_ACTOR, 'viewer-1')
     expect(prisma.incrementArticleView).toHaveBeenCalledTimes(1)

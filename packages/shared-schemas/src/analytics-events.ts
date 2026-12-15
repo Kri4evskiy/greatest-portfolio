@@ -1,4 +1,5 @@
 import type { OAuthProvider } from './capabilities.schema.js'
+import type { ExplorationMilestone } from './exploration.schema.js'
 
 /**
  * Single Source of Truth for PostHog product & security analytics events across `apps/web` and `apps/api`.
@@ -16,10 +17,15 @@ export const CLIENT_ANALYTICS_EVENTS = {
   articleHelpfulClicked: 'article_helpful_clicked',
   commandPaletteArticleSelected: 'command_palette_article_selected',
   cvPdfDownloaded: 'cv_pdf_downloaded',
+  externalContactClicked: 'external_contact_clicked',
+  labOpened: 'lab_opened',
+  onboardingMilestoneReached: 'onboarding_milestone_reached',
   languageSwitched: 'language_switched',
   themeToggled: 'theme_toggled',
   paletteChanged: 'palette_changed',
 } as const
+
+export type ExternalContactChannel = 'linkedin' | 'github' | 'telegram' | 'email' | 'copy_email'
 
 export const AUTH_MODAL_SOURCES = {
   oauthError: 'oauth_error',
@@ -52,7 +58,6 @@ export const SERVER_ANALYTICS_EVENTS = {
   refreshTokenReuseDetected: 'refresh_token_reuse_detected',
   articleHelpfulRecorded: 'article_helpful_recorded',
   rateLimitTriggered: 'rate_limit_triggered',
-  telegramBotLinked: 'telegram_bot_linked',
 } as const
 
 export const ANALYTICS_EVENTS = {
@@ -62,13 +67,11 @@ export const ANALYTICS_EVENTS = {
 
 /**
  * Subset of events configured in PostHog EU Data Pipelines -> HTTP Webhook Destination
- * (`POST /api/webhooks/posthog` -> Telegram `#alerts`).
- * Strictly excludes events the backend already sends directly to Telegram `#alerts` (zero duplicate alerts).
+ * (`POST /api/webhooks/posthog` -> silent Telegram `#visitors`).
+ * Strictly excludes noisy bot events (`rate_limit_triggered`) and events the backend already sends
+ * directly to Telegram (zero duplicate alerts).
  */
-export const POSTHOG_WEBHOOK_MATCHED_EVENTS = [
-  SERVER_ANALYTICS_EVENTS.rateLimitTriggered,
-  CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded,
-] as const
+export const POSTHOG_WEBHOOK_MATCHED_EVENTS = [CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded] as const
 
 export interface ClientAnalyticsEventPayloads {
   [CLIENT_ANALYTICS_EVENTS.authModalOpened]: { source: AuthModalOpenSource }
@@ -80,6 +83,9 @@ export interface ClientAnalyticsEventPayloads {
   [CLIENT_ANALYTICS_EVENTS.articleHelpfulClicked]: { slug: string; category: string }
   [CLIENT_ANALYTICS_EVENTS.commandPaletteArticleSelected]: { routePath: string; query: string }
   [CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded]: { source: string; fileName: string }
+  [CLIENT_ANALYTICS_EVENTS.externalContactClicked]: { channel: ExternalContactChannel; source: string }
+  [CLIENT_ANALYTICS_EVENTS.labOpened]: { slug: string }
+  [CLIENT_ANALYTICS_EVENTS.onboardingMilestoneReached]: { step: ExplorationMilestone }
   [CLIENT_ANALYTICS_EVENTS.languageSwitched]: { from: string; to: string; pathname: string }
   [CLIENT_ANALYTICS_EVENTS.themeToggled]: { theme: string }
   [CLIENT_ANALYTICS_EVENTS.paletteChanged]: { palette: string; source?: string }

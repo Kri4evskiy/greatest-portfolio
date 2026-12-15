@@ -574,6 +574,7 @@ export class AuthService {
 
     void this.telegram?.sendNotification({
       topic: 'visitors',
+      silent: true,
       html: [
         '✅ <b>New Verified Account</b>',
         `Member: <b>${escapeTelegramHtml(formatUserDisplayName(freshUser))}</b>`,

@@ -11,7 +11,6 @@ import {
   type TrendingArticlesResponse,
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../common/observability/posthog.service.js'
-import { escapeTelegramHtml, TelegramNotifierService } from '../../common/observability/telegram-notifier.service.js'
 import { BoundedTtlStore } from '../../common/utils/bounded-ttl-store.util.js'
 import { KNOWN_KNOWLEDGE_SLUGS, resolveAuthoritativeArticleCategory } from '../../migrations/scripts/seed-data.js'
 import { PrismaService } from '../../prisma/prisma.service.js'
@@ -51,7 +50,6 @@ export class KnowledgeService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TelemetryService) private readonly telemetry: TelemetryService,
     @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
-    @Optional() @Inject(TelegramNotifierService) private readonly telegram?: TelegramNotifierService,
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
 
@@ -288,18 +286,6 @@ export class KnowledgeService {
     } else {
       this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.articleHelpfulRecorded, { slug, category })
     }
-
-    void this.telegram?.sendNotification({
-      topic: 'visitors',
-      dedupKey: `helpful:${slug}`,
-      cooldownMs: 30_000,
-      html: [
-        '👍 <b>Article Marked Helpful</b>',
-        `Slug: <code>${escapeTelegramHtml(slug)}</code>`,
-        `By: <b>${escapeTelegramHtml(actor?.displayName ?? resolvePublicActorLabel(actor))}</b>`,
-        `Total helpful: <code>${updated.helpfulCount}</code>`,
-      ].join('\n'),
-    })
 
     return updated
   }
