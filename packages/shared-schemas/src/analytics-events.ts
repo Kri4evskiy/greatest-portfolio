@@ -18,7 +18,6 @@ export const CLIENT_ANALYTICS_EVENTS = {
   commandPaletteArticleSelected: 'command_palette_article_selected',
   cvPdfDownloaded: 'cv_pdf_downloaded',
   externalContactClicked: 'external_contact_clicked',
-  labOpened: 'lab_opened',
   onboardingMilestoneReached: 'onboarding_milestone_reached',
   languageSwitched: 'language_switched',
   themeToggled: 'theme_toggled',
@@ -84,7 +83,6 @@ export interface ClientAnalyticsEventPayloads {
   [CLIENT_ANALYTICS_EVENTS.commandPaletteArticleSelected]: { routePath: string; query: string }
   [CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded]: { source: string; fileName: string }
   [CLIENT_ANALYTICS_EVENTS.externalContactClicked]: { channel: ExternalContactChannel; source: string }
-  [CLIENT_ANALYTICS_EVENTS.labOpened]: { slug: string }
   [CLIENT_ANALYTICS_EVENTS.onboardingMilestoneReached]: { step: ExplorationMilestone }
   [CLIENT_ANALYTICS_EVENTS.languageSwitched]: { from: string; to: string; pathname: string }
   [CLIENT_ANALYTICS_EVENTS.themeToggled]: { theme: string }
