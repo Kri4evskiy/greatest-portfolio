@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  Badge,
   Button,
   SearchInput,
   Select,
@@ -13,14 +12,13 @@ import {
   ToggleGroupItem,
 } from '@repo/ui'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Activity, AlertTriangle, Cpu, Gauge, Layers, Pause, Play, Zap } from 'lucide-react'
+import { AlertTriangle, Pause, Play, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import type { SkuWorkerRequest, SkuWorkerResponse } from '../lib/sku-catalog.worker'
 import {
   applyTicksToCatalog,
   filterAndSortSkus,
-  formatPriceUsd,
   generateSkuCatalog,
   generateSyntheticTickBatch,
   RingTickBuffer,
@@ -32,6 +30,8 @@ import {
   type SkuSortBy,
   type SkuStockStatus,
 } from '../lib/sku-catalog-engine'
+import { StorefrontPerformanceHud } from './storefront/storefront-performance-hud'
+import { StorefrontVirtualTable } from './storefront/storefront-virtual-table'
 
 type RenderMode = 'optimized' | 'naive'
 type CatalogSizeOption = 10_000 | 25_000 | 50_000
@@ -46,62 +46,6 @@ const ROW_HEIGHT_PX = 44
  */
 const NAIVE_DOM_CAP = 2_500
 const TICK_INTERVAL_MS = 20 // 50 producer ticks/sec => 100 events/tick at 5 000 events/s
-
-function getFpsBadgeClass(fps: number): string {
-  if (fps >= 50) return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-  if (fps >= 30) return 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-  return 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-}
-
-function getStockBadgeClass(status: SkuStockStatus): string {
-  if (status === 'in_stock') return 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-  if (status === 'low_stock') return 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-  return 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-}
-
-interface SkuRowProps {
-  readonly item: SkuItem
-  readonly currentTick: number
-  readonly stockLabels: Readonly<Record<SkuStockStatus, string>>
-}
-
-function SkuRowContent({ item, currentTick, stockLabels }: SkuRowProps) {
-  const isFresh = currentTick > 0 && currentTick - item.updatedTick <= 3 && item.deltaCents !== 0
-  const isPriceUp = item.deltaCents > 0
-
-  return (
-    <div
-      className={`grid h-full grid-cols-[6.5rem_minmax(0,1.4fr)_6.5rem_7rem_6.5rem_6.5rem] items-center gap-2 border-b border-border/50 px-3 text-xs transition-colors ${
-        isFresh ? (isPriceUp ? 'bg-emerald-500/10' : 'bg-rose-500/10') : 'hover:bg-surface-subtle/60'
-      }`}
-    >
-      <span className="font-mono text-[11px] text-muted-foreground">{item.skuCode}</span>
-      <span className="truncate font-medium text-foreground">{item.name}</span>
-      <span className="truncate font-mono text-[11px] capitalize text-muted-foreground">{item.category}</span>
-      <div className="flex items-center justify-end gap-1.5 font-mono">
-        <span className="font-semibold text-foreground">{formatPriceUsd(item.priceCents)}</span>
-        {item.deltaCents !== 0 ? (
-          <span
-            className={`text-[10px] ${
-              isPriceUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-            }`}
-          >
-            {isPriceUp ? '+' : ''}
-            {(item.deltaCents / 100).toFixed(2)}
-          </span>
-        ) : null}
-      </div>
-      <span className="text-right font-mono text-[11px] text-foreground">{item.stock}</span>
-      <div className="flex justify-end">
-        <span
-          className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] ${getStockBadgeClass(item.stockStatus)}`}
-        >
-          {stockLabels[item.stockStatus]}
-        </span>
-      </div>
-    </div>
-  )
-}
 
 export function HighLoadStorefrontLab() {
   const t = useTranslations('EngineeringLab.storefront')
@@ -278,7 +222,6 @@ export function HighLoadStorefrontLab() {
         return
       }
 
-      // Naive mode: bypass ring buffer + rAF coalescing and force full React array reconciliation
       const naiveUpdates = new Map<number, (typeof batch)[number]>()
       for (let i = 0; i < batch.length; i++) {
         const tick = batch[i]
@@ -313,69 +256,22 @@ export function HighLoadStorefrontLab() {
 
   return (
     <div data-testid="high-load-storefront-lab" className="space-y-5">
-      {/* Performance HUD */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-            <span>{t('hudFps')}</span>
-            <Gauge aria-hidden="true" className="h-3.5 w-3.5" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-bold text-foreground">{liveFps}</span>
-            <span className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] ${getFpsBadgeClass(liveFps)}`}>
-              {liveFps >= 50 ? '60 FPS' : liveFps >= 30 ? 'Degraded' : 'Jank'}
-            </span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-            <span>{t('hudDomNodes')}</span>
-            <Layers aria-hidden="true" className="h-3.5 w-3.5" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-1.5 font-mono">
-            <span className="text-2xl font-bold text-foreground">{renderedDomCount.toLocaleString()}</span>
-            <span className="text-xs text-muted-foreground">/ {items.length.toLocaleString()}</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-            <span>{t('hudWorkerTime')}</span>
-            <Cpu aria-hidden="true" className="h-3.5 w-3.5" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2 font-mono">
-            <span className="text-lg font-bold text-foreground">
-              {generateMs}ms / {filterMs}ms
-            </span>
-            <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
-              {workerActive ? t('hudMainThreadZero') : 'Sync'}
-            </span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-            <span>{t('hudStream')}</span>
-            <Activity aria-hidden="true" className="h-3.5 w-3.5" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2 font-mono">
-            <span className="text-lg font-bold text-foreground">
-              {isStreaming ? `${eventsPerSecActual.toLocaleString()}/s` : 'Idle'}
-            </span>
-            {isStreaming && renderMode === 'optimized' ? (
-              <span className="text-[10px] text-muted-foreground">
-                {t('hudCoalesced', { count: coalescedPerSec.toLocaleString() })}
-              </span>
-            ) : null}
-          </div>
-        </div>
-      </div>
+      <StorefrontPerformanceHud
+        liveFps={liveFps}
+        renderedDomCount={renderedDomCount}
+        filteredCount={items.length}
+        generateMs={generateMs}
+        filterMs={filterMs}
+        workerActive={workerActive}
+        isStreaming={isStreaming}
+        renderMode={renderMode}
+        eventsPerSecActual={eventsPerSecActual}
+        coalescedPerSec={coalescedPerSec}
+      />
 
       {/* Controls Bar */}
       <div className="space-y-3 rounded-xl border border-border/80 bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Render Mode Switch */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
               {t('modeLabel')}:
@@ -400,7 +296,6 @@ export function HighLoadStorefrontLab() {
             </Button>
           </div>
 
-          {/* Stream Trigger */}
           <div className="flex flex-wrap items-center gap-2">
             <ToggleGroup
               type="single"
@@ -516,84 +411,27 @@ export function HighLoadStorefrontLab() {
         </div>
 
         {renderMode === 'naive' ? (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+          <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
             <AlertTriangle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{t('naiveWarning', { cap: NAIVE_DOM_CAP.toLocaleString() })}</span>
           </div>
         ) : null}
       </div>
 
-      {/* Storefront Table */}
-      <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
-        <div className="flex items-center justify-between border-b border-border/70 bg-surface-subtle/60 px-3 py-2 text-[11px] font-mono text-muted-foreground">
-          <span>
-            {t('showingCount', {
-              filtered: items.length.toLocaleString(),
-              total: totalCount.toLocaleString(),
-            })}
-          </span>
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {isComputing
-              ? t('computing')
-              : renderMode === 'optimized'
-                ? '@tanstack/react-virtual + Worker + rAF'
-                : `Unvirtualized DOM (${NAIVE_DOM_CAP.toLocaleString()} cap)`}
-          </Badge>
-        </div>
-
-        <div className="grid grid-cols-[6.5rem_minmax(0,1.4fr)_6.5rem_7rem_6.5rem_6.5rem] gap-2 border-b border-border/80 bg-surface-subtle/40 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-          <span>SKU</span>
-          <span>{t('colProduct')}</span>
-          <span>{t('colCategory')}</span>
-          <span className="text-right">{t('colPrice')}</span>
-          <span className="text-right">{t('colStock')}</span>
-          <span className="text-right">{t('colStatus')}</span>
-        </div>
-
-        {items.length === 0 ? (
-          <div className="flex h-48 items-center justify-center text-xs text-muted-foreground">
-            {t('emptyFiltered')}
-          </div>
-        ) : renderMode === 'optimized' ? (
-          <div ref={scrollContainerRef} className="h-[28rem] overflow-y-auto">
-            <div
-              style={{
-                height: `${rowVirtualizer.getTotalSize()}px`,
-                width: '100%',
-                position: 'relative',
-              }}
-            >
-              {virtualRows.map((virtualRow) => {
-                const item = items[virtualRow.index]
-                if (!item) return null
-                return (
-                  <div
-                    key={item.id}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: `${virtualRow.size}px`,
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                  >
-                    <SkuRowContent item={item} currentTick={frameTick} stockLabels={stockLabels} />
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="h-[28rem] overflow-y-auto">
-            {naiveSlice.map((item) => (
-              <div key={item.id} style={{ height: `${ROW_HEIGHT_PX}px` }}>
-                <SkuRowContent item={item} currentTick={frameTick} stockLabels={stockLabels} />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <StorefrontVirtualTable
+        items={items}
+        totalCount={totalCount}
+        renderMode={renderMode}
+        isComputing={isComputing}
+        frameTick={frameTick}
+        rowHeightPx={ROW_HEIGHT_PX}
+        naiveDomCap={NAIVE_DOM_CAP}
+        scrollContainerRef={scrollContainerRef}
+        virtualRows={virtualRows}
+        virtualTotalSize={rowVirtualizer.getTotalSize()}
+        naiveSlice={naiveSlice}
+        stockLabels={stockLabels}
+      />
     </div>
   )
 }
