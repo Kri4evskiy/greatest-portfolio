@@ -152,6 +152,47 @@ export const LAB_REGISTRY: readonly LabDefinition[] = [
       },
     },
   },
+  {
+    slug: 'rwa-onchain-explorer',
+    tier: 'live-backend',
+    wave: 2,
+    status: 'live',
+    title: {
+      en: 'D3.js Live Financial & Read-Only RWA Analytics',
+      ru: 'D3.js Финансовая и Read-Only RWA аналитика',
+      uk: 'D3.js Фінансова та Read-Only RWA аналітика',
+    },
+    summary: {
+      en: 'Strictly read-only RWA TVL/yield explorer (Ondo, BlackRock BUIDL, Centrifuge) backed by NestJS 60s Redis cache + Circuit Breaker, interactive D3.js zoom/brush chart, and EIP-4361 (SIWE) spec validator.',
+      ru: 'Строго Read-Only аналитика RWA-протоколов (Ondo, BlackRock BUIDL, Centrifuge) с 60s кэшем в Redis и Circuit Breaker на NestJS, интерактивным D3.js графиком с zoom/brush и валидатором EIP-4361 (SIWE).',
+      uk: 'Суворо Read-Only аналітика RWA-протоколів (Ondo, BlackRock BUIDL, Centrifuge) із 60s кешем у Redis і Circuit Breaker на NestJS, інтерактивним D3.js графіком із zoom/brush та валідатором EIP-4361 (SIWE).',
+    },
+    techStack: ['D3.js v7', 'NestJS 12', 'Redis 60s Cache', 'Circuit Breaker', 'EIP-4361'],
+    relatedArticlePaths: [],
+    backendCapabilities: ['redisCache'],
+    guide: {
+      howItWorks: {
+        en: 'NestJS fetches public read-only RWA protocol TVL series from DeFiLlama with a 2.5s timeout, caches snapshots in Upstash Redis for 60 seconds, and guards upstream calls with a 3-state Circuit Breaker (CLOSED -> OPEN 60s -> HALF_OPEN). On the frontend, D3.js renders an adaptive SVG focus chart with bisector crosshair and a linked d3.brushX() context timeline.',
+        ru: 'NestJS запрашивает публичные read-only TVL-данные RWA-протоколов у DeFiLlama с таймаутом 2.5с, кэширует снимок в Upstash Redis на 60 секунд и защищает внешний вызов 3-состоячным Circuit Breaker (CLOSED -> OPEN 60s -> HALF_OPEN). На фронтенде D3.js рендерит адаптивный SVG-график с crosshair-бисектором и связанным d3.brushX() таймлайном.',
+        uk: 'NestJS запитує публічні read-only TVL-дані RWA-протоколів у DeFiLlama з таймаутом 2.5с, кешує знімок в Upstash Redis на 60 секунд і захищає зовнішній виклик 3-станним Circuit Breaker (CLOSED -> OPEN 60s -> HALF_OPEN). На фронтенді D3.js рендерить адаптивний SVG-графік із crosshair-бісектором і пов’язаним d3.brushX() таймлайном.',
+      },
+      whatToTry: {
+        en: '1) Switch protocols (Ondo, BlackRock BUIDL, Centrifuge) and ranges (30d/90d/180d), then hit Refresh within 60s to see source switch to "redis-cache". 2) Drag across the bottom Brush mini-chart to zoom into any time window and hover the main chart for exact TVL & APY readings. 3) Test the EIP-4361 SIWE validator with both valid and expired payloads.',
+        ru: '1) Переключай протоколы (Ondo, BlackRock BUIDL, Centrifuge) и диапазоны (30d/90d/180d), а затем нажми «Обновить» в течение 60с — увидишь переключение источника на «redis-cache». 2) Выдели мышкой интервал на нижнем Brush-графике для зума и наведи курсор на основной график. 3) Проверь валидатор EIP-4361 (SIWE) на валидном и просроченном сообщении.',
+        uk: '1) Перемикай протоколи (Ondo, BlackRock BUIDL, Centrifuge) і діапазони (30d/90d/180d), а потім натисни «Оновити» протягом 60с — побачиш перехід джерела на «redis-cache». 2) Виділи мишкою інтервал на нижньому Brush-графіку для зуму й наведи курсор на основний графік. 3) Перевір валідатор EIP-4361 (SIWE) на валідному та простроченому повідомленні.',
+      },
+      scopeBoundaries: {
+        en: '100% Read-Only by design: zero private keys, zero wallet connections, zero signed transactions, and zero funds custody. If the public DeFiLlama API is unreachable or the Circuit Breaker trips OPEN, NestJS returns a deterministic synthetic fallback immediately (< 1 ms) so the D3 chart never breaks.',
+        ru: '100% Read-Only по архитектуре: никаких приватных ключей, подключения кошельков, подписи транзакций и хранения средств. Если публичный API DeFiLlama недоступен или сработал Circuit Breaker (OPEN), NestJS мгновенно (< 1 мс) отдаёт детерминированный synthetic fallback, чтобы график D3 не ломался.',
+        uk: '100% Read-Only за архітектурою: жодних приватних ключів, підключення гаманців, підпису транзакцій чи зберігання коштів. Якщо публічний API DeFiLlama недоступний або спрацював Circuit Breaker (OPEN), NestJS миттєво (< 1 мс) віддає детермінований synthetic fallback, щоб графік D3 не ламався.',
+      },
+      keyTakeaway: {
+        en: 'Never call third-party financial or on-chain feeds directly from the browser or uncached API handlers: proxy them server-side behind a short Redis TTL, strict timeouts, and a Circuit Breaker so upstream outages never cascade into your UI.',
+        ru: 'Никогда не дёргай сторонние финансовые/on-chain API напрямую с клиента или без кэша: проксируй их через бэкенд с коротким Redis TTL, жёстким таймаутом и Circuit Breaker, чтобы сбои внешних провайдеров не клали твой интерфейс.',
+        uk: 'Ніколи не викликай сторонні фінансові/on-chain API напряму з клієнта або без кешу: проксіюй їх через бекенд із коротким Redis TTL, жорстким таймаутом і Circuit Breaker, щоб збої зовнішніх провайдерів не ламали інтерфейс.',
+      },
+    },
+  },
 ] as const
 
 const SAFE_ARTICLE_ROUTE_PATH_REGEX = /^[a-z0-9-]+(?:\/[a-z0-9-]+)+$/

@@ -8,16 +8,25 @@ import {
   RedisProbeQuerySchema,
   type RedisProbeResponse,
   ROLES,
+  type RwaMetricsQuery,
+  RwaMetricsQuerySchema,
+  type RwaMetricsResponse,
   type SessionProfile,
+  type SiweVerifyRequest,
+  SiweVerifyRequestSchema,
+  type SiweVerifyResponse,
 } from '@repo/shared-schemas'
 import type { Request, Response } from 'express'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import { Roles } from '../auth/decorators/roles.decorator.js'
 import { JwtRolesGuard } from '../auth/guards/jwt-roles.guard.js'
 import { LabService } from './lab.service.js'
+import { RwaLabService } from './rwa-lab.service.js'
 
 const ProbeQueryPipe = new ZodValidationPipe(RedisProbeQuerySchema)
 const BatchBenchmarkBodyPipe = new ZodValidationPipe(RedisBatchBenchmarkRequestSchema)
+const RwaMetricsQueryPipe = new ZodValidationPipe(RwaMetricsQuerySchema)
+const SiweVerifyBodyPipe = new ZodValidationPipe(SiweVerifyRequestSchema)
 
 @Controller('lab')
 @UseGuards(JwtRolesGuard)
@@ -26,6 +35,8 @@ export class LabController {
   constructor(
     @Inject(LabService)
     private readonly labService: LabService,
+    @Inject(RwaLabService)
+    private readonly rwaLabService: RwaLabService,
   ) {}
 
   /**
@@ -63,5 +74,31 @@ export class LabController {
     res.setHeader('Server-Timing', `batch;dur=${result.totalDurationMs}`)
     res.setHeader('Cache-Control', 'no-store')
     return result
+  }
+
+  /**
+   * Read-only RWA protocol TVL/yield series cached for 60s in Redis and protected by a Circuit Breaker.
+   * Zero private keys, zero wallet custody, zero transactions.
+   */
+  @Get('rwa/metrics')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async getRwaMetrics(
+    @Query(RwaMetricsQueryPipe) query: RwaMetricsQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RwaMetricsResponse> {
+    const result = await this.rwaLabService.getRwaMetrics(query)
+    res.setHeader('Server-Timing', `rwa;desc="${result.source}";dur=${result.durationMs}`)
+    res.setHeader('Cache-Control', 'no-store')
+    return result
+  }
+
+  /**
+   * Read-only EIP-4361 (Sign-In with Ethereum) message format & expiration validator.
+   */
+  @Post('rwa/verify-siwe')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  verifySiweMessage(@Body(SiweVerifyBodyPipe) body: SiweVerifyRequest): SiweVerifyResponse {
+    return this.rwaLabService.verifySiweMessage(body)
   }
 }

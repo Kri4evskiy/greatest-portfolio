@@ -1,4 +1,4 @@
-import type { AdminFinopsProvider, PaginatedArticleMetricsQuery } from '@repo/shared-schemas'
+import type { AdminFinopsProvider, PaginatedArticleMetricsQuery, RwaProtocol, RwaRange } from '@repo/shared-schemas'
 
 /**
  * Root Redis namespace separating all keys belonging to this application when sharing
@@ -41,6 +41,7 @@ export const REDIS_KEYS = {
 
   labRedisProbe: (actorKey: string): string => `lab:redis:probe:${actorKey}`,
   labBatchSummary: (actorKey: string): string => `lab:redis:batch:${actorKey}`,
+  labRwaMetrics: (protocol: RwaProtocol, range: RwaRange): string => `lab:rwa:${protocol}:${range}`,
 
   dbHousekeepingLock: 'db:housekeeping:lock',
 } as const

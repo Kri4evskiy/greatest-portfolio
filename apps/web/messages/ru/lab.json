@@ -110,6 +110,32 @@
       "colStock": "Остаток",
       "colStatus": "Статус",
       "emptyFiltered": "Нет SKU, подходящих под выбранные фасетные фильтры."
+    },
+    "rwa": {
+      "protocolLabel": "RWA-протокол",
+      "rangeLabel": "Диапазон",
+      "refresh": "Обновить",
+      "resetZoom": "Сбросить зум",
+      "rateLimited": "Достигнут лимит (20 req / мин). Подождите пару секунд.",
+      "fetchError": "Не удалось загрузить RWA-метрики. Проверьте доступность API.",
+      "kpiTvl": "TVL протокола",
+      "kpiChange": "Динамика ({range})",
+      "kpiApy": "Доходность (APY)",
+      "kpiApyHint": "Read-only бенчмарк APY",
+      "kpiSafety": "Режим безопасности",
+      "kpiSafetyValue": "Read-Only · 0 ключей · 0 транзакций",
+      "kpiCacheTtl": "Кэш Redis TTL: {ttl}с",
+      "chartTitle": "Динамика TVL протокола",
+      "chartHint": "Наведите курсор для точных TVL и APY. Выделите интервал на нижнем графике для зума.",
+      "brushLabel": "Таймлайн Brush (выделите область для зума)",
+      "siweTitle": "Read-Only инспектор EIP-4361 (SIWE)",
+      "siweDescription": "Проверяет грамматику Sign-In with Ethereum, формат адреса, привязку домена и срок действия на NestJS (0 подписей кошелька, 0 газа).",
+      "siweLoadValid": "Валидный пример",
+      "siweLoadExpired": "Просроченный",
+      "siweVerifyCta": "Проверить на NestJS",
+      "verifying": "Проверка...",
+      "siweStatusValid": "Валидное EIP-4361 сообщение",
+      "siweStatusInvalid": "Невалидное EIP-4361 сообщение"
     }
   }
 }

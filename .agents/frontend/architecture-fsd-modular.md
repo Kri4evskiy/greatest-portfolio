@@ -84,7 +84,7 @@ apps/web/
     │   │                       # ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,admin-finops-control-plane,live-event-log-card,knowledge-leaderboard-card},
     │   │                       # ui/table/{observability-data-table,knowledge-leaderboard-columns,live-event-log-columns}
     │   │                       # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx,admin-finops-control-plane.test.tsx} (RTL + MSW v3)
-    │   ├── interactive-labs/   # Интерактивные песочницы /lab/* (LabWorkspaceLoader через next/dynamic ssr:false, XyflowArchitectureLab, RedisPlaygroundLab, HighLoadStorefrontLab, lib/{xyflow-presets,sku-catalog-engine,sku-catalog.worker}.ts + __tests__/{xyflow-presets,sku-catalog-engine}.test.ts)
+    │   ├── interactive-labs/   # Интерактивные песочницы /lab/* (LabWorkspaceLoader через next/dynamic ssr:false, XyflowArchitectureLab, RedisPlaygroundLab, HighLoadStorefrontLab, RwaOnchainExplorerLab, lib/{xyflow-presets,sku-catalog-engine,sku-catalog.worker}.ts + __tests__/{xyflow-presets,sku-catalog-engine}.test.ts)
     │   └── kb-sandboxes/       # Интерактивные песочницы в статьях (next/dynamic, точечный D3, MCP)
     │
     ├── entities/               # [Слой 4: Business Data Representation]

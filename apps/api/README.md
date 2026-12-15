@@ -99,7 +99,7 @@ apps/api/
         │   ├── finops.service.ts
         │   └── finops.types.ts
         ├── knowledge/              # Метрики и реакции статей Базы Знаний (slug allowlist + helpful dedup)
-        ├── lab/                    # Engineering Lab backend: Redis Cache-Aside probe (6/15s) + Controlled 5k Batch Throughput Benchmark (3/30s) (+ __tests__/lab.service.spec.ts)
+        ├── lab/                    # Engineering Lab backend: Redis probe (6/15s) + 5k Batch Benchmark (3/30s) + Read-Only RWA Analytics (60s Redis cache + Circuit Breaker) & EIP-4361 SIWE validator (+ __tests__/{lab,rwa-lab}.service.spec.ts)
         │   ├── dto/                # Реэкспорт схем/типов из @repo/shared-schemas
         │   ├── knowledge.controller.ts
         │   ├── knowledge.service.ts
@@ -188,39 +188,41 @@ apps/api/
 
 ## 5. Эндпоинты API (префикс `/api`)
 
-| Метод и путь                           | Доступ / Лимит                                                  | Назначение                                                                                                             |
-| :------------------------------------- | :-------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                      | Public (`60/min`)                                               | Проверка состояния сервиса и подключения к PostgreSQL                                                                  |
-| `GET /api/capabilities`                | Public (`60/min`)                                               | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                                           |
-| `POST /api/auth/register`              | Public (`5/min`)                                                | Регистрация `Email + Password` (`scrypt`), нейтральный ответ, отправка OTP + ссылки (`MailModule`), без выдачи кук     |
-| `POST /api/auth/verify-email`          | Public (`10/min`)                                               | Подтверждение Email (6-значный OTP `HMAC-SHA256` с блокировкой после 5 попыток или 32B URL-токен) ➔ авто-логин `7d`    |
-| `POST /api/auth/resend-verification`   | Public (`3/min`, 60s server cooldown)                           | Повторная отправка письма подтверждения (нейтральный ответ против User Enumeration)                                    |
-| `POST /api/auth/login`                 | Public (`5/min`)                                                | Вход `Email + Password` (dummy `scrypt`, `403 EMAIL_NOT_VERIFIED` для неверифицированных, `15m` Access + `7d` Refresh) |
-| `POST /api/auth/forgot-password`       | Public (`3/min`, 60s server cooldown)                           | Запрос одноразовой ссылки сброса пароля (`15m` TTL, нейтральный ответ)                                                 |
-| `POST /api/auth/reset-password`        | Public (`5/min`)                                                | Сброс пароля по одноразовому токену ➔ мгновенный отзыв всех сессий пользователя (`auth:user:revoked-before`)           |
-| `POST /api/auth/refresh`               | Public (`15/min`, `kb_refresh_token` cookie)                    | Атомарная ротация `7d` refresh-токена (Lua / Prisma CAS) + Reuse Detection (отзыв семьи + Telegram `#alerts`)          |
-| `GET /api/auth/me`                     | Public (`60/min`)                                               | Профиль пользователя + онбординг (`GUEST` без сессии; `401` при протухшем `15m` access и активном `kb_has_refresh=1`)  |
-| `POST /api/auth/logout`                | Public (`60/min`, CSRF Origin guard)                            | Мгновенный отзыв текущей сессии в Redis/БД (`auth:revoked:<sid>`) и очистка всех 3 auth-кук                            |
-| `POST /api/auth/logout-all`            | `@Roles('USER', 'ADMIN')` (`5/min`)                             | Мгновенный отзыв всех устройств пользователя (`auth:user:revoked-before:<uid>` + очистка всех `auth:rt:<sid>`)         |
-| `GET /api/auth/oauth/google`           | Public (`10/min`)                                               | Старт Google OIDC Authorization Code + PKCE `S256` (state в Redis/cookie `auth_oauth_state`)                           |
-| `GET /api/auth/oauth/google/callback`  | Public (`10/min`, CSRF state cookie)                            | Обмен `code` на ID Token, проверка `iss/aud/exp/nonce` + `email_verified`, Safe Account Linking ➔ `HttpOnly` куки      |
-| `GET /api/auth/oauth/github`           | Public (`10/min`)                                               | Старт GitHub OAuth 2.0 Authorization Code + PKCE `S256` (`scope=user:email`, state в Redis/cookie `auth_oauth_state`)  |
-| `GET /api/auth/oauth/github/callback`  | Public (`10/min`, CSRF state cookie)                            | Обмен `code` на токен, проверка primary verified email (`/user` + `/user/emails`), Safe Account Linking ➔ `HttpOnly`   |
-| `POST /api/users/me/onboarding/sync`   | `@Roles('USER', 'ADMIN')` (`30/min`)                            | Идемпотентный мердж 6 шагов онбординга с серверным clamping таймстемпов и расчётом `onboardingCompletedAt`             |
-| `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only, Redis Cache-Aside `60s ± 10%`)     | Список метрик статей Базы Знаний (`O(1)` versioned invalidation)                                                       |
-| `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`, cache `<= 200`)   | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                                             |
-| `GET /api/knowledge/trending`          | Public (`60/min`, Read-Only, Redis `Sorted Sets` `ZSET`)        | Топ популярных статей в реальном времени (`limit: 1..20`, `views + 5×helpful`, DB fallback)                            |
-| `POST /api/knowledge/:slug/view`       | `@Roles('USER', 'ADMIN')` + slug allowlist                      | Атомарный инкремент просмотров (`404` для неизвестных слагов), `ZINCRBY` + событие в телеметрию                        |
-| `POST /api/knowledge/:slug/helpful`    | `@Roles('USER', 'ADMIN')` + slug allowlist + Redis `SET NX EX`  | Атомарный инкремент «полезно» (распределённая дедупликация 24h), `ZINCRBY` + событие в телеметрию                      |
-| `GET /api/telemetry/stream`            | `15/min` handshake, `@SkipTimeout()`                            | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`)                          |
-| `GET /api/telemetry/events`            | Public (`60/min`)                                               | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                                                    |
-| `GET /api/telemetry/stats`             | Public (`60/min`, Redis Cache-Aside `15s ± 10%`)                | Статистика из TCP-микросервиса `apps/telemetry-ms` (сброс кэша при `publishEvent`)                                     |
-| `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                               | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                                                |
-| `GET /api/admin/finops/:provider`      | `@Roles('ADMIN')`, `20/min`, 15m Redis cache, 60s refresh lock  | On-demand Cloud FinOps метрики (`redis`, `postgres`, `render`, `vercel`, `sentry`, `posthog`), 0 idle polling          |
-| `GET /api/lab/redis/probe`             | `@Roles('USER', 'ADMIN')`, `@Throttle` `6/15s`, `Server-Timing` | Cache-Aside MISS/HIT проба для `/lab/redis-playground` (`bypassCache`, Redis + bounded In-Memory fallback)             |
-| `POST /api/lab/redis/batch-benchmark`  | `@Roles('USER', 'ADMIN')`, `@Throttle` `3/30s`, `Server-Timing` | Controlled Batch Throughput Benchmark (до `5 000` синтетических событий через Token Bucket / Backpressure, 1 запрос)   |
-| `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`                   | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram                                 |
-| `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`                            | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                                                   |
+| Метод и путь                           | Доступ / Лимит                                                  | Назначение                                                                                                              |
+| :------------------------------------- | :-------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                      | Public (`60/min`)                                               | Проверка состояния сервиса и подключения к PostgreSQL                                                                   |
+| `GET /api/capabilities`                | Public (`60/min`)                                               | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                                            |
+| `POST /api/auth/register`              | Public (`5/min`)                                                | Регистрация `Email + Password` (`scrypt`), нейтральный ответ, отправка OTP + ссылки (`MailModule`), без выдачи кук      |
+| `POST /api/auth/verify-email`          | Public (`10/min`)                                               | Подтверждение Email (6-значный OTP `HMAC-SHA256` с блокировкой после 5 попыток или 32B URL-токен) ➔ авто-логин `7d`     |
+| `POST /api/auth/resend-verification`   | Public (`3/min`, 60s server cooldown)                           | Повторная отправка письма подтверждения (нейтральный ответ против User Enumeration)                                     |
+| `POST /api/auth/login`                 | Public (`5/min`)                                                | Вход `Email + Password` (dummy `scrypt`, `403 EMAIL_NOT_VERIFIED` для неверифицированных, `15m` Access + `7d` Refresh)  |
+| `POST /api/auth/forgot-password`       | Public (`3/min`, 60s server cooldown)                           | Запрос одноразовой ссылки сброса пароля (`15m` TTL, нейтральный ответ)                                                  |
+| `POST /api/auth/reset-password`        | Public (`5/min`)                                                | Сброс пароля по одноразовому токену ➔ мгновенный отзыв всех сессий пользователя (`auth:user:revoked-before`)            |
+| `POST /api/auth/refresh`               | Public (`15/min`, `kb_refresh_token` cookie)                    | Атомарная ротация `7d` refresh-токена (Lua / Prisma CAS) + Reuse Detection (отзыв семьи + Telegram `#alerts`)           |
+| `GET /api/auth/me`                     | Public (`60/min`)                                               | Профиль пользователя + онбординг (`GUEST` без сессии; `401` при протухшем `15m` access и активном `kb_has_refresh=1`)   |
+| `POST /api/auth/logout`                | Public (`60/min`, CSRF Origin guard)                            | Мгновенный отзыв текущей сессии в Redis/БД (`auth:revoked:<sid>`) и очистка всех 3 auth-кук                             |
+| `POST /api/auth/logout-all`            | `@Roles('USER', 'ADMIN')` (`5/min`)                             | Мгновенный отзыв всех устройств пользователя (`auth:user:revoked-before:<uid>` + очистка всех `auth:rt:<sid>`)          |
+| `GET /api/auth/oauth/google`           | Public (`10/min`)                                               | Старт Google OIDC Authorization Code + PKCE `S256` (state в Redis/cookie `auth_oauth_state`)                            |
+| `GET /api/auth/oauth/google/callback`  | Public (`10/min`, CSRF state cookie)                            | Обмен `code` на ID Token, проверка `iss/aud/exp/nonce` + `email_verified`, Safe Account Linking ➔ `HttpOnly` куки       |
+| `GET /api/auth/oauth/github`           | Public (`10/min`)                                               | Старт GitHub OAuth 2.0 Authorization Code + PKCE `S256` (`scope=user:email`, state в Redis/cookie `auth_oauth_state`)   |
+| `GET /api/auth/oauth/github/callback`  | Public (`10/min`, CSRF state cookie)                            | Обмен `code` на токен, проверка primary verified email (`/user` + `/user/emails`), Safe Account Linking ➔ `HttpOnly`    |
+| `POST /api/users/me/onboarding/sync`   | `@Roles('USER', 'ADMIN')` (`30/min`)                            | Идемпотентный мердж 6 шагов онбординга с серверным clamping таймстемпов и расчётом `onboardingCompletedAt`              |
+| `GET /api/knowledge/metrics`           | Public (`60/min`, Read-Only, Redis Cache-Aside `60s ± 10%`)     | Список метрик статей Базы Знаний (`O(1)` versioned invalidation)                                                        |
+| `GET /api/knowledge/metrics/paginated` | Public (`60/min`, Read-Only, `offset <= 500`, cache `<= 200`)   | Offset-пагинация рейтинга статей (`limit`, `offset`, `category`, `sortBy`)                                              |
+| `GET /api/knowledge/trending`          | Public (`60/min`, Read-Only, Redis `Sorted Sets` `ZSET`)        | Топ популярных статей в реальном времени (`limit: 1..20`, `views + 5×helpful`, DB fallback)                             |
+| `POST /api/knowledge/:slug/view`       | `@Roles('USER', 'ADMIN')` + slug allowlist                      | Атомарный инкремент просмотров (`404` для неизвестных слагов), `ZINCRBY` + событие в телеметрию                         |
+| `POST /api/knowledge/:slug/helpful`    | `@Roles('USER', 'ADMIN')` + slug allowlist + Redis `SET NX EX`  | Атомарный инкремент «полезно» (распределённая дедупликация 24h), `ZINCRBY` + событие в телеметрию                       |
+| `GET /api/telemetry/stream`            | `15/min` handshake, `@SkipTimeout()`                            | SSE-поток событий телеметрии (макс. `2`/IP, `50` глобально, TTL `3 мин`, `res.once('close')`)                           |
+| `GET /api/telemetry/events`            | Public (`60/min`)                                               | Cursor-пагинация системных событий (`limit`, `cursor`, `eventType`)                                                     |
+| `GET /api/telemetry/stats`             | Public (`60/min`, Redis Cache-Aside `15s ± 10%`)                | Статистика из TCP-микросервиса `apps/telemetry-ms` (сброс кэша при `publishEvent`)                                      |
+| `GET /api/telemetry/admin-diagnostics` | `@Roles('ADMIN')`                                               | Диагностика SSE-слотов, in-memory буферов и БД (заготовка прав `ADMIN`)                                                 |
+| `GET /api/admin/finops/:provider`      | `@Roles('ADMIN')`, `20/min`, 15m Redis cache, 60s refresh lock  | On-demand Cloud FinOps метрики (`redis`, `postgres`, `render`, `vercel`, `sentry`, `posthog`), 0 idle polling           |
+| `GET /api/lab/redis/probe`             | `@Roles('USER', 'ADMIN')`, `@Throttle` `6/15s`, `Server-Timing` | Cache-Aside MISS/HIT проба для `/lab/redis-playground` (`bypassCache`, Redis + bounded In-Memory fallback)              |
+| `POST /api/lab/redis/batch-benchmark`  | `@Roles('USER', 'ADMIN')`, `@Throttle` `3/30s`, `Server-Timing` | Controlled Batch Throughput Benchmark (до `5 000` синтетических событий через Token Bucket / Backpressure, 1 запрос)    |
+| `GET /api/lab/rwa/metrics`             | `@Roles('USER', 'ADMIN')`, `20/min`, 60s Redis cache + CB       | Строго Read-Only RWA TVL/APY (DeFiLlama + 3-state Circuit Breaker + synthetic fallback) для `/lab/rwa-onchain-explorer` |
+| `POST /api/lab/rwa/verify-siwe`        | `@Roles('USER', 'ADMIN')`, `15/min`                             | Read-Only валидатор грамматики, домена, адреса и срока действия EIP-4361 (SIWE) сообщений (0 ключей, 0 газа)            |
+| `POST /api/webhooks/sentry`            | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`                   | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram                                  |
+| `POST /api/webhooks/posthog`           | `X-PostHog-Webhook-Secret`, `30/min`                            | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                                                    |
 
 ---
 
