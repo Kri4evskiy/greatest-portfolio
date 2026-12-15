@@ -138,19 +138,6 @@ export function MobileNavSheet({
               </Link>
             )
           })}
-
-          {/* Disabled Lab preview row for consistent navigation structure */}
-          <div
-            aria-disabled="true"
-            className="flex cursor-not-allowed items-center justify-between py-3 text-sm text-muted-foreground/55"
-          >
-            <span className="inline-flex items-center gap-2">
-              <span>{t('routes.lab')}</span>
-              <span className="rounded-xs border border-border/70 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
-                {t('routes.labSoonBadge')}
-              </span>
-            </span>
-          </div>
         </nav>
 
         {/* Session bar */}

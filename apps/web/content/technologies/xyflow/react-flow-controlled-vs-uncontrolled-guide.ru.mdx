@@ -1,0 +1,191 @@
+---
+title: "XYFlow (React Flow): Controlled vs Uncontrolled режимы и архитектура производительности"
+sidebarLabel: "Controlled vs Uncontrolled"
+summary: "Как @xyflow/react управляет состоянием графа под капотом, плюсы и минусы Controlled и Uncontrolled режимов, влияние на ре-рендеры при drag и продакшен-паттерны для нодовых редакторов."
+category: "technologies"
+format: "deep-dive"
+tags: ["xyflow", "react-flow", "node-editor", "zustand", "performance"]
+readingTime: "8 min"
+publishedAt: "2026-12-15"
+order: 1
+tldr:
+  - "**Controlled Flow** (`nodes` + `edges` + `onNodesChange`/`onEdgesChange`) — базовый выбор для продакшен-редакторов, где нужны Undo/Redo, сохранение на бэкенд, внешний Zustand-стор и инспектор свойств узла."
+  - "**Uncontrolled Flow** (`defaultNodes` + `defaultEdges` + `useReactFlow()`) отдаёт управление внутреннему Zustand-стору XYFlow — минимум бойлерплейта и ноль лишних ре-рендеров родителя для диаграмм и лёгких канвасов."
+  - "Никогда не объявляй `nodeTypes` / `edgeTypes` инлайново внутри компонента и не подписывай тулбар на весь массив `nodes` во время drag — оба паттерна ломают 60 FPS."
+---
+
+## 1. Как `@xyflow/react` устроен под капотом
+
+`@xyflow/react` (бывший React Flow, v12+) — это не просто SVG-обёртка. Каждый экземпляр `<ReactFlow />` поднимает собственный **внутренний Zustand-стор** внутри `<ReactFlowProvider />`.
+
+- **Гибрид DOM + SVG:** узлы рендерятся как обычные HTML-элементы (`position: absolute` внутри трансформируемого viewport-слоя) — это даёт полный CSS, доступность и любые React-компоненты; рёбра (`edges`) рисуются в SVG-слое, синхронизированном с координатами хэндлов.
+- **Пайплайн изменений:** действия пользователя (перетаскивание, выделение, ресайз, удаление) генерируют атомарные события `NodeChange[]` и `EdgeChange[]` (`position`, `dimensions`, `select`, `remove`), а не мутируют массивы напрямую.
+
+Из-за наличия внутреннего стора библиотека поддерживает **два архитектурных режима**: **Controlled** и **Uncontrolled**.
+
+---
+
+## 2. Controlled Flow (`nodes` + `edges` + обработчики изменений)
+
+В **Controlled-режиме** источник истины для `nodes` и `edges` находится в коде твоего приложения (локально через `useNodesState`/`useEdgesState` или во внешнем **Zustand-сторе** для сложных редакторов) и передаётся пропсами в `<ReactFlow />`.
+
+```tsx title="Controlled Flow с внешним состоянием"
+'use client'
+
+import {
+  addEdge,
+  Background,
+  type Connection,
+  Controls,
+  type Edge,
+  type Node,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+} from '@xyflow/react'
+import { useCallback } from 'react'
+
+const INITIAL_NODES: Node[] = [
+  { id: 'edge', position: { x: 0, y: 0 }, data: { label: 'Edge Proxy' } },
+  { id: 'api', position: { x: 260, y: 0 }, data: { label: 'NestJS API' } },
+]
+
+const INITIAL_EDGES: Edge[] = [{ id: 'e-edge-api', source: 'edge', target: 'api' }]
+
+export function ControlledArchitectureCanvas() {
+  const [nodes, _setNodes, onNodesChange] = useNodesState(INITIAL_NODES)
+  const [edges, setEdges, onEdgesChange] = useEdgesState(INITIAL_EDGES)
+
+  const onConnect = useCallback(
+    (connection: Connection) => setEdges((prev) => addEdge(connection, prev)),
+    [setEdges],
+  )
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      fitView
+    >
+      <Background />
+      <Controls />
+    </ReactFlow>
+  )
+}
+```
+
+### Плюсы Controlled-режима
+
+1. **Единый источник истины:** боковая панель-инспектор, экспорт JSON, валидация графа и история Undo/Redo работают с одним и тем же состоянием.
+2. **Полный контроль над мутациями:** в `onNodesChange` / `onEdgesChange` можно перехватить любое изменение до его применения (например, запретить удаление системного узла или отклонить цикл).
+3. **Удобная синхронизация с API:** легко повесить debounced-сохранение в PostgreSQL или `localStorage` без ручного опроса инстанса канваса.
+
+### Главный минус и как его лечить
+
+Каждый кадр перетаскивания (`60 Hz`) вызывает `onNodesChange` с изменением `position`. Если `nodes` хранятся в `useState` корневого компонента, который одновременно рендерит тяжёлые панели и тулбары, **каждый сдвиг мыши будет перерендеривать всё поддерево**.
+
+> **Решение:** в серьёзных редакторах выноси `nodes`, `edges`, `onNodesChange` и `onEdgesChange` в **Zustand-стор**, а UI-панели подписывай только на узкие атомарные селекторы (например, `selectedNodeId`), никогда не на весь массив `nodes`.
+
+---
+
+## 3. Uncontrolled Flow (`defaultNodes` + `defaultEdges` + `useReactFlow`)
+
+В **Uncontrolled-режиме** ты передаёшь начальный граф один раз через `defaultNodes` и `defaultEdges`. Все перетаскивания, выделения и удаления XYFlow обрабатывает самостоятельно внутри своего стора. Когда твоему UI нужно прочитать или изменить граф, используются императивные методы из `useReactFlow()`.
+
+```tsx title="Uncontrolled Flow через useReactFlow()"
+'use client'
+
+import {
+  Background,
+  type Edge,
+  type Node,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+} from '@xyflow/react'
+
+const DEFAULT_NODES: Node[] = [
+  { id: 'web', position: { x: 0, y: 0 }, data: { label: 'Next.js Web' } },
+  { id: 'redis', position: { x: 260, y: 0 }, data: { label: 'Upstash Redis' } },
+]
+
+const DEFAULT_EDGES: Edge[] = [{ id: 'e-web-redis', source: 'web', target: 'redis' }]
+
+function AddNodeButton() {
+  const { addNodes, getNodes } = useReactFlow()
+
+  const handleAdd = () => {
+    const count = getNodes().length
+    addNodes({
+      id: `node-${count + 1}`,
+      position: { x: count * 60, y: 120 },
+      data: { label: `Service #${count + 1}` },
+    })
+  }
+
+  return (
+    <button type="button" onClick={handleAdd}>
+      Add node
+    </button>
+  )
+}
+
+export function UncontrolledFlowCanvas() {
+  return (
+    <ReactFlowProvider>
+      <AddNodeButton />
+      <ReactFlow defaultNodes={DEFAULT_NODES} defaultEdges={DEFAULT_EDGES} fitView>
+        <Background />
+      </ReactFlow>
+    </ReactFlowProvider>
+  )
+}
+```
+
+### Плюсы Uncontrolled-режима
+
+1. **Ноль ре-рендеров родителя при drag:** перетаскивание обновляет только внутренний стор XYFlow — компонент-обёртка вообще не перерендеривается.
+2. **Минимум кода:** не нужно подключать `applyNodeChanges`, `applyEdgeChanges` и прокидывать обработчики.
+3. **Сериализация по требованию:** вызываешь `toObject()` из `useReactFlow()` только в момент клика «Export JSON» или «Save».
+
+### Ограничения
+
+- Сложнее строить полноценный **Undo/Redo**, сложные формы редактирования свойств узла и оптимистичную синхронизацию с сервером — мутации размазаны по императивным вызовам.
+- Нельзя смешивать оба режима на одном `<ReactFlow />` (одновременная передача `nodes` и `defaultNodes` приводит к рассинхрону).
+
+---
+
+## 4. Сравнительная таблица: когда что выбирать
+
+| Критерий | Controlled Flow | Uncontrolled Flow |
+| :--- | :--- | :--- |
+| **Пропсы** | `nodes`, `edges`, `onNodesChange`, `onEdgesChange` | `defaultNodes`, `defaultEdges` + `useReactFlow()` |
+| **Ре-рендеры родителя при drag** | Есть (убираются через Zustand-стор) | **Нет (0 ре-рендеров родителя)** |
+| **Undo / Redo и история** | Чистый стек снимков состояния | Неудобно (нужно перехватывать мутации вручную) |
+| **Кастомная валидация / гарды** | Полный контроль до коммита состояния | Ограничено (`isValidConnection`) |
+| **Боковой инспектор узла** | Нативно и реактивно | Через `useNodes()` / селекторы стора |
+| **Где использовать** | Нодовые конструкторы, workflow/AI-пайплайны, коллаборативные редакторы | Интерактивные схемы архитектуры, документация, лёгкие прототипы |
+
+---
+
+## 5. Правила производительности для продакшена (60 FPS)
+
+1. **Выноси `nodeTypes` и `edgeTypes` за пределы компонента:**
+   Инлайновый объект `nodeTypes={{ service: ServiceNode }}` создаёт новую ссылку на каждый рендер, заставляя XYFlow **размонтировать и заново монтировать все кастомные узлы** (ломаются анимации, фокус и локальный стейт). Объявляй их константой на уровне модуля.
+2. **Не передавай нестабильные коллбэки внутрь `node.data`:**
+   Даже с **React 19 Compiler** лучше обновлять данные узла через `useReactFlow().updateNodeData(id, patch)` или экшены Zustand-стора, а не класть функции в объект `data`.
+3. **Не подписывай тулбар на `useNodes()`:**
+   Для кнопок вроде «Export JSON» читай текущее состояние императивно через `useReactFlow().getNodes()` в момент клика — иначе тулбар будет ре-рендериться на каждый пиксель перетаскивания.
+4. **Изолируй бандл на уровне роута:**
+   `@xyflow/react` и его стили должны грузиться строго на интерактивных роутах (как `/lab/xyflow-architecture`), оставляя статические статьи Базы Знаний с `0 KB` лишнего JS.
+
+---
+
+## 6. Базовые продакшен-паттерны
+
+- **Валидация циклов (`isValidConnection`):** перед добавлением ребра `source -> target` запускаем лёгкий BFS/DFS из `target` и проверяем достижимость `source`. Если путь существует — возвращаем `false`, блокируя цикл ещё на этапе перетаскивания.
+- **Undo / Redo:** сохраняем иммутабельные снимки `{ nodes, edges }` в ограниченный стек (`max 30`) на структурных операциях (`add`, `remove`, `connect`, `onNodeDragStop`), но **никогда** на каждом тике `onNodesChange` во время перетаскивания.
+- **Портативный экспорт:** `reactFlowInstance.toObject()` возвращает `{ nodes, edges, viewport }` — готовый JSON для сохранения и точного восстановления графа.

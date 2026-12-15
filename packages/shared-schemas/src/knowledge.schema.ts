@@ -13,6 +13,7 @@ export const KnowledgeCategoryEnum = z.enum([
   'databases-sql',
   'testing',
   'system-design',
+  'technologies',
   'others',
 ])
 export type KnowledgeCategory = z.infer<typeof KnowledgeCategoryEnum>
@@ -28,6 +29,7 @@ export const KNOWLEDGE_CATEGORY_LABELS: Record<KnowledgeCategory, string> = {
   'databases-sql': 'Databases & SQL',
   testing: 'Testing',
   'system-design': 'System Design',
+  technologies: 'Technologies',
   others: 'Others',
 }
 
@@ -43,6 +45,7 @@ const LOCALIZED_CATEGORY_LABELS: Record<SupportedLocale, Record<KnowledgeCategor
     'databases-sql': 'Databases & SQL',
     testing: 'Testing',
     'system-design': 'System Design',
+    technologies: 'Technologies',
     others: 'Others',
   },
   uk: {
@@ -56,6 +59,7 @@ const LOCALIZED_CATEGORY_LABELS: Record<SupportedLocale, Record<KnowledgeCategor
     'databases-sql': 'Бази даних та SQL',
     testing: 'Тестування',
     'system-design': 'System Design',
+    technologies: 'Технології',
     others: 'Інше',
   },
   ru: {
@@ -69,6 +73,7 @@ const LOCALIZED_CATEGORY_LABELS: Record<SupportedLocale, Record<KnowledgeCategor
     'databases-sql': 'Базы данных и SQL',
     testing: 'Тестирование',
     'system-design': 'System Design',
+    technologies: 'Технологии',
     others: 'Другое',
   },
 }
@@ -104,6 +109,7 @@ const LOCALIZED_SUBTOPIC_LABELS: Record<SupportedLocale, Record<string, string>>
     'design-patterns': 'Design Patterns (GoF)',
     caching: 'Caching & Redis Patterns',
     networking: 'Nginx, Reverse Proxy & SSE',
+    xyflow: 'XYFlow (React Flow)',
   },
   uk: {
     'monorepo-docker': 'Монорепо, Конфіги та Docker',
@@ -135,6 +141,7 @@ const LOCALIZED_SUBTOPIC_LABELS: Record<SupportedLocale, Record<string, string>>
     'design-patterns': 'Патерни проєктування (GoF)',
     caching: 'Кешування та патерни Redis',
     networking: 'Nginx, Reverse Proxy та SSE',
+    xyflow: 'XYFlow (React Flow)',
   },
   ru: {
     'monorepo-docker': 'Монорепо, Конфиги и Docker',
@@ -166,6 +173,7 @@ const LOCALIZED_SUBTOPIC_LABELS: Record<SupportedLocale, Record<string, string>>
     'design-patterns': 'Паттерны проектирования (GoF)',
     caching: 'Кэширование и паттерны Redis',
     networking: 'Nginx, Reverse Proxy и SSE',
+    xyflow: 'XYFlow (React Flow)',
   },
 }
 

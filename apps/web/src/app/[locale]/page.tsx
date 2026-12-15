@@ -13,9 +13,8 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
   const { locale } = await params
   const parsed = SupportedLocaleEnum.safeParse(locale)
   const resolvedLocale = parsed.success ? parsed.data : DEFAULT_LOCALE
-  const [tMeta, tHeader, tHero, messages] = await Promise.all([
+  const [tMeta, tHero, messages] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: 'Metadata' }),
-    getTranslations({ locale: resolvedLocale, namespace: 'Header' }),
     getTranslations({ locale: resolvedLocale, namespace: 'Hero' }),
     getMessages({ locale: resolvedLocale }),
   ])
@@ -75,12 +74,7 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
           <WorkfolioHeroSection
             locale={resolvedLocale}
             bentoSlot={
-              <LiveSystemBentoCard
-                locale={resolvedLocale}
-                articleMap={articleMap}
-                defaultTrending={defaultTrending}
-                labSoonLabel={tHeader('routes.labSoonBadge')}
-              />
+              <LiveSystemBentoCard locale={resolvedLocale} articleMap={articleMap} defaultTrending={defaultTrending} />
             }
           />
           <WorkfolioExperienceSection locale={resolvedLocale} />

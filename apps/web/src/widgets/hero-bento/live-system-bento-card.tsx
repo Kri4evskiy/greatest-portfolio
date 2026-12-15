@@ -34,10 +34,9 @@ interface LiveSystemBentoCardProps {
   locale: SupportedLocale
   articleMap: Record<string, BentoArticleProjection>
   defaultTrending: readonly BentoArticleProjection[]
-  labSoonLabel: string
 }
 
-export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel }: LiveSystemBentoCardProps) {
+export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemBentoCardProps) {
   const t = useTranslations('Hero.bento')
   const router = useRouter()
   const { openCommandPalette, openAuthModal } = useUIActions()
@@ -256,21 +255,22 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending, labSoonLabel 
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
             </button>
 
-            {/* Disabled Interactive Lab slot calibrated for Priority #2 */}
-            <div
-              aria-disabled="true"
-              className="flex cursor-not-allowed items-center justify-between gap-3 py-2 opacity-60"
+            <button
+              type="button"
+              onClick={() => openProtectedTarget(APP_ROUTES.lab, 'bento_door_lab')}
+              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="truncate text-xs font-medium text-muted-foreground">{t('doorLabTitle')}</p>
-                  <span className="rounded-xs border border-border/80 px-1 py-px font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
-                    {labSoonLabel}
-                  </span>
-                </div>
+                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
+                  {!isUnlocked ? (
+                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                  ) : null}
+                  <span className="truncate">{t('doorLabTitle')}</span>
+                </p>
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorLabMeta')}</p>
               </div>
-            </div>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+            </button>
           </div>
 
           {!isUnlocked ? (

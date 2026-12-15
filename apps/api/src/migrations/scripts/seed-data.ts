@@ -87,6 +87,7 @@ export const KNOWN_KNOWLEDGE_SLUGS: ReadonlySet<string> = new Set([
   'react-hook-form-enterprise-guide',
   'react--react-19--form-actions-optimistic-ui',
   'react--react-19--use-hook-actions-rsc',
+  'technologies--xyflow--react-flow-controlled-vs-uncontrolled-guide',
   'testing--backend--backend-integration-database-and-contract-testing',
   'testing--backend--load-chaos-mutation-and-ci-testing-strategy',
   'this-project--backend-architecture--nestjs-12-esm-prisma-7-sse-graceful-architecture',

@@ -12,8 +12,8 @@ const LOCALE_PREFIX_MATCH_REGEX = /^\/(en|ua|ru)(?=\/|$)/
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
-  // Strict Edge Auth boundary: `/` and `/cv` remain publicly accessible & SEO-indexed;
-  // ALL `/knowledge-base*` (including `this-project/**`) and `/system-status*` require
+  // Strict Edge Auth boundary: `/`, `/architecture`, `/cv`, and `/privacy` remain publicly accessible & SEO-indexed;
+  // ALL `/knowledge-base*` (including `this-project/**`), `/system-status*`, and `/lab*` require
   // a valid Edge-verified HS256 `kb_access_token` cookie (or trigger Silent Refresh).
   if (isProtectedRoutePath(pathname)) {
     const token = request.cookies.get(KB_ACCESS_COOKIE_NAME)?.value

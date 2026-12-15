@@ -53,6 +53,7 @@ apps/web/
     │       ├── privacy/page.tsx          # Публичная SSG-страница Политики конфиденциальности (Google OAuth & GDPR)
     │       ├── auth/                     # Публичные noindex-страницы подтверждения email (verify-email/page.tsx) и сброса пароля (reset-password/page.tsx)
     │       ├── system-status/            # System Observability & API Inspector (page.tsx + loading.tsx, Edge JWT)
+    │       ├── lab/                      # Защищённая Интерактивная Лаборатория (page.tsx хаб + [slug]/page.tsx shell, KB ↔ Lab sync, Edge JWT)
     │       └── knowledge-base/           # Защищённая База Знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false & <Suspense>, Edge JWT)
     │
     ├── widgets/                          # [Слой 2: Composite UI Blocks]
@@ -74,6 +75,7 @@ apps/web/
     ├── entities/                         # [Слой 4: Business Data Representation]
     │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
     │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}.tsx
+    │   ├── interactive-lab/              # LAB_REGISTRY (lab-registry.ts: Wave 1/2, tier, relatedArticlePaths, KB ↔ Lab sync + __tests__/lab-registry.test.ts)
     │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer, default-trending-slugs)
     │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer с DI-слотом renderWidget, TOC на IntersectionObserver, ArticleMetricsBar без лишнего catalog GET, knowledge-skeletons),
     │                                     # ui/sidebar/{knowledge-sidebar,knowledge-sidebar-panel,knowledge-tree-item,use-kb-sidebar-tree},

@@ -15,9 +15,7 @@
       "knowledgeBaseCompact": "База",
       "cv": "CV",
       "liveStatus": "Статус",
-      "lab": "Lab",
-      "labSoonBadge": "Скоро",
-      "labSoonTooltip": "Інтерактивна лабораторія XYFlow та Redis — запланована на наступний етап"
+      "lab": "Lab"
     },
     "contact": {
       "trigger": "Контакти",
@@ -89,7 +87,7 @@
       "doorStatusTitle": "System Status · Жива телеметрія",
       "doorStatusMeta": "SSE-стрім, Capabilities, Redis та Postgres",
       "doorLabTitle": "Interactive Lab · XYFlow та Redis",
-      "doorLabMeta": "Заплановано на наступний етап",
+      "doorLabMeta": "Ізольовані пісочниці · зв'язок KB ↔ Lab",
       "unlockCta": "Увійти та відкрити доступ",
       "unlockHint": "Підтвердження email · HttpOnly JWT · Без спаму",
       "openWorkspaceCta": "Відкрити Базу знань",
@@ -317,6 +315,8 @@
     "title": "Інженерна База Знань та Архітектурні Розбори",
     "description": "Усі статті нижче скомпільовані статично на етапі збірки (SSG з apps/web/content/*.mdx), містять інтерактивні симуляції на D3.js і кешують користувацькі метрики в браузерній БД IndexedDB через TanStack Query v5.",
     "openArticleCta": "Читати конспект",
+    "relatedLabEyebrow": "Інтерактивна лабораторія",
+    "openInteractiveLabCta": "Відкрити Lab",
     "howToAddTitle": "Як додавати вкладені розділи, підпункти та статті:",
     "howToAddBody": "Створюйте будь-яку глибину підпапок усередині apps/web/content/[category]/[subtopic]/... та додавайте файли .en.mdx, .uk.mdx або .ru.mdx. Рекурсивний SSG-сканер автоматично побудує дерево сайдбару, хлібні крихти та маршрути.",
     "sidebarNavTitle": "База Знань",
@@ -649,5 +649,26 @@
     "s5Body": "Фонове очищення кожні 6 годин автоматично видаляє прострочені токени верифікації та скидання пароля (> 24 год), прострочені/відкликані сесії (> 7 дн.), непідтверджені акаунти (> 3 дн.) та старі логи подій (> 7 дн. або понад ліміт 5 000 записів).",
     "s6Title": "6. Ваші права та видалення акаунта",
     "s6Body": "Ви можете будь-коли відкликати всі активні сесії кнопкою «Вийти всюди» в меню профілю. Щоб запросити експорт або повне видалення акаунта й пов'язаних OAuth-записів (каскадне видалення), напишіть на:"
+  },
+  "EngineeringLab": {
+    "eyebrow": "ENGINEERING LAB",
+    "title": "Інтерактивні архітектурні пісочниці",
+    "description": "Ізольовані повноекранні пісочниці, відокремлені від статичних статей Бази знань (0 КБ важкого JS на сторінках документації) із двосторонньою навігацією KB ↔ Lab.",
+    "tierClientIsland": "Client Island",
+    "tierLiveBackend": "Live Backend",
+    "statusPreview": "Каркас готовий",
+    "statusLive": "Live",
+    "waveBadge": "Хвиля {wave}",
+    "relatedArticlesCount": "{count} пов'яз. статей",
+    "openLabCta": "Відкрити стенд",
+    "backToAllLabs": "Усі лабораторії",
+    "backToArticle": "Назад до статті",
+    "relatedArticlesHeading": "Пов'язані статті Бази знань",
+    "relatedArticlesHint": "Вивчіть теорію й архітектурний контекст або поверніться до статті, з якої перейшли.",
+    "capabilitiesHeading": "Вимоги бекенду",
+    "shellPlaceholderTitle": "Слот інтерактивного канвасу готовий",
+    "shellPlaceholderBody": "Захист Edge Auth, route-level code splitting і двостороння синхронізація з Базою знань активні. Інтерактивний модуль пісочниці підключається в цей слот у наступному батчі.",
+    "metaTitle": "Engineering Lab | Інтерактивні пісочниці",
+    "metaDescription": "Захищені інтерактивні пісочниці: нодовий конструктор XYFlow, Redis rate limiting і високонавантажений фронтенд."
   }
 }

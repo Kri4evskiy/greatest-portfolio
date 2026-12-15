@@ -9,6 +9,7 @@ export const APP_ROUTES = {
   authResetPassword: '/auth/reset-password',
   systemStatus: '/system-status',
   knowledgeBase: '/knowledge-base',
+  lab: '/lab',
 } as const
 
 export const AUTH_REDIRECT_QUERY_PARAMS = {
@@ -29,9 +30,9 @@ export type AppStaticRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES]
  * Strict Edge Auth Gate:
  * - Public & SEO-indexed routes: `/` (Workfolio Profile), `/architecture` (Case Studies, 17 ADRs & Backlog), and `/cv` (PDF + ATS Resume).
  * - Protected behind Edge Web Crypto HS256 JWT + Silent Refresh: ALL `/knowledge-base*`
- *   (including `/knowledge-base` hub and `/knowledge-base/this-project/**`) and `/system-status*`.
+ *   (including `/knowledge-base` hub and `/knowledge-base/this-project/**`), `/system-status*`, and `/lab*`.
  */
-export const PROTECTED_ROUTE_PREFIXES = [APP_ROUTES.knowledgeBase, APP_ROUTES.systemStatus] as const
+export const PROTECTED_ROUTE_PREFIXES = [APP_ROUTES.knowledgeBase, APP_ROUTES.systemStatus, APP_ROUTES.lab] as const
 
 const LOCALE_PREFIX_REGEX = /^\/(en|ua|uk|ru)(?=\/|$)/
 
@@ -55,6 +56,16 @@ export function buildKnowledgeBasePath(routePath?: string): string {
   return normalized ? `${APP_ROUTES.knowledgeBase}/${normalized}` : APP_ROUTES.knowledgeBase
 }
 
+export function buildLabPath(slug?: string, fromArticleRoutePath?: string): string {
+  const normalizedSlug = slug?.replace(/^\/+|\/+$/g, '')
+  const basePath = normalizedSlug ? `${APP_ROUTES.lab}/${normalizedSlug}` : APP_ROUTES.lab
+  if (!fromArticleRoutePath) {
+    return basePath
+  }
+  const normalizedFrom = fromArticleRoutePath.replace(/^\/+|\/+$/g, '')
+  return normalizedFrom ? `${basePath}?from=${encodeURIComponent(normalizedFrom)}` : basePath
+}
+
 export function isAuthRedirectTarget(value: string | null | undefined): boolean {
   return value === AUTH_REDIRECT_TARGETS.access || value === AUTH_REDIRECT_TARGETS.knowledgeBase
 }
@@ -67,7 +78,7 @@ export function isProtectedRoutePath(pathname: string): boolean {
 
 /**
  * Open-Redirect & i18n-prefix guard for post-auth redirects.
- * Allows strictly internal paths under `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base*` or `/system-status*`)
+ * Allows strictly internal paths under `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base*`, `/system-status*`, or `/lab*`)
  * and strips any leading locale prefix so `next-intl`'s locale-aware router never double-prefixes.
  */
 export function normalizeAuthRedirectPath(rawPath: string | null | undefined): string {

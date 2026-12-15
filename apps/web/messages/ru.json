@@ -15,9 +15,7 @@
       "knowledgeBaseCompact": "База",
       "cv": "CV",
       "liveStatus": "Статус",
-      "lab": "Lab",
-      "labSoonBadge": "Скоро",
-      "labSoonTooltip": "Интерактивная лаборатория XYFlow и Redis — запланирована на следующий этап"
+      "lab": "Lab"
     },
     "contact": {
       "trigger": "Контакты",
@@ -89,7 +87,7 @@
       "doorStatusTitle": "System Status · Живая телеметрия",
       "doorStatusMeta": "SSE-стрим, Capabilities, Redis и Postgres",
       "doorLabTitle": "Interactive Lab · XYFlow и Redis",
-      "doorLabMeta": "Запланировано на следующий этап",
+      "doorLabMeta": "Изолированные песочницы · связь KB ↔ Lab",
       "unlockCta": "Войти и открыть доступ",
       "unlockHint": "Подтверждение email · HttpOnly JWT · Без спама",
       "openWorkspaceCta": "Открыть Базу знаний",
@@ -317,6 +315,8 @@
     "title": "Инженерная База Знаний и Архитектурные Разборы",
     "description": "Все статьи ниже скомпилированы статически на этапе сборки (SSG из apps/web/content/*.mdx), содержат интерактивные симуляции на D3.js и кэшируют пользовательские метрики в браузерной БД IndexedDB через TanStack Query v5.",
     "openArticleCta": "Читать конспект",
+    "relatedLabEyebrow": "Интерактивная лаборатория",
+    "openInteractiveLabCta": "Открыть Lab",
     "howToAddTitle": "Как добавлять вложенные разделы, подпункты и статьи:",
     "howToAddBody": "Создавайте подпапки любой глубины внутри apps/web/content/[category]/[subtopic]/... и добавляйте файлы .en.mdx, .uk.mdx или .ru.mdx. Рекурсивный SSG-сканер автоматически построит дерево в сайдбаре, хлебные крошки и статические маршруты.",
     "sidebarNavTitle": "База Знаний",
@@ -649,5 +649,26 @@
     "s5Body": "Фоновая очистка каждые 6 часов автоматически удаляет просроченные токены верификации и сброса пароля (> 24 ч), истёкшие/отозванные сессии (> 7 дн.), неподтверждённые аккаунты (> 3 дн.) и старые логи событий (> 7 дн. или сверх лимита 5 000 записей).",
     "s6Title": "6. Ваши права и удаление аккаунта",
     "s6Body": "Вы можете в любой момент отозвать все активные сессии кнопкой «Выйти везде» в меню профиля. Чтобы запросить выгрузку или полное удаление аккаунта и связанных OAuth-записей (каскадное удаление), напишите на:"
+  },
+  "EngineeringLab": {
+    "eyebrow": "ENGINEERING LAB",
+    "title": "Интерактивные архитектурные песочницы",
+    "description": "Изолированные полноэкранные песочницы, отделённые от статических статей Базы знаний (0 КБ тяжёлого JS на страницах документации) с двусторонней навигацией KB ↔ Lab.",
+    "tierClientIsland": "Client Island",
+    "tierLiveBackend": "Live Backend",
+    "statusPreview": "Каркас готов",
+    "statusLive": "Live",
+    "waveBadge": "Волна {wave}",
+    "relatedArticlesCount": "{count} связ. статей",
+    "openLabCta": "Открыть стенд",
+    "backToAllLabs": "Все лаборатории",
+    "backToArticle": "Назад к статье",
+    "relatedArticlesHeading": "Связанные статьи Базы знаний",
+    "relatedArticlesHint": "Изучите теорию и архитектурный контекст или вернитесь к статье, из которой перешли.",
+    "capabilitiesHeading": "Требования бэкенда",
+    "shellPlaceholderTitle": "Слот интерактивного канваса готов",
+    "shellPlaceholderBody": "Защита Edge Auth, route-level code splitting и двусторонняя синхронизация с Базой знаний активны. Интерактивный модуль песочницы подключается в этот слот в следующем батче.",
+    "metaTitle": "Engineering Lab | Интерактивные песочницы",
+    "metaDescription": "Защищённые интерактивные песочницы: нодовый конструктор XYFlow, Redis rate limiting и высоконагруженный фронтенд."
   }
 }

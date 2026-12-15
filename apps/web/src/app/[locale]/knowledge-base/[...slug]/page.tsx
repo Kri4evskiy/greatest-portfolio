@@ -7,11 +7,23 @@ import {
   SupportedLocaleEnum,
 } from '@repo/shared-schemas'
 import { Badge, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui'
-import { ArrowRight, Calendar, ChevronRight, Clock, FolderOpen, Globe, Sparkles, Zap } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Calendar,
+  ChevronRight,
+  Clock,
+  FlaskConical,
+  FolderOpen,
+  Globe,
+  Sparkles,
+  Zap,
+} from 'lucide-react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
+import { getLabsForArticle, pickLabCopy } from '@/entities/interactive-lab'
 import { ArticleFooterNav } from '@/entities/knowledge-article/ui/article-footer-nav'
 import { ArticleMetricsBar } from '@/entities/knowledge-article/ui/article-metrics-bar'
 import { DesktopArticleToc, MobileArticleToc } from '@/entities/knowledge-article/ui/article-toc'
@@ -31,7 +43,7 @@ import {
 } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { MdxInteractiveWidget } from '@/features/kb-sandboxes/ui/mdx-client-widgets'
-import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, buildKnowledgeBasePath, buildLabPath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import {
   buildBreadcrumbListJsonLd,
@@ -218,6 +230,7 @@ export default async function KnowledgeCatchAllPage({ params }: CatchAllKnowledg
     const parentSegments = slug.slice(0, -1)
     const parentHref = buildKnowledgeBasePath(parentSegments.join('/'))
     const { prev, next, related } = getAdjacentAndRelatedArticles(article.routePath, resolvedLocale)
+    const linkedLabs = getLabsForArticle(article.routePath)
     const articleJsonLd = buildTechArticleJsonLd({
       locale: resolvedLocale,
       pathname: buildKnowledgeBasePath(article.routePath),
@@ -298,6 +311,43 @@ export default async function KnowledgeCatchAllPage({ params }: CatchAllKnowledg
                   <li key={point}>{renderInlineMarkdown(point, point.slice(0, 24))}</li>
                 ))}
               </ul>
+            </div>
+          ) : null}
+
+          {/* Bidirectional KB -> Lab Automatic Banner */}
+          {linkedLabs.length > 0 ? (
+            <div
+              data-testid="kb-linked-labs"
+              className="my-5 divide-y divide-border/60 rounded-xl border border-brand-accent/35 bg-surface-subtle/60 px-4 py-1"
+            >
+              {linkedLabs.map((lab) => (
+                <Link
+                  key={lab.slug}
+                  href={buildLabPath(lab.slug, article.routePath)}
+                  className="group flex items-center justify-between gap-3 py-3 transition-colors"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-brand-accent/30 bg-card text-brand-accent">
+                      <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-accent">
+                        {t('relatedLabEyebrow')}
+                      </p>
+                      <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-brand-accent">
+                        {pickLabCopy(lab.title, resolvedLocale)}
+                      </p>
+                      <p className="line-clamp-1 text-xs text-muted-foreground">
+                        {pickLabCopy(lab.summary, resolvedLocale)}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-medium text-brand-accent">
+                    <span>{t('openInteractiveLabCta')}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+              ))}
             </div>
           ) : null}
 

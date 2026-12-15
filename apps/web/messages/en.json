@@ -15,9 +15,7 @@
       "knowledgeBaseCompact": "Knowledge",
       "cv": "CV",
       "liveStatus": "Live Status",
-      "lab": "Lab",
-      "labSoonBadge": "Soon",
-      "labSoonTooltip": "Interactive XYFlow & Redis Engineering Lab — scheduled in the next milestone"
+      "lab": "Lab"
     },
     "contact": {
       "trigger": "Contact",
@@ -89,7 +87,7 @@
       "doorStatusTitle": "System Status · Live Telemetry",
       "doorStatusMeta": "SSE stream, Capabilities, Redis & Postgres",
       "doorLabTitle": "Interactive Lab · XYFlow & Redis",
-      "doorLabMeta": "Scheduled next milestone",
+      "doorLabMeta": "Isolated sandboxes · KB ↔ Lab sync",
       "unlockCta": "Sign in to unlock",
       "unlockHint": "Email verification · HttpOnly JWT · Zero spam",
       "openWorkspaceCta": "Open Knowledge Base",
@@ -317,6 +315,8 @@
     "title": "Engineering Knowledge Base & Architectural Deep-Dives",
     "description": "All articles below are statically compiled at build time (SSG from apps/web/content/*.mdx), feature interactive D3.js simulations, and persist engagement metrics in IndexedDB via TanStack Query v5.",
     "openArticleCta": "Open article",
+    "relatedLabEyebrow": "Interactive Lab",
+    "openInteractiveLabCta": "Open Lab",
     "howToAddTitle": "How to add nested sections, subtopics, and articles:",
     "howToAddBody": "Create any nested folder hierarchy inside apps/web/content/[category]/[subtopic]/... and drop .en.mdx, .uk.mdx, or .ru.mdx files at any depth. The recursive SSG scanner automatically builds the sidebar tree, breadcrumbs, and static routes.",
     "sidebarNavTitle": "Knowledge Base",
@@ -649,5 +649,26 @@
     "s5Body": "A scheduled housekeeping job runs every 6 hours to automatically purge expired verification/reset tokens (> 24h), expired or revoked sessions (> 7d), unverified accounts (> 3d), and old system event logs (> 7d or > 5,000 rows).",
     "s6Title": "6. Your Rights & Account Deletion",
     "s6Body": "You can revoke all active sessions at any time via 'Sign out everywhere' in the header session menu. To request export or permanent deletion of your account and linked OAuth records (cascading delete), contact:"
+  },
+  "EngineeringLab": {
+    "eyebrow": "ENGINEERING LAB",
+    "title": "Interactive Architecture & Systems Playgrounds",
+    "description": "Isolated full-canvas sandboxes separated from static Knowledge Base articles (0 KB graph runtime on documentation routes) with bidirectional KB ↔ Lab navigation.",
+    "tierClientIsland": "Client Island",
+    "tierLiveBackend": "Live Backend",
+    "statusPreview": "Shell Ready",
+    "statusLive": "Live",
+    "waveBadge": "Wave {wave}",
+    "relatedArticlesCount": "{count} linked notes",
+    "openLabCta": "Open workspace",
+    "backToAllLabs": "All Labs",
+    "backToArticle": "Back to Article",
+    "relatedArticlesHeading": "Linked Knowledge Base Notes",
+    "relatedArticlesHint": "Read the underlying theory or return to the article you came from.",
+    "capabilitiesHeading": "Backend Capabilities",
+    "shellPlaceholderTitle": "Interactive canvas slot ready",
+    "shellPlaceholderBody": "The Edge-protected workspace, route-level code splitting, and bidirectional Knowledge Base links are active. The interactive playground module plugs directly into this canvas in the next batch.",
+    "metaTitle": "Engineering Lab | Interactive Playgrounds",
+    "metaDescription": "Protected interactive playgrounds for XYFlow node graphs, Redis rate limiting, and high-load frontend architecture."
   }
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
+import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
 import { ChevronDown, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { MouseEvent } from 'react'
@@ -122,24 +122,6 @@ export function HeaderDesktopNav({
           </Link>
         )
       })}
-
-      {/* Disabled Lab slot to calibrate header proportions ahead of Priority #2 */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-disabled="true"
-            onClick={(e) => e.preventDefault()}
-            className="flex h-full cursor-not-allowed select-none items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground/55 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 xl:px-3 xl:text-[13px]"
-          >
-            <span>{t('routes.lab')}</span>
-            <span className="rounded-xs border border-border/70 px-1 py-px font-mono text-[9px] uppercase tracking-wider text-muted-foreground/75">
-              {t('routes.labSoonBadge')}
-            </span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{t('routes.labSoonTooltip')}</TooltipContent>
-      </Tooltip>
     </nav>
   )
 }

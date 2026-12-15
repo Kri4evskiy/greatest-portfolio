@@ -7,6 +7,7 @@ export type HeaderRouteLabelKey =
   | 'routes.knowledgeBaseCompact'
   | 'routes.cv'
   | 'routes.liveStatus'
+  | 'routes.lab'
 
 export type HeaderRouteHintKey = 'routes.overviewProfileHint' | 'routes.overviewArchitectureHint'
 
@@ -56,6 +57,12 @@ export const HEADER_PRIMARY_ROUTES: readonly PrimaryNavRouteConfig[] = [
     matchPrefix: true,
     protectedRoute: true,
     liveDot: true,
+  },
+  {
+    href: APP_ROUTES.lab,
+    labelKey: 'routes.lab',
+    matchPrefix: true,
+    protectedRoute: true,
   },
 ] as const
 

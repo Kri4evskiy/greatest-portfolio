@@ -1,0 +1,191 @@
+---
+title: "XYFlow (React Flow): Controlled vs Uncontrolled Architecture & Performance Guide"
+sidebarLabel: "Controlled vs Uncontrolled"
+summary: "How @xyflow/react manages graph state internally, when to choose Controlled vs Uncontrolled flows, performance trade-offs during drag, and production patterns for node-based builders."
+category: "technologies"
+format: "deep-dive"
+tags: ["xyflow", "react-flow", "node-editor", "zustand", "performance"]
+readingTime: "8 min"
+publishedAt: "2026-12-15"
+order: 1
+tldr:
+  - "**Controlled Flow** (`nodes` + `edges` + `onNodesChange`/`onEdgesChange`) is the default choice for production editors that need undo/redo, backend persistence, external Zustand state, or form-driven node inspection."
+  - "**Uncontrolled Flow** (`defaultNodes` + `defaultEdges` + `useReactFlow()`) delegates state mutations to XYFlow's internal Zustand store — less boilerplate and fewer parent re-renders for read-only diagrams or lightweight canvases."
+  - "Never define `nodeTypes` or `edgeTypes` inline inside a component, and never subscribe a toolbar component to the entire `nodes` array during drag — both trigger full graph re-renders at 60 FPS."
+---
+
+## 1. How `@xyflow/react` Works Under the Hood
+
+`@xyflow/react` (formerly React Flow, v12+) is not a passive SVG wrapper — every `<ReactFlow />` instance runs its own **internal Zustand store** inside `<ReactFlowProvider />`.
+
+- **DOM + SVG Hybrid:** Nodes are real HTML elements (`position: absolute` inside a CSS-transformed viewport layer) so you get native CSS, accessibility, and React components; edges are rendered in an SVG layer synchronized with node handle bounds.
+- **Change Pipeline:** User gestures (dragging a node, selecting, resizing, deleting) emit granular `NodeChange[]` and `EdgeChange[]` events (`position`, `dimensions`, `select`, `remove`) rather than mutating arrays directly.
+
+Because XYFlow owns a store internally, it exposes **two distinct architectural modes** for managing `nodes` and `edges`: **Controlled** and **Uncontrolled**.
+
+---
+
+## 2. Controlled Flow (`nodes` + `edges` + Change Handlers)
+
+In **Controlled mode**, your application owns the source of truth for `nodes` and `edges` (via `useNodesState`/`useEdgesState` for local state or a dedicated **Zustand** store for complex editors) and passes them into `<ReactFlow />`.
+
+```tsx title="Controlled Flow with External State"
+'use client'
+
+import {
+  addEdge,
+  Background,
+  type Connection,
+  Controls,
+  type Edge,
+  type Node,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+} from '@xyflow/react'
+import { useCallback } from 'react'
+
+const INITIAL_NODES: Node[] = [
+  { id: 'edge', position: { x: 0, y: 0 }, data: { label: 'Edge Proxy' } },
+  { id: 'api', position: { x: 260, y: 0 }, data: { label: 'NestJS API' } },
+]
+
+const INITIAL_EDGES: Edge[] = [{ id: 'e-edge-api', source: 'edge', target: 'api' }]
+
+export function ControlledArchitectureCanvas() {
+  const [nodes, _setNodes, onNodesChange] = useNodesState(INITIAL_NODES)
+  const [edges, setEdges, onEdgesChange] = useEdgesState(INITIAL_EDGES)
+
+  const onConnect = useCallback(
+    (connection: Connection) => setEdges((prev) => addEdge(connection, prev)),
+    [setEdges],
+  )
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      fitView
+    >
+      <Background />
+      <Controls />
+    </ReactFlow>
+  )
+}
+```
+
+### Why Controlled Is Standard for Editors
+
+1. **Single Source of Truth:** Sidebar inspectors, JSON export, validation banners, and undo/redo history read and mutate the exact same state.
+2. **Deterministic Validation:** You can intercept `onNodesChange` / `onEdgesChange` before applying changes (e.g. blocking deletion of a locked root node or rejecting cyclic edges).
+3. **Server / URL Persistence:** Straightforward debounced sync to PostgreSQL or `localStorage` without manually polling the canvas instance.
+
+### The Main Cost
+
+Every drag frame (`60 Hz`) fires `onNodesChange` with a `position` change. If your `nodes` state lives in a top-level React component that also renders heavy sidebars or toolbars, **every mouse movement re-renders that parent tree**.
+
+> **Fix:** For non-trivial editors, move `nodes`, `edges`, `onNodesChange`, and `onEdgesChange` into a **Zustand store** and subscribe UI panels only to narrow slices (e.g. `selectedNodeId`), never to the whole `nodes` array.
+
+---
+
+## 3. Uncontrolled Flow (`defaultNodes` + `defaultEdges` + `useReactFlow`)
+
+In **Uncontrolled mode**, you pass initial data once via `defaultNodes` and `defaultEdges`. XYFlow handles all dragging, selection, and deletion internally. When your UI needs to read or mutate the graph, you call imperative helpers from `useReactFlow()`.
+
+```tsx title="Uncontrolled Flow with useReactFlow()"
+'use client'
+
+import {
+  Background,
+  type Edge,
+  type Node,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+} from '@xyflow/react'
+
+const DEFAULT_NODES: Node[] = [
+  { id: 'web', position: { x: 0, y: 0 }, data: { label: 'Next.js Web' } },
+  { id: 'redis', position: { x: 260, y: 0 }, data: { label: 'Upstash Redis' } },
+]
+
+const DEFAULT_EDGES: Edge[] = [{ id: 'e-web-redis', source: 'web', target: 'redis' }]
+
+function AddNodeButton() {
+  const { addNodes, getNodes } = useReactFlow()
+
+  const handleAdd = () => {
+    const count = getNodes().length
+    addNodes({
+      id: `node-${count + 1}`,
+      position: { x: count * 60, y: 120 },
+      data: { label: `Service #${count + 1}` },
+    })
+  }
+
+  return (
+    <button type="button" onClick={handleAdd}>
+      Add node
+    </button>
+  )
+}
+
+export function UncontrolledFlowCanvas() {
+  return (
+    <ReactFlowProvider>
+      <AddNodeButton />
+      <ReactFlow defaultNodes={DEFAULT_NODES} defaultEdges={DEFAULT_EDGES} fitView>
+        <Background />
+      </ReactFlow>
+    </ReactFlowProvider>
+  )
+}
+```
+
+### Why Uncontrolled Shines for Read-Only & Lightweight Canvases
+
+1. **Zero Parent Re-Renders on Drag:** Dragging nodes updates only XYFlow's internal store — your wrapper component stays completely idle.
+2. **Minimal Boilerplate:** No `applyNodeChanges`, `applyEdgeChanges`, or state plumbing.
+3. **On-Demand Serialization:** Call `toObject()` from `useReactFlow()` only when the user clicks «Export JSON» or «Save».
+
+### Limitations
+
+- Harder to coordinate complex **Undo/Redo** stacks, multi-panel form editors, or optimistic server sync because state mutations are scattered across imperative calls.
+- Never mix both modes on the same `<ReactFlow />` instance (passing both `nodes` and `defaultNodes` leads to subtle desynchronization).
+
+---
+
+## 4. Decision Matrix: Controlled vs Uncontrolled
+
+| Criterion | Controlled Flow | Uncontrolled Flow |
+| :--- | :--- | :--- |
+| **Props** | `nodes`, `edges`, `onNodesChange`, `onEdgesChange` | `defaultNodes`, `defaultEdges` + `useReactFlow()` |
+| **Parent re-renders on drag** | Yes (mitigated with Zustand store) | **No (0 parent re-renders)** |
+| **Undo / Redo & History** | Clean snapshot stack | Awkward (must intercept mutations manually) |
+| **Custom validation / guards** | Full control before state commit | Limited (`isValidConnection` only) |
+| **Sidebar property inspector** | First-class, reactive | Requires `useNodes()` / store selectors |
+| **Best fit** | Workflow builders, ETL/AI node editors, collaborative canvases | Architecture diagrams, interactive docs, quick prototypes |
+
+---
+
+## 5. Production Performance Rules (60 FPS Checklist)
+
+1. **Hoist `nodeTypes` and `edgeTypes` outside the component:**
+   Defining `nodeTypes={{ service: ServiceNode }}` inline creates a new object reference on every render, forcing XYFlow to **unmount and remount every custom node** (breaking animations, focus, and internal state). Define them as module-level constants.
+2. **Memoize custom nodes:**
+   Even with **React 19 Compiler**, wrap custom node components cleanly and avoid passing unstable inline callbacks inside `node.data`. Trigger actions via a store or `useReactFlow().updateNodeData(id, patch)`.
+3. **Avoid subscribing to `nodes` in toolbars:**
+   Use `useReactFlow().getNodes()` inside click handlers (like Export JSON) instead of `useNodes()` at the top of a toolbar — `useNodes()` re-renders on every pixel dragged.
+4. **Isolate bundle size via route-level splitting:**
+   `@xyflow/react` + its stylesheet should live strictly inside dedicated interactive routes (such as `/lab/xyflow-architecture`), keeping static documentation pages at `0 KB` graph runtime overhead.
+
+---
+
+## 6. Essential Production Patterns
+
+- **Cycle Detection (`isValidConnection`):** Before accepting a new edge `source -> target`, run a lightweight BFS/DFS from `target` to check whether `source` is reachable. If so, return `false` to prevent DAG cycles at drag time.
+- **Undo / Redo:** Store immutable `{ nodes, edges }` snapshots in a bounded stack (`max 30` entries) on structural mutations (`add`, `remove`, `connect`, `onNodeDragStop`), **not** on every `onNodesChange` drag tick.
+- **Portable Export:** Use `reactFlowInstance.toObject()` to export `{ nodes, edges, viewport }` as JSON for deterministic restore.

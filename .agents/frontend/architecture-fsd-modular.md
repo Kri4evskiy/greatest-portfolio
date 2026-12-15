@@ -63,6 +63,7 @@ apps/web/
     │   ├── privacy/page.tsx    # Публичная SSG-страница Политики конфиденциальности (Google OAuth & GDPR)
     │   ├── auth/               # Публичные noindex-страницы verify-email/page.tsx и reset-password/page.tsx (replaceState scrubbing)
     │   ├── system-status/      # System Observability & Live API Inspector (page.tsx + loading.tsx, Edge JWT)
+    │   ├── lab/                # Защищённая Engineering Lab (page.tsx хаб + [slug]/page.tsx shell, KB ↔ Lab sync, Edge JWT)
     │   └── knowledge-base/     # Защищённые роуты базы знаний (layout + page + loading.tsx + [...slug] с dynamicParams=false, Edge JWT)
     └── search-index/[locale]/  # API route статического индекса
     │
@@ -95,6 +96,7 @@ apps/web/
     │   ├── knowledge-content/  # mdx-fs-loader (primitive React.cache), mdx-ast-parser (remark/rehype HAST), mdx-search-index,
     │   │                       # link-sanitizer, shiki-highlighter (FIFO), default-trending-slugs, mdx-types
     │   ├── workfolio-profile/  # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
+    │   ├── interactive-lab/    # lab-registry.ts (LAB_REGISTRY, Wave 1/2, tier, relatedArticlePaths, KB ↔ Lab sync + __tests__/lab-registry.test.ts)
     │   └── engineering-roadmap/# engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}
     │
     └── shared/                 # [Слой 5: Infrastructure & Common Tools]
