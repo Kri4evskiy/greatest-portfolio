@@ -103,6 +103,7 @@ export const KNOWN_KNOWLEDGE_SLUGS: ReadonlySet<string> = new Set([
   'this-project--monorepo-docker--pnpm-turborepo-tsconfig-biome',
   'this-project--observability--posthog-modern-ui-identification-and-replays',
   'this-project--observability--sentry-modern-ui-and-fullstack-tracing',
+  'this-project--security--compliance-reality-check-gdpr-soc2-owasp-finops',
   'this-project--security--production-auth-scrypt-dual-token-otp',
   'this-project--security--production-security-hardening-csp-helmet-throttler',
   'this-project--testing-qa--vitest-playwright-enterprise-testing-pyramid',

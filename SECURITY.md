@@ -50,6 +50,15 @@ To keep local reviewer evaluation zero-friction **without ever weakening product
 - **Strict Dependency Isolation (`pnpm 12`):** [`pnpm-workspace.yaml`](./pnpm-workspace.yaml) enforces strict `allowBuilds` allowlisting (e.g., `core-js: false`). No `.env` or secret keys are committed to git (`.gitignore` + `.dockerignore` block `.env*`, allowing only `.env.example`).
 - **Automated Security Gates:** Every push and PR enforces `persist-credentials: false` on `actions/checkout@v7`, runs `actionlint` + `Biome noImportCycles`, validates both `docker-compose.yml` and `docker-compose.prod.yml` (`config --quiet`), runs `pnpm audit --prod --audit-level=high` (plus weekly `.github/workflows/security-audit.yml` and `.github/dependabot.yml`), executes a live `postgres:16-alpine` + `redis:7-alpine` CI integration job (`pnpm --filter @repo/api test:integration` after `prisma migrate deploy`), and runs `Vitest` security regression suites (`edge-jwt`, `jwt-roles.guard`, `password.util`, `mail.service`, `auth.service`, `auth.repository`, `csrf-origin.middleware`, `app.config`, `telemetry-ms.config`).
 
+### 6. Compliance Posture & Documentation Sync (Anti-Drift)
+
+For a full breakdown of which **OWASP ASVS L2**, **GDPR**, and **SOC 2 / ISO 27001** controls are enforced in code vs. deliberately deferred on `$0` FinOps infrastructure (including the Neon Production Checklist and B2B Production Upgrade Path), see the Knowledge Base compliance matrix:
+
+- [`apps/web/content/this-project/security/compliance-reality-check-gdpr-soc2-owasp-finops.{en,ru,uk}.mdx`](./apps/web/content/this-project/security/compliance-reality-check-gdpr-soc2-owasp-finops.en.mdx)
+- Related deep-dives: [`production-security-hardening-csp-helmet-throttler`](./apps/web/content/this-project/security/production-security-hardening-csp-helmet-throttler.en.mdx) · [`production-auth-scrypt-dual-token-otp`](./apps/web/content/this-project/security/production-auth-scrypt-dual-token-otp.en.mdx)
+
+> **Sync Rule:** Whenever this file (`SECURITY.md`) or any auth, CSP/Helmet, telemetry scrubbing, DB network isolation, or CI supply-chain control changes, update the Compliance Matrix (`§2`) and Trade-Off sections in `compliance-reality-check-gdpr-soc2-owasp-finops.{en,ru,uk}.mdx` in the same commit.
+
 ---
 
 ## 🔒 Supported Versions
