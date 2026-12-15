@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Sentry v11 Full-Stack (`@sentry/nextjs@11.21.0` + `@sentry/nestjs@11.21.0`)
+## 1. Sentry v11 Full-Stack (`@sentry/nextjs@11.26.x` + `@sentry/nestjs@11.26.x`)
 
 Одна бесплатная EU-организация **Sentry Developer** (`kri4evskiy`) обслуживает два проекта: `workfolio-web` и `workfolio-api` (hard-cap `5 000` ошибок/мес, `5M` spans/мес, без привязанной карты).
 
@@ -14,8 +14,8 @@
 
 - **Точки входа и конфиги:**
   - `apps/web/src/instrumentation.ts` (`register()` + `onRequestError = Sentry.captureRequestError`)
-  - `apps/web/src/instrumentation-client.ts` (`tunnel: '/monitoring'`, `beforeSend` с прикреплением `posthog.get_session_replay_url({ withTimestamp: true })`)
-  - `apps/web/src/shared/config/sentry/{sentry.config.ts,sentry.server.config.ts,sentry.edge.config.ts}` (в `sentry.server.config.ts` подключён `Sentry.serveTunnelIntegration()`)
+  - `apps/web/src/instrumentation-client.ts` (`tunnel: '/monitoring'`, `tracesSampler: sampleWebSentryTrace`, `beforeSend` с `sanitizeWebSentryEvent` + `posthog.get_session_replay_url({ withTimestamp: true })`)
+  - `apps/web/src/shared/config/sentry/{sentry.config.ts,sentry.server.config.ts,sentry.edge.config.ts}` (единые `resolveSentryEnvironment()` с разделением Vercel `preview`/`production`, `sampleWebSentryTrace()` с `0` на `/monitoring`, `/ingest`, `/api/health`, `/api/telemetry/stream`, и `sanitizeWebSentryEvent()` на Browser, SSR и Edge; в `sentry.server.config.ts` подключён `Sentry.serveTunnelIntegration()`)
 - **Same-Origin Туннель и ловушки Next.js 16 + Vercel:**
   - `apps/web/src/app/monitoring/route.ts` (`export { POST } from '@sentry/nextjs/tunnel'`) — основной скрытный путь для браузера (обходит AdBlockers и сохраняет строгий `connect-src 'self'` в `config/security-headers.config.ts`).
   - `apps/web/src/app/sentry-tunnel/route.ts` (`export { POST } from '@sentry/nextjs/tunnel'`) — **обязательный типизированный файл**, предотвращающий автогенерацию нетипизированного `route.js` на Vercel (`VERCEL=1`), который ломает строгий `TypeScript 7` (`TS7016`).
@@ -29,7 +29,7 @@
 ### Backend (`apps/api`, NestJS 12 ESM)
 
 - **Ранний ESM-предзагрузчик (`apps/api/src/instrument.ts`):**
-  - Импортируется первой строкой `apps/api/src/main.ts`, а в `apps/api/package.json` и `docker/api.Dockerfile` процесс стартует через **`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**, чтобы OpenTelemetry-хуки патчили Express и Prisma до их загрузки.
+  - Импортируется первой строкой `apps/api/src/main.ts`, а в `apps/api/package.json` и `docker/api.Dockerfile` процесс стартует через **`node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`**, чтобы OpenTelemetry-хуки патчили Express и Prisma до их загрузки. Прокидывает `release` (`SENTRY_RELEASE || RENDER_GIT_COMMIT`) и `tracesSampler: sampleApiSentryTrace` (возвращает `0` для `/api/health` и SSE `/api/telemetry/stream`, уважая `parentSampled`).
   - `SentryModule.forRoot()` в `apps/api/src/app.module.ts` импортируется из **`@sentry/nestjs/setup`**.
   - `sanitizeSentryEvent` в `beforeSend` вырезает `cookies`, чувствительные заголовки (`cookie`, `authorization`, `x-telegram-bot-api-secret-token`, `sentry-hook-signature`, `x-posthog-webhook-secret`), секретные ключи тела без учёта регистра (`adminPasscode`, `passcode`, `password`, `token`, `apiKey`, `refreshToken`, `refreshTokenHash`, `secret`, `redisUrl`, `databaseUrl`, `upstashApiKey`, `neonApiKey`, `renderApiKey`, `vercelApiToken`, `sentryFinopsToken`, `posthogPersonalApiKey`), а также прогоняет `redactSensitiveErrorText()` (URL-креды `REDIS_URL`/`DATABASE_URL` + `Bearer`/`Basic` токены) по `event.message`, `event.exception.values[*].value`, `event.breadcrumbs[*].message` и строковым полям `request.data`.
 - **Строго `5xx` в `SentryExceptionFilter` (`apps/api/src/common/filters/sentry-exception.filter.ts`):**

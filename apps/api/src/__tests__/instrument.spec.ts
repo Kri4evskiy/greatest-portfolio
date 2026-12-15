@@ -1,6 +1,6 @@
 import type { ErrorEvent } from '@sentry/nestjs'
 import { describe, expect, it } from 'vitest'
-import { sanitizeSentryEvent } from '../instrument.js'
+import { resolveApiSentryRelease, sampleApiSentryTrace, sanitizeSentryEvent } from '../instrument.js'
 
 describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
   it('strips cookies, sensitive headers, and secret body fields case-insensitively', () => {
@@ -141,5 +141,14 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
       id_token: '[Filtered]',
       provider: 'github',
     })
+
+    // Release resolution & tracesSampler (drops /api/health & SSE /api/telemetry/stream, respects parentSampled)
+    expect(resolveApiSentryRelease({ RENDER_GIT_COMMIT: 'abc1234' })).toBe('abc1234')
+    expect(resolveApiSentryRelease({ SENTRY_RELEASE: 'v1.0.0', RENDER_GIT_COMMIT: 'abc1234' })).toBe('v1.0.0')
+    expect(resolveApiSentryRelease({})).toBeUndefined()
+    expect(sampleApiSentryTrace({ name: 'GET /api/health' })).toBe(0)
+    expect(sampleApiSentryTrace({ attributes: { 'http.target': '/api/telemetry/stream' } })).toBe(0)
+    expect(sampleApiSentryTrace({ name: 'GET /api/knowledge/metrics', parentSampled: true })).toBe(1)
+    expect(sampleApiSentryTrace({ name: 'GET /api/knowledge/metrics', parentSampled: false })).toBe(0)
   })
 })

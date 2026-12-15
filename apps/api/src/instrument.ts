@@ -175,11 +175,44 @@ export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
   return event
 }
 
+const IGNORED_API_TRACE_PATTERNS: readonly RegExp[] = [
+  /(?:^|\/)api\/health(?:\/|$|\?)/i,
+  /(?:^|\/)api\/telemetry\/stream(?:\/|$|\?)/i,
+  /\/favicon\.ico(?:$|\?)/i,
+]
+
+export function resolveApiSentryRelease(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const candidate = env.SENTRY_RELEASE?.trim() || env.RENDER_GIT_COMMIT?.trim()
+  return candidate && candidate.length > 0 ? candidate : undefined
+}
+
+export function sampleApiSentryTrace(samplingContext: {
+  name?: string | undefined
+  parentSampled?: boolean | undefined
+  attributes?: Record<string, unknown> | undefined
+}): number {
+  const target =
+    (typeof samplingContext.attributes?.['http.target'] === 'string'
+      ? samplingContext.attributes['http.target']
+      : undefined) ?? samplingContext.name
+
+  if (target && IGNORED_API_TRACE_PATTERNS.some((pattern) => pattern.test(target))) {
+    return 0
+  }
+  if (typeof samplingContext.parentSampled === 'boolean') {
+    return samplingContext.parentSampled ? 1 : 0
+  }
+  return appConfig.isProduction ? 0.2 : 1.0
+}
+
+const apiRelease = resolveApiSentryRelease()
+
 Sentry.init({
   dsn: appConfig.sentryDsn,
   enabled: appConfig.sentryEnabled,
   environment: appConfig.isDemoMode ? 'demo' : appConfig.nodeEnv,
-  tracesSampleRate: appConfig.isProduction ? 0.2 : 1.0,
+  ...(apiRelease ? { release: apiRelease } : {}),
+  tracesSampler: sampleApiSentryTrace,
   integrations: [Sentry.prismaIntegration()],
   beforeSend: sanitizeSentryEvent,
 })
