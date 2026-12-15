@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
+import { useLocale } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget, normalizeAuthRedirectPath } from '@/shared/i18n/app-routes'
@@ -26,6 +27,7 @@ const LazyAuthModal = dynamic(() => import('./auth-modal').then((m) => m.AuthMod
  *    stale unlock query params automatically if the session is already authenticated).
  */
 export function AuthModalLoader() {
+  const locale = useLocale()
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
@@ -37,46 +39,65 @@ export function AuthModalLoader() {
   const handledUnlockQueryRef = useRef<string | null>(null)
   const completedRefreshQueryRef = useRef<string | null>(null)
 
+  // Effect 1: Dedicated `?refresh=access` Edge Proxy Silent Refresh Bounce.
+  // Deliberately decoupled from `isUnlocked` so parallel `GET /api/auth/me` cache updates
+  // never trigger cleanup (`cancelled = true`) mid-flight and drop the post-refresh redirect.
   useEffect(() => {
     const refreshParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh)
-    const unlockParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock)
     const redirectParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.redirect)
-    const querySignature = `${refreshParam ?? ''}:${unlockParam ?? ''}:${redirectParam ?? ''}`
 
-    if (isAuthRedirectTarget(refreshParam)) {
-      if (completedRefreshQueryRef.current === querySignature) {
-        return undefined
-      }
-
-      const safeRedirect = normalizeAuthRedirectPath(redirectParam)
-      let cancelled = false
-
-      // Re-attaching on React 19 StrictMode double-invoke shares the exact same in-flight promise.
-      void refreshSessionSingleFlight({ force: true }).then((refreshed) => {
-        if (cancelled) {
-          return
-        }
-        completedRefreshQueryRef.current = querySignature
-
-        if (refreshed) {
-          void queryClient.invalidateQueries({ queryKey: VISITOR_PROFILE_QUERY_KEY })
-          void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
-          broadcastAuthSessionChange()
-          router.replace(safeRedirect)
-          return
-        }
-
-        // Refresh failed (7d session expired or revoked) -> graceful fallback to AuthModal
-        openAuthModal(safeRedirect, 'signin')
-        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.silentRefreshFallback })
-      })
-
-      return () => {
-        cancelled = true
-      }
+    if (!isAuthRedirectTarget(refreshParam)) {
+      completedRefreshQueryRef.current = null
+      return undefined
     }
 
-    completedRefreshQueryRef.current = null
+    const refreshSignature = `${refreshParam}:${redirectParam ?? ''}`
+    if (completedRefreshQueryRef.current === refreshSignature) {
+      return undefined
+    }
+
+    const safeRedirect = normalizeAuthRedirectPath(redirectParam)
+    const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
+    const localizedRedirect = safeRedirect === '/' ? localePrefix || '/' : `${localePrefix}${safeRedirect}`
+    let cancelled = false
+
+    // Re-attaching on React 19 StrictMode double-invoke shares the exact same in-flight promise.
+    void refreshSessionSingleFlight({ force: true }).then((refreshed) => {
+      if (cancelled) {
+        return
+      }
+      completedRefreshQueryRef.current = refreshSignature
+
+      if (refreshed) {
+        void queryClient.invalidateQueries({ queryKey: VISITOR_PROFILE_QUERY_KEY })
+        void queryClient.invalidateQueries({ queryKey: ['knowledge'] })
+        broadcastAuthSessionChange()
+        // Full-document replace guarantees Next.js Client Router Cache never replays the stale
+        // Edge redirect and sends the newly rotated HttpOnly `kb_access_token` cookie to `proxy.ts`.
+        window.location.replace(localizedRedirect)
+        return
+      }
+
+      // Refresh failed (7d session expired or revoked) -> graceful fallback to AuthModal
+      openAuthModal(safeRedirect, 'signin')
+      trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.silentRefreshFallback })
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [searchParams, locale, queryClient, openAuthModal])
+
+  // Effect 2: `?authError=` and `?unlock=access` modal triggers (with already-authenticated cleanup).
+  useEffect(() => {
+    const refreshParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh)
+    if (isAuthRedirectTarget(refreshParam)) {
+      return
+    }
+
+    const unlockParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock)
+    const redirectParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.redirect)
+    const querySignature = `${unlockParam ?? ''}:${redirectParam ?? ''}`
 
     // OAuth callback failure (`/?authError=<code>`): surface valid OAuth errors inside AuthModal.
     const authErrorCode = parseOAuthErrorCode(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.authError))
@@ -86,12 +107,12 @@ export function AuthModalLoader() {
         openAuthModal(null, 'signin')
         trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.oauthError })
       }
-      return undefined
+      return
     }
 
     if (isAuthRedirectTarget(unlockParam)) {
       if (handledUnlockQueryRef.current === querySignature) {
-        return undefined
+        return
       }
       handledUnlockQueryRef.current = querySignature
 
@@ -103,7 +124,7 @@ export function AuthModalLoader() {
         nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.redirect)
         const queryString = nextParams.toString()
         router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
-        return undefined
+        return
       }
 
       openAuthModal(normalizeAuthRedirectPath(redirectParam), 'signin')
@@ -111,8 +132,7 @@ export function AuthModalLoader() {
     } else {
       handledUnlockQueryRef.current = null
     }
-    return undefined
-  }, [searchParams, pathname, isUnlocked, openAuthModal, closeAuthModal, queryClient, router])
+  }, [searchParams, pathname, isUnlocked, openAuthModal, closeAuthModal, router])
 
   useEffect(() => {
     if (isOpen && !hasLoaded) {
