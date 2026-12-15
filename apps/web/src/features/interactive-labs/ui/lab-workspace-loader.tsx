@@ -25,6 +25,18 @@ const RedisPlaygroundLab = dynamic(() => import('./redis-playground-lab').then((
   ),
 })
 
+const HighLoadStorefrontLab = dynamic(
+  () => import('./high-load-storefront-lab').then((mod) => mod.HighLoadStorefrontLab),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[28rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
+        Initializing Web Worker &amp; @tanstack/react-virtual...
+      </div>
+    ),
+  },
+)
+
 interface LabWorkspaceLoaderProps {
   readonly slug: string
   readonly techStack: readonly string[]
@@ -38,6 +50,9 @@ export function LabWorkspaceLoader({ slug, techStack }: LabWorkspaceLoaderProps)
   }
   if (slug === 'redis-playground') {
     return <RedisPlaygroundLab />
+  }
+  if (slug === 'high-load-storefront') {
+    return <HighLoadStorefrontLab />
   }
 
   return (

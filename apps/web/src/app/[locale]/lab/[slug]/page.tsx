@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { getLabBySlug, normalizeLabBackArticlePath, pickLabCopy } from '@/entities/interactive-lab/lab-registry'
+import { LabGuideAccordion } from '@/entities/interactive-lab/ui/lab-guide-accordion'
 import { getArticleByPathSegments, type MdxArticleFrontmatter } from '@/entities/knowledge-content'
 import { LabWorkspaceLoader } from '@/features/interactive-labs/ui/lab-workspace-loader'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
@@ -124,6 +125,20 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
           <NextIntlClientProvider locale={resolvedLocale} messages={labClientMessages}>
             <LabWorkspaceLoader slug={lab.slug} techStack={lab.techStack} />
           </NextIntlClientProvider>
+
+          {/* Zero-JS Engineering Guide Accordion (consistent across all labs) */}
+          <LabGuideAccordion
+            guide={lab.guide}
+            locale={resolvedLocale}
+            labels={{
+              accordionTitle: t('guideAccordionTitle'),
+              accordionSubtitle: t('guideAccordionSubtitle'),
+              howItWorksTitle: t('guideHowItWorksTitle'),
+              whatToTryTitle: t('guideWhatToTryTitle'),
+              scopeBoundariesTitle: t('guideScopeBoundariesTitle'),
+              keyTakeawayTitle: t('guideKeyTakeawayTitle'),
+            }}
+          />
         </section>
 
         {/* Bidirectional Lab -> KB Sidebar */}
