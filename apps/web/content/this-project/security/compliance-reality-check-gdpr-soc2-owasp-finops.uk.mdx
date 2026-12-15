@@ -1,129 +1,108 @@
 ---
-title: "Compliance Reality Check: GDPR, OWASP ASVS, SOC 2 та чесні FinOps-компроміси на $0 інфраструктурі"
+title: "Compliance Reality Check: GDPR, OWASP ASVS, SOC 2 та FinOps-компроміси у Workfolio"
 sidebarLabel: "Комплаєнс і Аудит (GDPR / SOC 2)"
-summary: "Розбір різниці між Security та Compliance на живому прикладі Workfolio: які контролі OWASP ASVS L2, GDPR-by-Design та SOC 2 SDLC вже працюють у коді, чому чекліст Neon (IP Allowlist, 1 CU, 7d PITR, Read Replica) усвідомлено відкладено на $0 FinOps, покроковий Production Upgrade Path для B2B та мапа синхронізації із SECURITY.md."
+summary: "Чесне зіставлення архітектури Workfolio з вимогами OWASP ASVS, GDPR та SOC 2 / ISO 27001: що вже реалізовано в коді, у чому ми усвідомлено розходимося зі стандартами на $0 інфраструктурі, розбір Production Checklist від Neon та кроки для переходу в комерційний B2B-продакшен."
 category: "this-project"
 format: "deep-dive"
 tags: ["security", "compliance", "gdpr", "soc2", "owasp", "finops", "neon", "architecture"]
-readingTime: "12 хв"
+readingTime: "10 хв"
 publishedAt: "2026-12-15"
 updatedAt: "2026-12-15"
 order: 3
 tldr:
-  - "**Security ≠ Compliance:** безпека захищає систему від реальних загроз, а комплаєнс (GDPR, SOC 2, ISO 27001) вимагає формальних, аудійованих контролів і юридичних процесів. У коді Workfolio вже закрито більшість **OWASP ASVS L2** та **GDPR Privacy-by-Design**."
-  - "**Чесний FinOps-компроміс (`$0` Prod):** пункти з продакшен-чекліста Neon (`IP Allowlist`, `Disable Scale-to-Zero`, `7d PITR`, `Read Replica`) усвідомлено не куплені — Render Free не дає static egress IP, контент MDX живе в Git, а холодні старти БД згладжуються через Redis Cache-Aside та In-Memory fallback."
-  - "**Прозорий Production Upgrade Path:** при перенесенні цієї ж архітектури в комерційний B2B-продакшен відсутні контролі (VPC/PrivateLink, TOTP/WebAuthn MFA для `ADMIN`, `DELETE /api/auth/me` для GDPR Erasure, 30d PITR і WORM-аудит) підключаються точково без переписування ядра."
-  - "**Єдина мапа синхронізації (Anti-Drift):** будь-яка правка в `SECURITY.md`, `apps/api/src/app.bootstrap.ts`, `apps/web/config/security-headers.config.ts` чи `docker-compose.prod.yml` прив'язана до конкретного розділу цієї статті, щоб документація й код ніколи не розходились."
+  - "**Security ≠ Compliance:** безпека захищає систему від реальних загроз у коді, а комплаєнс (GDPR, SOC 2, ISO 27001) вимагає формальних, перевірюваних контролів — включно з платною мережевою ізоляцією та організаційним аудитом компанії."
+  - "**Де ми відповідаємо:** у коді Workfolio реалізовано основну частину технічних контролів **OWASP ASVS**, **GDPR Privacy-by-Design** (мінімум PII, EU PostHog, Zero-PII JWT, scrubbing секретів) та **SOC 2 SDLC / Supply Chain**."
+  - "**Де усвідомлено розходимося (`$0` FinOps):** немає DB IP Allowlist / VPC PrivateLink, MFA для локального `ADMIN`, self-service UI для видалення/експорту даних, 7–30d PITR, Read Replicas та WORM-аудиту."
+  - "**Прозорий шлях до B2B:** кожен пункт розбіжності належить до інфраструктурного тарифу або окремого продуктового контролю й додається поверх наявного ядра без переписування архітектури."
 ---
 
-## 1. Security vs Compliance: чому пет-проєкт не зобов'язаний купувати SOC 2, але має розуміти його контролі
+## 1. Security vs Compliance: у чому різниця
 
-В інженерному середовищі поняття **Security** та **Compliance** часто змішують, хоча вони вирішують різні завдання:
+Терміни **Security** та **Compliance** часто використовують як синоніми, але вони закривають різні рівні вимог:
 
-- **Security (Інформаційна безпека)** — це реальний технічний захист від атак: стійке хешування паролів (`scrypt`), відсутність XSS/CSRF/IDOR, ізоляція контейнерів, очищення секретів у логах.
-- **Compliance (Відповідність стандартам)** — це *доказове* виконання набору технічних, інфраструктурних та організаційних вимог конкретного фреймворку (**GDPR**, **SOC 2 Type II**, **ISO 27001**, **OWASP ASVS**, **PCI-DSS**), часто підтверджене зовнішнім аудитором.
+- **Security (Безпека)** — реальний технічний захист застосунку й даних: стійке хешування паролів (`scrypt`), захист від XSS/CSRF/IDOR, ізоляція контейнерів, очищення секретів із логів і телеметрії.
+- **Compliance (Комплаєнс)** — документально підтверджена відповідність набору технічних, інфраструктурних та організаційних вимог конкретного стандарту (**OWASP ASVS**, **GDPR**, **SOC 2 Type II**, **ISO/IEC 27001**).
 
-Для інженерного портфоліо на `$0` хмарній інфраструктурі немає сенсу імітувати корпоративний сертифікат SOC 2 Type II (який потребує юридичної особи, MDM на ноутбуках працівників, DPA-договорів та аудиту за `$20k–50k/рік`). Проте **продемонструвати зрілий Threat Modeling** — чітко показати, які контролі вже реалізовані в коді, які усвідомлено відкладені з FinOps-міркувань і як вони вмикаються при переході в комерційний B2B-продакшен — є сильним маркером Senior/Staff-архітектури.
+Організаційний комплаєнс (SOC 2 Type II, ISO 27001) потребує юридичної особи, політик доступу працівників, MDM на робочих пристроях, DPA-договорів і незалежного зовнішнього аудитора — до особистого портфоліо він незастосовний за визначенням. Натомість на рівні **коду й архітектури** проєкт може і має чесно фіксувати, яким технічним контролям він відповідає, а яким — ні та чому.
 
-```text
-┌───────────────────────────────────────────────────────────────────────────┐
-│                 Модель зрілості Workfolio (Security ↔ FinOps)             │
-├─────────────────────────────────────┬─────────────────────────────────────┤
-│  Рівень 1: AppSec & Privacy ($0)    │  Рівень 2: Infra & Org Compliance   │
-│  ✅ Реалізовано в коді              │  ⚠️ Усвідомлено відкладено (B2B)    │
-├─────────────────────────────────────┼─────────────────────────────────────┤
-│ • OWASP ASVS L2 Auth & Sessions     │ • VPC Peering / PrivateLink / VPN   │
-│ • GDPR Data Minimization + EU Host  │ • DB IP Allowlist + Static Egress   │
-│ • Zero-PII JWT + Telemetry Scrub    │ • TOTP / Passkey MFA для ADMIN      │
-│ • CSP / Helmet / CSRF / Lua Limits  │ • Self-service GDPR Delete / Export │
-│ • Signed Webhooks + Replay Window   │ • 7–30d PITR + Cross-Region Backups │
-│ • CI Security Gates + Docker Hard.  │ • WORM Audit Log + Зовнішній аудит  │
-└─────────────────────────────────────┴─────────────────────────────────────┘
-```
+| Реалізовано в коді (`$0` Prod) | Усвідомлено не включено (Paid Infra / B2B) |
+| :--- | :--- |
+| OWASP ASVS Auth, `scrypt`, PKCE OAuth, `15m`/`7d` rotation | VPC Peering / PrivateLink / VPN до БД |
+| GDPR Data Minimization + PostHog EU Cloud | DB IP Allowlist + Static Egress IP |
+| Zero-PII JWT + подвійний scrubbing у Sentry/PostHog | TOTP / Passkey MFA для локального `ADMIN` |
+| Вузький CSP, Helmet, HSTS preload, `CsrfOriginMiddleware`, Lua rate-limit | Self-service GDPR UI (`Delete Account` / `Export`) і Privacy Policy |
+| Підписані вебхуки (`HMAC-SHA256`, `±5m` replay, `10m` dedup) | 7–30d PITR, крос-регіональні бекапи та Read Replicas |
+| CI Security Gates, `pnpm 12` `allowBuilds`, Docker prod hardening | WORM Audit Log (SIEM) і зовнішній аудит компанії |
 
 ---
 
-## 2. Матриця відповідності Workfolio (Implemented vs Deliberately Deferred)
+## 2. Матриця відповідності: де Workfolio сходиться зі стандартами, а де розходиться
 
-Нижче — чесний аудит поточного стану монорепозиторію з прив'язкою до конкретних файлів-джерел правди.
-
-| Домен і стандарт | Вимога | Статус | Реалізація / Причина компромісу | Джерело правди в репозиторії |
+| Домен і стандарт | Вимога стандарту | Статус | Фактичний стан у Workfolio | Файли в репозиторії |
 | :--- | :--- | :---: | :--- | :--- |
-| **GDPR: Data Minimization** | Збирати лише необхідний мінімум PII | ✅ | Зберігається лише `email` для входу; немає телефонів, адрес, маркетингових профілів і рекламних трекерів | `SECURITY.md` §1, `apps/api/prisma/schema.prisma` |
-| **GDPR: EU Data Residency & Analytics Privacy** | Дані аналітики в ЄС, маскування вводу | ✅ | PostHog працює в **EU Cloud** через same-origin `/ingest`, `$process_person_profile: false`, `maskAllInputs: true`, `data-ph-no-capture="true"` на Auth/Admin | `SECURITY.md` §1 & §3, `apps/web/src/shared/config/posthog*` |
-| **GDPR / OWASP: Zero-PII Telemetry & Scrubbing** | Виключити витік PII та секретів у логи й трейси | ✅ | У JWT та Sentry/PostHog потрапляє лише opaque `user.id` UUID (0 `email`); подвійний `beforeSend` + `url-redaction.ts` чистять `password`, `otp`, `?token=`, `Cookie`, `Authorization` | `apps/api/src/instrument.ts`, `apps/web/src/shared/lib/url-redaction.ts`, `apps/web/src/instrumentation-client.ts` |
-| **OWASP ASVS: Password & Session Security** | Стійке хешування, ротація, миттєвий відклик | ✅ | `crypto.scrypt` + `timingSafeEqual`, OAuth 2.0 + PKCE (`S256`), `HttpOnly/Secure/SameSite=Lax` cookies, `15m`/`7d` rotation + Reuse Detection, Zero-SQL відклик у Redis, `Cache-Control: no-store, private` | `apps/api/src/common/utils/password.util.ts`, `apps/api/src/modules/auth/*`, `apps/web/src/shared/lib/edge-jwt.ts` |
-| **OWASP ASVS: HTTP, CSRF & Rate Limiting** | Захист периметра від XSS, CSRF, брутфорсу та replay | ✅ | Вузький CSP + HSTS preload + Helmet JSON CSP, `CsrfOriginMiddleware` (`415`/`403`), Lua `RedisThrottlerStorage` (`3–15 req/min` на Auth), `FOR UPDATE` на OTP, HMAC-вебхуки (`±5m` replay + `10m` dedup) | `apps/web/config/security-headers.config.ts`, `apps/api/src/app.bootstrap.ts`, `apps/api/src/modules/webhooks/*` |
-| **SOC 2: SDLC & Supply Chain** | Контроль залежностей, CI-гейти, ізоляція контейнерів | ✅ | `pnpm 12` `allowBuilds` allowlist, `pnpm audit --prod --audit-level=high`, Dependabot, щотижневий security-audit, `persist-credentials: false`, Docker `read_only` + `cap_drop: [ALL]` + приватна `backend-network` | `pnpm-workspace.yaml`, `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`, `docker-compose.prod.yml` |
-| **SOC 2 / ISO 27001: Network Isolation (DB)** | Доступ до БД лише через VPN / VPC / IP Allowlist | ⚠️ | Підключення йде через публічний TLS-ендпоінт (`sslmode=require`). Render Free не видає static egress IP, а Neon IP Allowlist / PrivateLink — платні enterprise-опції | `apps/api/src/config/app.config.ts`, `.agents/architecture/enterprise-infrastructure-roadmap.md` |
-| **SOC 2 / OWASP ASVS L2+: Admin MFA** | Обов'язковий 2FA (TOTP / WebAuthn) для привілейованих ролей | ⚠️ | Локальний `ADMIN` захищений `scrypt` + суворим rate-limit; 2FA делеговано OAuth-провайдерам (Google/GitHub), окремий TOTP/Passkey поки не додано | `apps/api/src/modules/auth/*` |
-| **GDPR: Data Subject Rights (UI)** | Self-service видалення (`Right to Erasure`) та експорт (`Portability`) | ⚠️ | Видалення акаунта можливе через БД/адміна, але UI-кнопок `DELETE /api/auth/me` та експорту JSON + юридичної сторінки Privacy Policy поки немає | Backlog / Production Upgrade Path (§4) |
-| **SOC 2 Availability: Backups & DR** | PITR 7–30 днів, крос-регіональні бекапи, Read Replica | ⚠️ | На Neon Free PITR становить ~6–7 годин (`0.3` дня). Весь контент MDX зберігається в Git, а в БД лише метрики та демо-сесії | Чекліст Neon (§3) |
-| **SOC 2 Logging: Immutable Audit Trail** | Незмінний (WORM) аудит дій адміна на 1+ рік | ⚠️ | Є `SystemEvent`, Sentry та Telegram `#alerts`, але немає append-only сховища (S3 Object Lock / SIEM) з гарантованим retention | `apps/api/src/modules/telemetry/*`, `apps/api/src/common/observability/*` |
+| **GDPR: Data Minimization** | Зберігати лише необхідний мінімум персональних даних | ✅ | У `User` зберігаються `email`, `passwordHash`, роль та опціональні `firstName`/`lastName`; в `AuthSession` — лише `SHA-256` хеш токена та обрізаний `userAgent` (`<= 256` символів). Немає телефонів, адрес, платіжних даних і рекламних профілів | `apps/api/prisma/schema.prisma`, `SECURITY.md` |
+| **GDPR: EU Data Residency & Replay Privacy** | Зберігати аналітику в ЄС і не записувати чутливий ввід | ✅ | PostHog розгорнуто в **EU Cloud** за same-origin проксі `/ingest`, увімкнено `$process_person_profile: false`, `maskAllInputs: true` та `data-ph-no-capture="true"` на формах Auth і Admin-панелях | `apps/web/src/shared/config/posthog/posthog.config.ts`, `SECURITY.md` |
+| **GDPR / OWASP: Zero-PII Telemetry & Scrubbing** | Виключити витік PII та секретів у логи, URL і error tracking | ✅ | У JWT, Sentry та PostHog передається лише opaque `user.id` UUID (без `email`). `beforeSend` на бекенді й фронтенді + `url-redaction.ts` вирізають `password`, `otp`, `email`, `?token=`, `Cookie`, `Authorization` | `apps/api/src/instrument.ts`, `apps/web/src/shared/lib/url-redaction.ts`, `apps/web/src/instrumentation-client.ts` |
+| **OWASP ASVS: Auth & Session Management** | Стійке хешування, захист від перехоплення сесій, миттєвий відклик | ✅ | Асинхронний `crypto.scrypt` + `timingSafeEqual`, OAuth 2.0 + PKCE (`S256`) з одноразовим Redis `state`, `HttpOnly/Secure/SameSite=Lax` cookies, `15m`/`7d` ротація з Reuse Detection, Zero-SQL відклик у Redis, `Cache-Control: no-store, private` | `apps/api/src/common/utils/password.util.ts`, `apps/api/src/modules/auth/`, `apps/web/src/shared/lib/edge-jwt.ts` |
+| **OWASP ASVS: HTTP, CSRF & Abuse Protection** | Захист від XSS, CSRF, брутфорсу та replay-атак | ✅ | Суворий CSP + HSTS preload + Helmet JSON CSP, `CsrfOriginMiddleware` (`415`/`403`), атомарний Lua `RedisThrottlerStorage` (`3–15 req/min` на Auth), `FOR UPDATE` блокування на OTP (`maxAttempts: 5`), підписані вебхуки (`±5m` replay + `10m` dedup) | `apps/web/config/security-headers.config.ts`, `apps/api/src/app.bootstrap.ts`, `apps/api/src/modules/webhooks/` |
+| **SOC 2: SDLC & Supply Chain** | Контроль залежностей, автоматичні перевірки в CI, ізоляція контейнерів | ✅ | `pnpm 12` з `allowBuilds` allowlist, `pnpm audit --prod --audit-level=high`, Dependabot, щотижневий security-audit workflow, `persist-credentials: false`, Docker `read_only` + `cap_drop: [ALL]` + `no-new-privileges:true` + приватна `backend-network` | `pnpm-workspace.yaml`, `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`, `docker-compose.prod.yml` |
+| **SOC 2 / ISO 27001: DB Network Isolation** | Доступ до БД лише через VPN / VPC PrivateLink / IP Allowlist | ⚠️ | API підключається до Neon через публічний TLS-ендпоінт (`sslmode=require`). Render Free не видає static egress IP, а Neon IP Allowlist / PrivateLink доступні лише на платних тарифах | `apps/api/src/config/app.config.ts`, `.agents/architecture/enterprise-infrastructure-roadmap.md` |
+| **SOC 2 / OWASP ASVS L2+: Admin MFA** | Обов'язковий другий фактор (TOTP / WebAuthn) для привілейованих ролей | ⚠️ | Локальний `ADMIN` захищений `scrypt` і суворим rate-limiting, але без власного TOTP/Passkey (при OAuth-вході 2FA залежить від налаштувань Google/GitHub) | `apps/api/src/modules/auth/` |
+| **GDPR: Data Subject Rights (UI)** | Self-service видалення акаунта (`Right to Erasure`) та експорт (`Right to Portability`) | ⚠️ | У БД налаштовано `onDelete: Cascade` на пов'язаних таблицях, але публічних ендпоінтів/кнопок `DELETE /api/auth/me`, експорту JSON і сторінки Privacy Policy у застосунку немає | Див. §4 |
+| **SOC 2 Availability: Backups & DR** | PITR 7–30 днів, крос-регіональні бекапи, Read Replicas | ⚠️ | На Neon Free вікно PITR становить `0.3` дня (~6–7 годин), реплік немає. Увесь контент Бази Знань (`.mdx`) версіонується в Git, а в БД зберігаються лише метрики й акаунти | Див. §3 |
+| **SOC 2 Logging: Immutable Audit Trail** | Незмінний (WORM) журнал дій адміна з тривалим retention | ⚠️ | Є `SystemEvent`, Sentry та Telegram `#alerts`, але немає append-only сховища (S3 Object Lock / SIEM) із гарантованим зберіганням від 1 року | `apps/api/src/modules/telemetry/`, `apps/api/src/common/observability/` |
 
 ---
 
-## 3. Реальний кейс: розбір Production Checklist від Neon проти `$0` FinOps
+## 3. Практичний приклад: Neon Production Checklist проти `$0` FinOps
 
-Коли проєкт на Neon Free Tier починає отримувати стабільний трафік, платформа надсилає автоматичний **Production Checklist** із рекомендацією перейти на платний тариф. Розбір кожного пункту показує, чому сліпе виконання чеклістів без прив'язки до Threat Model та бюджету — антипатерн:
+За стабільного трафіку Neon показує автоматичний **Production Checklist** із рекомендацією перейти на платний тариф. Нижче — розбір кожного пункту стосовно Workfolio:
 
-| Рекомендація Neon | Що вона вирішує в Enterprise | Чому усвідомлено НЕ вмикаємо на `$0` портфоліо | Наша архітектурна компенсація |
+| Пункт чекліста Neon | Навіщо потрібен у комерційному prod | Чому не вмикаємо у Workfolio (`$0`) | Що компенсує це в архітектурі |
 | :--- | :--- | :--- | :--- |
-| **Min 1 CU & Disable Scale-to-Zero** | Прибирає холодний старт БД (~300–500 мс) під SLA | 1 CU 24/7 миттєво спалює безкоштовну квоту compute-годин і вимагає платний тариф | **Upstash Redis Cache-Aside** (`knowledge/metrics*`, `telemetry/stats`) + **In-Memory fallback** і Circuit Breaker згладжують паузи БД |
-| **Analytics & Reporting Read Replica** | Розвантажує primary-вузол від важких OLAP-запитів | У нас немає важких SQL-звітів — продуктова аналітика та воронки живуть у PostHog EU | Розділення навантажень: Postgres зберігає компактний OLTP (Auth + лічильники), аналітика винесена назовні |
-| **7-Day Restore Window (PITR)** | Швидкий відкат БД на будь-яку секунду за тиждень | Платна опція; на Free Tier доступно `0.3` дня (~6–7 год) | Головний актив проєкту (усі `.mdx`-статті та конфіги) версіонується в **Git**; втрата 1 дня лічильників переглядів не критична |
-| **Restrict DB to Trusted IPs** | Забороняє підключення до Postgres із невідомих IP | **Render Free не надає static egress IP**, а Neon IP Allowlist потребує платний план — залочити IP без платного NAT-шлюзу фізично неможливо | Примусовий **TLS (`sslmode=require`)**, довгий згенерований пароль Neon виключно в env Render, 0 секретів у Git та `beforeSend` redaction |
+| **Min 1 CU & Disable Scale-to-Zero** | Виключає холодний старт БД після простою | Постійно запущений 1 CU витрачає безкоштовну квоту compute-годин і потребує платний тариф | **Upstash Redis Cache-Aside** (`knowledge/metrics*`, `telemetry/stats`) + **In-Memory fallback** і Circuit Breaker згладжують пробудження БД |
+| **Analytics & Reporting Read Replica** | Знімає аналітичне навантаження з primary-вузла | У Postgres немає важких аналітичних запитів — продуктова аналітика винесена в PostHog EU | Розділення навантажень: Postgres обслуговує лише компактний OLTP (Auth і лічильники) |
+| **7-Day Restore Window (PITR)** | Відновлення БД на будь-яку секунду в межах тижня | Платна опція; на Free Tier доступно `0.3` дня (~6–7 годин) | Головний актив проєкту (статті `.mdx` і конфігурація) зберігається в **Git**; втрата лічильників за кілька годин не критична |
+| **Restrict DB to Trusted IPs** | Блокує підключення до Postgres із недозволених IP | **Render Free не надає static egress IP**, а Neon IP Allowlist — платна функція; обмежити доступ за IP без платного NAT-шлюзу неможливо | Обов'язковий **TLS (`sslmode=require`)**, згенерований пароль Neon зберігається лише в env Render, 0 секретів у Git і redaction у `beforeSend` |
 
 ---
 
-## 4. Production Upgrade Path: що увімкнути за 1–2 дні при переході в комерційний B2B
+## 4. Що знадобиться при перенесенні архітектури в комерційний B2B-продакшен
 
-Головна перевага архітектури Workfolio в тому, що **ядро не доведеться переписувати** — перехід від `$0` портфоліо до комерційного compliance-ready продакшену зводиться до 5 точкових кроків:
+Якщо використовувати цей самий монорепозиторій як основу для комерційного продукту з вимогами GDPR / SOC 2, ядро застосунку переписувати не доведеться — закриваються 5 конкретних прогалин:
 
 1. **Мережева ізоляція БД (SOC 2 / ISO 27001):**
-   - Перевести API на тариф зі статичним egress IP (або у приватний VPC на AWS/GCP/Render Pro) та увімкнути **Neon IP Allowlist** або **AWS PrivateLink**.
-   - Закрити прямий доступ розробників до продакшен-БД — залишити доступ лише через Bastion Host / WireGuard VPN (або Tailscale) із короткоживучими кредами.
+   - Винести API на тариф зі статичним egress IP або у приватний VPC та увімкнути **Neon IP Allowlist** / **AWS PrivateLink**.
+   - Закрити прямий доступ розробників до продакшен-БД, залишивши підключення через Bastion Host або WireGuard VPN із короткоживучими кредами.
 2. **MFA для `ADMIN` (OWASP ASVS L2+ / SOC 2):**
-   - Додати таблицю `UserMfaFactor` (TOTP RFC 6238 або WebAuthn Passkeys) та вимагати `amr: ['pwd', 'mfa']` у `JwtRolesGuard` для всіх `@Roles(ROLES.ADMIN)` маршрутів.
+   - Додати таблицю `UserMfaFactor` (TOTP RFC 6238 або WebAuthn Passkeys) і перевіряти наявність пройденого другого фактора в `JwtRolesGuard` для маршрутів `@Roles(ROLES.ADMIN)`.
 3. **Self-Service GDPR Rights:**
-   - Реалізувати `DELETE /api/auth/me` (транзакційне каскадне видалення `User`, `AuthSession`, `AuthToken`, `UserOAuthAccount`, `UserOnboardingStep` + запис `auth:user:revoked-before:<userId>` у Redis).
-   - Додати `GET /api/auth/me/export` (вивантаження профілю та прогресу онбордингу в JSON) і публічну сторінку Privacy Policy.
-4. **Надійність даних та DR (SOC 2 Availability):**
-   - Увімкнути 7–30 днів PITR у Neon, налаштувати щоденний `pg_dump` в окремий регіон (Cloudflare R2 / AWS S3 із шифруванням KMS) та періодичні restore-навчання.
+   - Додати `DELETE /api/auth/me` (видалення `User` із каскадним очищенням `AuthSession`, `AuthToken`, `UserOAuthAccount`, `UserOnboardingStep` та записом `auth:user:revoked-before:<userId>` у Redis).
+   - Додати `GET /api/auth/me/export` (вивантаження користувацьких даних у JSON) і публічну сторінку Privacy Policy.
+4. **Бекапи та Disaster Recovery (SOC 2 Availability):**
+   - Увімкнути 7–30 днів PITR у Neon, налаштувати регулярний зашифрований `pg_dump` в окремий регіон (Cloudflare R2 / AWS S3) і періодичну перевірку відновлення.
 5. **Незмінний аудит (WORM / SIEM):**
-   - Вивантажувати події безпеки (`LOGIN`, `ROLE_CHANGE`, `REFRESH_TOKEN_REUSE_DETECTED`, `ADMIN_DIAGNOSTICS_READ`) в append-only сховище з політикою Object Lock (retention 365 днів).
+   - Надсилати події безпеки (`LOGIN`, `ROLE_CHANGE`, `REFRESH_TOKEN_REUSE_DETECTED`, доступ до адмін-діагностики) в append-only сховище з Object Lock.
 
 ---
 
-## 5. Мапа джерел правди та захист від розсинхрону (Anti-Drift Map)
+## 5. Пов'язані матеріали
 
-Щоб ця стаття, `SECURITY.md` та реальний код ніколи не розходилися під час майбутніх рефакторингів, діє пряме правило синхронізації:
-
-| Якщо ви змінюєте файл у репозиторії... | ...що потрібно перевірити й оновити |
-| :--- | :--- |
-| `SECURITY.md` | Оновити статус контролів у **§2 (Матриця відповідності)** цієї статті та у пов'язаних security-статтях |
-| `apps/api/src/modules/auth/*`, `apps/api/src/common/utils/password.util.ts` | Перевірити рядки **OWASP ASVS: Password & Session Security** та **Admin MFA** у §2, а також статтю `production-auth-scrypt-dual-token-otp` |
-| `apps/api/src/app.bootstrap.ts`, `apps/web/config/security-headers.config.ts`, `apps/web/src/proxy.ts` | Перевірити рядок **HTTP, CSRF & Rate Limiting** у §2 та статтю `production-security-hardening-csp-helmet-throttler` |
-| `apps/api/src/instrument.ts`, `apps/web/src/shared/lib/url-redaction.ts`, `apps/web/src/shared/config/posthog*` | Перевірити рядки **GDPR: EU Data Residency** та **Zero-PII Telemetry & Scrubbing** у §2 |
-| `pnpm-workspace.yaml`, `.github/workflows/{ci,security-audit}.yml`, `docker-compose.prod.yml` | Перевірити рядок **SOC 2: SDLC & Supply Chain** у §2 |
-| Тарифи/інфраструктура Neon, Render, Upstash або додавання `DELETE /api/auth/me` / MFA | Перенести відповідний пункт із `⚠️` у `✅` у **§2** та оновити **§3–§4** |
-
-### Пов'язані матеріали в Базі Знань і репозиторії
-- [Production Security Hardening: CSP, Helmet, CSRF та Edge Web Crypto](/knowledge-base/this-project/security/production-security-hardening-csp-helmet-throttler) — технічний розбір 6 рубежів захисту.
-- [Архітектура Production-аутентифікації: scrypt, Dual-Token JWT та Redis Revocation](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp) — криптографія паролів, ротація refresh-токенів та HTTP-гігієна.
-- `SECURITY.md` у корені репозиторію — канонічна політика безпеки та порядок розкриття вразливостей (Responsible Disclosure).
+- [Production Security Hardening: CSP, Helmet, CSRF та Edge Web Crypto](/knowledge-base/this-project/security/production-security-hardening-csp-helmet-throttler) — детальний розбір 6 рубежів захисту.
+- [Архітектура Production-аутентифікації: scrypt, Dual-Token JWT та Redis Revocation](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp) — криптографія паролів, ротація токенів та HTTP-гігієна.
+- `SECURITY.md` у корені репозиторію — канонічне зведення моделі безпеки та порядок розкриття вразливостей (Responsible Disclosure).
 
 ---
 
 ## 6. Словник ключових термінів
 
-- **Compliance (Комплаєнс):** Документована та аудійована відповідність технічним, операційним і юридичним вимогам стандарту (GDPR, SOC 2, ISO 27001, PCI-DSS).
-- **OWASP ASVS (Application Security Verification Standard):** Інженерний стандарт верифікації безпеки вебзастосунків (рівні L1, L2, L3), сфокусований на конкретних контролях у коді.
-- **GDPR (General Data Protection Regulation):** Регламент ЄС про захист персональних даних; ключові принципи — *Data Minimization*, *Privacy-by-Design*, *Right to Erasure* (право на видалення) та *Right to Portability* (право на експорт).
-- **SOC 2 Type II:** Аудит операційної ефективності контролів безпеки, доступності та конфіденційності компанії за певний період (зазвичай 6–12 місяців), що проводиться незалежним аудитором.
-- **ISO/IEC 27001:** Міжнародний стандарт побудови системи управління інформаційною безпекою (ISMS) на рівні всієї організації.
-- **PITR (Point-in-Time Recovery):** Можливість відновити стан бази даних на будь-яку конкретну секунду в межах вікна зберігання WAL-логів.
-- **VPC Peering / PrivateLink:** Приватне мережеве з'єднання між хмарними сервісами (наприклад, API та БД), за якого трафік ніколи не виходить у публічний інтернет.
-- **WORM (Write Once, Read Many):** Модель незмінного сховища логів аудиту, що виключає їх видалення або підміну навіть при компрометації адмін-доступу.
-- **Threat Modeling (Моделювання загроз):** Системний аналіз активів, векторів атак і вартості їх нейтралізації для прийняття обґрунтованих інженерних рішень.
-- **FinOps Trade-off:** Усвідомлений баланс між вартістю хмарної інфраструктури та рівнем ризику, коли платні enterprise-опції замінюються архітектурними компенсаціями там, де ризик низький.
+- **Compliance (Комплаєнс):** Документована та перевірювана відповідність технічним, операційним і юридичним вимогам стандарту (GDPR, SOC 2, ISO 27001).
+- **OWASP ASVS (Application Security Verification Standard):** Інженерний стандарт верифікації безпеки вебзастосунків (рівні L1–L3), сфокусований на конкретних контролях у коді.
+- **GDPR (General Data Protection Regulation):** Регламент ЄС про захист персональних даних (*Data Minimization*, *Privacy-by-Design*, *Right to Erasure*, *Right to Portability*).
+- **SOC 2 Type II:** Незалежний аудит операційної ефективності контролів безпеки, доступності та конфіденційності організації за звітний період.
+- **ISO/IEC 27001:** Міжнародний стандарт побудови системи управління інформаційною безпекою (ISMS) на рівні організації.
+- **PITR (Point-in-Time Recovery):** Відновлення бази даних на довільну секунду в межах вікна зберігання WAL-логів.
+- **VPC Peering / PrivateLink:** Приватне мережеве з'єднання між хмарними сервісами без виходу трафіку в публічний інтернет.
+- **WORM (Write Once, Read Many):** Модель незмінного сховища логів, що виключає їх видалення або підміну.
+- **Threat Modeling (Моделювання загроз):** Аналіз активів, векторів атак і вартості їх нейтралізації для ухвалення обґрунтованих архітектурних рішень.
+- **FinOps Trade-off:** Усвідомлений баланс між вартістю хмарної інфраструктури та рівнем залишкового ризику.
