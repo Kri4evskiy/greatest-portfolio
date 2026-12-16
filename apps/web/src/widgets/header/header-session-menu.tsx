@@ -21,7 +21,14 @@ function SessionRoleBadge({ currentRole }: { readonly currentRole: string }) {
 function SettingsSoonRow({ className }: { readonly className: string }) {
   const t = useTranslations('Header')
   return (
-    <button type="button" disabled aria-disabled="true" className={className}>
+    <Button
+      type="button"
+      variant="ghost"
+      size="inline"
+      disabled
+      aria-disabled="true"
+      className={`font-normal hover:bg-transparent disabled:opacity-100 ${className}`}
+    >
       <span className="inline-flex items-center gap-2">
         <Settings className="h-3.5 w-3.5" />
         <span>{t('menu.settings')}</span>
@@ -29,7 +36,7 @@ function SettingsSoonRow({ className }: { readonly className: string }) {
       <span className="rounded-xs border border-border/70 px-1 py-px font-mono text-[9px] uppercase tracking-wider text-muted-foreground/75">
         {t('menu.settingsSoon')}
       </span>
-    </button>
+    </Button>
   )
 }
 
@@ -153,7 +160,7 @@ export function MobileSessionSection({
           <span>{t('menu.signOut')}</span>
         </Button>
       </div>
-      <SettingsSoonRow className="flex w-full cursor-not-allowed items-center justify-between border-t border-border/50 pt-2 text-xs text-muted-foreground/60" />
+      <SettingsSoonRow className="flex w-full cursor-not-allowed items-center justify-between rounded-none border-t border-border/50 pt-2 text-xs text-muted-foreground/60" />
     </div>
   )
 }

@@ -146,13 +146,15 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
                         {node.capabilityGated ? (
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <button
+                              <Button
                                 type="button"
+                                variant="locked"
+                                size="icon-xs"
                                 aria-label={t('capabilityGatedTooltip')}
-                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-warning/30 bg-warning/10 text-warning focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40"
+                                className="shrink-0"
                               >
                                 <Lock className="h-3 w-3" />
-                              </button>
+                              </Button>
                             </TooltipTrigger>
                             <TooltipContent side="top">{t('capabilityGatedTooltip')}</TooltipContent>
                           </Tooltip>

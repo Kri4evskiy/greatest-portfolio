@@ -161,10 +161,12 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
       <div className="relative space-y-4">
         {/* 1. Live System Heartbeat Bar */}
         <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="inline"
             onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_status_bar')}
-            className="inline-flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium text-foreground transition-colors hover:text-brand-accent"
+            className="min-w-0 justify-start gap-2 font-mono text-[11px] text-foreground hover:bg-transparent hover:text-brand-accent"
           >
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
               {isApiOnline ? (
@@ -177,17 +179,19 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
               />
             </span>
             <span className="truncate">{statusText}</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="inline"
             onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_inspect_btn')}
-            className="group inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-muted-foreground transition-colors hover:text-brand-accent"
+            className="group shrink-0 gap-1 font-mono text-[11px] font-normal text-muted-foreground hover:bg-transparent hover:text-brand-accent"
           >
             {!isUnlocked ? <Lock aria-hidden="true" className="h-2.5 w-2.5 opacity-70" /> : null}
             <span>{t('inspectStatus')}</span>
             <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </button>
+          </Button>
         </div>
 
         {/* 2. Platform Access Doors & Auth Funnel CTA */}
@@ -362,14 +366,16 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
             {EXPLORATION_MILESTONES.map((step) => {
               const isDone = hasHydratedExploration && Boolean(explored[step])
               return (
-                <button
+                <Button
                   key={step}
                   type="button"
+                  variant="outline"
+                  size="inline"
                   onClick={() => handleStepClick(step)}
-                  className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-left font-mono text-[10px] transition-colors ${
+                  className={`justify-start gap-1.5 px-2 py-1 text-left font-mono text-[10px] font-normal ${
                     isDone
-                      ? 'border-brand-accent/35 bg-brand-accent/10 text-foreground'
-                      : 'border-border/60 bg-background/55 text-muted-foreground hover:border-brand-accent/40 hover:text-foreground'
+                      ? 'border-brand-accent/35 bg-brand-accent/10 text-foreground hover:bg-brand-accent/15 hover:text-foreground'
+                      : 'border-border/60 bg-background/55 text-muted-foreground hover:border-brand-accent/40 hover:bg-background/80 hover:text-foreground'
                   }`}
                 >
                   {isDone ? (
@@ -378,7 +384,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                     <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-border" />
                   )}
                   <span className="truncate">{t(`stepLabels.${step}`)}</span>
-                </button>
+                </Button>
               )
             })}
           </div>

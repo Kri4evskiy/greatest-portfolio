@@ -6,7 +6,7 @@ import {
   type KnowledgeMetricsSortBy,
   type SupportedLocale,
 } from '@repo/shared-schemas'
-import { Badge } from '@repo/ui'
+import { Badge, Button } from '@repo/ui'
 import { ArrowDown } from 'lucide-react'
 import type { ObservabilityColumnDef } from './observability-data-table'
 
@@ -65,16 +65,18 @@ export function createKnowledgeLeaderboardColumns({
     {
       accessorKey: 'viewsCount',
       header: () => (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="inline"
           onClick={() => onSortChange('viewsCount')}
-          className={`inline-flex items-center gap-1 transition-colors hover:text-foreground ${
+          className={`gap-1 hover:bg-transparent hover:text-foreground ${
             sortBy === 'viewsCount' ? 'text-primary' : 'text-muted-foreground'
           }`}
         >
           <span>{labels.views}</span>
           {sortBy === 'viewsCount' ? <ArrowDown className="h-3 w-3" /> : null}
-        </button>
+        </Button>
       ),
       meta: {
         headerClassName: 'px-3 py-2.5 text-right font-medium',
@@ -85,16 +87,18 @@ export function createKnowledgeLeaderboardColumns({
     {
       accessorKey: 'helpfulCount',
       header: () => (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="inline"
           onClick={() => onSortChange('helpfulCount')}
-          className={`inline-flex items-center gap-1 transition-colors hover:text-foreground ${
+          className={`gap-1 hover:bg-transparent hover:text-foreground ${
             sortBy === 'helpfulCount' ? 'text-primary' : 'text-muted-foreground'
           }`}
         >
           <span>{labels.helpful}</span>
           {sortBy === 'helpfulCount' ? <ArrowDown className="h-3 w-3" /> : null}
-        </button>
+        </Button>
       ),
       meta: {
         headerClassName: 'px-3 py-2.5 text-right font-medium',

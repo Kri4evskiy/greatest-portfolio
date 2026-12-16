@@ -84,17 +84,19 @@ export function CaseStudyReadButton({
   }
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="inline"
       onClick={handleReadCaseStudy}
-      className={`group inline-flex items-center gap-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:text-brand-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40 ${
+      className={`group gap-1.5 font-mono text-foreground hover:bg-transparent hover:text-brand-accent focus-visible:ring-brand-accent/40 ${
         compact ? '' : 'pt-1'
       }`}
     >
       {!isAccessible ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
       <span>{isAccessible ? readUnlockedLabel : readLockedLabel}</span>
       <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-    </button>
+    </Button>
   )
 }
 

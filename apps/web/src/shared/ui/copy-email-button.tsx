@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@repo/ui'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -48,14 +49,15 @@ export function CopyEmailButton({
   }
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="inline"
       onClick={() => void handleCopy()}
       aria-label={copied ? copiedLabel : `${copyLabel}: ${email}`}
-      className={
-        className ??
-        'inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground'
-      }
+      className={`font-normal hover:bg-transparent hover:text-foreground ${
+        className ?? 'gap-1.5 text-muted-foreground'
+      }`}
     >
       {showEmail ? <span className="truncate font-mono">{email}</span> : null}
       {copied ? (
@@ -66,6 +68,6 @@ export function CopyEmailButton({
       ) : (
         <Copy className="h-3 w-3 shrink-0 opacity-70" />
       )}
-    </button>
+    </Button>
   )
 }

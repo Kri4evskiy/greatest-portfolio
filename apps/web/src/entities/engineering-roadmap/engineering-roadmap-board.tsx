@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -151,15 +152,17 @@ export function EngineeringRoadmapBoard({ items }: { items: readonly LocalizedRo
                 </p>
 
                 <CollapsibleTrigger asChild>
-                  <button
+                  <Button
                     type="button"
-                    className="mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:text-brand-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40"
+                    variant="ghost"
+                    size="inline"
+                    className="mt-3 gap-1.5 font-mono text-[11px] text-muted-foreground hover:bg-transparent hover:text-brand-accent focus-visible:ring-brand-accent/40"
                   >
                     <span>{isExpanded ? t('hideArgumentsBtn') : t('showArgumentsBtn')}</span>
                     <ChevronDown
                       className={`h-3.5 w-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-brand-accent' : ''}`}
                     />
-                  </button>
+                  </Button>
                 </CollapsibleTrigger>
 
                 <CollapsibleContent className="pt-4">

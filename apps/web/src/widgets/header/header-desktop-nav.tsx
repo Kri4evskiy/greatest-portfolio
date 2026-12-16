@@ -1,6 +1,6 @@
 'use client'
 
-import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
+import { Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
 import { ChevronDown, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { MouseEvent } from 'react'
@@ -34,11 +34,13 @@ export function HeaderDesktopNav({
       {/* Overview Dropdown: Real Next.js Routes (Profile `/` + Architecture & ADRs `/architecture`) */}
       <Popover open={overviewOpen} onOpenChange={setOverviewOpen}>
         <PopoverTrigger asChild>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="inline"
             aria-expanded={overviewOpen}
-            className={`relative flex h-full items-center gap-1 px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40 xl:px-3 xl:text-[13px] ${
-              isOverviewActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+            className={`relative flex h-full gap-1 rounded-none px-2.5 font-medium hover:bg-transparent hover:text-foreground focus-visible:ring-brand-accent/40 xl:px-3 xl:text-[13px] ${
+              isOverviewActive ? 'text-foreground' : 'text-muted-foreground'
             }`}
           >
             <span>{t('routes.overview')}</span>
@@ -49,7 +51,7 @@ export function HeaderDesktopNav({
             {isOverviewActive ? (
               <span aria-hidden="true" className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-brand-accent" />
             ) : null}
-          </button>
+          </Button>
         </PopoverTrigger>
         <PopoverContent align="start" sideOffset={6} className="w-72 p-2">
           <p className="px-2 pb-1.5 pt-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
