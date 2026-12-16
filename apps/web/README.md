@@ -91,7 +91,7 @@ apps/web/
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, url-redaction.ts (+ __tests__/url-redaction.test.ts), seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews + before_send URL redaction), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
         ├── store/                        # useUIStore (+ __tests__/use-ui-store.test.ts), useExplorationStore (Explored X/6 в sessionStorage + __tests__/use-exploration-store.test.ts)
-        └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / GoogleIcon / TelegramIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email)
+        └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / GoogleIcon / TelegramIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email), __tests__/ui-kit-hygiene.test.ts (guard на @repo/ui примитивы)
 ```
 
 ### Почему нет плоских папок `components/`, `hooks/`, `lib/` и как разделены хуки
