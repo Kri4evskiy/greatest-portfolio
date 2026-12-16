@@ -7,7 +7,7 @@ import {
   type ExplorationMilestone,
   type SupportedLocale,
 } from '@repo/shared-schemas'
-import { Button } from '@repo/ui'
+import { Button, HairlineRowButton } from '@repo/ui'
 import { ArrowRight, ArrowUpRight, Check, Flame, KeyRound, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
@@ -208,10 +208,9 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
           </div>
 
           <div className="divide-y divide-border/45">
-            <button
-              type="button"
+            <HairlineRowButton
               onClick={() => openProtectedTarget(`${APP_ROUTES.knowledgeBase}/this-project`, 'bento_door_this_project')}
-              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 py-2"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -223,12 +222,11 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorNotesMeta')}</p>
               </div>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </button>
+            </HairlineRowButton>
 
-            <button
-              type="button"
+            <HairlineRowButton
               onClick={() => openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_door_kb')}
-              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 py-2"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -240,12 +238,11 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorKbMeta')}</p>
               </div>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </button>
+            </HairlineRowButton>
 
-            <button
-              type="button"
+            <HairlineRowButton
               onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_door_status')}
-              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 py-2"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -257,12 +254,11 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorStatusMeta')}</p>
               </div>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </button>
+            </HairlineRowButton>
 
-            <button
-              type="button"
+            <HairlineRowButton
               onClick={() => openProtectedTarget(APP_ROUTES.lab, 'bento_door_lab')}
-              className="group flex w-full items-center justify-between gap-3 py-2 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 py-2"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -274,7 +270,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorLabMeta')}</p>
               </div>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </button>
+            </HairlineRowButton>
           </div>
 
           {!isUnlocked ? (
@@ -321,11 +317,10 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
             {resolvedTrending.items.map((item) => {
               const href = buildKnowledgeBasePath(item.routePath)
               return (
-                <button
+                <HairlineRowButton
                   key={item.slug}
-                  type="button"
                   onClick={() => openProtectedTarget(href, 'bento_trending_note')}
-                  className="group flex w-full items-center justify-between gap-2 py-1.5 text-left text-xs transition-colors hover:text-brand-accent"
+                  className="group flex items-center justify-between gap-2 py-1.5 text-xs hover:text-brand-accent"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground/70" /> : null}
@@ -335,7 +330,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                     {typeof item.viewsCount === 'number' && item.viewsCount > 0 ? <span>{item.viewsCount}</span> : null}
                     <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
                   </span>
-                </button>
+                </HairlineRowButton>
               )
             })}
           </div>
@@ -390,17 +385,16 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
           </div>
 
           {nextMilestone ? (
-            <button
-              type="button"
+            <HairlineRowButton
               onClick={() => handleStepClick(nextMilestone)}
-              className="group flex w-full items-center justify-between gap-2 pt-0.5 text-left text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+              className="group flex items-center justify-between gap-2 py-0 pt-0.5 text-[11px] text-muted-foreground hover:text-foreground"
             >
               <span className="truncate">
                 <span className="mr-1 font-mono text-brand-accent">{t('nextPrefix')}</span>
                 <span>{t(`nextSteps.${nextMilestone}`)}</span>
               </span>
               <ArrowRight className="h-3 w-3 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </button>
+            </HairlineRowButton>
           ) : null}
         </div>
       </div>

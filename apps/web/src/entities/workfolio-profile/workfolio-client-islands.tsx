@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@repo/ui'
+import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, HairlineRowButton } from '@repo/ui'
 import { ArrowUpRight, ChevronDown, KeyRound, Lock } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
@@ -127,10 +127,10 @@ export function CaseStudyArchiveRow({ category, slug, title, subtitle, metrics, 
   }
 
   return (
-    <button
-      type="button"
+    <HairlineRowButton
+      inset
       onClick={handleClick}
-      className="group -mx-3 flex w-[calc(100%+1.5rem)] flex-col gap-2 rounded-lg px-3 py-4 text-left transition-colors hover:bg-surface-subtle/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40 md:flex-row md:items-baseline md:justify-between md:gap-8"
+      className="group flex flex-col gap-2 py-4 md:flex-row md:items-baseline md:justify-between md:gap-8"
     >
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -147,7 +147,7 @@ export function CaseStudyArchiveRow({ category, slug, title, subtitle, metrics, 
         <span className="font-mono text-[11px] text-muted-foreground">{metrics}</span>
         <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
       </div>
-    </button>
+    </HairlineRowButton>
   )
 }
 
@@ -163,15 +163,12 @@ export function EarlierRolesDisclosure({ showLabel, hideLabel, children }: Earli
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
-        <button
-          type="button"
-          className="group flex w-full items-center justify-between gap-3 border-b border-border/60 py-3.5 text-left font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40"
-        >
+        <HairlineRowButton className="group flex items-center justify-between gap-3 border-b border-border/60 font-mono text-xs text-muted-foreground hover:text-foreground">
           <span>{open ? hideLabel : showLabel}</span>
           <ChevronDown
             className={`h-4 w-4 shrink-0 transition-transform duration-200 ${open ? 'rotate-180 text-brand-accent' : ''}`}
           />
-        </button>
+        </HairlineRowButton>
       </CollapsibleTrigger>
 
       <CollapsibleContent className="divide-y divide-border/60 border-b border-border/60">

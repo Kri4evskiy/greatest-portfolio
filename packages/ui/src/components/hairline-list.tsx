@@ -48,3 +48,24 @@ export const HairlineRow = React.forwardRef<HTMLDivElement, HairlineRowProps>(
   },
 )
 HairlineRow.displayName = 'HairlineRow'
+
+export interface HairlineRowButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Adds subtle inset tonal hover surface extending past the list container */
+  inset?: boolean | undefined
+}
+
+export const HairlineRowButton = React.forwardRef<HTMLButtonElement, HairlineRowButtonProps>(
+  ({ className, inset = false, type = 'button', ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(
+        'w-full cursor-pointer py-3.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/40 disabled:pointer-events-none disabled:opacity-50',
+        inset && '-mx-3 w-[calc(100%+1.5rem)] rounded-lg px-3 hover:bg-surface-subtle/80',
+        className,
+      )}
+      {...props}
+    />
+  ),
+)
+HairlineRowButton.displayName = 'HairlineRowButton'

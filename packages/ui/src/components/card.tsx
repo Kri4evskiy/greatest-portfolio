@@ -23,6 +23,26 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(({ className, va
 ))
 Card.displayName = 'Card'
 
+export interface CardButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof cardVariants> {}
+
+export const CardButton = React.forwardRef<HTMLButtonElement, CardButtonProps>(
+  ({ className, variant, type = 'button', ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(
+        cardVariants({ variant }),
+        'w-full cursor-pointer text-left hover:border-primary/50 hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50',
+        className,
+      )}
+      {...props}
+    />
+  ),
+)
+CardButton.displayName = 'CardButton'
+
 export const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div ref={ref} className={cn('flex flex-col space-y-1.5 p-5', className)} {...props} />

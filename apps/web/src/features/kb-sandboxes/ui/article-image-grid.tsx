@@ -1,6 +1,6 @@
 'use client'
 
-import { Badge, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@repo/ui'
+import { Badge, CardButton, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@repo/ui'
 import { Image as ImageIcon, Maximize2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -55,11 +55,10 @@ export function ArticleImageGrid({
 
       <div className={`grid gap-4 ${columns === 1 ? 'grid-cols-1' : 'grid-cols-1 @md:grid-cols-2'}`}>
         {items.map((item) => (
-          <button
+          <CardButton
             key={item.id}
-            type="button"
             onClick={() => setZoomedItem(item)}
-            className="group flex flex-col justify-between rounded-lg border border-border bg-card p-3 text-left transition-all hover:border-primary/50 hover:shadow-md @sm:p-4"
+            className="group flex flex-col justify-between p-3 @sm:p-4"
           >
             <div className="w-full">
               <div className="flex items-center justify-between gap-2">
@@ -83,7 +82,7 @@ export function ArticleImageGrid({
               <p className="text-xs text-muted-foreground line-clamp-2">{item.caption}</p>
               <Maximize2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
             </div>
-          </button>
+          </CardButton>
         ))}
       </div>
 

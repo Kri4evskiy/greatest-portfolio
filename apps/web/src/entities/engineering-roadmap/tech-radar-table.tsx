@@ -10,7 +10,7 @@ import {
   DialogTitle,
   EditorialSectionHeader,
   HairlineList,
-  HairlineRow,
+  HairlineRowButton,
   SearchInput,
   Tabs,
   TabsList,
@@ -149,31 +149,28 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
         {filteredData.length > 0 ? (
           <HairlineList>
             {filteredData.map((item) => (
-              <HairlineRow key={item.id} interactive asChild>
-                <button
-                  type="button"
-                  onClick={() => handleInspectAdr(item)}
-                  className="group flex w-full flex-col gap-1.5 text-left"
-                >
-                  <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
-                    <span>
-                      #{String(item.adrNumber).padStart(2, '0')} · {item.category}
-                    </span>
-                    <span>
-                      {item.level} · {t('yearsSuffix', { years: item.experienceYears })}
-                    </span>
-                  </div>
+              <HairlineRowButton
+                key={item.id}
+                inset
+                onClick={() => handleInspectAdr(item)}
+                className="group flex flex-col gap-1.5"
+              >
+                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+                  <span>
+                    #{String(item.adrNumber).padStart(2, '0')} · {item.category}
+                  </span>
+                  <span>
+                    {item.level} · {t('yearsSuffix', { years: item.experienceYears })}
+                  </span>
+                </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-foreground group-hover:text-brand-accent">
-                      {item.name}
-                    </span>
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-foreground group-hover:text-brand-accent">{item.name}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                </div>
 
-                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.summary}</p>
-                </button>
-              </HairlineRow>
+                <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.summary}</p>
+              </HairlineRowButton>
             ))}
           </HairlineList>
         ) : (

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { Badge } from './badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './card'
+import { Card, CardButton, CardContent, CardDescription, CardHeader, CardTitle } from './card'
 
 const meta: Meta<typeof Card> = {
   title: 'Workfolio UI/Card',
@@ -52,5 +52,19 @@ export const ElevatedSurface: Story = {
         <CardDescription>Uses --surface-elevated token for floating cards and modals.</CardDescription>
       </CardHeader>
     </Card>
+  ),
+}
+
+export const InteractiveCardButton: Story = {
+  render: () => (
+    <CardButton className="max-w-md p-5" variant="default">
+      <div className="space-y-1.5">
+        <Badge variant="success">Clickable Card</Badge>
+        <p className="text-base font-semibold tracking-tight text-foreground">WebP Diagram Zoom Preview</p>
+        <p className="text-xs text-muted-foreground">
+          Dedicated interactive card button with unified keyboard focus ring and hover elevation.
+        </p>
+      </div>
+    </CardButton>
   ),
 }
