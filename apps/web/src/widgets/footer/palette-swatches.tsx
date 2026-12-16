@@ -1,6 +1,6 @@
 'use client'
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { PALETTE_SWATCH_META, type WorkfolioPalette } from '@/shared/lib/palette'
 import { useHasHydratedPalette, usePalette, useUIActions } from '@/shared/store/use-ui-store'
@@ -21,28 +21,35 @@ export function PaletteSwatches({ label }: PaletteSwatchesProps) {
   }
 
   return (
-    <div className="inline-flex items-center gap-2">
+    <div className="inline-flex items-center gap-1">
       <span className="font-mono text-[11px] text-muted-foreground">{label}</span>
-      <fieldset className="inline-flex items-center gap-1.5 border-0 p-0" aria-label={label}>
+      <fieldset className="inline-flex items-center border-0 p-0" aria-label={label}>
         {PALETTE_SWATCH_META.map((swatch) => {
           const isActive = activePalette === swatch.id
           return (
             <Tooltip key={swatch.id}>
               <TooltipTrigger asChild>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   aria-label={swatch.displayName}
                   aria-pressed={isActive}
                   onClick={() => handleSelect(swatch.id)}
-                  className={`h-4 w-4 rounded-full border transition-transform hover:scale-110 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-accent/60 ${
-                    isActive
-                      ? 'scale-110 border-foreground ring-2 ring-brand-accent/40 ring-offset-1 ring-offset-surface-subtle'
-                      : 'border-border'
-                  }`}
-                  style={{
-                    background: `linear-gradient(135deg, ${swatch.paperColor} 48%, ${swatch.accentColor} 52%)`,
-                  }}
-                />
+                  className="group cursor-pointer rounded-full hover:bg-transparent focus-visible:ring-brand-accent/60"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-4 w-4 rounded-full border transition-transform group-hover:scale-110 ${
+                      isActive
+                        ? 'scale-110 border-foreground ring-2 ring-brand-accent/40 ring-offset-1 ring-offset-surface-subtle'
+                        : 'border-border'
+                    }`}
+                    style={{
+                      background: `linear-gradient(135deg, ${swatch.paperColor} 48%, ${swatch.accentColor} 52%)`,
+                    }}
+                  />
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="top">{swatch.displayName}</TooltipContent>
             </Tooltip>
