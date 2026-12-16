@@ -81,12 +81,14 @@ export default async function EngineeringLabHubPage({ params }: EngineeringLabHu
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {lab.techStack.map((tech) => (
-                    <span
+                    <Badge
                       key={tech}
-                      className="rounded-sm bg-surface-subtle px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                      variant="muted"
+                      size="sm"
+                      className="bg-surface-subtle px-2 font-mono font-normal"
                     >
                       {tech}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>

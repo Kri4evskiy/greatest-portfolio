@@ -55,9 +55,9 @@ export function RenderTreeNodeCard({ spec, snapshot, mode, labels }: RenderTreeN
         </span>
         <div className="flex items-center gap-1.5">
           {showDirectiveTag ? (
-            <span className="rounded-sm border border-warning/50 bg-warning/15 px-1.5 py-0.5 text-warning">
+            <Badge variant="warning" size="sm" className="font-mono font-normal">
               &quot;use no memo&quot;
-            </span>
+            </Badge>
           ) : null}
           <span className="text-muted-foreground">~{spec.heavyWorkMs}ms</span>
         </div>

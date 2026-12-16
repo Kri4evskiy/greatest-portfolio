@@ -37,3 +37,12 @@ export const Info: Story = {
     variant: 'info',
   },
 }
+
+export const MutedCompactTag: Story = {
+  args: {
+    children: '#architecture',
+    variant: 'muted',
+    size: 'sm',
+    className: 'font-mono font-normal',
+  },
+}

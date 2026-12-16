@@ -194,12 +194,9 @@ function ArticlePreviewCard({
           {item.tags.length > 0 ? (
             <div className="mb-3 flex flex-wrap gap-1">
               {item.tags.slice(0, 4).map((tag) => (
-                <span
-                  key={`${item.routePath}-${tag}`}
-                  className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-                >
+                <Badge key={`${item.routePath}-${tag}`} variant="muted" size="sm" className="font-mono font-normal">
                   #{tag}
-                </span>
+                </Badge>
               ))}
             </div>
           ) : null}

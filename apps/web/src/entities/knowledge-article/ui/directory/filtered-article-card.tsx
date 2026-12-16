@@ -59,12 +59,9 @@ export function FilteredArticleCard({ article, locale }: FilteredArticleCardProp
           {article.tags.length > 0 ? (
             <div className="mb-3 flex flex-wrap gap-1">
               {article.tags.map((tag) => (
-                <span
-                  key={`${article.routePath}-${tag}`}
-                  className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-                >
+                <Badge key={`${article.routePath}-${tag}`} variant="muted" size="sm" className="font-mono font-normal">
                   #{tag}
-                </span>
+                </Badge>
               ))}
             </div>
           ) : null}

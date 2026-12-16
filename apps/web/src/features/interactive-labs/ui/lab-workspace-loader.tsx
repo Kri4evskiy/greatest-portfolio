@@ -1,5 +1,6 @@
 'use client'
 
+import { Badge } from '@repo/ui'
 import { FlaskConical } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
@@ -95,12 +96,14 @@ export function LabWorkspaceLoader({ slug, techStack }: LabWorkspaceLoaderProps)
         <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{t('shellPlaceholderBody')}</p>
         <div className="flex flex-wrap justify-center gap-1.5 pt-2">
           {techStack.map((tech) => (
-            <span
+            <Badge
               key={tech}
-              className="rounded-sm border border-border/70 bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+              variant="outline"
+              size="sm"
+              className="border-border/70 bg-card px-2 font-mono font-normal"
             >
               {tech}
-            </span>
+            </Badge>
           ))}
         </div>
       </div>

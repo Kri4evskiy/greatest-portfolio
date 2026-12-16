@@ -136,10 +136,10 @@ export function ArticlePaletteRow({
             {getKnowledgeFormatLabel(entry.item.format, locale)}
           </Badge>
           {isLockedArticle ? (
-            <span className="inline-flex items-center gap-1 rounded-sm bg-warning/15 px-1.5 py-0.5 font-mono text-[10px] text-warning">
+            <Badge variant="warning" size="sm" className="gap-1 font-mono">
               <Lock className="h-2.5 w-2.5" />
               {t('cmdLockedBadge')}
-            </span>
+            </Badge>
           ) : null}
         </div>
       </div>
@@ -170,12 +170,9 @@ export function ArticlePaletteRow({
       {entry.item.tags.length > 0 ? (
         <div className="mt-0.5 flex flex-wrap gap-1">
           {entry.item.tags.slice(0, 4).map((tag) => (
-            <span
-              key={`${entry.id}-${tag}`}
-              className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-            >
+            <Badge key={`${entry.id}-${tag}`} variant="muted" size="sm" className="font-mono font-normal">
               #{tag}
-            </span>
+            </Badge>
           ))}
         </div>
       ) : null}

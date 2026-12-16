@@ -33,9 +33,13 @@ function SettingsSoonRow({ className }: { readonly className: string }) {
         <Settings className="h-3.5 w-3.5" />
         <span>{t('menu.settings')}</span>
       </span>
-      <span className="rounded-xs border border-border/70 px-1 py-px font-mono text-[9px] uppercase tracking-wider text-muted-foreground/75">
+      <Badge
+        variant="outline"
+        size="sm"
+        className="rounded-xs px-1 py-px font-mono text-[9px] font-normal uppercase tracking-wider text-muted-foreground/75"
+      >
         {t('menu.settingsSoon')}
-      </span>
+      </Badge>
     </Button>
   )
 }
