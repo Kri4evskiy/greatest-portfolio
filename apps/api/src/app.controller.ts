@@ -14,8 +14,9 @@ export class AppController {
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
 
-  // Infrastructure liveness probe (Render 5s healthcheck + cron-job.org 10m keep-alive):
+  // Infrastructure liveness probe (Render 5s healthcheck + cron-job.org 10m HEAD keep-alive):
   // MUST stay @SkipThrottle() so cloud orchestrator probes perform 0 SQL and 0 Redis commands.
+  // Express natively serves HEAD /api/health with 200 OK and an empty body (avoiding cron-job.org 4 KB body limits).
   @SkipThrottle()
   @Get('health')
   check() {
