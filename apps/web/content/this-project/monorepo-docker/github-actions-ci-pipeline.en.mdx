@@ -269,6 +269,9 @@ To eliminate ~40–60s cold starts without cluttering GitHub Actions history, we
    - Intentionally configured with **`on: workflow_dispatch` only** (`permissions: {}`, no `actions/checkout`, `timeout-minutes: 2`, `curl --fail --max-time 75 --retry 2`).
    - Targets GitHub Repository Variable **`vars.API_HEALTH_URL`** (falling back to `https://workfolio-api.onrender.com/api/health`), remaining visibly available in the GitHub Actions sidebar for 1-click manual warmup/checks while producing **zero automated run noise**.
 
+> [!TIP]
+> **HTTP `HEAD` on a `@Get('health')` route (RFC 9110 + Express nuance):** by the HTTP standard, `HEAD` is identical to `GET` except the server sends no response body (`0` bytes). Express under NestJS automatically routes `HEAD` requests to any matching `@Get()` handler, so a lightweight `/api/health` (`0` SQL / `0` Redis) does not need a duplicate `@Head('health')` — sending `HEAD` from `cron-job.org` drops the body before writing to the socket. If you ever need an **isolated** `@Head()` for a heavy endpoint (HTML rendering, DB/S3 lookups, `ETag` checks), declare `@Head()` **above** `@Get()` in the controller — Express matches routes top-to-bottom, so an earlier `@Get()` would intercept `HEAD` first.
+
 ### Why `cron-job.org` Wins Over GitHub Actions `schedule` on Free Tier
 
 | Criterion | GitHub Actions `schedule` | External `cron-job.org` (Our Choice) | Enterprise Paid Stack |
