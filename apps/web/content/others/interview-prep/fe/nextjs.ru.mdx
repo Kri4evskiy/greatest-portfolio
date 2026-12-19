@@ -1,0 +1,139 @@
+---
+title: "Frontend-собеседование: Next.js (App Router, RSC, кэширование и Server Actions)"
+sidebarLabel: "Next.js (App Router)"
+summary: "Конспект вопросов по Next.js 15/16: App Router vs Pages Router, proxy.ts, CSR/SSR/SSG/ISR, RSC vs Client Components, Hydration Error, уровни кэширования, 'use cache', revalidateTag и безопасность Server Actions."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "nextjs", "app-router", "rsc", "ssr", "caching", "server-actions"]
+readingTime: "10 мин"
+publishedAt: "2026-12-19"
+order: 5
+---
+
+## 1. Маршрутизация, Layouts и Proxy
+
+:::qa[Какие преимущества Next.js даёт поверх обычного React?]
+Full-stack мета-фреймворк поверх React: файловый роутинг, SSR/SSG/ISR/Streaming, Server Components, встроенная оптимизация изображений/шрифтов/скриптов, Route Handlers, Server Actions, SEO-метаданные и автоматический Code Splitting.
+:::
+
+:::qa[В чём разница между Pages Router и App Router?]
+- **Pages Router** (`pages/`): legacy-подход на `getServerSideProps` / `getStaticProps`, все компоненты выполняются и на клиенте.
+- **App Router** (`app/`): современный стандарт на **React Server Components**, вложенных `layout.tsx`, `loading.tsx`, `error.tsx`, Streaming через `Suspense` и Server Actions.
+:::
+
+:::qa[Какие виды маршрутов есть в App Router?]
+- **Статические:** `app/about/page.tsx`.
+- **Динамические:** `[slug]`, **Catch-all:** `[...slug]` (1+ сегментов), **Optional Catch-all:** `[[...slug]]` (0+ сегментов).
+- **Route Groups `(group)`:** группируют файлы и отдельные `layout.tsx`, **не попадая** в URL.
+:::
+
+:::qa[В чём разница между `Layout` и `Template`?]
+- **`layout.tsx`** сохраняет инстанс и **React-стейт** при переходе между дочерними маршрутами (не перемонтируется).
+- **`template.tsx`** создаёт **новый инстанс** на каждой навигации (сбрасывает стейт, перезапускает `useEffect` и CSS-анимации входа).
+:::
+
+:::qa[Как работают `loading.tsx`, `error.tsx`, `notFound()` и `redirect()`?]
+- **`loading.tsx`** автоматически оборачивает сегмент в `<Suspense fallback={<Loading />}>`.
+- **`error.tsx`** (обязательно `'use client'`) — Error Boundary для сегмента с функцией `reset()`.
+- **`notFound()`** — прерывает рендер и показывает ближайший `not-found.tsx` со статусом `404`.
+- **`redirect()`** — делает серверный редирект (под капотом бросает специальное исключение, поэтому **не вызывай его внутри `try/catch`**).
+:::
+
+:::qa[Что такое Route Handlers и `middleware.ts` vs `proxy.ts`?]
+- **Route Handlers (`route.ts`)** — HTTP-эндпоинты (`GET`, `POST`, `DELETE`) на базе Web `Request`/`Response` (аналог API-роутов, удобны для вебхуков, SSE, публичных JSON-контрактов).
+- **`middleware.ts` / `proxy.ts`:** перехватывает запросы **до** роутинга (проверка JWT-куки, редиректы, i18n-локали, заголовки). В **Next.js 16+** файл переименован в **`src/proxy.ts`** с экспортом `proxy()` для явного обозначения сетевой границы.
+:::
+
+## 2. Рендеринг, RSC и Hydration
+
+:::qa[В чём разница между CSR, SSR, SSG и ISR?]
+- **CSR:** браузер получает пустой HTML и рендерит всё в JS (медленный первый контент, слабее SEO).
+- **SSR:** HTML генерируется на сервере **на каждый запрос** (свежие данные, выше TTFB).
+- **SSG:** HTML генерируется один раз **на этапе сборки** (максимальная скорость и CDN-кэширование).
+- **ISR:** статическая страница, которая автоматически пересобирается в фоне после истечения интервала `revalidate` или по запросу (`revalidatePath`/`revalidateTag`).
+:::
+
+:::qa[Что такое Hydration и почему возникает Hydration Error?]
+**Гидратация** — процесс «оживления» готового серверного HTML на клиенте: React привязывает обработчики событий и восстанавливает состояние без пересоздания DOM.
+
+**Hydration Error** возникает, когда HTML с сервера **не совпадает** с первым рендером на клиенте. Частые причины: `Math.random()`, `Date.now()` / локальный часовой пояс, чтение `window`/`localStorage` прямо в рендере, невалидная вложенность HTML (`<p><div></div></p>`), браузерные расширения.
+:::
+
+:::qa[В чём разница между Server Components и Client Components?]
+- **Server Components (RSC, по умолчанию):** выполняются **только на сервере**, имеют прямой доступ к БД/секретам/`fs`, не отправляют свой код и зависимости в JS-бандл браузера. **Нельзя** использовать `useState`/`useEffect`, обработчики событий и браузерные API.
+- **Client Components (`'use client'`):** нужны для интерактивности, хуков, подписок и браузерных API; **также** пререндерятся на сервере в HTML при первом запросе.
+:::
+
+:::qa[Как взаимодействуют Server и Client Components? Можно ли передать функцию?]
+- Server может рендерить Client и передавать ему **сериализуемые пропсы** (строки, числа, plain-объекты).
+- **Обычные функции** передавать из Server в Client **нельзя** (исключение — **Server Functions/Actions** с `'use server'`).
+- Client **не может** напрямую импортировать Server Component, но может принять уже отрендеренный Server Component через проп **`children`** (композиция).
+:::
+
+:::qa[Что такое Streaming Rendering и Partial Prerendering (PPR)?]
+- **Streaming:** сервер отдаёт готовый каркас страницы сразу, а медленные секции, обёрнутые в `<Suspense>`, досылаются по HTTP-потоку по мере готовности (резко снижает TTFB).
+- **Partial Prerendering (PPR):** объединяет статическую оболочку (отдаётся с CDN мгновенно) и динамические «дыры» в `<Suspense>`, стримящиеся на лету для каждого пользователя.
+:::
+
+:::qa[Чем серверный `fetch` отличается от клиентского и как грузить данные в RSC?]
+В RSC данные грузятся напрямую в `async`-компоненте (`await db.query()` или `await fetch()`), запуская независимые запросы параллельно через `Promise.all`. Серверный `fetch` интегрирован с кэшем Next.js (теги, `revalidate`, дедупликация в рамках запроса), в отличие от обычного браузерного `fetch`.
+:::
+
+## 3. Кэширование и оптимизация
+
+:::qa[Какие 4 уровня кэширования есть в Next.js?]
+1. **Request Memoization (сервер, на 1 запрос):** дедупликация одинаковых `GET fetch` / `React.cache()` в одном рендере.
+2. **Data Cache (сервер, между запросами):** хранит результаты запросов/функций до ревалидации.
+3. **Full Route Cache (сервер):** предрендеренный HTML + RSC Payload для статических маршрутов.
+4. **Router Cache (клиент, память браузера):** временный кэш посещённых и предзагруженных сегментов при SPA-навигации.
+:::
+
+:::qa[Что такое `'use cache'`, `revalidatePath()` и `revalidateTag()`?]
+- **`'use cache'`** — явная модель кэширования (вместо неявного кэша `fetch`): помечает функцию или компонент как кэшируемый, с поддержкой тегов (`cacheTag`) и времени жизни (`cacheLife`).
+- **`revalidatePath('/blog')`** — сбрасывает кэш конкретного маршрута/сегмента.
+- **`revalidateTag('posts')`** — точечно инвалидирует **все** данные и страницы, помеченные этим тегом (точнее и предсказуемее).
+:::
+
+:::qa[Как работают Prefetching, `next/image`, `next/font` и `next/script`?]
+- **Prefetching:** `<Link>` автоматически подгружает RSC payload целевых страниц, когда ссылка попадает во viewport.
+- **`next/image`:** авто-конвертация в WebP/AVIF, ресайз, `lazy loading` и резервирование размеров против **CLS**.
+- **`next/font`:** скачивает шрифты на этапе сборки и хостит локально (ноль запросов в Google Fonts, авто-fallback против сдвига текста).
+- **`next/script`:** управляет приоритетом загрузки сторонних скриптов (`afterInteractive`, `lazyOnload`).
+:::
+
+## 4. Server Actions и работа с данными
+
+:::qa[В чём разница между Server Functions, Server Actions и Route Handlers?]
+- **Server Functions** — любая `async`-функция с `'use server'`, вызываемая с клиента как RPC.
+- **Server Actions** — Server Functions, переданные в `action` формы или обработчик мутации (интегрированы с прогрессивным улучшением и ревалидацией кэша).
+- **Route Handlers** — явные REST/HTTP эндпоинты (нужны для сторонних клиентов, вебхуков, SSE, нестандартных `Content-Type` и кэширования `GET`).
+:::
+
+:::qa[Как валидировать, обрабатывать ошибки и защищать Server Actions?]
+Относись к каждому Server Action как к **публичному HTTP POST-эндпоинту**:
+1. Всегда **проверяй сессию и права (RBAC)** внутри самого экшена (не надейся только на скрытую кнопку в UI или `proxy.ts`).
+2. **Валидируй входные данные** на сервере (`Zod.safeParse`).
+3. Для ожидаемых бизнес-ошибок возвращай типизированный объект `{ ok: false, error }`, а не бросай сырое исключение (особенно в связке с `useActionState`).
+4. Next.js автоматически сверяет `Origin` и `Host` (базовая CSRF-защита), но для чувствительных действий добавляй Rate Limiting.
+:::
+
+:::qa[Как работать с Cookies, Headers и базой данных на сервере?]
+В Next.js 15/16 **`cookies()` и `headers()` асинхронны** (`await cookies()`, `await headers()`) — их вызов автоматически переводит маршрут в динамический рендер.
+
+Подключение к БД (Prisma/Drizzle) выполняется только на сервере (синглтон-инстанс на `globalThis` в dev против утечки соединений, connection pooling вроде PgBouncer в serverless/edge).
+:::
+
+:::qa[Что изменилось в Next.js 16: Async Request APIs и `next/root-params`?]
+- **`params` и `searchParams`** в `page.tsx`, `layout.tsx`, `generateMetadata` теперь **асинхронные** (`await params`, `await searchParams`).
+- **`next/root-params`** позволяет нативно читать корневые динамические сегменты (например, `await rootParams.locale()`) прямо в серверных утилитах и `i18n/request.ts`, **без** устаревших обходных костылей вроде `setRequestLocale()` и проброса пропсов сверху вниз.
+:::
+
+:::qa[Для чего нужны `after()` (`next/server`) и `instrumentation.ts`?]
+- **`after(async () => { ... })`** планирует неблокирующую работу **после** отправки HTTP-ответа клиенту (аналитика, аудит-логи, фоновые уведомления), не замедляя TTFB пользователя.
+- **`src/instrumentation.ts`** (функция `register()` и `onRequestError()`) — штатная точка входа при старте сервера для инициализации **Sentry**, OpenTelemetry и перехвата необработанных серверных ошибок до первого запроса.
+:::
+
+:::qa[Зачем нужны Turbopack и нативная интеграция React Compiler в Next.js 16?]
+- **Turbopack** (сборщик на Rust) — дефолтный быстрый бандлер в Next.js 16: значительно ускоряет холодный старт dev-сервера, HMR и production-сборку по сравнению с Webpack.
+- **`reactCompiler` в `next.config.ts`** подключает React 19 Compiler из коробки (`compilationMode: 'infer'`), автоматически оптимизируя мемоизацию компонентов на этапе сборки.
+:::

@@ -403,8 +403,8 @@ export function buildKnowledgeBreadcrumbs(
   return crumbs
 }
 
-export function getAllStaticKnowledgeSlugArrays(): string[][] {
-  const tree = getKnowledgeTree(DEFAULT_LOCALE)
+export function getAllStaticKnowledgeSlugArrays(localeInput: SupportedLocale = DEFAULT_LOCALE): string[][] {
+  const tree = getKnowledgeTree(localeInput)
   const paths: string[][] = []
 
   const walk = (node: KnowledgeTreeNode) => {

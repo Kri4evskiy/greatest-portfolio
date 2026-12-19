@@ -62,9 +62,8 @@ interface CatchAllKnowledgePageProps {
 export const dynamicParams = false
 
 export function generateStaticParams() {
-  const slugArrays = getAllStaticKnowledgeSlugArrays()
   return SUPPORTED_LOCALES.flatMap((locale) =>
-    slugArrays.map((slug) => ({
+    getAllStaticKnowledgeSlugArrays(locale).map((slug) => ({
       locale,
       slug,
     })),

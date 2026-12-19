@@ -110,6 +110,9 @@ const LOCALIZED_SUBTOPIC_LABELS: Record<SupportedLocale, Record<string, string>>
     caching: 'Caching & Redis Patterns',
     networking: 'Nginx, Reverse Proxy & SSE',
     xyflow: 'XYFlow (React Flow)',
+    'interview-prep': 'Interview Prep',
+    fe: 'Frontend (FE)',
+    be: 'Backend (BE)',
   },
   uk: {
     'monorepo-docker': 'Монорепо, Конфіги та Docker',
@@ -142,6 +145,9 @@ const LOCALIZED_SUBTOPIC_LABELS: Record<SupportedLocale, Record<string, string>>
     caching: 'Кешування та патерни Redis',
     networking: 'Nginx, Reverse Proxy та SSE',
     xyflow: 'XYFlow (React Flow)',
+    'interview-prep': 'Підготовка до співбесіди',
+    fe: 'Frontend (FE)',
+    be: 'Backend (BE)',
   },
   ru: {
     'monorepo-docker': 'Монорепо, Конфиги и Docker',
@@ -174,6 +180,9 @@ const LOCALIZED_SUBTOPIC_LABELS: Record<SupportedLocale, Record<string, string>>
     caching: 'Кэширование и паттерны Redis',
     networking: 'Nginx, Reverse Proxy и SSE',
     xyflow: 'XYFlow (React Flow)',
+    'interview-prep': 'Подготовка к собеседованию',
+    fe: 'Frontend (FE)',
+    be: 'Backend (BE)',
   },
 }
 
