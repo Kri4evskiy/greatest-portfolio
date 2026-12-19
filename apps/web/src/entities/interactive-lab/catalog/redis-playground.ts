@@ -19,6 +19,7 @@ export const REDIS_PLAYGROUND_LAB: LabDefinition = {
   relatedArticlePaths: [
     'this-project/backend-architecture/redis-rate-limiting-cache-and-session-revocation',
     'architecture-devops/caching/caching-strategies-and-redis-patterns',
+    'technologies/high-load-storefront/high-load-storefront-architecture-guide',
   ],
   backendCapabilities: ['redisCache', 'rateLimiter'],
   guide: {

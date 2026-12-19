@@ -1,0 +1,225 @@
+---
+title: "High-Load від браузера до БД: p50/p95/p99, Web Workers, Single-Flight та архітектура криптобірж"
+sidebarLabel: "High-Load: FE, BE та біржі"
+summary: "Детальний розбір із нуля, як проєктуються високонавантажені системи на клієнті й сервері: метрики p50/p95/p99 та Long Tasks, Web Worker + Transferable Int32Array, віртуалізація, Ring Buffer, Single-Flight проти Cache Stampede, захист залишків і як ті самі патерни працюють на криптобіржах без обмежень Free-Tier."
+category: "technologies"
+format: "deep-dive"
+tags: ["high-load", "web-worker", "virtualization", "single-flight", "backpressure", "system-design"]
+readingTime: "16 min"
+publishedAt: "2026-12-19"
+order: 1
+tldr:
+  - "**Ніколи не довіряй «середньому часу відповіді»:** дивись на **перцентилі `p50`, `p95`, `p99`** (хвіст затримок) і на **`Long Tasks` (`>50 мс`)** — саме вони показують реальні зависання для користувачів."
+  - "**Клієнтський High-Load стоїть на 4 китах:** винесення обчислень і стріму у **Web Worker** із zero-copy **`Transferable Int32Array`**, віртуалізація списку до `O(viewport)` (`@tanstack/react-virtual`), **`RingTickBuffer` + коалесинг у `rAF`** та по-рядкова підписка **`useSyncExternalStore`**."
+  - "**Серверний High-Load захищає базу даних:** **Cache-Aside + TTL Jitter**, **`Single-Flight`** (зливає 50 паралельних промахів кешу в 1 запит до БД), атомарний **Lua Rate Limiting (`HTTP 429`)** та атомарні SQL-оновлення проти подвійних продажів."
+  - "**Криптобіржі та Black Friday масштабують ті самі ідеї:** `RingTickBuffer` перетворюється на **LMAX Disruptor**, `Transferable Int32Array` — на бінарні **Protobuf/SBE** потоки із серверною конфляцією, а наші 1-POST зонди доводять зрілу **FinOps-дисципліну** на `$0/міс`."
+---
+
+Ця стаття написана **з нуля та без зайвого жаргону**: кожен термін спочатку пояснюється на простій життєвій аналогії, а вже потім розбирається на рівні продакшен-коду, наших інтерактивних лабораторій та реальних систем на кшталт криптобірж.
+
+---
+
+## 1. Словник метрик із нуля: `p50`, `p95`, `p99`, FPS та Long Tasks
+
+### Чому «середній час відповіді» обманює
+
+Уяви кав’ярню, де **100 відвідувачів** отримали каву:
+- **95 людей** чекали по **10 секунд**.
+- **5 людей** через збій кавомашини чекали по **5 хвилин (300 секунд)**.
+
+Якщо порахувати **середнє**: `(95 × 10 + 5 × 300) / 100 = 24,5 секунди`. Звучить ніби непогано, але 5% клієнтів пішли розлюченими.
+
+Тому в інженерії дивляться на **перцентилі** (`p`): усі виміри сортують від найшвидшого до найповільнішого і перевіряють межу для потрібного відсотка запитів.
+
+| Метрика | Як читати простою мовою | Аналогія з кав’ярнею / API | Навіщо потрібна |
+| :--- | :--- | :--- | :--- |
+| **`p50` (медіана)** | Половина запитів швидші, половина — повільніші. | Типовий клієнт: **10 с** (або **15 мс** для API). | Базове самопочуття системи. |
+| **`p95`** | **95% запитів** вклалися в цей час; найповільніші **5%** — довше. | Нещасливий, але частий випадок: **12 с** у нормі, **300 с** при черзі. | Перший сигнал про вузьке місце. |
+| **`p99`** | **99% запитів** швидші; найважчий **1%** (*tail latency*). | Найгірший досвід 1 зі 100 клієнтів. | Критично для SLA, платежів і біржових ордерів. |
+
+> **На практиці:** у `/lab/high-load-storefront` за **50 паралельних запитів** без `Single-Flight` перші 5 проходять одразу (`~20 мс`), а інші стоять у черзі до пулу БД (`~200 мс`). `p95` миттєво це підсвічує.
+
+### FPS, Frame Budget та Long Tasks
+
+Монітор оновлюється із частотою в **Гц**, і браузер намагається відмальовувати стільки ж кадрів на секунду (**FPS**). Бюджет на 1 кадр дорівнює `1000 мс / Hz`:
+
+| Частота екрана | Бюджет на 1 кадр (`1000 / Hz`) | Відчуття при перевищенні |
+| :--- | :--- | :--- |
+| **60 Гц** (стандарт) | **16.6 мс** | Мікроривки під час скролу |
+| **120 Гц** (ProMotion / OLED) | **8.3 мс** | Втрата плавності |
+| **144 Гц** (робочий / ігровий монітор) | **6.9 мс** | Відчувається як просідання до 60 FPS |
+| **240 Гц** (кіберспорт / топ-дисплеї) | **4.1 мс** | Помітна навіть коротка затримка JS |
+
+**Long Task («довга задача»)** вимірюється нативно через `PerformanceObserver({ type: 'longtask' })` — це будь-яка задача у `Main Thread`, що тривала **понад 50 мс**. Поки вона виконується, браузер не реагує на кліки, друк і прокрутку. `0 long tasks` у HUD — чесний доказ, що інтерфейс не підвисав.
+
+---
+
+## 2. B2C-вітрина vs B2B-термінал: чому 50 000 SKU не вантажать у браузер
+
+Досвідчений CTO обов’язково запитає: *«Навіщо взагалі передавати 50 000 товарів у браузер?»*.
+
+Важливо розрізняти **два класи задач**:
+
+| Клас продукту | Приклад | Правильна архітектура |
+| :--- | :--- | :--- |
+| **Звичайна B2C-вітрина** | Інтернет-магазин на 50k DAU | У браузер приходять **лише 20–50 товарів сторінки** через SSR/ISR + Edge CDN. Пошук і фільтри — на сервері (Meilisearch / OpenSearch / індекси PostgreSQL) із **Cursor Pagination**. |
+| **B2B-термінал / Live-консоль** | Адмінка мерчандайзера, складський монітор, біржовий стакан | Оператор постійно фільтрує, сортує та спостерігає за **тисячами живих оновлень за секунду**. Тут критичні Web Worker, віртуалізація та буферизація кадрів. |
+
+### Чому в B2C обирають Cursor Pagination замість `OFFSET`
+
+- **Повільно (`OFFSET`):** `SELECT * FROM products ORDER BY id LIMIT 50 OFFSET 49000;` змушує БД прочитати **49 050 рядків**, відкинути 49 000 і повернути 50 (`O(N)`).
+- **Швидко (`Cursor / Keyset`):** `SELECT * FROM products WHERE id > 49000 ORDER BY id LIMIT 50;` одразу переходить по B-Tree індексу до рядка `49001` (`O(log N)`).
+
+---
+
+## 3. Клієнтський High-Load: 4 кити плавних 60–144 FPS
+
+Саме цей конвеєр працює у **`/lab/high-load-storefront`**:
+
+```mermaid
+flowchart LR
+  W["Web Worker (sku-catalog.worker.ts): 50k SKU + stream"] -->|"Transferable Int32Array (zero-copy)"| RB["RingTickBuffer (bounded, overflowDrops)"]
+  RB -->|"1x per requestAnimationFrame (coalescing)"| ST["StorefrontCatalogStore (O(U), immutable rows)"]
+  ST -->|"useSyncExternalStore (per sku.id)"| V["@tanstack/react-virtual (~20-27 DOM rows)"]
+```
+
+### Кит 1: Web Worker + Zero-Copy `Transferable Int32Array`
+
+Головний потік браузера (**Main Thread**) відповідає і за рендер, і за ввод користувача, і за JS. **Web Worker** виносить важку фільтрацію та генерацію потоку в окремий потік ОС.
+
+- **Типова пастка:** повертати з воркера **50 000 JS-об’єктів** через звичайний `postMessage(items)`. Браузер робить **Structured Clone** (глибоке копіювання), і Main Thread однаково підвисає.
+- **Професійне рішення (`Transferable`):** передавати плоский бінарний **`Int32Array`** і передавати право власності на буфер пам’яті **без копіювання**:
+
+```ts title="Zero-copy передача буфера з Web Worker"
+const filteredIds = new Int32Array(matchingCount)
+workerScope.postMessage(
+  { type: 'filter_ready', requestId, filteredIds, filterMs },
+  [filteredIds.buffer], // <-- Transferable: 0 мс на копіювання
+)
+```
+
+### Кит 2: Віртуалізація DOM (`@tanstack/react-virtual`)
+
+Рендер 50 000 (або навіть 2 500) звичайних DOM-рядків перевантажує Layout/Reflow. Віртуалізація тримає у DOM лише видиме вікно + невеликий запас (`overscan: 8`) — завжди **~20–27 рядків (`O(viewport)`)**.
+
+### Кит 3: Backpressure, `RingTickBuffer` та коалесинг у `rAF`
+
+- **Backpressure:** ситуація, коли подій надходить більше, ніж інтерфейс встигає відмалювати (наприклад, **5 000 под/с** проти **60–144 FPS**).
+- **Ring Buffer:** кільцевий масив фіксованого розміру (`2048` слотів). Пам’ять ніколи не росте нескінченно, а `overflowDrops` чесно рахує відкинуті переповнення.
+- **Coalescing:** якщо за 1 кадр ціна `SKU-00012` змінилася **12 разів**, екрану потрібна лише **остання ціна** (*last-write-wins*). Один раз за `requestAnimationFrame` буфер зливається у `Map<skuId, latestTick>`.
+
+### Кит 4: По-рядкова підписка `useSyncExternalStore` + React 19 Compiler
+
+Зберігати тік кадру в `useState` кореневого компонента означає ре-рендерити всю сторінку 60–144 рази на секунду. Замість цього:
+1. `StorefrontCatalogStore` оновлюється за **`O(U)`** (лише змінені товари).
+2. Кожен змінений рядок отримує **новий імутабельний об’єкт** `SkuItem` (сумісно з **React 19 Compiler**).
+3. Рядок підписаний виключно на свій `sku.id` через `useSyncExternalStore` — фільтри та незмінені рядки мають **0 зайвих ре-рендерів**.
+
+---
+
+## 4. Бекенд High-Load: Cache Stampede, Single-Flight та захист залишків
+
+Клієнтський high-load захищає браузер, а **бекенд high-load захищає базу даних**.
+
+### Cache Stampede («Ефект стада») та Single-Flight
+
+Уяви, що кеш популярного товару `SKU-00001` у Redis протух рівно о `12:00:00`, і в ту ж мілісекунду **50 запитів** (у проді — 5 000) приходять одночасно:
+- **Без захисту (Cache Stampede):** усі 50 бачать *Cache MISS* і б’ють у БД. Через обмеження пулу (`pg.Pool max: 5`) 5 виконуються, а 45 стоять у черзі хвилями — `p95` підскакує у **~10×**.
+- **Із Single-Flight:** перший запит кладе свій `Promise` у `Map`, а решта 49 чекають **той самий активний запит**:
+
+```ts title="Single-Flight коалесинг Promise у TypeScript"
+const inFlight = new Map<string, Promise<Product>>()
+
+async function getHotProductSingleFlight(skuCode: string): Promise<Product> {
+  const existing = inFlight.get(skuCode)
+  if (existing) {
+    return existing
+  }
+
+  const request = loadFromDbAndPopulateRedis(skuCode).finally(() => {
+    inFlight.delete(skuCode)
+  })
+  inFlight.set(skuCode, request)
+  return request
+}
+```
+
+**Результат:** **50 звернень до БД стискаються в 1 (`50×` економія)**. Це працює наживо в секції **Live Backend: Cache Stampede vs Single-Flight** у `/lab/high-load-storefront`.
+
+### Cache-Aside + TTL Jitter + Lua Rate Limiting + Token Bucket
+
+У парній лабі **`/lab/redis-playground`** працюють ще три ключові патерни:
+1. **Cache-Aside + TTL Jitter (±10%):** не дає тисячам ключів протухнути в одну секунду.
+2. **Атомарний Lua Rate Limiter (`HTTP 429`):** Redis виконує Lua-скрипт атомарно, виключаючи race condition.
+3. **Token Bucket Backpressure:** безпечно згладжує сплески трафіку до зростання V8 Heap.
+
+### Захист залишків від Overselling (атомарний SQL)
+
+```sql
+-- ❌ НЕБЕЗПЕЧНО: двоє покупців прочитають stock = 1 і обидва оформлять замовлення
+SELECT stock FROM skus WHERE id = 42;
+UPDATE skus SET stock = stock - 1 WHERE id = 42;
+
+-- ✅ БЕЗПЕЧНО: атомарна перевірка прямо на рівні рядка в PostgreSQL
+UPDATE skus
+SET stock = stock - 1
+WHERE id = 42 AND stock >= 1
+RETURNING stock;
+-- 0 повернутих рядків => товару вже немає (повертаємо HTTP 409 Conflict)
+```
+
+Для паралельних воркерів бронювання також використовують `SELECT ... FOR UPDATE SKIP LOCKED`.
+
+---
+
+## 5. Як це працює БЕЗ обмежень Free-Tier: криптобіржі та Flash-Sales
+
+Системи без лімітів `$0/міс` застосовують **ті самі інженерні принципи**, лише на потужнішій інфраструктурі:
+
+### Криптобіржа (Binance / Bybit / Kraken — 100 000–1 000 000+ под/с)
+
+1. **Бінарний транспорт замість JSON:** компактні **Protobuf**, **FlatBuffers** або **SBE** поверх WebSockets / FIX / UDP Multicast. Наш `Int32Array` (`TICK_STRIDE = 4`) повторює ту саму ідею у браузері.
+2. **Snapshot + Delta (`lastUpdateId`):** один повний знімок стакана, далі лише малі дельти з порядковим номером.
+3. **Серверна конфляція:** шлюзи згортають оновлення у вікна **`100 мс` / `1000 мс`**, віддаючи останній стан кожного рівня цін — серверний аналог нашого `RingTickBuffer`.
+4. **Matching Engine (LMAX Disruptor):** на гарячому шляху **немає SQL** — ордери обробляються в одному потоці в пам’яті (Rust / C++ / Java) через lock-free кільцевий буфер **LMAX Disruptor**.
+5. **Fan-Out:** події летять через **Kafka / Redpanda / NATS JetStream** на WebSocket-шлюзи (Go/Rust, `uWebSockets`) і **Redis Cluster / DragonflyDB**.
+6. **Браузерний термінал:** Web Worker розбирає бінарні фрейми ➔ `SharedArrayBuffer` / `Transferable TypedArray` ➔ `rAF` малює Canvas/WebGL графік і віртуалізований стакан.
+
+### Flash-Sale в E-Commerce (Black Friday — 50k–500k DAU)
+
+- **Edge CDN (Cloudflare / Fastly):** поглинає 90%+ читань через `stale-while-revalidate`.
+- **Redis Cluster + Single-Flight:** зливає промахи гарячих товарів і відсікає ботів.
+- **Virtual Waiting Room:** стримує надлишковий трафік перед чекаутом.
+- **PgBouncer + Primary/Replicas + Kafka/SQS:** відділяє швидке читання від асинхронних платежів і сповіщень.
+
+### Порівняння: наша `$0/міс` лаба vs Enterprise / Криптобіржа
+
+| Рівень | Наша лаба (`$0/міс` Free-Tier) | Enterprise / Криптобіржа (без лімітів) |
+| :--- | :--- | :--- |
+| **Клієнтський потік** | Web Worker + `Transferable Int32Array` | Web Worker + `SharedArrayBuffer` + бінарний WS (Protobuf/SBE) |
+| **Рендер** | `@tanstack/react-virtual` (~20–27 DOM) + `useSyncExternalStore` | Віртуалізація + Canvas/WebGL графіки й стакани |
+| **Коалесинг** | `RingTickBuffer` (`2048` слотів) + `rAF` | Серверна конфляція (`100ms`) + **LMAX Disruptor** |
+| **Захист кешу / БД** | `Single-Flight` + `pg.Pool(max=5)` семафор + Upstash Redis | Redis Cluster / DragonflyDB + Single-Flight + PgBouncer + Replicas |
+| **Rate Limit / Черги** | Lua `@Throttle` (`HTTP 429`) + Token Bucket | Edge WAF + Envoy Rate Limit + Kafka / Redpanda / Waiting Room |
+| **Навантажувальні тести** | 1-POST зонди + локальний Docker `k6` | Розподілені `k6` / Gatling кластери у staging |
+
+---
+
+## 6. FinOps-дисципліна на `$0/міс` та принцип «Build vs Buy»
+
+### Чому ми не DDoS-имо власний прод
+
+Портфоліо працює на **`$0/міс`**: Vercel Hobby, Render Free (512 MB RAM), Neon Free та Upstash Redis Free. Масовий HTTP-флуд миттєво вичерпав би квоти, тому на проді працюють **контрольовані 1-POST зонди** (`Single-Flight`, `Token Bucket`) та реальний Lua `HTTP 429`, а повні стрес-тести (`RPS`, `p50/p95/p99`, ліміт RAM `< 384 MB`) запускаються через локальний Docker **`k6`**.
+
+### Build vs Buy
+
+- **Брати готову бібліотеку**, коли багато прихованих edge-cases браузерів/протоколів: `@tanstack/react-virtual`, `Radix UI`, `Zod`, `ioredis`.
+- **Писати 20–80 рядків на нативному API**, коли платформа вже має інструмент: `requestAnimationFrame`, `PerformanceObserver('longtask')`, `Web Worker`, `Transferable`, `useSyncExternalStore`.
+
+---
+
+## Інтерактивна практика
+
+Перевір обидві половини архітектури в **Engineering Lab**:
+- **`/lab/high-load-storefront`** — 50k SKU у Web Worker (`Int32Array`), Long Tasks, `p95` часу кадру, 5 000 под/с vs Naive React та **живий NestJS Single-Flight зонд**.
+- **`/lab/redis-playground`** — живий цикл **Cache MISS → Cache HIT → реальний Lua HTTP 429** і **Token Bucket Batch-бенчмарк** на 5 000 подій.

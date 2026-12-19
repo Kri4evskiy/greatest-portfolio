@@ -1,0 +1,227 @@
+---
+title: "High-Load from Browser to Database: p50/p95/p99, Web Workers, Single-Flight & Crypto Exchanges"
+sidebarLabel: "High-Load: FE, BE & Exchanges"
+summary: "A beginner-friendly deep dive into client and server high-load engineering: p50/p95/p99 and Long Tasks, Web Workers + Transferable Int32Array, DOM virtualization, Ring Buffers, Single-Flight against Cache Stampedes, atomic stock updates, and how uncapped crypto exchanges scale the exact same patterns."
+category: "technologies"
+format: "deep-dive"
+tags: ["high-load", "web-worker", "virtualization", "single-flight", "backpressure", "system-design"]
+readingTime: "16 min"
+publishedAt: "2026-12-19"
+order: 1
+tldr:
+  - "**Never trust averages:** track **percentiles (`p50`, `p95`, `p99`)** for tail latency and **`Long Tasks` (`>50 ms`)** — they reveal when a UI or API actually stalls for real users."
+  - "**Client-side high-load stands on 4 pillars:** offload work and streaming to a **Web Worker** with zero-copy **`Transferable Int32Array`**, virtualize the DOM to `O(viewport)` (`@tanstack/react-virtual`), coalesce updates via **`RingTickBuffer` + `rAF`**, and isolate rows with **`useSyncExternalStore`**."
+  - "**Server-side high-load protects the database:** **Cache-Aside + TTL Jitter**, **`Single-Flight`** (collapsing 50 concurrent cache misses into 1 origin call), atomic **Lua Rate Limiting (`HTTP 429`)**, and atomic SQL updates against overselling."
+  - "**Crypto exchanges and flash-sales scale the same ideas:** `RingTickBuffer` becomes the **LMAX Disruptor**, `Transferable Int32Array` becomes binary **Protobuf/SBE** streams with server conflation, and our 1-POST probes prove mature **FinOps discipline** on `$0/mo`."
+---
+
+This guide is written **from scratch without assuming prior high-load experience**: every concept starts with an everyday analogy before moving into production code, our interactive labs, and uncapped systems such as cryptocurrency exchanges.
+
+---
+
+## 1. Metrics from Scratch: `p50`, `p95`, `p99`, FPS & Long Tasks
+
+### Why Average Latency Lies
+
+Imagine a coffee shop serving **100 customers**:
+- **95 people** get coffee in **10 seconds**.
+- **5 people** wait **5 minutes (300 seconds)** because the machine jams.
+
+The **average** is `(95 × 10 + 5 × 300) / 100 = 24.5 seconds`. Sounds acceptable — yet almost nobody actually waited 25 seconds, and 5% of visitors had a terrible experience.
+
+That is why engineers measure **percentiles** (`p`): sort all response times from fastest to slowest and read the value below which a given percentage of requests finish.
+
+| Metric | Plain-English meaning | Coffee shop / API example | Why it matters |
+| :--- | :--- | :--- | :--- |
+| **`p50` (median)** | Half of requests are faster, half are slower. | Typical visitor: **10 s** (or **15 ms** API latency). | Baseline experience for an average user. |
+| **`p95`** | **95% of requests** finish faster; the slowest **5%** wait longer. | Unlucky but common: **12 s** normally, **300 s** under queuing. | First warning sign that bottlenecks are forming. |
+| **`p99`** | **99% of requests** finish faster; worst **1%** (*tail latency*). | Worst day for 1 in 100 customers. | Essential for SLAs, checkout, and exchange orders. |
+
+> **See it live:** in `/lab/high-load-storefront`, firing **50 concurrent callers** without `Single-Flight` lets the first 5 through immediately (`~20 ms`) while the rest queue in waves behind the DB pool (`~200 ms`). `p95` exposes that stall instantly.
+
+### FPS, Frame Budget & Long Tasks
+
+Displays refresh at a fixed rate (**Hz**), and browsers try to paint matching **FPS** (frames per second). Each frame has a strict **frame budget** (`1000 ms / Hz`):
+
+| Refresh rate | Budget per frame (`1000 / Hz`) | User perception when exceeded |
+| :--- | :--- | :--- |
+| **60 Hz** (standard) | **16.6 ms** | Micro-stutters during scroll |
+| **120 Hz** (ProMotion / OLED) | **8.3 ms** | Noticeable loss of smoothness |
+| **144 Hz** (gaming / pro monitor) | **6.9 ms** | Feels like a sudden drop to 60 FPS |
+| **240 Hz** (esports / flagship) | **4.1 ms** | Even small JS stalls are visible |
+
+A **Long Task** (measured natively via `PerformanceObserver({ type: 'longtask' })`) is any Main Thread task lasting **more than 50 ms**. While it runs, the browser literally cannot respond to clicks, keystrokes, or scrolling. Showing `0 long tasks` in the HUD is honest runtime proof that the UI never froze.
+
+---
+
+## 2. B2C Storefront vs B2B Terminal: Why You Never Ship 50 000 SKUs to Normal Shoppers
+
+Any seasoned CTO will ask: *"Why would you download 50 000 products into the browser?"*
+
+The right answer separates **two different product classes**:
+
+| Product class | Example | Right architecture |
+| :--- | :--- | :--- |
+| **Typical B2C storefront** | Retail store with 50k DAU | Send **only 20–50 items per page** via SSR/ISR + Edge CDN. Filter/search server-side (Meilisearch / OpenSearch / Postgres indexes) with **Cursor (Keyset) Pagination**. |
+| **B2B console / Live terminal** | Merchandising console, warehouse monitor, crypto orderbook | Operators filter, sort, and watch **thousands of live price/stock ticks per second**. Here Web Workers, virtualization, and frame coalescing are mandatory. |
+
+### Why B2C Uses Cursor Pagination Instead of `OFFSET`
+
+- **Slow (`OFFSET`):** `SELECT * FROM products ORDER BY id LIMIT 50 OFFSET 49000;` forces Postgres to scan **49 050 rows**, discard 49 000, and return 50 (`O(N)` — gets slower on deeper pages).
+- **Fast (`Cursor / Keyset`):** `SELECT * FROM products WHERE id > 49000 ORDER BY id LIMIT 50;` jumps directly via the B-Tree index to row `49001` (`O(log N)` — constant speed at any depth).
+
+---
+
+## 3. Client-Side High-Load: 4 Pillars of Smooth 60–144 FPS
+
+This is the exact pipeline running inside **`/lab/high-load-storefront`**:
+
+```mermaid
+flowchart LR
+  W["Web Worker (sku-catalog.worker.ts): 50k SKU + stream"] -->|"Transferable Int32Array (zero-copy)"| RB["RingTickBuffer (bounded, overflowDrops)"]
+  RB -->|"1x per requestAnimationFrame (coalescing)"| ST["StorefrontCatalogStore (O(U), immutable rows)"]
+  ST -->|"useSyncExternalStore (per sku.id)"| V["@tanstack/react-virtual (~20-27 DOM rows)"]
+```
+
+### Pillar 1: Web Worker + Zero-Copy `Transferable Int32Array`
+
+The browser's **Main Thread** handles rendering, input, and JavaScript together. A **Web Worker** runs heavy filtering and stream generation in a separate OS thread.
+
+- **Common trap:** posting **50 000 JS objects** back with regular `postMessage(items)`. The browser performs **Structured Clone**, blocking the Main Thread for tens of milliseconds just to deserialize copies.
+- **Production fix (`Transferable`):** transfer a flat binary **`Int32Array`** (matching IDs or packed ticks `[id, priceCents, deltaCents, stock]`) and hand off memory ownership with zero copying:
+
+```ts title="Zero-copy buffer transfer from Web Worker"
+const filteredIds = new Int32Array(matchingCount)
+workerScope.postMessage(
+  { type: 'filter_ready', requestId, filteredIds, filterMs },
+  [filteredIds.buffer], // <-- Transferable: 0 ms copy cost
+)
+```
+
+### Pillar 2: DOM Virtualization (`@tanstack/react-virtual`)
+
+Mounting 50 000 (or even 2 500) unvirtualized DOM rows forces massive Layout/Reflow costs on every update. Virtualization mounts only what fits inside the scroll container plus a small `overscan: 8`, keeping mounted DOM nodes around **~20–27 rows (`O(viewport)`)** regardless of catalog size.
+
+### Pillar 3: Backpressure, `RingTickBuffer` & `rAF` Coalescing
+
+- **Backpressure:** when incoming events arrive faster than the screen can render (e.g. **5 000 ev/s** vs **60–144 FPS**).
+- **Ring Buffer:** a fixed-size circular array (`2048` slots). When full, new ticks overwrite the oldest ones — memory stays flat forever and `overflowDrops` honestly tracks pressure.
+- **Coalescing:** if `SKU-00012` updates **12 times** within one `16 ms` frame, the eye only needs the **latest value** (*last-write-wins*). Once per `requestAnimationFrame`, ticks collapse into a `Map<skuId, latestTick>`.
+
+### Pillar 4: Per-Row `useSyncExternalStore` & React 19 Compiler
+
+Putting a fast frame tick in parent `useState` re-renders the entire page 60–144 times per second. Instead:
+1. `StorefrontCatalogStore` updates in **`O(U)`** (only the `U` changed SKUs, never scanning all 50k).
+2. Each changed row receives a **fresh immutable `SkuItem`** (safe for **React 19 Compiler**).
+3. Each visible row subscribes strictly to its own `sku.id` via `useSyncExternalStore` — filters, controls, and untouched rows stay at **0 re-renders**.
+
+---
+
+## 4. Backend High-Load: Cache Stampede, Single-Flight & Stock Integrity
+
+Where client high-load protects the browser, **backend high-load protects the database**.
+
+### Cache Stampede (Thundering Herd) & Single-Flight
+
+Suppose hot item `SKU-00001` expires in Redis at `12:00:00` while **50 concurrent callers** (or 5 000 in production) request it simultaneously:
+- **Without protection (Cache Stampede):** every caller sees *Cache MISS* and slams Postgres. With a bounded pool (`pg.Pool max: 5` on Neon Free), 5 run and 45 queue in waves, multiplying `p95` latency by **~10×**.
+- **With Single-Flight:** the first caller registers its in-flight `Promise` in a `Map`. The remaining 49 callers await **that exact same Promise**:
+
+```ts title="Single-Flight Promise coalescing in TypeScript"
+const inFlight = new Map<string, Promise<Product>>()
+
+async function getHotProductSingleFlight(skuCode: string): Promise<Product> {
+  const existing = inFlight.get(skuCode)
+  if (existing) {
+    return existing
+  }
+
+  const request = loadFromDbAndPopulateRedis(skuCode).finally(() => {
+    inFlight.delete(skuCode)
+  })
+  inFlight.set(skuCode, request)
+  return request
+}
+```
+
+**Result:** **50 DB calls collapse into 1 (`50×` reduction)**. Try it live inside the **Live Backend: Cache Stampede vs Single-Flight** section on `/lab/high-load-storefront`.
+
+### Cache-Aside + TTL Jitter + Lua Rate Limiting + Token Bucket
+
+Inside the companion **`/lab/redis-playground`** lab, three additional backend safeguards run live:
+1. **Cache-Aside + TTL Jitter:** adding **±10% randomness** to TTLs stops thousands of cached items from expiring at the exact same second.
+2. **Atomic Lua Rate Limiting (`HTTP 429`):** Redis executes Lua scripts atomically so concurrent bursts cannot race past quotas.
+3. **Token Bucket Backpressure:** absorbs spikes up to bucket capacity and throttles excess load safely before V8 heap RAM spikes.
+
+### Preventing Overselling (Atomic SQL)
+
+```sql
+-- ❌ UNSAFE: two concurrent checkouts both read stock = 1 and oversell
+SELECT stock FROM skus WHERE id = 42;
+UPDATE skus SET stock = stock - 1 WHERE id = 42;
+
+-- ✅ SAFE: atomic row-level guard inside PostgreSQL
+UPDATE skus
+SET stock = stock - 1
+WHERE id = 42 AND stock >= 1
+RETURNING stock;
+-- 0 rows returned => out of stock (return HTTP 409 Conflict)
+```
+
+For multi-worker reservation queues, combine with `SELECT ... FOR UPDATE SKIP LOCKED` so workers never block on each other's locked rows.
+
+---
+
+## 5. How Uncapped High-Load Works: Crypto Exchanges & Flash-Sales
+
+Real high-load systems without `$0/mo` limits apply **the exact same engineering principles** with heavier infrastructure at each layer:
+
+### Crypto Exchanges (Binance / Bybit / Kraken — 100 000–1 000 000+ msg/s)
+
+1. **Binary transport over JSON:** exchanges stream compact **Protobuf**, **FlatBuffers**, or **SBE** over WebSockets / FIX / UDP Multicast. Our packed `Int32Array` (`TICK_STRIDE = 4`) mirrors that pattern inside the browser.
+2. **Snapshot + Delta (`lastUpdateId`):** clients fetch one orderbook snapshot, then apply tiny incremental deltas sequenced by `updateId` to detect gaps immediately.
+3. **Server-side conflation:** gateways aggregate bursts into **`100 ms` / `1000 ms` windows**, sending only the latest price per level — the server-side counterpart to our client `RingTickBuffer`.
+4. **Matching Engine (LMAX Disruptor):** the hot path contains **zero SQL**. Orders flow through a single-threaded, lock-free in-memory ring buffer (**LMAX Disruptor** in Rust/C++/Java) for deterministic microsecond latency.
+5. **Fan-Out:** events replicate through **Kafka / Redpanda / NATS JetStream** to Go/Rust WebSocket gateways (`uWebSockets`) backed by **Redis Cluster / DragonflyDB**.
+6. **Browser Terminal:** Web Workers decode binary frames ➔ write to `SharedArrayBuffer` / `Transferable TypedArray` ➔ flush on `rAF` into Canvas/WebGL charts and virtualized orderbooks.
+
+### Flash-Sale E-Commerce (Black Friday — 50k–500k DAU)
+
+- **Edge CDN (Cloudflare / Fastly):** absorbs 90%+ of catalog reads via `stale-while-revalidate`.
+- **Redis Cluster + Single-Flight:** collapses hot-SKU misses and rate-limits bots at the edge.
+- **Virtual Waiting Room:** holds excess shoppers safely outside checkout so the database only serves sustainable throughput.
+- **PgBouncer + Primary/Replicas + Kafka/SQS:** separates read scaling from asynchronous payment, inventory, and notification processing.
+
+### Architecture Mapping: `$0/mo` Portfolio Lab vs Uncapped Production
+
+| Layer | Portfolio Lab (`$0/mo` Free-Tier) | Enterprise / Crypto Exchange (Uncapped) |
+| :--- | :--- | :--- |
+| **Client stream** | Web Worker + `Transferable Int32Array` | Web Worker + `SharedArrayBuffer` + binary WS (Protobuf/SBE) |
+| **Rendering** | `@tanstack/react-virtual` (~20–27 DOM) + `useSyncExternalStore` | Virtualized orderbooks + Canvas/WebGL charting |
+| **Coalescing** | `RingTickBuffer` (`2048` slots) + `rAF` | Server conflation (`100ms`) + **LMAX Disruptor** |
+| **Cache / DB guard** | `Single-Flight` + `pg.Pool(max=5)` semaphore + Upstash Redis | Redis Cluster / DragonflyDB + Single-Flight + PgBouncer + Replicas |
+| **Rate limit / Queue** | Lua `@Throttle` (`HTTP 429`) + Token Bucket | Edge WAF + Envoy Rate Limit + Kafka / Redpanda / Waiting Room |
+| **Load testing** | Controlled 1-POST probes + local Docker `k6` | Distributed `k6` / Gatling staging clusters |
+
+---
+
+## 6. `$0/mo` FinOps Discipline & "Build vs Buy"
+
+### Why We Never Flood Our Own Production
+
+This portfolio runs live on **`$0/mo`**: Vercel Hobby, Render Free (512 MB RAM), Neon Free (Scale-to-Zero), and Upstash Redis Free (daily command cap). Firing 5 000 public HTTP requests at Render Free would burn quotas immediately — which is why mature **FinOps** favors:
+- **Controlled 1-POST probes** (`Single-Flight` + `Token Bucket`) and real Lua `HTTP 429` on production.
+- **Reproducible `k6` scripts** against local Docker (`docker-compose.prod.yml`) for raw `RPS`, `p50/p95/p99`, and RAM ceiling benchmarks.
+
+### Build vs Buy Rule of Thumb
+
+- **Buy (use popular libraries)** when hidden browser/protocol edge-cases dominate: `@tanstack/react-virtual`, `Radix UI`, `Zod`, `ioredis`.
+- **Build (20–80 lines of native API)** when the platform already provides the primitive: `requestAnimationFrame`, `PerformanceObserver('longtask')`, `Web Worker`, `Transferable`, `useSyncExternalStore`.
+
+---
+
+## Interactive Practice
+
+Explore both halves live in the **Engineering Lab**:
+- **`/lab/high-load-storefront`** — 50k SKU Web Worker (`Int32Array`), Long Tasks, `p95` frame time, 5 000 ev/s vs Naive React, and the **live NestJS Single-Flight probe**.
+- **`/lab/redis-playground`** — live **Cache MISS → Cache HIT → real Lua HTTP 429** burst and **5 000-event Token Bucket batch benchmark**.

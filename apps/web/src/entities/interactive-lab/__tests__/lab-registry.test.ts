@@ -36,9 +36,13 @@ describe('LAB_REGISTRY & KB <-> Lab integrity', () => {
     )
     expect(redisLabs.map((l) => l.slug)).toEqual(['redis-playground'])
 
+    const highLoadLabs = getLabsForArticle('technologies/high-load-storefront/high-load-storefront-architecture-guide')
+    expect(highLoadLabs.map((l) => l.slug)).toEqual(['redis-playground', 'high-load-storefront'])
+
     expect(getLabsForArticle('non-existent/article')).toEqual([])
     expect(getLabBySlug('xyflow-architecture')?.tier).toBe('client-island')
     expect(getLabBySlug('redis-playground')?.tier).toBe('live-backend')
+    expect(getLabBySlug('high-load-storefront')?.tier).toBe('live-backend')
     expect(getLabBySlug('unknown-lab')).toBeUndefined()
   })
 

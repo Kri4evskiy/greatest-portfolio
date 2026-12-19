@@ -16,7 +16,10 @@ export const HIGH_LOAD_STOREFRONT_LAB: LabDefinition = {
     uk: 'Full-stack high-load демо: клієнтський Web Worker + Transferable Int32Array + @tanstack/react-virtual + useSyncExternalStore і безпечний для Free-Tier NestJS Single-Flight зонд проти Cache Stampede.',
   },
   techStack: ['Web Worker', 'Transferable Int32Array', '@tanstack/react-virtual', 'Single-Flight', 'NestJS 12'],
-  relatedArticlePaths: [],
+  relatedArticlePaths: [
+    'technologies/high-load-storefront/high-load-storefront-architecture-guide',
+    'architecture-devops/caching/caching-strategies-and-redis-patterns',
+  ],
   backendCapabilities: ['redisCache', 'rateLimiter'],
   guide: {
     howItWorks: {
