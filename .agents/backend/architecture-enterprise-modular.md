@@ -13,6 +13,9 @@ apps/api/
 ├── vitest.e2e.config.ts        # Конфигурация HTTP E2E-тестов (test/*.e2e-spec.ts)
 ├── vitest.integration.config.ts # Конфигурация Integration E2E против живых PostgreSQL + Redis (test/*.integration-spec.ts)
 ├── vitest.setup.ts             # reflect-metadata для декораторов NestJS
+├── load-tests/
+│   ├── storefront-smoke.k6.js      # Воспроизводимый k6 smoke-скрипт для локального Docker (guard против prod Free-Tier)
+│   └── README.md                   # Runbook запуска k6
 ├── test/
 │   ├── auth-and-observability.e2e-spec.ts    # Full AppModule + Supertest E2E (через общий configureApp)
 │   └── postgres-redis.integration-spec.ts    # Live PostgreSQL + Redis Integration E2E
@@ -94,6 +97,13 @@ apps/api/
         │   ├── knowledge.controller.ts
         │   ├── knowledge.service.ts
         │   └── knowledge.module.ts
+        │
+        ├── lab/                    # Engineering Lab backend (Redis probe, Batch Benchmark, Single-Flight Stampede probe, RWA Circuit Breaker)
+        │   ├── __tests__/          # lab.service.spec.ts, rwa-lab.service.spec.ts
+        │   ├── lab.controller.ts
+        │   ├── lab.service.ts
+        │   ├── rwa-lab.service.ts
+        │   └── lab.module.ts
         │
         ├── telemetry/              # Модуль телеметрии, SSE (2/IP, 50 global, 3m TTL, res.once('close')) и ADMIN diagnostics
         │   ├── __tests__/          # telemetry.service.spec.ts
