@@ -62,7 +62,7 @@ tldr:
 - **Тема (`Light / Dark / System`):** через `next-themes` и класс `.dark`.
 - **Палитра (`Palette`):** `Warm Paper` (`default`), `Graphite` или `Sepia` (хранится в `localStorage['workfolio-palette']` и синхронизируется с `html[data-palette]` через `@/shared/store/use-ui-store`).
 
-Чтобы при перезагрузке страницы с активной палитрой `Graphite` или `Sepia` не возникала белая/цветная вспышка (FOUC), `LocaleRootLayout` встраивает статический скрипт `PALETTE_INIT_SCRIPT` прямо в `<head>` до первой отрисовки, а корневой `ThemeProvider` выполняет клиентскую гидратацию и кросс-вкладочную синхронизацию `storage` императивно через `uiStore.getState().actions.syncPaletteFromStorage()` (без лишней подписки `useSyncExternalStore` и ре-рендеров дерева).
+Чтобы при перезагрузке страницы с активной палитрой `Graphite` или `Sepia` не возникала белая/цветная вспышка (FOUC), `LocaleRootLayout` подключает статический скрипт `PALETTE_INIT_SCRIPT` через `next/script` (`<Script id="palette-init" strategy="beforeInteractive">`, который Next.js поднимает в `<head>` при SSR без dev-предупреждений React 19), а корневой `ThemeProvider` выполняет клиентскую гидратацию и кросс-вкладочную синхронизацию `storage` императивно через `uiStore.getState().actions.syncPaletteFromStorage()` (без лишней подписки `useSyncExternalStore` и ре-рендеров дерева).
 
 > [!TIP]
 > Разделение осей `.dark` и `data-palette` в связке с `@theme inline` позволяет подключить любую новую тему или брендинг клиента (`multi-tenant / white-label`) переопределением CSS-переменных без единой правки в React-компонентах.

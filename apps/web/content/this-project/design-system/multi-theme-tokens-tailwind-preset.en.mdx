@@ -62,7 +62,7 @@ In the header, `ThemeToggle` (`apps/web/src/widgets/header/theme-toggle.tsx`) is
 - **Theme (`Light / Dark / System`):** managed by `next-themes` via `.dark`.
 - **Palette Preset:** `Warm Paper` (`default`), `Graphite`, or `Sepia` (stored in `localStorage['workfolio-palette']` and synced to `html[data-palette]` via `@/shared/store/use-ui-store`).
 
-To prevent Flash of Unstyled Content (FOUC) when reloading with `Graphite` or `Sepia` active, `LocaleRootLayout` injects an allowlisted static `PALETTE_INIT_SCRIPT` directly in `<head>` before hydration, while `ThemeProvider` handles post-mount palette hydration and cross-tab `storage` synchronization imperatively via `uiStore.getState().actions.syncPaletteFromStorage()` (zero extra `useSyncExternalStore` subscriptions or root re-renders).
+To prevent Flash of Unstyled Content (FOUC) when reloading with `Graphite` or `Sepia` active, `LocaleRootLayout` mounts the allowlisted static `PALETTE_INIT_SCRIPT` via `next/script` (`<Script id="palette-init" strategy="beforeInteractive">`, hoisted into `<head>` during SSR without React 19 client `<script>` warnings), while `ThemeProvider` handles post-mount palette hydration and cross-tab `storage` synchronization imperatively via `uiStore.getState().actions.syncPaletteFromStorage()` (zero extra `useSyncExternalStore` subscriptions or root re-renders).
 
 > [!TIP]
 > Separating `.dark` from `data-palette` and wrapping runtime tokens in `@theme inline` makes adding a new theme or `multi-tenant / white-label` brand a pure CSS variable override with zero changes to React components.

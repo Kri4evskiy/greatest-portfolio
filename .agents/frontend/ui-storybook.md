@@ -42,7 +42,7 @@
   - В `apps/web/src/shared/providers/theme-provider.tsx` настроен `NextThemesProvider` с `attribute="class"`, `defaultTheme="system"`, `enableSystem`, `storageKey="workfolio-theme"` и `disableTransitionOnChange` (управляет классом `.dark` и `prefers-color-scheme`).
 - **Ось 2 — Semantic Palette (`workfolio-palette`):**
   - Поддерживаются палитры `default` (`Warm Paper`), `graphite` и `sepia` через атрибут `html[data-palette]` (`apps/web/src/shared/lib/palette.ts`).
-  - В `<head>` корневого `LocaleRootLayout` (`apps/web/src/app/[locale]/layout.tsx`, где также задан `data-scroll-behavior="smooth"`) синхронно встраивается allowlisted скрипт `PALETTE_INIT_SCRIPT` для Zero-FOUC до гидратации.
+  - В корневом `LocaleRootLayout` (`apps/web/src/app/[locale]/layout.tsx`, где также задан `data-scroll-behavior="smooth"`) через `<Script id="palette-init" strategy="beforeInteractive">` из `next/script` подключается allowlisted скрипт `PALETTE_INIT_SCRIPT` (Next.js поднимает его в `<head>` при SSR для Zero-FOUC до гидратации без dev-предупреждений React 19).
   - После монтирования корневой `ThemeProvider` выполняет гидратацию стора и кросс-вкладочную синхронизацию `storage` императивно через `uiStore.getState().actions.syncPaletteFromStorage()` (без лишней подписки `useSyncExternalStore`), а `ThemeToggle` в `WorkfolioHeader` собран целиком на переиспользуемых примитивах `@repo/ui` (`Button`, `Tooltip`, `Popover`, `ToggleGroup`).
 - **Composition Root & Семантические HSL-токены (`packages/ui/src/styles/theme.css`):**
   - `apps/web/src/app/globals.css` выступает точкой композиции для `@tailwindcss/postcss` (`@import "tailwindcss"; @import "@repo/ui/theme.css";` + `@source` директивы), сохраняя инверсию зависимостей для `@repo/ui`.

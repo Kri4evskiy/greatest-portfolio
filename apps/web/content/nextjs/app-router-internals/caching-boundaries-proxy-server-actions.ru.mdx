@@ -53,7 +53,7 @@ const getArticleByRouteKey = cache((routeKey: string, locale: SupportedLocale) =
 Никогда не читай браузерные или недетерминированные значения прямо в теле рендера Client Component:
 
 - ❌ Прямое чтение `localStorage.getItem(...)`, `window.innerWidth`, `Date.now()` или `Math.random()` в теле компонента даст разный HTML на сервере и в браузере.
-- ✅ Читай `sessionStorage`/`localStorage` в `useEffect` (как наш `hydrateKbFoldersFromSession()`), для Zero-FOUC тем используй синхронный `<script>` в `<head>` (`PALETTE_INIT_SCRIPT`), а чисто браузерные виджеты (`D3`, `XYFlow`, модалки) выноси через `next/dynamic(() => import('./widget'), { ssr: false })`.
+- ✅ Читай `sessionStorage`/`localStorage` в `useEffect` (как наш `hydrateKbFoldersFromSession()`), для Zero-FOUC тем используй `<Script strategy="beforeInteractive">` из `next/script` (`PALETTE_INIT_SCRIPT`), а чисто браузерные виджеты (`D3`, `XYFlow`, модалки) выноси через `next/dynamic(() => import('./widget'), { ssr: false })`.
 
 ### Что можно передавать через границу Server ➔ Client в пропсах?
 

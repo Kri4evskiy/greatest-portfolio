@@ -4,6 +4,7 @@ import { TooltipProvider } from '@repo/ui'
 import type { Metadata, Viewport } from 'next'
 import { Inter, JetBrains_Mono, Lora } from 'next/font/google'
 import { notFound } from 'next/navigation'
+import Script from 'next/script'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { type ReactNode, Suspense } from 'react'
@@ -121,14 +122,13 @@ export default async function LocaleRootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable} ${lora.variable}`}
       suppressHydrationWarning
     >
-      <head>
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Static allowlisted IIFE preventing FOUC for saved data-palette before hydration */}
-        <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
-      </head>
       <body
         suppressHydrationWarning
         className="min-h-screen bg-background font-sans text-foreground antialiased selection:bg-primary selection:text-primary-foreground"
       >
+        <Script id="palette-init" strategy="beforeInteractive">
+          {PALETTE_INIT_SCRIPT}
+        </Script>
         <NextIntlClientProvider locale={parsed.data} messages={rootClientMessages}>
           <ThemeProvider>
             <PostHogProvider>
