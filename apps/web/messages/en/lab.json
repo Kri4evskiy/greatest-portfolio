@@ -97,7 +97,7 @@
       "modeLabel": "Render mode",
       "modeOptimized": "Optimized (Virtual + Worker + rAF)",
       "modeNaive": "Naive React (Sync + Direct DOM)",
-      "startStream": "Start {rate} ev/s Stream",
+      "startStream": "Start Stream",
       "pauseStream": "Pause Stream",
       "searchPlaceholder": "Search SKU code or product name...",
       "categoryLabel": "Category filter",

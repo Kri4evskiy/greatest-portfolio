@@ -107,7 +107,13 @@ export function StorefrontControlsBar({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <Button type="button" size="sm" variant={isStreaming ? 'outline' : 'accent'} onClick={onToggleStream}>
+          <Button
+            type="button"
+            size="sm"
+            variant={isStreaming ? 'outline' : 'accent'}
+            onClick={onToggleStream}
+            className="min-w-[8.25rem] whitespace-nowrap"
+          >
             {isStreaming ? (
               <>
                 <Pause aria-hidden="true" className="h-3.5 w-3.5" />
@@ -116,7 +122,7 @@ export function StorefrontControlsBar({
             ) : (
               <>
                 <Play aria-hidden="true" className="h-3.5 w-3.5" />
-                {t('startStream', { rate: streamRate.toLocaleString() })}
+                {t('startStream')}
               </>
             )}
           </Button>

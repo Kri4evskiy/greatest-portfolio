@@ -97,7 +97,7 @@
       "modeLabel": "Режим рендеру",
       "modeOptimized": "Optimized (Virtual + Worker + rAF)",
       "modeNaive": "Naive React (Sync + Прямий DOM)",
-      "startStream": "Запустити потік {rate} под/с",
+      "startStream": "Старт потоку",
       "pauseStream": "Пауза потоку",
       "searchPlaceholder": "Пошук за кодом SKU або назвою...",
       "categoryLabel": "Фільтр категорії",
