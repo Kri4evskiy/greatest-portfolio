@@ -1,0 +1,98 @@
+---
+title: "Frontend Interview: Performance (Core Web Vitals) & Security"
+sidebarLabel: "Performance & Security"
+summary: "Answers on Core Web Vitals (LCP, INP, CLS), JS bundle and Main Thread optimization, plus Frontend Security: XSS, CSRF, Zero-Eval CSP, Clickjacking, HttpOnly Cookies vs LocalStorage, Open Redirect, and AI-era / Supply Chain threats."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "performance", "web-vitals", "security", "xss", "csrf", "csp"]
+readingTime: "8 min"
+publishedAt: "2026-12-19"
+order: 7
+---
+
+## 1. Performance (Core Web Vitals & Bundle)
+
+:::qa[What are Web Vitals and which metrics belong to Core Web Vitals?]
+**Core Web Vitals** are Google's three user-centric metrics impacting UX and SEO:
+- **`LCP` (Largest Contentful Paint, ≤ 2.5s):** time to render the largest visible element (hero image/heading).
+- **`INP` (Interaction to Next Paint, ≤ 200ms):** latency from click/input to the next visual frame (replaced FID).
+- **`CLS` (Cumulative Layout Shift, ≤ 0.1):** total unexpected layout shift (fixed with explicit `width`/`height`, `aspect-ratio`, and skeletons).
+
+Supporting metrics include **TTFB** (time to first byte) and **FCP**.
+:::
+
+:::qa[How do you measure web application performance?]
+- **Lab data (synthetic):** **Lighthouse**, **Chrome DevTools → Performance / Network**, **WebPageTest**, `@next/bundle-analyzer`.
+- **Field data (Real User Monitoring, RUM):** `web-vitals` library piped to analytics/monitoring (PostHog, Sentry, CrUX Report). Always optimize for real users' p75/p95 rather than just a fast developer laptop.
+:::
+
+:::qa[How do you shrink the JS bundle (Tree Shaking, Code Splitting, Lazy Loading)?]
+- **Tree Shaking:** dropping unused exports at build time (requires **ESM** `import`/`export` and `sideEffects: false`).
+- **Code Splitting:** splitting code into chunks by route and heavy dependency (dynamic `import()`).
+- **Lazy Loading:** loading heavy widgets (D3 charts, maps, editors, modals) only when needed (`React.lazy` / `next/dynamic` with `ssr: false`).
+- **Dependency audits:** swap bloated libraries (`moment` → `date-fns`/`Temporal`, named imports instead of full `lodash`).
+:::
+
+:::qa[How do you optimize images, fonts, and HTTP requests?]
+- **Images:** modern **AVIF/WebP** formats, `srcset`/`sizes`, `loading="lazy"` below the fold, **`fetchpriority="high"` + `preload`** for the LCP image, explicit dimensions against CLS.
+- **Fonts:** locally hosted `woff2`, `font-display: swap`, character subsetting.
+- **Network & CSS:** HTTP/2–HTTP/3 (multiplexing), Brotli/Gzip compression, CDN, **Critical CSS** (inline minimal above-the-fold styles, load the rest asynchronously), eliminating request waterfalls (`Promise.all`).
+:::
+
+:::qa[How do you avoid blocking the Main Thread and optimize heavy computation?]
+- Break long tasks (> 50ms) into chunks with `scheduler.yield()` / `requestIdleCallback` / `setTimeout(0)`.
+- Offload CPU-heavy work (sorting/filtering 100k rows, parsing, image processing) into a **Web Worker**.
+- Debounce/throttle frequent events, virtualize lists, and use memoization / React Compiler.
+:::
+
+## 2. Web Security (Frontend Security)
+
+:::qa[What is XSS (Cross-Site Scripting) and how do you defend against it?]
+Injecting malicious JS into a page (Stored, Reflected, DOM-based) that executes as the victim user (stealing data, calling APIs).
+
+**Defenses:**
+- Automatic escaping (React/JSX escapes by default).
+- Avoid `dangerouslySetInnerHTML`, `innerHTML`, `eval()`, `new Function()`. When HTML rendering is required, strictly sanitize (**DOMPurify**).
+- Strict **CSP** and storing tokens in **`HttpOnly` cookies** (unreadable by JS even during XSS).
+:::
+
+:::qa[What is CSRF (Cross-Site Request Forgery) and how do you defend against it?]
+An attack tricking a victim's browser into sending an authenticated request to your server with their cookies automatically attached.
+
+**Defenses:**
+- Cookies with **`SameSite=Lax`** (or `Strict` for sensitive operations).
+- Verify **`Origin` / `Referer`** headers on all mutating requests (`POST`/`PUT`/`DELETE`).
+- Reject `text/plain` on API mutations (require `application/json` to trigger CORS Preflight).
+- Double-submit / Synchronizer **CSRF tokens** for legacy forms or `SameSite=None`.
+:::
+
+:::qa[What is Content Security Policy (CSP) and why Zero-Eval?]
+An HTTP header instructing the browser **which origins** may load scripts, styles, images, fonts, and open `fetch`/`WebSocket` connections.
+
+**Zero-Eval CSP** bans `'unsafe-eval'` and `'unsafe-inline'` (replaced with `nonce` or hashes), dramatically limiting blast radius even if an attacker injects markup.
+:::
+
+:::qa[What is Clickjacking and how do you prevent it?]
+Embedding your site inside a transparent `<iframe>` on a malicious page to trick users into clicking hidden controls.
+
+**Defenses:** **`Content-Security-Policy: frame-ancestors 'none'`** (or `'self'`) and legacy **`X-Frame-Options: DENY`**.
+:::
+
+:::qa[Where should you store JWTs: `HttpOnly Cookie` or `localStorage`?]
+**Strictly in `HttpOnly, Secure, SameSite=Lax` cookies** (short-lived Access JWT + rotating Refresh JWT).
+
+`localStorage` is readable by any JS on the page — any minor XSS or compromised npm package instantly exfiltrates every token.
+:::
+
+:::qa[What is Open Redirect and how should you validate user-provided links?]
+A vulnerability where `?next=...` or a Markdown link redirects users to a phishing site or executes `javascript:alert(1)`.
+
+**Defenses:** allow only relative paths (`/` without **`//`** or **`/\`** — protocol-relative and backslash bypasses!) or an explicit allowlist of domains and schemes (`http:`, `https:`, `mailto:`).
+:::
+
+:::qa[What changed in Frontend Security in the era of AI agents and Supply Chain attacks?]
+Autonomous AI agents parse minified JS bundles, discover hidden endpoints, probe IDOR/race conditions, and bypass naive checks in seconds:
+- **Security through obscurity is dead:** enforce all auth, RBAC, limits, and secrets strictly server-side (never in client bundles or `NEXT_PUBLIC_*`).
+- **Supply Chain (npm):** commit `pnpm-lock.yaml`, block arbitrary `postinstall` scripts (e.g., `allowBuilds` in `pnpm-workspace.yaml`), run regular audits (`pnpm audit`, Dependabot, pinned GitHub Actions).
+- **Untrusted LLM Output / Prompt Injection:** treat LLM output as untrusted user input — **never** render raw HTML (`dangerouslySetInnerHTML`) and always sanitize generated links/Markdown.
+:::

@@ -1,0 +1,174 @@
+---
+title: "Frontend-співбесіда: TypeScript (система типів і практика)"
+sidebarLabel: "TypeScript"
+summary: "Відповіді на запитання з TypeScript: структурна типізація, type vs interface, Discriminated Unions, satisfies, as const, unknown vs never, дженерики, infer, Mapped/Template Literal Types, branded types, variance і типізація React."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "typescript", "generics", "utility-types", "type-guards"]
+readingTime: "9 хв"
+publishedAt: "2026-12-19"
+order: 3
+---
+
+## 1. Основи та система типів
+
+:::qa[Навіщо потрібен TypeScript, чим він відрізняється від JS та які в нього мінуси?]
+TypeScript — надмножина JS зі **статичною перевіркою типів на етапі компіляції** (у рантаймі типи повністю видаляються).
+- **Плюси:** ранній пошук багів, автодоповнення/рефакторинг в IDE, самодокументовані контракти API.
+- **Мінуси:** час налаштування та компіляції, поріг входу, хибне відчуття безпеки на межі I/O (дані із сервера однаково потрібно валідувати через Zod/Valibot).
+:::
+
+:::qa[Що таке структурна типізація та виведення типів (Type Inference)?]
+- **Структурна типізація (Duck Typing):** два типи сумісні, якщо збігається їхня **форма** (набір властивостей і типів), а не назва оголошення.
+- **Type Inference:** здатність TS автоматично виводити типи з ініціалізаторів, аргументів за замовчуванням і `return` — тому писати анотації потрібно на межах (параметри функцій, API), а не на кожній змінній.
+:::
+
+:::qa[У чому різниця між `type` та `interface`?]
+- **`interface`** описує форму об'єктів/класів, підтримує **declaration merging** (розширення в різних файлах, важливо для `.d.ts` бібліотек) і трохи швидший у перевірці великих ієрархій через `extends`.
+- **`type`** універсальний: працює з примітивами, **unions**, кортежами, mapped/conditional типами, але не допускає повторного оголошення.
+
+Практичне правило: `interface` — для об'єктних контрактів і публічних API; `type` — для всього іншого.
+:::
+
+:::qa[Що таке Union (`|`), Intersection (`&`) і Discriminated Unions?]
+- **Union (`A | B`)** — значення є `A` **або** `B`.
+- **Intersection (`A & B`)** — об'єднує всі властивості обох типів.
+- **Discriminated Union** — union об'єктів зі спільним літеральним полем-дискримінантом (`status: 'idle' | 'ok' | 'error'`), яке дозволяє безпечно звужувати тип і гарантувати обробку всіх гілок через `never`.
+
+```ts
+type State = { status: 'loading' } | { status: 'ok'; data: string } | { status: 'error'; message: string }
+
+function render(s: State) {
+  switch (s.status) {
+    case 'loading': return '...'
+    case 'ok': return s.data
+    case 'error': return s.message
+    default: {
+      const _exhaustive: never = s
+      return _exhaustive
+    }
+  }
+}
+```
+:::
+
+:::qa[У чому різниця між `any`, `unknown`, `void` і `never`?]
+- **`any`** — повністю вимикає перевірку типів (уникати).
+- **`unknown`** — безпечний «верхній» тип: присвоїти можна що завгодно, але використовувати значення можна лише після звуження типу (type narrowing).
+- **`void`** — функція нічого корисного не повертає (результат ігнорується).
+- **`never`** — «нижній» тип (порожня множина): функція не завершується (завжди кидає помилку / нескінченний цикл) або недосяжна гілка `switch`.
+:::
+
+:::qa[Що таке Type Guard?]
+Вираз або функція, що звужує тип усередині гілки умови: вбудовані (`typeof`, `instanceof`, `in`, перевірка літерала) або **користувацький предикат** `function isUser(x: unknown): x is User`.
+:::
+
+:::qa[Для чого потрібні `as const`, `satisfies` і кортежі (Tuples)?]
+- **Кортеж (`[string, number]`)** — масив фіксованої довжини з типами на конкретних позиціях (як повернення `useState`).
+- **`as const`** — робить об'єкт/масив глибоко `readonly` і звужує значення до точних літералів (`'GET'` замість `string`).
+- **`satisfies`** — перевіряє, що вираз підходить під тип, **зберігаючи** при цьому максимально вузький виведений тип (на відміну від анотації `: Type`, яка «розмиває» ключі/літерали).
+
+```ts
+const routes = { home: '/', kb: '/knowledge-base' } as const satisfies Record<string, `/${string}`>
+// routes.home має тип '/', а не `/${string}`
+```
+:::
+
+:::qa[У чому різниця між `enum` та об'єднанням рядкових літералів?]
+Класичний `enum` генерує **додатковий JS-об'єкт у рантаймі**, має нюанси з числовими зворотними мапінгами й не підтримується в режимі strip-types (Node.js native TS). **`type Role = 'admin' | 'user'`** (або `as const`-об'єкт) дає `0` байтів рантайму й чисту структурну типізацію.
+:::
+
+## 2. Дженерики та типові трансформації
+
+:::qa[Що таке Generics та обмеження (`extends` / Generic Constraints)?]
+**Дженерики** параметризують типи/функції, зберігаючи зв'язок між входом і виходом без втрати типізації. **`extends`** обмежує допустимі аргументи типу:
+
+```ts
+function getProp<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key]
+}
+```
+:::
+
+:::qa[Що таке Conditional Types і оператор `infer`?]
+**Умовний тип** працює як тернарник на рівні типів: `T extends U ? X : Y` (за «голого» `T` розподіляється по union). **`infer`** дозволяє «витягнути» внутрішній тип прямо всередині умови:
+
+```ts
+type UnwrapPromise<T> = T extends Promise<infer R> ? R : T
+```
+:::
+
+:::qa[Для чого потрібні `keyof`, `typeof` та Indexed Access Types?]
+- **`keyof T`** — union усіх ключів типу `T`.
+- **`typeof value`** (у позиції типу) — витягує TS-тип наявного JS-значення/функції.
+- **Indexed Access (`User['role']`, `Items[number]`)** — дістає тип конкретної властивості або елемента масиву.
+:::
+
+:::qa[Що таке Mapped Types і Template Literal Types?]
+- **Mapped Types** — трансформація кожного ключа іншого типу через `[K in keyof T]`: основа для `Partial`, `Readonly`, `Pick`.
+- **Template Literal Types** — конструювання рядкових типів за шаблоном: ``type EventName = `on${Capitalize<string>}` ``.
+:::
+
+:::qa[Як працюють основні вбудовані Utility Types?]
+- `Partial<T>` / `Required<T>` — роблять усі поля опціональними / обов'язковими.
+- `Readonly<T>` — забороняє перезапис полів верхнього рівня.
+- `Pick<T, K>` / `Omit<T, K>` — вибирають / виключають вказані ключі об'єкта.
+- `Exclude<U, E>` / `Extract<U, E>` — фільтрують **union**-типи (виключити / залишити сумісні).
+- `Record<K, V>` — словник із ключами `K` і значеннями `V`.
+- `ReturnType<F>` / `Parameters<F>` — тип повернення і кортеж параметрів функції.
+- `Awaited<T>` — рекурсивно розгортає `Promise`.
+:::
+
+## 3. Практична типізація
+
+:::qa[Що таке перевантаження функцій (Function Overloads)?]
+Дозволяє оголосити кілька сигнатур виклику для однієї функції (наприклад, коли тип повернення залежить від типу аргументу). Реалізація має ширшу внутрішню сигнатуру, невидиму зовні. У простих випадках краще обійтися дженериком або conditional type.
+:::
+
+:::qa[Як типізувати `async`-функцію та об'єкт із динамічними ключами?]
+- **`async`-функція** завжди повертає `Promise<Result>` (наприклад, `async function getUser(): Promise<User | null>`).
+- **Динамічні ключі:** `Record<string, User>` або індексна сигнатура `{ [key: string]: User }`. Для рядкових шаблонів — ``Record<`data-${string}`, string>``; за `noUncheckedIndexedAccess: true` читання за ключем чесно дає `User | undefined`.
+:::
+
+:::qa[Як типізувати React-компоненти та їхні пропси?]
+Описуй пропси через `interface` без `React.FC` (застаріла практика), для обгорток над нативними тегами використовуй `ComponentProps<'button'>`, а для дітей — `ReactNode`:
+
+```tsx
+interface ButtonProps extends React.ComponentProps<'button'> {
+  variant?: 'primary' | 'ghost'
+}
+export function Button({ variant = 'primary', ...rest }: ButtonProps) {
+  return <button data-variant={variant} {...rest} />
+}
+```
+:::
+
+:::qa[Що таке `.d.ts` і як підключити типи для бібліотеки без них?]
+Файли **`.d.ts`** містять лише оголошення типів без виконуваного JS. Якщо пакет не має вбудованих типів:
+1. Встановити `@types/<pkg>` із DefinitelyTyped.
+2. Якщо їх немає — створити `src/types/<pkg>.d.ts` та описати `declare module '<pkg>' { ... }` (уникаючи `any`, поступово дописуючи потрібні сигнатури).
+:::
+
+:::qa[Що таке брендовані (Branded / Nominal) типи?]
+Оскільки TS структурно типізований, `UserId` та `OrderId` (обидва `string`) можна випадково переплутати. **Брендування** додає неіснуюче в рантаймі унікальне поле-тег (`0 KB` у JS), емулюючи номінальну типізацію:
+
+```ts
+type UserId = string & { readonly __brand: 'UserId' }
+type OrderId = string & { readonly __brand: 'OrderId' }
+
+const getOrder = (id: OrderId) => id
+const uid = 'u-1' as UserId
+// getOrder(uid) -> помилка компіляції!
+```
+:::
+
+:::qa[Що таке коваріантність і контраваріантність (Variance)?]
+Правило підстановки підтипів за `Dog extends Animal`:
+- **Коваріантність** (вихід / `return`, `readonly`-властивості): функція `() => Dog` підходить туди, де чекають `() => Animal`.
+- **Контраваріантність** (вхід / параметри функцій за `strictFunctionTypes`): обробник `(a: Animal) => void` підходить туди, де чекають `(d: Dog) => void` — але не навпаки, інакше в `(d: Dog) => void` може прилетіти `Cat`.
+:::
+
+:::qa[Для чого потрібні `<const T>` (const type parameters) і `NoInfer<T>`?]
+- **`<const T>`** (TS 5.0+): просить TS автоматично виводити літерали та `readonly`-кортежі з аргументів виклику **без** необхідності писати `as const` у місці виклику.
+- **`NoInfer<T>`** (TS 5.4+): забороняє конкретному параметру брати участь у виведенні дженерика `T` (корисно, наприклад, для `defaultValue` у `createState(values: T[], initial: NoInfer<T>)`, щоб одруківка в `initial` не розширювала union).
+:::

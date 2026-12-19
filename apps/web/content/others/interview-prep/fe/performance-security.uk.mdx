@@ -1,0 +1,98 @@
+---
+title: "Frontend-співбесіда: Продуктивність (Core Web Vitals) та безпека"
+sidebarLabel: "Performance & Security"
+summary: "Відповіді щодо Core Web Vitals (LCP, INP, CLS), оптимізації JS-бандлу та Main Thread, а також Frontend-безпеки: XSS, CSRF, CSP (Zero-Eval), Clickjacking, HttpOnly Cookies vs LocalStorage, Open Redirect та загроз епохи ШІ."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "performance", "web-vitals", "security", "xss", "csrf", "csp"]
+readingTime: "8 хв"
+publishedAt: "2026-12-19"
+order: 7
+---
+
+## 1. Продуктивність (Core Web Vitals і бандл)
+
+:::qa[Що таке Web Vitals та які метрики входять до Core Web Vitals?]
+**Core Web Vitals** — три користувацькі метрики Google, що впливають на UX і SEO:
+- **`LCP` (Largest Contentful Paint, ≤ 2.5s):** час малювання найбільшого видимого елемента (hero-картинка/заголовок).
+- **`INP` (Interaction to Next Paint, ≤ 200ms):** затримка від кліку/вводу до наступного візуального кадру (замінив FID).
+- **`CLS` (Cumulative Layout Shift, ≤ 0.1):** сумарний несподіваний зсув макета (лікується явними `width`/`height`, `aspect-ratio` та скелетонами).
+
+Додатково дивляться **TTFB** (час до першого байта від сервера) та **FCP**.
+:::
+
+:::qa[Як вимірювати продуктивність веб-застосунку?]
+- **Lab-дані (синтетика):** **Lighthouse**, **Chrome DevTools → Performance / Network**, **WebPageTest**, `@next/bundle-analyzer`.
+- **Field-дані (реальні користувачі, RUM):** бібліотека `web-vitals` + відправлення в аналітику/моніторинг (PostHog, Sentry, CrUX Report). Завжди спирайся на p75/p95 реальних користувачів, а не лише на свій ноутбук.
+:::
+
+:::qa[Як зменшити розмір JS-бандлу (Tree Shaking, Code Splitting, Lazy Loading)?]
+- **Tree Shaking:** видалення невикористовуваних експортів на етапі збірки (працює лише з **ESM** `import`/`export` та прапорцем `sideEffects: false`).
+- **Code Splitting:** розбиття бандлу на чанки за маршрутами й великими залежностями (динамічний `import()`).
+- **Lazy Loading:** підвантаження важких віджетів (графіки D3, карти, редактори, модалки) лише за потреби (`React.lazy` / `next/dynamic` з `ssr: false`).
+- **Аудит залежностей:** заміна важких бібліотек (`moment` → `date-fns`/`Temporal`, точкові імпорти замість `lodash`).
+:::
+
+:::qa[Як оптимізувати завантаження зображень, шрифтів та HTTP-запитів?]
+- **Зображення:** сучасні формати **AVIF/WebP**, `srcset`/`sizes`, `loading="lazy"` для картинок нижче згину, **`fetchpriority="high"` + `preload`** для LCP-картинки, явні розміри проти CLS.
+- **Шрифти:** локальний хостинг `woff2`, `font-display: swap`, сабсетування символів.
+- **Мережа та CSS:** HTTP/2–HTTP/3 (мультиплексування), стиснення Brotli/Gzip, CDN, **Critical CSS** (інлайнити мінімум стилів для першого екрана, решту вантажити асинхронно), усунення водоспадів запитів (`Promise.all`).
+:::
+
+:::qa[Як уникнути блокування Main Thread та оптимізувати важкі обчислення?]
+- Розбивати довгі задачі (> 50ms) на чанки через `scheduler.yield()` / `requestIdleCallback` / `setTimeout(0)`.
+- Виносити CPU-інтенсивну роботу (сортування/фільтрація 100k записів, парсинг, обробка зображень) у **Web Worker**.
+- Дебаунсити/тротлити часті події, використовувати віртуалізацію списків і мемоізацію / React Compiler.
+:::
+
+## 2. Веб-безпека (Frontend Security)
+
+:::qa[Що таке XSS (Cross-Site Scripting) і як від нього захиститися?]
+Впровадження шкідливого JS-коду на сторінку (Stored, Reflected, DOM-based), що виконується від імені користувача (крадіжка даних, дії через API).
+
+**Захист:**
+- Автоматичне екранування (React/JSX робить це за замовчуванням).
+- Уникати `dangerouslySetInnerHTML`, `innerHTML`, `eval()`, `new Function()`. Якщо потрібен HTML — строга санітизація (**DOMPurify**).
+- Строгий **CSP** і зберігання токенів в **`HttpOnly` cookies** (JS не зможе їх прочитати навіть за XSS).
+:::
+
+:::qa[Що таке CSRF (Cross-Site Request Forgery) і як від нього захиститися?]
+Атака, за якої сторонній сайт змушує браузер жертви надіслати запит на наш сервер, автоматично додавши її cookies.
+
+**Захист:**
+- Cookies із **`SameSite=Lax`** (або `Strict` для критичних дій).
+- Перевірка заголовків **`Origin` / `Referer`** на всіх мутуючих запитах (`POST`/`PUT`/`DELETE`).
+- Заборона `text/plain` для API-мутацій (вимагати `application/json`, щоб браузер робив CORS Preflight).
+- Double-Submit / Synchronizer **CSRF-токен** для legacy-форм або `SameSite=None`.
+:::
+
+:::qa[Що таке Content Security Policy (CSP) і навіщо потрібен Zero-Eval?]
+HTTP-заголовок, що каже браузеру, **з яких джерел** дозволено вантажити скрипти, стилі, картинки, шрифти й відправляти `fetch`/`WebSocket`.
+
+**Zero-Eval CSP** забороняє `'unsafe-eval'` та `'unsafe-inline'` (замінюються `nonce` або хешами) — це різко обмежує збитки, навіть якщо зловмисник зумів впровадити тег `<script>` або рядок у шаблон.
+:::
+
+:::qa[Що таке Clickjacking і як йому запобігти?]
+Вбудовування твого сайту в прозорий `<iframe>` на шкідливій сторінці, щоб обманом змусити користувача клікнути по прихованій кнопці.
+
+**Захист:** заголовок **`Content-Security-Policy: frame-ancestors 'none'`** (або `'self'`) і legacy **`X-Frame-Options: DENY`**.
+:::
+
+:::qa[Де зберігати JWT: в `HttpOnly Cookie` чи `localStorage`?]
+**Лише в `HttpOnly, Secure, SameSite=Lax` Cookie** (короткоживучий Access JWT + ротований Refresh JWT).
+
+`localStorage` доступний будь-якому JS-коду на сторінці — будь-яка мікро-XSS або скомпрометований npm-пакет миттєво вкраде всі токени.
+:::
+
+:::qa[Що таке Open Redirect і які перевірки потрібні для користувацьких посилань?]
+Уразливість, коли параметр `?next=...` або посилання з Markdown дозволяє відвести користувача на фішинговий сайт або виконати `javascript:alert(1)`.
+
+**Захист:** дозволяти лише відносні шляхи (`/` без **`//`** та **`/\`** — protocol-relative і backslash-обходи!) або явний allowlist доменів і схем (`http:`, `https:`, `mailto:`).
+:::
+
+:::qa[Що змінилося у Frontend-безпеці в епоху ШІ-агентів і Supply Chain?]
+Автономні ШІ-агенти миттєво розбирають мініфіковані JS-бандли, шукають приховані ендпоінти, IDOR/race conditions та обходять наївні перевірки:
+- **Security through obscurity мертва:** будь-які перевірки прав, ліміти й секрети — строго на сервері (ніколи не в клієнтському бандлі або `NEXT_PUBLIC_*`).
+- **Supply Chain (npm):** коміт `pnpm-lock.yaml`, вимкнення довільних `postinstall`-скриптів (наприклад, `allowBuilds` у `pnpm-workspace.yaml`), регулярні аудити (`pnpm audit`, Dependabot, pinned GitHub Actions).
+- **Untrusted LLM Output / Prompt Injection:** стався до відповіді нейромережі як до недовіреного користувацького вводу — **ніколи** не рендерь її як сирий HTML (`dangerouslySetInnerHTML`) і завжди санітизуй згенеровані посилання/Markdown.
+:::

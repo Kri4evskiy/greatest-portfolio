@@ -1,0 +1,113 @@
+---
+title: "Frontend Interview: Architecture, Testing, Git & CI/CD"
+sidebarLabel: "Architecture, Tests & Git"
+summary: "Answers on SOLID, DRY/KISS/YAGNI, Feature-Sliced Design (FSD) vs Atomic Design, Design Systems, centralized error handling, testing pyramid (Vitest, RTL, MSW, Playwright), Git (bisect, stash, reflog, strategies), and CI/CD."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "architecture", "fsd", "solid", "testing", "vitest", "playwright", "git", "cicd"]
+readingTime: "10 min"
+publishedAt: "2026-12-19"
+order: 8
+---
+
+## 1. Frontend Architecture
+
+:::qa[What are SOLID (especially SRP) and DRY / KISS / YAGNI?]
+- **SOLID:**
+  - **S (Single Responsibility)** — a module/component has one reason to change.
+  - **O (Open/Closed)** — open for extension (composition/props), closed for core modification.
+  - **L (Liskov Substitution)** — subtypes are interchangeable with base contracts.
+  - **I (Interface Segregation)** — narrow interfaces instead of one god interface.
+  - **D (Dependency Inversion)** — depend on abstractions (contracts), not concrete implementations.
+- **DRY** — don't duplicate **knowledge/business rules** (don't prematurely merge similar UI).
+- **KISS** — prefer simple solutions over clever ones.
+- **YAGNI** — don't build speculative features before they are needed.
+:::
+
+:::qa[What are design patterns, Dependency Injection, and Separation of Concerns?]
+- **Common FE patterns:** Observer (subscriptions/stores), Singleton (clients/instances), Factory, Adapter/Facade (normalizing API payloads), Strategy (handler maps instead of huge `switch` blocks), Compound Components / Render Props.
+- **Dependency Injection (DI):** supplying dependencies externally (props, slots, Context, parameters) — simplifies testing and swapping implementations.
+- **Separation of Concerns:** cleanly separating UI presentation, business logic, networking, and state.
+:::
+
+:::qa[What is Feature-Sliced Design (FSD)? What are its pros and cons?]
+A layered frontend methodology (top down): `app → pages → widgets → features → entities → shared` (imports only point **downward**; cross-slice imports within the same layer are forbidden).
+- **Pros:** predictable structure, easy onboarding, loose coupling, painless feature deletion.
+- **Cons:** learning curve, overkill for tiny apps, occasional debates on `entity` vs `feature` boundaries.
+:::
+
+:::qa[How does Feature-Sliced Design (FSD) differ from Atomic Design?]
+- **Atomic Design** organizes **UI components only** by visual size/complexity: `Atoms` (button, input) → `Molecules` (search bar) → `Organisms` (header) → `Templates` → `Pages`. It doesn't prescribe where business logic, API calls, or state live.
+- **FSD** organizes **the entire application by business domain and dependency direction** (`features`, `entities`, `shared`).
+- In practice they pair great: **Atomic Design** (or Radix primitives) inside a UI kit `packages/ui`, and **FSD** in the app `apps/web`.
+:::
+
+:::qa[How do you structure a large app, API layer, error handling, and prevent import cycles?]
+- **UI vs logic:** pure UI primitives in `ui`, query hooks in `queries/`, pure helpers in `lib/`.
+- **API layer:** unified HTTP client with base URL, auto token refresh, timeouts, typed contracts (Zod/OpenAPI), and error mapping.
+- **Error handling:** local (inline form errors), section-level (`Error Boundary`), global (toasts + Sentry reporting).
+- **Circular imports:** strict layer hierarchy, hoist shared types/utils down to `shared`, enforce via linter (`Biome noImportCycles: error` / `madge`).
+:::
+
+:::qa[What is a Design System and how do you maintain it?]
+A unified set of design tokens (colors, spacing, typography), reusable primitives (`Button`, `Input`, `Dialog` atop headless a11y libs like Radix UI), composition rules, and docs (**Storybook**). Enforced against copy-paste styles and raw native tags via guard tests or lint rules.
+:::
+
+## 2. Testing
+
+:::qa[What is the difference between Unit, Integration, and E2E tests?]
+- **Unit:** isolated functions/utils/reducers — milliseconds, cheap to maintain.
+- **Integration:** connected modules (component + `TanStack Query` + network interception via **MSW**) — best confidence-to-cost ratio.
+- **E2E (Playwright):** real browser covering UI through API/DB — slower and costlier; reserve for critical paths (login, checkout, core flows).
+:::
+
+:::qa[What is the difference between Jest and Vitest? What are RTL, MSW, and Playwright for?]
+- **Jest vs Vitest:** Vitest natively supports **ESM, TypeScript, and Vite configs**, runs significantly faster (HMR watch, parallelism), and offers a Jest-compatible API.
+- **React Testing Library (RTL):** tests components the way users interact (roles, labels, visible text) rather than internal state.
+- **MSW (Mock Service Worker):** intercepts HTTP at the network boundary instead of brittle `useQuery`/`fetch` mocking.
+- **Playwright:** modern E2E runner (Chromium, Firefox, WebKit) with fast parallel workers, real multi-tab/domain support, and auto-waiting.
+:::
+
+:::qa[What is the difference between Mock and Stub? What are Snapshot Testing, TDD, and BDD?]
+- **Stub** returns canned responses to control test inputs. **Mock** additionally verifies **call count and arguments** (`expect(fn).toHaveBeenCalledWith(...)`).
+- **Snapshot Testing:** saves serialized output to compare across runs — fragile for large UI trees, useful for small pure configs/structures.
+- **Code Coverage:** percentage of lines/branches executed (highlights blind spots, doesn't guarantee test quality).
+- **TDD** — write a failing test first, implement minimally, refactor. **BDD** — express behavior as scenarios (`Given / When / Then`).
+:::
+
+:::qa[Which parts of a frontend app matter most to test?]
+1. Payments, authentication, RBAC permissions, form validation, and critical business rules.
+2. Pure algorithms, utilities, parsers, stores, and routing.
+3. End-to-end user smoke flows (login, key routes, core mutations).
+Skip testing trivial getters or pixel-perfect markup.
+:::
+
+## 3. Git & CI/CD
+
+:::qa[What is the difference between `merge` vs `rebase`, `fetch` vs `pull`, and `revert` vs `reset`?]
+- **`merge` vs `rebase`:** `merge` creates a merge commit preserving branch history; `rebase` replays commits onto the target branch for linear history (never rebase shared public branches).
+- **`fetch` vs `pull`:** `fetch` only downloads remote commits; `pull` = `fetch` + `merge`/`rebase`.
+- **`revert` vs `reset`:** `revert` safely adds a **new** commit undoing an old one (for published history); `reset` (`--soft`/`--mixed`/`--hard`) rewrites local history.
+:::
+
+:::qa[Which handy Git commands should you know (`bisect`, `stash`, `cherry-pick`, `reflog`)?]
+- **`git bisect`** — **binary search for the commit that introduced a bug**: locates the culprit in `O(log n)` steps (`git bisect start` → `git bisect bad` → `git bisect good <hash>` → finish with `git bisect reset`; can even run automatically via `git bisect run pnpm test`).
+- **`git stash`** (`push` / `pop` / `list`) — temporarily shelves uncommitted changes to switch branches cleanly.
+- **`git cherry-pick <hash>`** — copies a single specific commit (e.g., hotfix) onto the current branch.
+- **`git reflog`** — local safety net logging every `HEAD` movement, letting you recover commits after a bad `reset --hard` or `rebase`.
+:::
+
+:::qa[How do you resolve a merge conflict and which branching strategies exist?]
+- **Conflict:** open conflicted files (`<<<<<<< / ======= / >>>>>>>`), choose/merge the right code, run tests, `git add`, and complete `git commit` / `git rebase --continue`.
+- **Branching strategies:**
+  - **Trunk-Based Development (TBD):** short-lived branches (hours–a day) off `main` + frequent merges + **feature flags** — standard for fast CI/CD.
+  - **GitHub Flow:** single permanent `main` branch + short feature branches → Pull Request → review + CI → merge and deploy.
+  - **Git Flow:** separate long-lived `main` / `develop` + `feature/*` / `release/*` / `hotfix/*` — fits strictly scheduled versioned releases.
+:::
+
+:::qa[What is CI/CD and the difference between Development, Staging, and Production?]
+- **CI (Continuous Integration):** automated checks on every Pull Request (lint, typecheck, unit/integration/E2E tests, build).
+- **Continuous Delivery:** artifacts are always ready to ship to prod (manual approval gate).
+- **Continuous Deployment:** every green change on `main` deploys **automatically** to prod.
+- **Environments:** **Dev** — active development/testing; **Staging** — production-like mirror for final QA; **Production** — live users and real data.
+:::

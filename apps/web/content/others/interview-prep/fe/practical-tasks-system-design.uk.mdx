@@ -1,0 +1,255 @@
+---
+title: "Frontend-співбесіда: Практичні задачі (JS/TS/React) і System Design"
+sidebarLabel: "Практика і System Design"
+summary: "Типові усні й практичні задачі з короткими TypeScript-рішеннями: власний Promise.all, debounce/throttle, concurrency limit, deepClone з WeakMap, хуки React, гонки запитів, утилітарні типи TS, Infinite Scroll з нуля та кейси System Design."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "algorithms", "coding-tasks", "system-design", "react", "typescript"]
+readingTime: "12 хв"
+publishedAt: "2026-12-19"
+order: 9
+---
+
+## 1. Практичні задачі на JavaScript
+
+:::qa[Як дочекатися 10 `fetch`-запитів, виконати їх паралельно або послідовно?]
+- **Паралельно (і вивести повідомлення після всіх):** `await Promise.all(urls.map((u) => fetch(u)))` (або `Promise.allSettled`, якщо потрібно не падати через один збій).
+- **Послідовно:** цикл `for (const url of urls) { await fetch(url) }` (не `forEach`!).
+:::
+
+:::qa[Як реалізувати власний `Promise.all()`?]
+```ts
+function myPromiseAll<T>(tasks: readonly (T | Promise<T>)[]): Promise<T[]> {
+  return new Promise((resolve, reject) => {
+    if (tasks.length === 0) return resolve([])
+    const results: T[] = new Array(tasks.length)
+    let completed = 0
+
+    tasks.forEach((task, index) => {
+      Promise.resolve(task)
+        .then((value) => {
+          results[index] = value
+          completed += 1
+          if (completed === tasks.length) resolve(results)
+        })
+        .catch(reject)
+    })
+  })
+}
+```
+:::
+
+:::qa[Як реалізувати власні `debounce()` та `throttle()`?]
+```ts
+function debounce<T extends (...args: never[]) => void>(fn: T, delay: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return (...args: Parameters<T>) => {
+    clearTimeout(timer)
+    timer = setTimeout(() => fn(...args), delay)
+  }
+}
+
+function throttle<T extends (...args: never[]) => void>(fn: T, limit: number) {
+  let locked = false
+  return (...args: Parameters<T>) => {
+    if (locked) return
+    locked = true
+    fn(...args)
+    setTimeout(() => { locked = false }, limit)
+  }
+}
+```
+:::
+
+:::qa[Як обмежити кількість одночасно виконуваних Promise (concurrency limit)?]
+Патерн пулу воркерів (фіксована кількість `limit` корутин, що забирають задачі за спільним індексом):
+
+```ts
+async function runWithLimit<T>(tasks: readonly (() => Promise<T>)[], limit: number): Promise<T[]> {
+  const results: T[] = new Array(tasks.length)
+  let nextIdx = 0
+
+  const worker = async () => {
+    while (nextIdx < tasks.length) {
+      const current = nextIdx++
+      const task = tasks[current]
+      if (task) results[current] = await task()
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker))
+  return results
+}
+```
+:::
+
+:::qa[Як реалізувати глибоке клонування (з `WeakMap`) та глибоке порівняння об'єктів?]
+У проді використовуй нативний **`structuredClone(obj)`**. Ручний `deepClone` із **`WeakMap`** зберігає пари «вихідний об'єкт → його копія», щоб при зустрічі циклічного посилання (`obj.self = obj`) одразу повернути готову копію замість нескінченної рекурсії (`RangeError: Maximum call stack size exceeded`):
+
+```ts
+function deepClone<T>(value: T, seen = new WeakMap<object, unknown>()): T {
+  if (value === null || typeof value !== 'object') return value
+  if (value instanceof Date) return new Date(value.getTime()) as T
+  if (seen.has(value)) return seen.get(value) as T
+
+  const clone: Record<string, unknown> | unknown[] = Array.isArray(value) ? [] : {}
+  seen.set(value, clone) // реєструємо посилання ДО рекурсії по полях
+
+  for (const [key, val] of Object.entries(value)) {
+    ;(clone as Record<string, unknown>)[key] = deepClone(val, seen)
+  }
+  return clone as T
+}
+```
+
+**Глибоке порівняння:** спершу `Object.is(a, b)` → перевірка типів і `null` → для об'єктів звіряємо довжину `Object.keys` і рекурсивно порівнюємо кожну власну властивість (також із `WeakMap` для захисту від циклів).
+:::
+
+:::qa[Як видалити дублікати за полем, згрупувати масив об'єктів і знайти перетин?]
+```ts
+// Дедуплікація за полем id
+const uniqueById = Array.from(new Map(items.map((item) => [item.id, item])).values())
+
+// Групування (нативний ES2024)
+const grouped = Object.groupBy(items, (item) => item.category)
+
+// Перетин двох масивів за O(n + m)
+const setB = new Set(b)
+const intersection = a.filter((x) => setB.has(x))
+```
+:::
+
+:::qa[Як реалізувати власні `map()`, `once()`, `memoize()` та `flatten()`?]
+```ts
+function myMap<T, R>(arr: readonly T[], fn: (v: T, i: number) => R): R[] {
+  const out: R[] = []
+  for (let i = 0; i < arr.length; i += 1) {
+    out.push(fn(arr[i] as T, i))
+  }
+  return out
+}
+
+function once<T extends (...args: never[]) => unknown>(fn: T) {
+  let called = false
+  let value: unknown
+  return (...args: Parameters<T>) => {
+    if (!called) { called = true; value = fn(...args) }
+    return value as ReturnType<T>
+  }
+}
+
+function flatten(arr: readonly unknown[]): unknown[] {
+  return arr.reduce<unknown[]>((acc, item) => acc.concat(Array.isArray(item) ? flatten(item) : item), [])
+}
+```
+
+Для `memoize` зберігають `Map` за ключем аргументів (або `WeakMap`, якщо єдиний аргумент — об'єкт).
+:::
+
+:::qa[Як перевірити порожній об'єкт і що значення є масивом?]
+- Порожній об'єкт: `obj !== null && typeof obj === 'object' && Object.keys(obj).length === 0` (за потреби перевіряй `Object.getPrototypeOf(obj) === Object.prototype`).
+- Масив: **`Array.isArray(value)`** (надійніше за `instanceof`, бо працює між `iframe`).
+:::
+
+## 2. Практичні задачі на React
+
+:::qa[Як реалізувати модальне вікно через React Portal?]
+Рендеримо через `createPortal(overlay, document.body)`. Обов'язково: закриття по `Escape` та кліку на backdrop, блокування скролу `body`, **`role="dialog"` + `aria-modal="true"`**, перенесення й повернення фокусу (**focus trap** — у проді краще брати готовий Radix Dialog).
+:::
+
+:::qa[Як реалізувати пошук із `debounce` та уникнути гонки запитів при зміні вкладок?]
+1. Дебаунсимо пошуковий рядок на `250–300ms` (кастомний хук `useDebouncedValue`).
+2. В `useEffect` (або `TanStack Query`, який сам передає `signal`!) створюємо **`AbortController`** і викликаємо `controller.abort()` у **cleanup**-функції — застарілі відповіді при швидкому перемиканні вкладок гарантовано скасовуються й не перезатирають свіжий стейт.
+:::
+
+:::qa[Як реалізувати Infinite Scroll та пагінацію?]
+- **Пагінація:** зберігати `page` / `limit` (або `cursor`) в **URL search params** (щоб посиланням можна було поділитися), `placeholderData: keepPreviousData` у TanStack Query.
+- **Infinite Scroll:** порожній sentinel-елемент унизу списку + **`IntersectionObserver`** + `useInfiniteQuery`. Для великих списків поєднувати з віртуалізацією.
+:::
+
+:::qa[Як написати свій хук `useLocalStorage` (SSR-safe)?]
+Лінива ініціалізація `useState(() => ...)` із перевіркою `typeof window === 'undefined'` та `try/catch` (на приватний режим/переповнення квоти), запис в `useEffect`, опціональна підписка на подію `storage` для синхронізації між вкладками.
+:::
+
+:::qa[Як зробити оптимістичне оновлення списку та глобальний стейт без бібліотек?]
+- **Optimistic update:** одразу оновити список в UI (або через `useOptimistic` у React 19 / `onMutate` у TanStack Query), зберегти попередню копію й відкотити при помилці запиту.
+- **Глобальний стейт без бібліотек:** пара `Context` (окремо для `state` і `dispatch`) + `useReducer`, або зовнішній стор на `useSyncExternalStore`.
+:::
+
+:::qa[Як оптимізувати список із кількох тисяч елементів, відкладене завантаження та Error Boundary?]
+- **Тисячі рядків:** віртуалізація (`@tanstack/react-virtual`) + мемоізація комірки/рядка + стабільний `key`.
+- **Відкладене завантаження:** `React.lazy` + `<Suspense fallback={<Skeleton />}>` (завантаження чанка по видимості/кліку).
+- **Error Boundary:** класовий компонент зі `state = { hasError: false }`, `static getDerivedStateFromError()` та `componentDidCatch(error, info)` (відправлення в Sentry + UI кнопки *Retry*).
+:::
+
+## 3. Практичні задачі на TypeScript
+
+:::qa[Як типізувати ключі з префіксом `_`, тип значення за ключем та async-повернення?]
+У JS/TS символ `_` на початку імені ключа — це **не синтаксична «приватність»**, а поширена **домовленість іменування** для внутрішніх/службових полів (`_id`, `_meta`, `_version`, наприклад у MongoDB/API-відповідях). Щоб заборонити на рівні типів будь-які інші ключі, використовують **Template Literal Types** (`` `_${string}` `` — рядок, що починається з `_`). За цим же принципом у реальних проєктах типізують HTML-атрибути `` `data-${string}` `` та відносні роути `` `/${string}` ``:
+
+```ts
+// Лише ключі, що починаються з нижнього підкреслення
+type InternalRecord = Record<`_${string}`, unknown>
+// const ok: InternalRecord = { _id: 1, _meta: {} }
+// const bad: InternalRecord = { id: 1 } -> помилка типів!
+
+// Тип значення за ключем
+type PropValue<T, K extends keyof T> = T[K]
+
+// Тип результату async-функції
+type AsyncResult<F extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<F>>
+```
+:::
+
+:::qa[Як написати власні Utility Types (`MyPartial`, `MyOmit`) і дженерик для масиву?]
+```ts
+type MyPartial<T> = { [K in keyof T]?: T[K] }
+type MyOmit<T, K extends PropertyKey> = { [P in keyof T as P extends K ? never : P]: T[P] }
+
+// Функція, що приймає масив і повертає елемент того самого типу
+function first<T>(arr: readonly T[]): T | undefined {
+  return arr[0]
+}
+```
+
+Для функції з кількома варіантами аргументів використовують **union-параметр** або **Function Overloads**.
+:::
+
+## 4. Архітектурні кейси (Frontend System Design)
+
+:::qa[Як спроєктувати інтернет-магазин на React/Next.js?]
+- **Рендеринг:** SSG/ISR для каталогу та карток товарів (SEO + швидкість), динаміка для кошика й чекауту.
+- **Дані та пошук:** фільтри/сортування/пагінація в **URL query params**, серверна фільтрація, кеш через TanStack Query.
+- **Стан:** кошик у клієнтському сторі (із синхронізацією із сервером після логіну), ідемпотентний чекаут (Stripe).
+- **Медіа та перфоманс:** `next/image` (AVIF/WebP), скелетони проти CLS, віртуалізація в адмінці.
+:::
+
+:::qa[Як організувати авторизацію та зберігання сесії?]
+Короткоживучий **Access JWT** (~15 хв) + ротований **Refresh JWT** (~7 днів) суворо в **`HttpOnly, Secure, SameSite=Lax` cookies**. На Edge/proxy — перевірка підпису токена; на клієнті — single-flight silent refresh (через `navigator.locks` проти гонки вкладок) та синхронізація logout між вкладками через `BroadcastChannel`.
+:::
+
+:::qa[Як організувати оркестрацію безлічі API-запитів, пошук із фільтрами та форми?]
+- **Багато API:** єдиний API-клієнт, батчинг/паралельний `Promise.all`, кеш + дедуплікація в TanStack Query, `AbortController`, ретраї з backoff і Rate Limit handling (`429 Retry-After`).
+- **Пошук/фільтри/сортування/пагінація:** єдине джерело правди в URL, `debounce` на текст, скидання `page=1` при зміні фільтра, `keepPreviousData`.
+- **Форми:** `React Hook Form` (uncontrolled, мінімум ререндерів) + спільна схема **`Zod`** (єдиний контракт із бекендом) + доступні `aria-invalid`/`aria-describedby` помилки.
+:::
+
+:::qa[Як спроєктувати систему сповіщень і бібліотеку компонентів?]
+- **Сповіщення (toasts):** глобальна черга з лімітом видимих (наприклад, max 3), дедуплікацією за `id`, авто-таймером із паузою на hover, `aria-live="polite" | "assertive"` та рендером через `Portal`.
+- **UI-бібліотека:** примітиви поверх headless a11y (Radix UI), дизайн-токени в CSS Variables, строгі варіанти (`cva`), tree-shaking експорти, документація в **Storybook** + visual/unit тести.
+:::
+
+:::qa[Як спроєктувати Infinite Scroll з нуля (без бібліотек): запити, дані та оптимізація?]
+1. **Пагінація на API:** краще **cursor-based** (`?cursor=abc&limit=20` → `{ items, nextCursor, hasMore }`), а не `offset/page` — інакше при додаванні нових записів на сервері з'являються дублі або пропуски.
+2. **Де і як зберігати дані:** локально в `useReducer` (або зовнішньому міні-сторі при поверненні «назад» зі сторінки деталізації): `{ itemsById, orderedIds, nextCursor, hasMore, status, error }`. Нормалізація за `id` захищає від дублів при склейці сторінок.
+3. **Запити та тригер:** невидимий `sentinel`-елемент унизу списку + **`IntersectionObserver`** (з `rootMargin: '200px'`, щоб вантажити заздалегідь). Обов'язково захист від подвійного виклику (`inFlightRef` / `status === 'loading'`) і **`AbortController`** при розмонтуванні/зміні фільтрів.
+4. **Помилки та скидання:** при зміні пошуку/фільтра очищуємо список і скидаємо `cursor`; при помилці показуємо кнопку *Retry* без втрати вже завантажених елементів.
+5. **Оптимізація:** при сотнях–тисячах карток підключаємо віртуалізацію (або вікно DOM-вузлів), щоб не росла пам'ять і не падав INP/FPS.
+:::
+
+:::qa[Що робити, якщо після релізу користувачі скаржаться на повільне завантаження сайту?]
+1. **Зафіксувати факти (RUM/моніторинг):** яка метрика просіла (`TTFB`, `LCP`, `INP`, `CLS`), на яких маршрутах, пристроях і регіонах.
+2. **Швидкий відкат / фіча-прапорець:** якщо регресія критична — спершу відкотити реліз, потім лагодити.
+3. **Знайти причину:** порівняти bundle diff (важкий пакет без tree-shaking?), перевірити водоспади запитів у Network, довгі задачі в Performance Profiler, кеш-заголовки CDN і навантаження на API/БД.
+4. **Захист від повторення:** додати performance budget у CI й алерти на деградацію Web Vitals.
+:::

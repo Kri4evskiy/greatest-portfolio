@@ -1,0 +1,172 @@
+---
+title: "Frontend Interview: React, Hooks, React 19 & State Management"
+sidebarLabel: "React & React 19"
+summary: "Answers on React internals (Virtual DOM, Reconciliation, Fiber), hooks, React 19 features (use, useTransition, useActionState, useOptimistic, React Compiler), render optimization, and state managers."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "react", "react-19", "hooks", "state-management", "performance"]
+readingTime: "12 min"
+publishedAt: "2026-12-19"
+order: 4
+---
+
+## 1. Fundamentals & Rendering
+
+:::qa[Why use React and what are its pros and cons?]
+React is a declarative library for building UIs out of reusable components.
+- **Pros:** predictable one-way data flow, huge ecosystem, strong SSR/RSC via Next.js, unified mental model (including React Native).
+- **Cons:** it is not a full framework (you pick routing, state, forms), and you need to understand re-renders and stale closures in hooks.
+:::
+
+:::qa[What are component-based architecture, composition, and JSX?]
+- **Composition** — assembling complex UIs from small independent components via `children` and props (preferred over inheritance; also mitigates Prop Drilling).
+- **JSX** — syntax extension compiled (SWC/Babel) into `jsx()` calls (`react/jsx-runtime`) returning plain JS objects (React Elements).
+:::
+
+:::qa[What are Virtual DOM, Reconciliation, and Fiber Architecture?]
+- **Virtual DOM** — lightweight in-memory representation of the UI tree.
+- **Reconciliation** — `O(n)` heuristic diffing algorithm comparing old and new element trees (node types and list `key`s).
+- **Fiber** — React's scheduler architecture (since v16): splits rendering into small units of work (**fibers**) that can be **paused, aborted, and prioritized** (basis of Concurrent Rendering).
+:::
+
+:::qa[What is the difference between functional and class components? What about lifecycle?]
+Functional components are simpler, shorter, and work with hooks, RSC, and React Compiler. Class components are only needed today for `Error Boundaries` (when not using wrapper libraries).
+
+Lifecycle phases — **Mount** → **Update** → **Unmount** — map to `useEffect` in functional components (mount/update in the effect body, unmount in the cleanup function).
+:::
+
+:::qa[What is the difference between `Props` and `State`? What is Lifting State Up?]
+- **`Props`** — inputs passed from parent, **read-only** for the child.
+- **`State`** — internal mutable component data; updating it schedules a re-render.
+- **Lifting State Up** — moving shared state to the closest common ancestor to keep sibling components in sync.
+:::
+
+:::qa[What is the difference between Controlled and Uncontrolled components?]
+- **Controlled:** form value lives in React state (`value` + `onChange`) — full control on every keystroke, more re-renders.
+- **Uncontrolled:** value lives in the DOM and is read via `ref` or `FormData` on submit (faster for large forms — `React Hook Form`'s approach).
+:::
+
+:::qa[What is Prop Drilling and when is Context API appropriate?]
+**Prop Drilling** is passing props through intermediate components that do not use them.
+
+**Context API** fits infrequently changing global values (**theme, locale, current user**). It performs poorly for rapidly updating state because changing `value` re-renders **every** consumer (prefer composition or selector-based stores like Zustand).
+:::
+
+:::qa[What are Fragments and why is `key` required? Why avoid array indices?]
+- **`Fragment` (`<>...</>`)** groups elements without adding an extra DOM node.
+- **`key`** lets React uniquely match list items across renders.
+- **Index as `key`** breaks on inserts, removals, or sorting: keys shift and React reuses the wrong local state/focus/DOM nodes. Indices are only safe for **strictly static** lists.
+:::
+
+:::qa[What triggers a re-render and does it always update the DOM?]
+Causes: own `state` change, consumed `context` update, or **parent re-render** (even if props didn't change, unless wrapped in `React.memo` or optimized by React Compiler).
+
+A re-render **does not always** touch the real DOM: in the **Commit** phase React applies only actual differences found during Reconciliation.
+:::
+
+:::qa[What are `Suspense`, `Error Boundaries`, `Portals`, and `React.lazy`?]
+- **`Suspense`** — declarative fallback while lazy components (`React.lazy`) or async resources (`use()`, RSC, TanStack Query `useSuspenseQuery`) load.
+- **`Error Boundaries`** — class components (`getDerivedStateFromError`, `componentDidCatch`) catching render/lifecycle errors in descendants. They do **NOT** catch event handler errors, `setTimeout`/promises, or SSR errors.
+- **`Portals` (`createPortal`)** — render children into another DOM node (e.g., `document.body` for modals/tooltips) while preserving React context and event bubbling.
+- **`React.lazy`** — dynamically imports a component into a separate JS chunk (Code Splitting).
+:::
+
+:::qa[What is Concurrent Rendering?]
+React 18/19 rendering mode where heavy tree updates (`startTransition`, `useDeferredValue`) become **interruptible**: urgent interactions (clicks, typing) are never blocked by background list re-renders.
+:::
+
+## 2. React Hooks & React 19 Features
+
+:::qa[What are the Rules of Hooks and why can't hooks be called inside conditions/loops?]
+1. Call hooks only at the **top level** of a component or custom hook (never inside `if`, loops, or nested functions).
+2. Call hooks only from React function components or custom hooks.
+
+**Reason:** internally React stores hooks in a **singly linked list** matched strictly by **call order**. Skipping a hook conditionally shifts all subsequent indices and corrupts state.
+:::
+
+:::qa[How does `useState` work? Why doesn't state update immediately?]
+`setState` **does not mutate** the variable synchronously — it queues an update and schedules a re-render (**Automatic Batching** merges multiple calls into one render). The current closure still sees the previous value.
+
+When the next state depends on the previous one, use a **functional updater**: `setCount((prev) => prev + 1)`.
+:::
+
+:::qa[How does `useEffect` work: dependencies, omitting the array, and Cleanup Function?]
+`useEffect` synchronizes a component with external systems (subscriptions, timers, DOM APIs) **after** paint:
+- **No dependency array** — runs after **every** render.
+- **Empty `[]`** — runs once on mount (twice in dev StrictMode to expose missing cleanup).
+- **`[a, b]`** — runs on mount and whenever `a` or `b` changes by `Object.is`.
+- **Cleanup Function** (returned function) runs before the **next** effect execution and on **unmount** (abort `fetch`, `clearInterval`, `removeEventListener`).
+:::
+
+:::qa[How does `useLayoutEffect` differ from `useEffect`?]
+- **`useEffect`** — runs asynchronously **after** browser paint (non-blocking).
+- **`useLayoutEffect`** — runs synchronously **after DOM mutation, BEFORE paint**. Use only to measure DOM (`getBoundingClientRect`) and adjust tooltip/scroll position without visual flicker.
+:::
+
+:::qa[How does `useRef` differ from `useState` and `useReducer`?]
+- **`useRef`:** holds a mutable `{ current }` container across renders; mutating it **does NOT trigger a re-render** and is immediately visible synchronously (DOM refs, timer IDs, flags, previous values).
+- **`useState`:** holds immutable local state; updates queue a **re-render**. Best for simple independent values.
+- **`useReducer`:** also triggers a re-render, centralizing transitions inside a pure `(state, action) => newState` function. Better when fields are interdependent or resemble a state machine.
+:::
+
+:::qa[What is the difference between `React.memo`, `useMemo`, and `useCallback`?]
+- **`React.memo(Comp)`** — HOC that skips re-rendering if props are shallow-equal (`Object.is`).
+- **`useMemo(() => calc(), [deps])`** — caches a **computed value** (or object/array reference).
+- **`useCallback(fn, [deps])`** — caches a **function reference** (equivalent to `useMemo(() => fn, [deps])`).
+:::
+
+:::qa[When should you use `useReducer`, `useContext`, and custom hooks?]
+- **`useReducer`** — preferred over `useState` for complex interconnected state, state-machine transitions, or updates depending on prior state.
+- **`useContext`** — reads the nearest matching `Provider` above in the tree.
+- **Custom hooks (`useSomething`)** — reuse **stateful logic** (not shared state: every caller gets isolated state).
+:::
+
+:::qa[What key features were introduced in React 19?]
+- **`use(promiseOrContext)`** — reads a `Promise` (with `Suspense`) or `Context`, and **can** be called inside `if` and loops.
+- **`useTransition` / `useDeferredValue`** — mark updates as non-urgent (supporting `async` transitions in React 19).
+- **`useActionState`** — manages state, result, and `isPending` for form actions / Server Actions.
+- **`useOptimistic`** — instant optimistic UI updates with automatic rollback on error.
+- **`ref` as a regular prop** — eliminates `forwardRef` for function components.
+:::
+
+## 3. Performance Optimization
+
+:::qa[When should you actually use `React.memo`, `useMemo`, and `useCallback`?]
+Don't wrap everything blindly — memoization costs memory and dependency checks. Use it when:
+1. A computation is genuinely expensive (confirmed via Profiler).
+2. A value/function is passed to a memoized child or a `useEffect` dependency array.
+3. On projects with **React 19 Compiler**, most manual memoization is inserted automatically.
+:::
+
+:::qa[How do you avoid unnecessary re-renders and optimize large lists?]
+- **Push state down** (isolate frequently updating state into small leaf components).
+- **Composition via `children`:** parents passed as `children` don't re-render when wrapper state changes.
+- Stable keys and atomic selectors in Zustand instead of subscribing to the whole store.
+- **List virtualization** (`@tanstack/react-virtual`, `react-window`): render only visible rows + small overscan instead of thousands of DOM nodes.
+:::
+
+:::qa[How does React Compiler work and how do you profile a React app?]
+- **React Compiler** — build-time plugin analyzing data flow in components/hooks (assuming Rules of React) and automatically inserting fine-grained memoization instead of manual `useMemo`/`useCallback`/`React.memo`.
+- **Profiling:** **React DevTools Profiler** (flamegraph, *Why did this render?*) and **Chrome DevTools → Performance** (long Main Thread tasks, scripting vs layout).
+:::
+
+## 4. State Management & Server Data
+
+:::qa[What is the difference between local, global client, and server state?]
+- **Local UI state** (`useState`) — dropdown open/closed, input text.
+- **Global client state** (Zustand, Redux Toolkit) — theme, modals, filters, cart.
+- **Server state** (TanStack Query, SWR) — API data owned by the backend; goes stale and needs caching, deduplication, retries, and invalidation.
+:::
+
+:::qa[What is the difference between Redux Toolkit, Zustand, MobX, and Effector?]
+- **Redux Toolkit (RTK):** strict Flux architecture (single store, pure reducers, actions/middleware, time-travel DevTools, RTK Query). Strong fit for very large teams with strict conventions.
+- **Zustand:** minimal store with zero boilerplate or Providers, atomic selector subscriptions, tiny bundle (~1 KB gzip). Great default for client UI state.
+- **MobX (and MobX-State-Tree):** reactive OOP model via `Proxy` (auto-tracking reads in `observer`, mutable syntax). MST adds strict runtime schemas and snapshots.
+- **Effector:** graph-based reactive model (`event` / `store` / `effect`) living outside React, easy to test via `fork`/`allSettled`. *(Among niche atomic libraries, **Jotai** is a React Context alternative for fine-grained state graphs.)*
+:::
+
+:::qa[Why use TanStack Query and how do caching and Optimistic Updates work?]
+**TanStack Query** manages the server-data lifecycle: `queryKey` cache, `staleTime`/`gcTime`, automatic request deduplication, window-focus refetching, pagination, and background mutations.
+
+**Optimistic Updates:** in `onMutate`, cancel in-flight queries (`cancelQueries`), snapshot current cache, update cache immediately via `setQueryData`, roll back in `onError`, and call `invalidateQueries` in `onSettled` to resync with the server.
+:::

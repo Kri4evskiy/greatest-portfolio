@@ -1,0 +1,105 @@
+---
+title: "Frontend Interview: Browser, HTTP, CORS, WebSocket/SSE & Observability"
+sidebarLabel: "Browser, HTTP & Web API"
+summary: "Answers on URL-to-pixels (DNS, TLS, CRP, Reflow/Repaint), HTTP/2 & HTTP/3, Cookies, CORS/Preflight, REST vs GraphQL vs gRPC vs tRPC, WebSocket vs SSE, HTTP caching, PWA, and Frontend Observability."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "browser", "http", "cors", "websocket", "sse", "caching", "pwa"]
+readingTime: "9 min"
+publishedAt: "2026-12-19"
+order: 6
+---
+
+## 1. Browser & Critical Rendering Path
+
+:::qa[What happens after entering a URL in the address bar?]
+1. URL parsing and browser cache / HSTS check.
+2. **DNS resolution** of domain to IP address.
+3. TCP 3-way handshake + **TLS handshake** (for HTTPS).
+4. HTTP request (often routed via **CDN**) and response.
+5. HTML/CSS/JS parsing, DOM/CSSOM construction, and frame painting.
+:::
+
+:::qa[What are Critical Rendering Path, DOM, CSSOM, and Render Tree?]
+**CRP** is the browser sequence turning HTML/CSS/JS into the first painted pixels:
+- **DOM** — tree of HTML elements.
+- **CSSOM** — tree of computed CSS rules (render-blocking).
+- **Render Tree** — **visible** nodes only (excludes `<head>`, `<script>`, `display: none`) with resolved styles.
+:::
+
+:::qa[What is the difference between Layout (Reflow), Paint (Repaint), and Composite?]
+- **Layout / Reflow** — recalculating geometry and positions (expensive: `width`, `height`, `top`, `font-size`).
+- **Paint / Repaint** — redrawing pixels without geometry changes (`color`, `background`, `box-shadow`).
+- **Composite** — compositing pre-rendered GPU layers (`transform`, `opacity`) — cheapest stage.
+:::
+
+## 2. HTTP, Networking & API Protocols
+
+:::qa[What makes up an HTTP request and an HTTP response?]
+- **Request:** start line (`METHOD /path HTTP/1.1`), headers (`Host`, `Cookie`, `Authorization`, `Content-Type`), optional `body`.
+- **Response:** status line (`HTTP/1.1 200 OK`), headers (`Set-Cookie`, `Cache-Control`, `ETag`), and body.
+:::
+
+:::qa[What are HTTP Headers and which security attributes do Cookies support?]
+Headers carry request/response metadata (`Accept`, `Content-Type`, `Cache-Control`, `CORS`, `CSP`).
+
+Cookie security attributes:
+- **`HttpOnly`** — inaccessible from `document.cookie` (mitigates XSS theft).
+- **`Secure`** — sent over HTTPS only.
+- **`SameSite=Lax | Strict | None`** — restricts cross-site sending (CSRF protection).
+- **`Path` / `Domain` / `Max-Age`** — scope and lifetime.
+:::
+
+:::qa[What are Same-Origin Policy, CORS, and a Preflight Request?]
+- **Origin** = `protocol + host + port`. **Same-Origin Policy** blocks JS from reading cross-origin responses by default.
+- **CORS** — server response headers (`Access-Control-Allow-Origin`, `Allow-Credentials`) explicitly permitting cross-origin reads.
+- **Preflight (`OPTIONS`)** — automatic check sent before non-simple requests (`PUT`/`DELETE`, custom headers, `application/json`) to verify server permission.
+:::
+
+:::qa[What is the difference between REST API, GraphQL, gRPC, and tRPC?]
+- **REST:** resource URLs + HTTP verbs, stateless, easy HTTP caching; downsides — over-fetching and under-fetching.
+- **GraphQL:** single endpoint and strict schema where clients pick exact fields; downsides — harder HTTP caching, N+1 risk, and heavy nested queries (needs depth/complexity limits).
+- **gRPC:** binary protocol over **HTTP/2** and **Protobuf** with strict contracts and streaming — standard for **internal backend microservice traffic**. Not directly callable from browsers (requires `gRPC-Web` / `Connect` proxy).
+- **tRPC:** end-to-end type-safe RPC without codegen for TypeScript monorepos (shared types directly across FE and BE).
+:::
+
+:::qa[How do HTTP/2 and HTTP/3 (QUIC) differ from HTTP/1.1?]
+- **HTTP/1.1:** text protocol, one active message per TCP connection (~6 connections per domain, Head-of-Line blocking).
+- **HTTP/2:** **multiplexes** many requests over a single TCP connection, binary framing, header compression (**HPACK**) — though one lost TCP packet stalls all streams.
+- **HTTP/3 (QUIC):** runs over **UDP**, eliminates TCP Head-of-Line blocking, speeds up handshakes (0-RTT/1-RTT), and survives network switches (Wi-Fi → LTE) seamlessly.
+:::
+
+:::qa[What is the difference between WebSocket and Server-Sent Events (SSE)?]
+| Criterion | WebSocket | Server-Sent Events (SSE) |
+| :--- | :--- | :--- |
+| **Direction** | Bidirectional (full-duplex) | One-way (Server → Client) |
+| **Protocol** | Separate (`ws://` / `wss://`) | Standard HTTP (`text/event-stream`) |
+| **Auto-reconnect** | Manual | Built into `EventSource` |
+| **Use cases** | Chats, games, collaboration | AI streaming, notifications, metrics/logs |
+:::
+
+:::qa[What are HTTPS, TLS, DNS, and CDN?]
+- **DNS** — the internet's directory mapping domain names to IP addresses.
+- **HTTPS = HTTP + TLS:** encrypts traffic, verifies server identity (certificates), and protects against tampering (MITM).
+- **CDN** — globally distributed edge servers delivering static assets and cacheable responses from the node closest to the user.
+:::
+
+## 3. HTTP Caching, PWA & Observability
+
+:::qa[How does HTTP caching work: `Cache-Control`, `ETag`, and `Last-Modified`?]
+- **`Cache-Control`** sets the policy: `public/private`, `max-age=N`, `immutable` (hashed filenames — skip revalidation), `no-cache` (store, always revalidate), `no-store` (never cache — secrets/profiles).
+- **`ETag`** (content hash) and **`Last-Modified`** (timestamp) handle **validation**: clients send `If-None-Match` / `If-Modified-Since`, and unchanged resources return **`304 Not Modified`** with no body.
+:::
+
+:::qa[What are Service Workers and PWAs?]
+- **Service Worker** — background JS proxy between browser and network (separate thread, requires HTTPS): intercepts `fetch`, powers offline caching, background sync, and push notifications.
+- **PWA (Progressive Web App)** — web app with `manifest.json` and a Service Worker that can be installed and used offline.
+:::
+
+:::qa[What is Frontend Observability?]
+Visibility into what real users experience in production without touching their browsers. Pillars:
+- **Error Tracking** (Sentry + uploaded source maps): real stack traces, releases, session replay.
+- **Metrics / RUM:** live Core Web Vitals (`LCP`, `INP`, `CLS`), error rates, API latency.
+- **Distributed Tracing:** forwarding **`traceparent`** / **`X-Request-Id`** headers from client through backend to DB for end-to-end debugging.
+- **Structured Logs & Product Analytics:** funnels and events (PostHog) with **mandatory PII/secret scrubbing** (`maskAllInputs`, stripping cookies and sensitive URL params before sending).
+:::

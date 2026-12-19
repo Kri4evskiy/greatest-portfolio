@@ -1,0 +1,255 @@
+---
+title: "Frontend Interview: Practical Coding Tasks (JS/TS/React) & System Design"
+sidebarLabel: "Practice & System Design"
+summary: "Classic interview coding tasks with concise TypeScript solutions: custom Promise.all, debounce/throttle, concurrency limit, WeakMap deepClone, React hooks, race conditions, TS utility types, Infinite Scroll from scratch, and System Design cases."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "algorithms", "coding-tasks", "system-design", "react", "typescript"]
+readingTime: "12 min"
+publishedAt: "2026-12-19"
+order: 9
+---
+
+## 1. Practical JavaScript Tasks
+
+:::qa[How do you wait for 10 `fetch` requests, run them in parallel or sequentially?]
+- **In parallel (and log after all complete):** `await Promise.all(urls.map((u) => fetch(u)))` (or `Promise.allSettled` if one failure shouldn't abort the rest).
+- **Sequentially:** `for (const url of urls) { await fetch(url) }` (never `forEach`!).
+:::
+
+:::qa[How do you implement your own `Promise.all()`?]
+```ts
+function myPromiseAll<T>(tasks: readonly (T | Promise<T>)[]): Promise<T[]> {
+  return new Promise((resolve, reject) => {
+    if (tasks.length === 0) return resolve([])
+    const results: T[] = new Array(tasks.length)
+    let completed = 0
+
+    tasks.forEach((task, index) => {
+      Promise.resolve(task)
+        .then((value) => {
+          results[index] = value
+          completed += 1
+          if (completed === tasks.length) resolve(results)
+        })
+        .catch(reject)
+    })
+  })
+}
+```
+:::
+
+:::qa[How do you implement custom `debounce()` and `throttle()`?]
+```ts
+function debounce<T extends (...args: never[]) => void>(fn: T, delay: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return (...args: Parameters<T>) => {
+    clearTimeout(timer)
+    timer = setTimeout(() => fn(...args), delay)
+  }
+}
+
+function throttle<T extends (...args: never[]) => void>(fn: T, limit: number) {
+  let locked = false
+  return (...args: Parameters<T>) => {
+    if (locked) return
+    locked = true
+    fn(...args)
+    setTimeout(() => { locked = false }, limit)
+  }
+}
+```
+:::
+
+:::qa[How do you limit concurrent Promises (concurrency limit)?]
+Worker pool pattern (a fixed number `limit` of coroutines pulling tasks via a shared index):
+
+```ts
+async function runWithLimit<T>(tasks: readonly (() => Promise<T>)[], limit: number): Promise<T[]> {
+  const results: T[] = new Array(tasks.length)
+  let nextIdx = 0
+
+  const worker = async () => {
+    while (nextIdx < tasks.length) {
+      const current = nextIdx++
+      const task = tasks[current]
+      if (task) results[current] = await task()
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker))
+  return results
+}
+```
+:::
+
+:::qa[How do you implement deep cloning (with `WeakMap`) and deep equality?]
+In production prefer native **`structuredClone(obj)`**. A manual `deepClone` uses **`WeakMap`** to map each original object to its copy so cyclic references (`obj.self = obj`) return the cached clone instead of overflowing the call stack (`RangeError: Maximum call stack size exceeded`):
+
+```ts
+function deepClone<T>(value: T, seen = new WeakMap<object, unknown>()): T {
+  if (value === null || typeof value !== 'object') return value
+  if (value instanceof Date) return new Date(value.getTime()) as T
+  if (seen.has(value)) return seen.get(value) as T
+
+  const clone: Record<string, unknown> | unknown[] = Array.isArray(value) ? [] : {}
+  seen.set(value, clone) // register BEFORE recursing into fields
+
+  for (const [key, val] of Object.entries(value)) {
+    ;(clone as Record<string, unknown>)[key] = deepClone(val, seen)
+  }
+  return clone as T
+}
+```
+
+**Deep equality:** check `Object.is(a, b)` → compare types and `null` → verify matching `Object.keys` length and recursively compare each own property (also using a `WeakMap` for cycles).
+:::
+
+:::qa[How do you deduplicate by a field, group an array of objects, and find intersection?]
+```ts
+// Deduplicate by id
+const uniqueById = Array.from(new Map(items.map((item) => [item.id, item])).values())
+
+// Group (native ES2024)
+const grouped = Object.groupBy(items, (item) => item.category)
+
+// Intersection in O(n + m)
+const setB = new Set(b)
+const intersection = a.filter((x) => setB.has(x))
+```
+:::
+
+:::qa[How do you implement custom `map()`, `once()`, `memoize()`, and `flatten()`?]
+```ts
+function myMap<T, R>(arr: readonly T[], fn: (v: T, i: number) => R): R[] {
+  const out: R[] = []
+  for (let i = 0; i < arr.length; i += 1) {
+    out.push(fn(arr[i] as T, i))
+  }
+  return out
+}
+
+function once<T extends (...args: never[]) => unknown>(fn: T) {
+  let called = false
+  let value: unknown
+  return (...args: Parameters<T>) => {
+    if (!called) { called = true; value = fn(...args) }
+    return value as ReturnType<T>
+  }
+}
+
+function flatten(arr: readonly unknown[]): unknown[] {
+  return arr.reduce<unknown[]>((acc, item) => acc.concat(Array.isArray(item) ? flatten(item) : item), [])
+}
+```
+
+For `memoize`, cache results in a `Map` keyed by arguments (or a `WeakMap` for a single object argument).
+:::
+
+:::qa[How do you check for an empty object and verify an array?]
+- Empty object: `obj !== null && typeof obj === 'object' && Object.keys(obj).length === 0` (optionally also `Object.getPrototypeOf(obj) === Object.prototype`).
+- Array: **`Array.isArray(value)`** (safer than `instanceof` across `iframe` realms).
+:::
+
+## 2. Practical React Tasks
+
+:::qa[How do you build a modal using React Portal?]
+Render via `createPortal(overlay, document.body)`. Must include: `Escape` and backdrop dismissal, body scroll lock, **`role="dialog"` + `aria-modal="true"`**, focus trap and restoring focus on close (in production prefer a headless primitive like Radix Dialog).
+:::
+
+:::qa[How do you build debounced search and prevent request races when switching tabs?]
+1. Debounce the query by `250–300ms` (`useDebouncedValue`).
+2. Inside `useEffect` (or `TanStack Query`, which passes `signal` automatically!), create an **`AbortController`** and call `controller.abort()` in the **cleanup** function so stale responses from rapid tab switches can never overwrite fresh state.
+:::
+
+:::qa[How do you implement Infinite Scroll and pagination?]
+- **Pagination:** store `page` / `limit` (or `cursor`) in **URL search params** (shareable links), with `placeholderData: keepPreviousData` in TanStack Query.
+- **Infinite Scroll:** empty sentinel at list bottom + **`IntersectionObserver`** + `useInfiniteQuery`. Pair with virtualization for very large lists.
+:::
+
+:::qa[How do you write an SSR-safe `useLocalStorage` hook?]
+Use lazy `useState(() => ...)` checking `typeof window === 'undefined'` wrapped in `try/catch` (private mode / quota limits), persist in `useEffect`, and optionally subscribe to the `storage` event for cross-tab sync.
+:::
+
+:::qa[How do you implement optimistic list updates and global state without libraries?]
+- **Optimistic update:** update the UI immediately (via `useOptimistic` in React 19 or `onMutate` in TanStack Query), snapshot prior state, and roll back on error.
+- **Global state without libraries:** split `Context` (`state` and `dispatch`) + `useReducer`, or an external store wired to `useSyncExternalStore`.
+:::
+
+:::qa[How do you optimize a list of thousands of items, lazy-load components, and build an Error Boundary?]
+- **Thousands of rows:** virtualization (`@tanstack/react-virtual`) + memoized row/cell + stable `key`.
+- **Lazy loading:** `React.lazy` + `<Suspense fallback={<Skeleton />}>` (load chunk on click/visibility).
+- **Error Boundary:** class component with `state = { hasError: false }`, `static getDerivedStateFromError()`, and `componentDidCatch(error, info)` (Sentry logging + *Retry* UI).
+:::
+
+## 3. Practical TypeScript Tasks
+
+:::qa[How do you type `_`-prefixed keys, property value lookup, and async return types?]
+In JS/TS, a leading `_` is **not syntactic privacy**, just a common **naming convention** for internal/metadata fields (`_id`, `_meta`, `_version`, e.g., MongoDB/API payloads). To restrict keys at compile time, use **Template Literal Types** (`` `_${string}` `` — any string starting with `_`). The same technique types HTML attributes (`` `data-${string}` ``) and relative routes (`` `/${string}` ``):
+
+```ts
+// Only keys starting with an underscore
+type InternalRecord = Record<`_${string}`, unknown>
+// const ok: InternalRecord = { _id: 1, _meta: {} }
+// const bad: InternalRecord = { id: 1 } -> type error!
+
+// Value type by key
+type PropValue<T, K extends keyof T> = T[K]
+
+// Unwrapped async function return type
+type AsyncResult<F extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<F>>
+```
+:::
+
+:::qa[How do you write custom Utility Types (`MyPartial`, `MyOmit`) and an array generic?]
+```ts
+type MyPartial<T> = { [K in keyof T]?: T[K] }
+type MyOmit<T, K extends PropertyKey> = { [P in keyof T as P extends K ? never : P]: T[P] }
+
+// Generic function returning an element of the same array type
+function first<T>(arr: readonly T[]): T | undefined {
+  return arr[0]
+}
+```
+
+For functions accepting multiple argument shapes, use a **union parameter** or **Function Overloads**.
+:::
+
+## 4. Architectural Cases (Frontend System Design)
+
+:::qa[How would you design an e-commerce storefront in React/Next.js?]
+- **Rendering:** SSG/ISR for catalog and product pages (SEO + speed); dynamic rendering for cart and checkout.
+- **Data & search:** filters/sorting/pagination in **URL query params**, server-side filtering, cached via TanStack Query.
+- **State:** cart in a client store (synced to backend after login), idempotent checkout (Stripe).
+- **Media & perf:** `next/image` (AVIF/WebP), skeletons against CLS, virtualized admin tables.
+:::
+
+:::qa[How do you design authentication and session storage?]
+Short-lived **Access JWT** (~15m) + rotating **Refresh JWT** (~7d) strictly inside **`HttpOnly, Secure, SameSite=Lax` cookies**. Verify signatures in Edge/proxy; coordinate single-flight silent refresh on the client (`navigator.locks` against multi-tab races) and broadcast logout across tabs via `BroadcastChannel`.
+:::
+
+:::qa[How do you orchestrate many API calls, filtered search, and forms?]
+- **Many APIs:** unified API client, parallel `Promise.all` / batching, TanStack Query cache & deduplication, `AbortController`, backoff retries, and `429 Retry-After` handling.
+- **Search/filters/sort/pagination:** single source of truth in URL, debounced text input, reset `page=1` on filter change, `keepPreviousData`.
+- **Forms:** `React Hook Form` (uncontrolled, minimal re-renders) + shared **`Zod`** schema (single contract with backend) + accessible `aria-invalid`/`aria-describedby` errors.
+:::
+
+:::qa[How would you design a notification system and a component library?]
+- **Toasts:** global queue with a visible cap (e.g., max 3), deduplication by `id`, auto-dismiss timer paused on hover, `aria-live="polite" | "assertive"`, rendered via `Portal`.
+- **UI library:** primitives built atop headless a11y (Radix UI), CSS Variable design tokens, strict variants (`cva`), tree-shakable exports, **Storybook** docs + visual/unit tests.
+:::
+
+:::qa[How would you design Infinite Scroll from scratch (without libraries): requests, storage, and optimization?]
+1. **API pagination:** prefer **cursor-based** (`?cursor=abc&limit=20` → `{ items, nextCursor, hasMore }`) over `offset/page` so new server inserts don't cause duplicates or gaps.
+2. **Where & how to store data:** local `useReducer` (or a small external store to preserve scroll on back navigation): `{ itemsById, orderedIds, nextCursor, hasMore, status, error }`. Normalizing by `id` prevents duplicate rows when merging pages.
+3. **Requests & trigger:** empty `sentinel` element at bottom + **`IntersectionObserver`** (`rootMargin: '200px'` for prefetching). Guard against double fetches (`inFlightRef` / `status === 'loading'`) and cancel via **`AbortController`** on unmount or filter change.
+4. **Errors & reset:** clear the list and reset `cursor` when search/filters change; on error display *Retry* without losing loaded items.
+5. **Optimization:** add virtualization (or DOM windowing) for hundreds/thousands of rows to keep memory, INP, and FPS healthy.
+:::
+
+:::qa[What do you do if users report slow page loads after a release?]
+1. **Confirm facts (RUM/monitoring):** identify which metric regressed (`TTFB`, `LCP`, `INP`, `CLS`) and on which routes, devices, and regions.
+2. **Fast rollback / feature flag:** if severity is high, roll back first and debug calmly.
+3. **Root cause:** inspect bundle diff (heavy package losing tree shaking?), Network request waterfalls, Performance Profiler long tasks, CDN cache headers, and backend/DB latency.
+4. **Prevent recurrence:** add CI bundle/performance budgets and Web Vitals regression alerts.
+:::

@@ -1,0 +1,105 @@
+---
+title: "Frontend-співбесіда: Браузер, HTTP, CORS, WebSocket/SSE та Observability"
+sidebarLabel: "Браузер, HTTP і Web API"
+summary: "Відповіді щодо шляху від URL до пікселів (DNS, TLS, CRP, Reflow/Repaint), HTTP/2 та HTTP/3, Cookies, CORS/Preflight, REST vs GraphQL vs gRPC vs tRPC, WebSocket vs SSE, HTTP-кешування, PWA та Frontend Observability."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "browser", "http", "cors", "websocket", "sse", "caching", "pwa"]
+readingTime: "9 хв"
+publishedAt: "2026-12-19"
+order: 6
+---
+
+## 1. Браузер і Critical Rendering Path
+
+:::qa[Що відбувається після введення URL в адресний рядок?]
+1. Парсинг URL і перевірка кешу браузера / HSTS.
+2. **DNS-резолвінг** домену в IP-адресу.
+3. Встановлення TCP-з'єднання (3-way handshake) + **TLS handshake** (для HTTPS).
+4. Надсилання HTTP-запиту (часто через **CDN**) та отримання відповіді.
+5. Парсинг HTML/CSS/JS, побудова DOM/CSSOM і малювання кадру.
+:::
+
+:::qa[Що таке Critical Rendering Path, DOM, CSSOM і Render Tree?]
+**CRP** — послідовність кроків браузера з перетворення HTML/CSS/JS на перші пікселі на екрані:
+- **DOM** — дерево HTML-елементів.
+- **CSSOM** — дерево обчислених CSS-стилів (блокує рендер).
+- **Render Tree** — лише **видимі** вузли (без `<head>`, `<script>`, `display: none`) з їхніми фінальними стилями.
+:::
+
+:::qa[Чим відрізняються Layout (Reflow), Paint (Repaint) і Composite?]
+- **Layout / Reflow** — перерахунок геометрії та позицій елементів (дорого: зміна `width`, `height`, `top`, `font-size`).
+- **Paint / Repaint** — перемальовування пікселів без зміни геометрії (`color`, `background`, `box-shadow`).
+- **Composite** — склейка готових GPU-шарів (`transform`, `opacity`) — найдешевший етап.
+:::
+
+## 2. HTTP, мережі та API-протоколи
+
+:::qa[Із чого складаються HTTP-запит і HTTP-відповідь?]
+- **Запит:** стартовий рядок (`METHOD /path HTTP/1.1`), заголовки (`Host`, `Cookie`, `Authorization`, `Content-Type`) та опціональне тіло (`body`).
+- **Відповідь:** статусний рядок (`HTTP/1.1 200 OK`), заголовки (`Set-Cookie`, `Cache-Control`, `ETag`) і тіло.
+:::
+
+:::qa[Що таке HTTP Headers та які атрибути безпеки є в Cookies?]
+Заголовки передають метадані запиту/відповіді (`Accept`, `Content-Type`, `Cache-Control`, `CORS`, `CSP`).
+
+Атрибути безпеки Cookies:
+- **`HttpOnly`** — недоступна з `document.cookie` (захист від крадіжки через XSS).
+- **`Secure`** — передається лише через HTTPS.
+- **`SameSite=Lax | Strict | None`** — обмежує надсилання в крос-доменних запитах (захист від CSRF).
+- **`Path` / `Domain` / `Max-Age`** — область видимості та строк життя.
+:::
+
+:::qa[Що таке Same-Origin Policy, CORS і Preflight Request?]
+- **Origin** = `protocol + host + port`. **Same-Origin Policy** за замовчуванням забороняє JS читати відповіді з іншого origin.
+- **CORS** — механізм серверних заголовків (`Access-Control-Allow-Origin`, `Allow-Credentials`), які явно дозволяють крос-доменний доступ.
+- **Preflight (`OPTIONS`)** — попередній запит браузера перед «непростими» запитами (наприклад, `PUT`/`DELETE`, кастомні заголовки, `application/json`), щоб дізнатися, чи дозволяє сервер сам запит.
+:::
+
+:::qa[У чому різниця між REST API, GraphQL, gRPC і tRPC?]
+- **REST:** ресурси за URL + HTTP-методи, stateless, просте HTTP-кешування; мінуси — over-fetching і under-fetching.
+- **GraphQL:** один ендпоінт і строга схема, клієнт сам задає форму відповіді; мінуси — складніше кешування, ризик N+1 і важких вкладених запитів (потрібні ліміти глибини).
+- **gRPC:** бінарний протокол поверх **HTTP/2** і **Protobuf** із жорсткими контрактами та стрімінгом — стандарт для **внутрішнього міжсервісного зв'язку** на бекенді. У браузері напряму не працює (потрібен проксі `gRPC-Web` / `Connect`).
+- **tRPC:** end-to-end типобезпечний RPC без кодогенерації для TypeScript-монорепозиторіїв (спільні типи напряму між фронтом і беком).
+:::
+
+:::qa[Чим HTTP/2 та HTTP/3 (QUIC) відрізняються від HTTP/1.1?]
+- **HTTP/1.1:** текстовий протокол, одне активне повідомлення на TCP-з'єднання (ліміт ~6 з'єднань на домен, Head-of-Line blocking).
+- **HTTP/2:** **мультиплексування** багатьох запитів в одному TCP-з'єднанні, бінарні фрейми, стиснення заголовків (**HPACK**) — але втрата одного TCP-пакета гальмує всі потоки.
+- **HTTP/3 (QUIC):** працює поверх **UDP**, прибирає TCP Head-of-Line blocking, прискорює handshake (0-RTT/1-RTT) і плавно переживає зміну мережі (Wi-Fi → LTE).
+:::
+
+:::qa[У чому різниця між WebSocket і Server-Sent Events (SSE)?]
+| Критерій | WebSocket | Server-Sent Events (SSE) |
+| :--- | :--- | :--- |
+| **Напрямок** | Двосторонній (full-duplex) | Односторонній (Server → Client) |
+| **Протокол** | Окремий (`ws://` / `wss://`) | Звичайний HTTP (`text/event-stream`) |
+| **Авто-реконект** | Вручну | Вбудований в `EventSource` |
+| **Кейси** | Чати, ігри, колаборація | AI-стрімінг, сповіщення, метрики/логи |
+:::
+
+:::qa[Що таке HTTPS, TLS, DNS і CDN?]
+- **DNS** — «телефонна книга» інтернету, що перекладає доменне ім'я в IP-адресу.
+- **HTTPS = HTTP + TLS:** шифрування трафіку, перевірка справжності сервера (сертифікат) і захист від підміни даних (MITM).
+- **CDN** — георозподілена мережа edge-серверів, що віддає статику та кешовані відповіді з найближчого до користувача вузла.
+:::
+
+## 3. HTTP-кешування, PWA та Observability
+
+:::qa[Як працює HTTP-кешування: `Cache-Control`, `ETag` і `Last-Modified`?]
+- **`Cache-Control`** задає стратегію: `public/private`, `max-age=N`, `immutable` (для файлів із хешем у назві — браузер узагалі не перевіряє сервер), `no-cache` (зберігати, але завжди звіряти), `no-store` (не кешувати взагалі — секрети/профіль).
+- **`ETag`** (хеш контенту) та **`Last-Modified`** (дата) — заголовки **валідації**: клієнт шле `If-None-Match` / `If-Modified-Since`, і якщо файл не змінювався, сервер відповідає **`304 Not Modified`** без тіла.
+:::
+
+:::qa[Що таке Service Worker і PWA?]
+- **Service Worker** — фоновий JS-проксі між браузером і мережею (працює в окремому потоці, вимагає HTTPS): перехоплює `fetch`, реалізує offline-кешування, фонову синхронізацію і push-сповіщення.
+- **PWA (Progressive Web App)** — веб-застосунок із `manifest.json` і Service Worker, який можна встановити на пристрій і використовувати в офлайні.
+:::
+
+:::qa[Що таке Frontend Observability (спостережуваність на клієнті)?]
+Здатність розуміти, що реально відбувається у користувачів у продакшені, без доступу до їхнього браузера. Спирається на:
+- **Error Tracking** (Sentry + завантажені source maps): реальні стектрейси, релізи, replay сесії.
+- **Metrics / RUM:** реальні Core Web Vitals (`LCP`, `INP`, `CLS`), частота помилок і латентність API.
+- **Distributed Tracing:** прокидання заголовків **`traceparent`** / **`X-Request-Id`** із клієнта до бекенду та БД для наскрізної діагностики.
+- **Structured Logs & Product Analytics:** воронки та ключові події (PostHog) з **обов'язковим маскуванням PII/секретів** (`maskAllInputs`, скрабінг cookie та URL-параметрів перед відправленням).
+:::

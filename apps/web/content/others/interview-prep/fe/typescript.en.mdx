@@ -1,0 +1,174 @@
+---
+title: "Frontend Interview: TypeScript (Type System & Practice)"
+sidebarLabel: "TypeScript"
+summary: "Answers on TypeScript: structural typing, type vs interface, Discriminated Unions, satisfies, as const, unknown vs never, generics, infer, Mapped/Template Literal Types, branded types, variance, and React typing."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "typescript", "generics", "utility-types", "type-guards"]
+readingTime: "9 min"
+publishedAt: "2026-12-19"
+order: 3
+---
+
+## 1. Fundamentals & Type System
+
+:::qa[Why use TypeScript, how does it differ from JS, and what are its trade-offs?]
+TypeScript is a superset of JS with **compile-time static type checking** (all types are erased at runtime).
+- **Pros:** early bug detection, IDE autocomplete/refactoring, self-documenting API contracts.
+- **Cons:** build/setup overhead, learning curve, false sense of safety at I/O boundaries (API payloads still need runtime validation via Zod/Valibot).
+:::
+
+:::qa[What are structural typing and Type Inference?]
+- **Structural typing (Duck Typing):** two types are compatible if their **shape** (properties and types) matches, regardless of declaration name.
+- **Type Inference:** TS automatically derives types from initializers, default arguments, and `return` statements — annotate boundaries (function parameters, APIs), not every local variable.
+:::
+
+:::qa[What is the difference between `type` and `interface`?]
+- **`interface`** describes object/class shapes, supports **declaration merging** (extending across files — key for `.d.ts` libraries), and is slightly faster for large `extends` hierarchies.
+- **`type`** is universal: handles primitives, **unions**, tuples, mapped/conditional types, but cannot be redeclared.
+
+Rule of thumb: `interface` for object contracts and public APIs; `type` for everything else.
+:::
+
+:::qa[What are Union (`|`), Intersection (`&`), and Discriminated Unions?]
+- **Union (`A | B`)** — a value is `A` **or** `B`.
+- **Intersection (`A & B`)** — combines all properties of both types.
+- **Discriminated Union** — a union of objects sharing a literal discriminant field (`status: 'idle' | 'ok' | 'error'`), allowing safe narrowing and exhaustiveness checking via `never`.
+
+```ts
+type State = { status: 'loading' } | { status: 'ok'; data: string } | { status: 'error'; message: string }
+
+function render(s: State) {
+  switch (s.status) {
+    case 'loading': return '...'
+    case 'ok': return s.data
+    case 'error': return s.message
+    default: {
+      const _exhaustive: never = s
+      return _exhaustive
+    }
+  }
+}
+```
+:::
+
+:::qa[What is the difference between `any`, `unknown`, `void`, and `never`?]
+- **`any`** — disables type checking entirely (avoid).
+- **`unknown`** — safe top type: anything is assignable to it, but it must be narrowed before use.
+- **`void`** — a function returns no meaningful value (return value is ignored).
+- **`never`** — bottom type (empty set): a function never finishes (always throws / infinite loop) or an unreachable `switch` branch.
+:::
+
+:::qa[What is a Type Guard?]
+An expression or function that narrows a type inside a conditional branch: built-in (`typeof`, `instanceof`, `in`, literal checks) or a **custom type predicate** `function isUser(x: unknown): x is User`.
+:::
+
+:::qa[What are `as const`, `satisfies`, and Tuples used for?]
+- **Tuple (`[string, number]`)** — fixed-length array with positional types (like `useState`'s return).
+- **`as const`** — makes an object/array deeply `readonly` and narrows values to exact literals (`'GET'` instead of `string`).
+- **`satisfies`** — checks conformance to a type while **preserving** the narrowest inferred type (unlike `: Type`, which widens keys/literals).
+
+```ts
+const routes = { home: '/', kb: '/knowledge-base' } as const satisfies Record<string, `/${string}`>
+// routes.home has type '/', not `/${string}`
+```
+:::
+
+:::qa[What is the difference between `enum` and a string literal union?]
+A classic `enum` emits an **extra runtime JS object**, has tricky numeric reverse mappings, and is unsupported in native strip-types mode (Node.js TS). **`type Role = 'admin' | 'user'`** (or an `as const` object) ships `0` runtime bytes with clean structural typing.
+:::
+
+## 2. Generics & Type Transformations
+
+:::qa[What are Generics and constraints (`extends` / Generic Constraints)?]
+**Generics** parameterize types and functions while preserving input-to-output relationships. **`extends`** restricts allowable type arguments:
+
+```ts
+function getProp<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key]
+}
+```
+:::
+
+:::qa[What are Conditional Types and the `infer` keyword?]
+A **conditional type** acts like a ternary at the type level: `T extends U ? X : Y` (distributes over unions when `T` is naked). **`infer`** extracts an inner type inside the condition:
+
+```ts
+type UnwrapPromise<T> = T extends Promise<infer R> ? R : T
+```
+:::
+
+:::qa[What are `keyof`, `typeof`, and Indexed Access Types used for?]
+- **`keyof T`** — union of all keys of `T`.
+- **`typeof value`** (in type position) — extracts the TS type of a JS value/function.
+- **Indexed Access (`User['role']`, `Items[number]`)** — extracts the type of a specific property or array element.
+:::
+
+:::qa[What are Mapped Types and Template Literal Types?]
+- **Mapped Types** — transform each key of another type via `[K in keyof T]`: foundation of `Partial`, `Readonly`, `Pick`.
+- **Template Literal Types** — build string types from patterns: ``type EventName = `on${Capitalize<string>}` ``.
+:::
+
+:::qa[How do the core built-in Utility Types work?]
+- `Partial<T>` / `Required<T>` — make all properties optional / required.
+- `Readonly<T>` — prevents reassigning top-level properties.
+- `Pick<T, K>` / `Omit<T, K>` — select / exclude specific object keys.
+- `Exclude<U, E>` / `Extract<U, E>` — filter **union** types (remove / keep compatible members).
+- `Record<K, V>` — dictionary with keys `K` and values `V`.
+- `ReturnType<F>` / `Parameters<F>` — return type and parameter tuple of a function.
+- `Awaited<T>` — recursively unwraps `Promise`.
+:::
+
+## 3. Practical Typing
+
+:::qa[What are Function Overloads?]
+They declare multiple call signatures for one function (e.g., when return type depends on argument type). The implementation has a wider internal signature hidden from callers. In simple cases, prefer a generic or conditional type.
+:::
+
+:::qa[How do you type an `async` function and an object with dynamic keys?]
+- An **`async` function** always returns `Promise<Result>` (e.g., `async function getUser(): Promise<User | null>`).
+- **Dynamic keys:** `Record<string, User>` or index signature `{ [key: string]: User }`. For patterned keys: ``Record<`data-${string}`, string>``; with `noUncheckedIndexedAccess: true`, reads accurately return `User | undefined`.
+:::
+
+:::qa[How do you type React components and their props?]
+Define props with an `interface` (skip legacy `React.FC`), extend `ComponentProps<'button'>` for native wrappers, and use `ReactNode` for children:
+
+```tsx
+interface ButtonProps extends React.ComponentProps<'button'> {
+  variant?: 'primary' | 'ghost'
+}
+export function Button({ variant = 'primary', ...rest }: ButtonProps) {
+  return <button data-variant={variant} {...rest} />
+}
+```
+:::
+
+:::qa[What are `.d.ts` files and how do you type an untyped library?]
+**`.d.ts`** files hold type declarations only with no executable JS. When a package lacks built-in types:
+1. Install `@types/<pkg>` from DefinitelyTyped.
+2. Otherwise create `src/types/<pkg>.d.ts` with `declare module '<pkg>' { ... }` (avoid `any`; incrementally type the APIs you use).
+:::
+
+:::qa[What are Branded (Nominal) Types?]
+Because TS is structurally typed, `UserId` and `OrderId` (both `string`) can accidentally be swapped. **Branding** attaches a phantom compile-time tag (`0 KB` in JS) to emulate nominal typing:
+
+```ts
+type UserId = string & { readonly __brand: 'UserId' }
+type OrderId = string & { readonly __brand: 'OrderId' }
+
+const getOrder = (id: OrderId) => id
+const uid = 'u-1' as UserId
+// getOrder(uid) -> compile error!
+```
+:::
+
+:::qa[What are covariance and contravariance (Variance)?]
+Subtyping rules when `Dog extends Animal`:
+- **Covariance** (output / `return`, `readonly` properties): `() => Dog` is assignable where `() => Animal` is expected.
+- **Contravariance** (input / function parameters under `strictFunctionTypes`): `(a: Animal) => void` is assignable where `(d: Dog) => void` is expected — not the reverse, otherwise `(d: Dog) => void` could receive a `Cat`.
+:::
+
+:::qa[What are `<const T>` (const type parameters) and `NoInfer<T>` used for?]
+- **`<const T>`** (TS 5.0+): instructs TS to infer literals and `readonly` tuples automatically from call arguments **without** requiring `as const` at every call site.
+- **`NoInfer<T>`** (TS 5.4+): blocks a specific parameter from participating in inferring generic `T` (e.g., `defaultValue` in `createState(values: T[], initial: NoInfer<T>)` so a typo in `initial` does not widen the union).
+:::

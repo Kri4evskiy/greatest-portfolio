@@ -1,0 +1,288 @@
+---
+title: "Frontend Interview: JavaScript (Fundamentals to Event Loop & Memory)"
+sidebarLabel: "JavaScript"
+summary: "Concise answers on data types, Hoisting/TDZ, closures, this, prototypes, constructor functions, collections (Map/Set/WeakMap/WeakSet), Event Loop, Promises, AbortController, Web APIs, modules, and memory leaks."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "javascript", "event-loop", "promises", "closures", "memory"]
+readingTime: "12 min"
+publishedAt: "2026-12-19"
+order: 2
+---
+
+## 1. Fundamentals, Scope & Context
+
+:::qa[What data types exist in JS and how do primitives differ from references?]
+JS has **8 types**: 7 primitives (`string`, `number`, `bigint`, `boolean`, `undefined`, `symbol`, `null`) and `object` (objects, arrays, functions, dates).
+- **Primitives** are immutable and passed/copied **by value**.
+- **Objects** are mutable and passed **by reference** in memory (equality checks address identity, not contents).
+:::
+
+:::qa[What is the difference between `null` and `undefined`?]
+- `undefined` — a value **has not been assigned** (uninitialized variable, missing property, function without `return`).
+- `null` — an explicit, intentional **absence of value** (set by the developer). `null == undefined` → `true`, `null === undefined` → `false`.
+:::
+
+:::qa[What is `NaN` and how do you check for it properly?]
+`NaN` (Not-a-Number) represents an invalid numeric result (`0 / 0`, `Number('abc')`), has `typeof 'number'`, and is **not equal to itself** (`NaN === NaN` → `false`).
+
+Check with **`Number.isNaN(val)`** (avoids implicit coercion, unlike global `isNaN('abc') === true`).
+:::
+
+:::qa[What is the difference between `==` and `===`, and how does type coercion work?]
+`===` (strict equality) compares both type and value with no conversion. `==` performs **implicit type coercion** (Abstract Equality), leading to surprising outcomes (`'' == false`, `[] == ![]`). Always use `===` (the one handy exception is `x == null` to match `null | undefined`).
+:::
+
+:::qa[What is the difference between `var`, `let`, and `const`? What are Hoisting and TDZ?]
+- **`var`:** function-scoped, hoisted and initialized to `undefined`, allows redeclaration, attaches to the global `window` object.
+- **`let` / `const`:** block-scoped (`{ ... }`), hoisted but **uninitialized** until their declaration line — accessing them earlier throws `ReferenceError` due to the **TDZ (Temporal Dead Zone)**. `const` prevents reassigning the binding (object properties remain mutable).
+:::
+
+:::qa[What is Scope and which kinds exist in JavaScript?]
+**Scope** defines variable visibility and lifetime. JS has three kinds: **global**, **function**, and **block** (`let`/`const` inside `{}`). Lookups traverse outward along the **lexical chain** (Lexical Environment), determined by where code is written rather than called.
+:::
+
+:::qa[What is a Closure?]
+A function's ability to remember and access variables from its **outer lexical environment** even after that outer function has finished executing. Used for encapsulating private state, currying, `memoize`, `debounce`, and React hooks.
+:::
+
+:::qa[What is an Execution Context?]
+The environment in which JS code runs (global, function, `eval`). It contains a **Lexical Environment** (bindings + outer reference), a **Variable Environment**, and the **`this`** binding. Created in two phases: creation (hoisting) and execution.
+:::
+
+:::qa[What is `this` and what determines its value?]
+For a regular function, `this` is resolved **at call time**:
+1. `new Fn()` → the newly created object.
+2. `fn.call/apply/bind(ctx)` → the explicitly provided `ctx`.
+3. `obj.fn()` → `obj` on the left of the dot.
+4. Plain call `fn()` → `undefined` in strict mode (or the global object).
+
+An **arrow function** has no own `this` — it captures `this` lexically from its enclosing scope.
+:::
+
+:::qa[What is the difference between regular and arrow functions?]
+An arrow function:
+- Has no own `this`, `arguments`, `super`, or `new.target`.
+- Cannot be called as a constructor (`new`).
+- Has no `prototype` property.
+- Great for callbacks, unsuitable for object methods requiring a dynamic `this`.
+:::
+
+:::qa[What are HOF, IIFE, recursion, and currying?]
+- **HOF (Higher-Order Function)** — accepts or returns another function (`map`, `filter`, `debounce`).
+- **IIFE** (`(() => {})()`) — immediately invoked function expression (historically used for scope isolation).
+- **Recursion** — a function calling itself until a base case terminates it (tree traversal, deep cloning).
+- **Currying** — turning `f(a, b, c)` into `f(a)(b)(c)` for partial application.
+:::
+
+:::qa[What are pure functions, immutability, and side effects?]
+- A **pure function** always returns the same output for the same inputs and produces no **side effects** (mutating external state, network requests, DOM/`localStorage` writes).
+- **Immutability** — creating new copies instead of mutating existing data (`[...arr, item]`, `{ ...obj, a: 1 }`). Essential for predictable rendering in React.
+:::
+
+## 2. Functions, Objects & Prototypes
+
+:::qa[What is the difference between `call`, `apply`, and `bind`?]
+All three explicitly set `this`:
+- `fn.call(ctx, a, b)` — invokes immediately with comma-separated arguments.
+- `fn.apply(ctx, [a, b])` — invokes immediately with an arguments array.
+- `fn.bind(ctx, a)` — **does not invoke**; returns a new function with bound `this` (and partially applied arguments).
+:::
+
+:::qa[Can you change `this` on an arrow function with `bind`? What happens when chaining `bind`?]
+- For an **arrow function**, `bind`/`call`/`apply` **ignore** the provided context — `this` remains lexical.
+- When **chaining `bind`** (`fn.bind(a).bind(b).bind(c)()`), the **first** `bind` (`a`) wins: context is bound once permanently, while partially applied arguments keep accumulating.
+:::
+
+:::qa[How do prototypes and the Prototype Chain work, and what sits at its end?]
+Every object carries a hidden `[[Prototype]]` link to another object. When a property is missing on the object itself, the engine walks up the **Prototype Chain**. At the top sits `Object.prototype`, whose prototype is **`null`** (end of the chain).
+:::
+
+:::qa[What is the difference between `__proto__` and `prototype`?]
+- **`prototype`** — a regular property on **constructor functions and classes** (the object that becomes the prototype of instances created with `new`).
+- **`__proto__`** (modern standard: `Object.getPrototypeOf(obj)`) — the actual prototype reference of **any specific object instance**.
+:::
+
+:::qa[How does the `new` operator work and what are constructor functions?]
+A **constructor function** is a regular function (capitalized by convention) meant to instantiate objects via `new`:
+1. `new` creates an empty object `{}`.
+2. Links its `[[Prototype]]` to `Constructor.prototype`.
+3. Invokes the constructor with `this` pointing to the new object (`new.target` checks whether it was called with `new`).
+4. Returns the new object (unless the constructor explicitly returns another object).
+
+**Important:** attach shared methods to `Constructor.prototype`, not `this` inside the constructor — otherwise every instance duplicates those functions in memory. Modern code usually prefers `class` or factory functions (when inheritance isn't needed).
+:::
+
+:::qa[What are classes in JS and how do they relate to prototypes?]
+Classes (`class`) are syntactic sugar over prototypal inheritance with key differences: mandatory `new`, automatic strict mode, non-enumerable methods, and private `#field` syntax.
+- **`static`** methods/fields belong to the class itself rather than instances.
+- **Getters and setters** (`get`/`set`) intercept property reads and writes like functions.
+:::
+
+:::qa[What is the difference between `Object.freeze()`, `seal()`, and `preventExtensions()`?]
+| Method | Add properties | Delete properties | Modify values |
+| :--- | :---: | :---: | :---: |
+| `preventExtensions` | ❌ | ✅ | ✅ |
+| `seal` | ❌ | ❌ | ✅ |
+| `freeze` | ❌ | ❌ | ❌ |
+
+All three are **shallow**. For **deep freezing**, recursively call `Object.freeze` on nested objects (guarding against cycles with a `WeakSet`).
+:::
+
+:::qa[What is the difference between shallow and deep cloning?]
+- **Shallow** (`{ ...obj }`, `Object.assign`) copies only the top level — nested objects remain shared references.
+- **Deep** recursively clones the entire graph: native **`structuredClone(obj)`** (handles `Date`, `Map`, `Set`, circular references, but not functions/DOM nodes) or manual recursion with a `WeakMap`. `JSON.parse(JSON.stringify(obj))` drops `undefined`, `Date`, `Map`/`Set`, and functions, and throws on cycles.
+:::
+
+:::qa[What are `Object.keys/values/entries` and property descriptors used for?]
+- `Object.keys/values/entries` return arrays of own **enumerable** (`enumerable: true`) string keys / values / `[key, value]` pairs.
+- **Descriptors** (`Object.getOwnPropertyDescriptor` / `Object.defineProperty`) configure metadata: `value`, `writable`, `enumerable`, `configurable` (or `get`/`set` for accessors).
+:::
+
+## 3. Arrays & Collections
+
+:::qa[Which array methods mutate the original array and which do not?]
+- **Mutating:** `push`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`, `fill`, `copyWithin`.
+- **Non-mutating:** `map`, `filter`, `slice`, `concat`, `reduce`, `flat`, `flatMap`, plus modern ES2023 copying methods **`toSorted()`, `toReversed()`, `toSpliced()`, `with()`**.
+:::
+
+:::qa[How does `sort()` work and how do you deduplicate an array?]
+Without a comparator, `sort()` converts items to strings and sorts lexicographically (`[10, 2].sort()` → `[10, 2]`), and it **mutates** the array. For numbers: `arr.toSorted((a, b) => a - b)`; for object strings: `a.name.localeCompare(b.name)`.
+
+Remove primitive duplicates: **`[...new Set(arr)]`**.
+:::
+
+:::qa[How do `flat()` and `flatMap()` work?]
+`arr.flat(depth)` flattens nested arrays up to `depth` (`Infinity` for full flattening). `flatMap(fn)` equals `arr.map(fn).flat(1)` in a single pass (handy for combined filtering and mapping).
+:::
+
+:::qa[What is the difference between `Set`, `Map`, and a plain object?]
+- **`Set`** — a collection of **unique values** of any type with `O(1)` `has()` lookup and insertion-order iteration.
+- **`Map`** — a collection of **key-value pairs** where keys can be **any type** (objects, functions, numbers, primitives), insertion order is preserved, `.size` is built in, and there are no `Object.prototype` collisions (e.g., `'constructor'`/`'toString'`).
+- **Plain object** — a static structure with string/`Symbol` keys; better for records, configs, and JSON serialization.
+:::
+
+:::qa[What are `WeakMap` and `WeakSet`, how do they differ from `Map`/`Set`, and when should you use them?]
+Compared to regular `Map` and `Set`:
+- Hold **objects only** (as keys in `WeakMap`, as values in `WeakSet`; primitives are disallowed).
+- Keep **weak references**: once nothing else references an object, the garbage collector (GC) frees it along with its entry automatically.
+- **Not iterable** (`for...of`, `.keys()`), with no `.size` or `.clear()`.
+
+**When to use `WeakMap`:**
+- Private data or metadata attached to objects/DOM nodes without mutating them.
+- Object-keyed caching (`memoize`) without memory leaks.
+- Tracking already-cloned objects to break cycles in `deepClone(obj, seen = new WeakMap())`.
+
+**When to use `WeakSet`:**
+- Marking objects as "already visited/processed" (e.g., cycle protection in `deepFreeze` or graph traversal).
+- Brand/membership checks ("was this instance created by our module?").
+:::
+
+## 4. Asynchrony & Event Loop
+
+:::qa[What are the Event Loop, Call Stack, microtasks, and macrotasks?]
+JS is single-threaded; browsers/Node offload waiting (timers, network, events) to the host runtime.
+- **Call Stack** — stack of currently executing synchronous frames.
+- **Microtask Queue** — `Promise.then/catch/finally`, `queueMicrotask`, `MutationObserver`.
+- **Macrotask Queue (Task Queue)** — `setTimeout`, `setInterval`, I/O, UI events.
+
+**Order per tick:** all synchronous code → **all** microtasks (including newly queued ones) → layout/paint if needed → **one** macrotask → drain all microtasks again.
+:::
+
+:::qa[What is a `Promise`, its states, chaining, and returning a Promise from `then()`?]
+A `Promise` represents the eventual result of an async operation. States: **`pending` → `fulfilled` | `rejected`** (single, irreversible transition).
+
+- `then()` always returns a **new Promise**, enabling chaining.
+- Returning another Promise from `then()` makes the next `then()` **wait for it to settle** and receive the unwrapped value.
+- `Promise.resolve(v)` / `Promise.reject(e)` create already-settled promises. You can implement `Promise` manually using a state machine, callback queues, and `queueMicrotask`.
+:::
+
+:::qa[What is the difference between `Promise.all`, `race`, `allSettled`, and `any`?]
+- **`Promise.all`** — waits for all; **fails fast** if any single promise rejects.
+- **`Promise.allSettled`** — waits for all and never rejects; returns `{ status, value | reason }` entries.
+- **`Promise.race`** — settles with whichever promise becomes fulfilled **or** rejected **first**.
+- **`Promise.any`** — resolves with the **first fulfilled** promise; rejects with `AggregateError` only if all reject.
+:::
+
+:::qa[How does `async/await` differ from `Promise` and how do you handle errors?]
+`async/await` is syntactic sugar over promises (historically transpiled to generators) that makes async code read linearly. Every `async` function returns a `Promise`, and `await` suspends only that function (never blocking the main thread).
+
+Errors are caught with **`try / catch / finally`** or `.catch()` on the returned promise.
+:::
+
+:::qa[Why doesn't `setTimeout(fn, 0)` run immediately, and what is Event Loop starvation?]
+- `setTimeout(fn, 0)` only queues a macrotask to run **no earlier than** 0 ms: it must wait for the Call Stack to clear, **all** microtasks to drain, and rendering to finish. Beyond 5 nested levels, browsers also clamp the minimum delay to **4 ms**.
+- **Microtask starvation:** if a microtask endlessly schedules another microtask (`Promise.resolve().then(loop)`), the Event Loop **never reaches** rendering or macrotasks (timers/clicks) — completely freezing the tab.
+:::
+
+:::qa[How does `AbortController` work and how do you cancel a `fetch` request?]
+`AbortController` produces a `signal` passed into `fetch(url, { signal })` (or `addEventListener`). Calling `controller.abort()` cancels the request and rejects the promise with `DOMException` (`AbortError`), essential on unmount or during race conditions.
+
+```ts
+const controller = new AbortController()
+fetch('/api/search?q=ts', { signal: controller.signal })
+controller.abort()
+```
+:::
+
+## 5. Events, Browser Web APIs, Modules & Memory
+
+:::qa[How does the event system work: Capturing, Bubbling, and Delegation?]
+Events traverse 3 phases: **Capturing** (`window` down to target), **Target**, **Bubbling** (back up to `window`).
+- **Event Delegation** — attach one listener on a parent instead of hundreds on children; inspect `event.target.closest('[data-id]')`. Saves memory and works automatically for dynamically inserted elements.
+:::
+
+:::qa[What is the difference between `target` vs `currentTarget`, and `preventDefault` vs `stopPropagation`?]
+- **`event.target`** — the element where the event **actually originated**.
+- **`event.currentTarget`** — the element the **current listener is attached to** (`this`).
+- **`preventDefault()`** — cancels the browser's default action (link navigation, form reload).
+- **`stopPropagation()`** — stops the event from bubbling/capturing further.
+:::
+
+:::qa[What is the difference between `debounce` and `throttle`, and where are they used?]
+- **`debounce`** — delays execution until `N` ms pass after the **last** event. Use cases: live search/autocomplete, input validation, final `resize`.
+- **`throttle`** — guarantees execution at most once every `N` ms. Use cases: `scroll`, `mousemove`, scroll progress indicators.
+:::
+
+:::qa[Which core browser Web APIs are commonly used on the frontend?]
+**Web APIs** are browser-provided APIs layered on top of the JS engine (distinct from backend REST APIs):
+- **`IntersectionObserver`** — detects element visibility in the viewport (lazy-loading images, Infinite Scroll, active TOC highlighting).
+- **`ResizeObserver`** — reacts to size changes of a specific container (responsive charts/canvas).
+- **`MutationObserver`** — watches DOM tree changes (attributes, added/removed nodes).
+- **`Web Workers`** — runs CPU-heavy work on a background thread without blocking UI.
+- **`Clipboard API`** (`navigator.clipboard`) — async clipboard read/write.
+- **`History API`** (`pushState` / `replaceState`) — foundation of SPA client routing.
+- **`BroadcastChannel`** — messaging across same-origin tabs (logout/theme sync).
+- **`Performance API`** (`performance.now()`, `PerformanceObserver`) — timing and Web Vitals telemetry.
+:::
+
+:::qa[What is the difference between `setTimeout`, `setInterval`, and `requestAnimationFrame`?]
+- `setTimeout` / `setInterval` — macrotasks with imprecise timing (shifted under load or in background tabs). `setInterval` can pile up callbacks, so recursive `setTimeout` is often safer.
+- **`requestAnimationFrame`** — runs right before the next browser repaint (typically 60/120 Hz) and pauses automatically in hidden tabs. Ideal for smooth animations.
+:::
+
+:::qa[How do `localStorage`, `sessionStorage`, and `cookies` differ?]
+- **`localStorage` (~5 MB):** persists across reloads and tabs, synchronous, never sent to the server.
+- **`sessionStorage` (~5 MB):** scoped to a single tab lifetime.
+- **`cookies` (~4 KB):** sent automatically with HTTP requests; support **`HttpOnly`** (hidden from JS → XSS defense), **`Secure`**, and **`SameSite`**. Store auth tokens **strictly** in HttpOnly cookies.
+:::
+
+:::qa[What is the difference between ESM and CommonJS, static and dynamic imports?]
+- **CommonJS (`require` / `module.exports`):** synchronous, dynamic, legacy Node.js format, poor Tree Shaking.
+- **ESM (`import` / `export`):** standard JS, static dependency graph at build time → enables **Tree Shaking** and live bindings.
+- **Dynamic `import('./mod')`** returns a `Promise` for on-demand chunk loading (**Code Splitting**).
+:::
+
+:::qa[How does Garbage Collection work, what causes memory leaks, and how do you find them?]
+V8's GC (Mark-and-Sweep + generational GC) reclaims objects **unreachable** from roots (global object, call stack, active closures).
+
+Common leak sources: forgotten `setInterval` / `addEventListener`, unbounded global caches/arrays, closures retaining detached DOM nodes. Debugging: **Chrome DevTools → Memory** (Heap Snapshot diffs, Allocation Timeline) and the **Performance** panel.
+:::
+
+:::qa[What are `Symbol`, `BigInt`, iterators/generators, `Proxy`/`Reflect`, and `WeakRef` used for?]
+- **`Symbol`** — guaranteed-unique property keys (plus well-known hooks like `Symbol.iterator`).
+- **`BigInt`** — arbitrary-precision integers (`123n`) beyond `Number.MAX_SAFE_INTEGER`.
+- **Iterators & generators (`function*` / `yield`)** — lazy sequences and custom `for...of` protocols.
+- **`Proxy` & `Reflect`** — intercepting object operations (powers Vue 3 reactivity, MobX, logging).
+- **`WeakRef` & `FinalizationRegistry`** — weak object references with GC finalization callbacks (rare low-level caching utility).
+:::

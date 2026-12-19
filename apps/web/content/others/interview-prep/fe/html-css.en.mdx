@@ -1,0 +1,178 @@
+---
+title: "Frontend Interview: HTML, Accessibility (a11y) & Modern CSS"
+sidebarLabel: "HTML & CSS"
+summary: "Concise interview answers on semantic HTML, accessibility (a11y/ARIA), script loading, CSS cascade, specificity, @layer, Flexbox/Grid, Container Queries, :has(), and performant animations."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "html", "css", "a11y", "flexbox", "grid", "layout"]
+readingTime: "8 min"
+publishedAt: "2026-12-19"
+order: 1
+---
+
+## 1. HTML & Accessibility (a11y)
+
+:::qa[What is semantic HTML and which tags do you know?]
+Semantic HTML means choosing tags for the meaning of their content rather than their visual styling. It improves **a11y** (screen readers, landmark navigation), **SEO**, and code readability.
+
+Core tags: `<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<aside>`, `<footer>`, `<figure>` / `<figcaption>`, `<time>`, `<button>`, `<form>`, `<label>`.
+:::
+
+:::qa[What is the difference between `div`, `section`, `article`, and `main`?]
+- `div` — a generic container for styling and grouping with no semantic meaning.
+- `main` — the unique primary content of the page (one visible `<main>` per document).
+- `section` — a thematic section of a document, typically paired with an `h2–h6` heading.
+- `article` — a self-contained, reusable piece of content (post, news card, comment) that makes sense outside the page context.
+:::
+
+:::qa[What is the difference between `block`, `inline`, and `inline-block` elements?]
+- **`block` (`div`, `section`, `p`, `h1–h6`):** take the full available width, always start on a new line, and respect `width`, `height`, and all `margin`/`padding`.
+- **`inline` (`span`, `a`, `strong`, `em`):** flow within a line and shrink to their content width; they **ignore** `width`/`height` and vertical `margin` (vertical `padding` paints visually without pushing adjacent lines).
+- **`inline-block` (`img`, `button`, `input`, `select`):** stay inline within text flow, yet **respect** `width`, `height`, and vertical/horizontal spacing like a block element.
+:::
+
+:::qa[What is the difference between `<button>` and `<a>`?]
+- **`<a>` (with `href`)** — for **navigation** to another URL or hash anchor (supports opening in a new tab, copying the link, and SEO crawling).
+- **`<button>`** — for **actions** on the current page (opening a modal, submitting a form, switching a tab). Responds natively to `Enter` and `Space`. Inside a `<form>`, it defaults to `type="submit"`, so always specify `type="button"` for non-submit buttons.
+:::
+
+:::qa[Which modern native HTML features should you know (`data-*`, `<dialog>`, Popover API)?]
+- **`data-*` attributes** — store custom metadata directly on DOM elements (accessible via `el.dataset.name` and CSS `attr()`).
+- **`<meta name="viewport" content="width=device-width, initial-scale=1">`** — proper scaling on mobile viewports.
+- **Native `<dialog>`** — built-in modal windows (`showModal()`) with a free `top layer`, `Escape` dismissal, `::backdrop`, and focus handling.
+- **Popover API (`popover` / `popovertarget`)** — lightweight menus and tooltips in the `top layer` without JS or `z-index` wars.
+:::
+
+:::qa[What is the purpose of the `alt` attribute on images?]
+`alt` describes an image for screen readers, renders when loading fails, and helps SEO. Purely decorative images should use an **empty** `alt=""` (otherwise screen readers read out the filename).
+:::
+
+:::qa[What is accessibility (a11y) and when should you use ARIA?]
+**a11y** ensures an interface works for people with visual, motor, or hearing impairments and keyboard users (focus rings, WCAG contrast, logical `Tab` order, form labels).
+
+First rule of ARIA: **do not use ARIA when a native HTML tag exists**. When native semantics are absent (custom combobox, modal, live toast), use:
+- `role` (`dialog`, `tablist`, `combobox`, `alert`)
+- `aria-label` / `aria-labelledby` / `aria-describedby`
+- `aria-expanded`, `aria-selected`, `aria-hidden`, `aria-live="polite" | "assertive"`.
+:::
+
+:::qa[What is an `iframe` and what are its pros and cons?]
+An `iframe` embeds a separate HTML document inside a page.
+- **Pros:** DOM/CSS/JS isolation, safe integration of third-party widgets (Stripe checkout, maps, video).
+- **Cons:** extra memory/network overhead, a11y/responsiveness and SEO friction, `X-Frame-Options` / CSP `frame-ancestors` restrictions. Always include the `sandbox` attribute for security.
+:::
+
+:::qa[What is the difference between a regular `<script>`, `async`, and `defer`?]
+- **Regular `<script>`:** HTML parsing pauses → script downloads → executes → parsing resumes.
+- **`async`:** downloads in parallel with HTML; as soon as it finishes downloading, parsing pauses and the script executes **immediately** (execution order is not guaranteed). Best for independent analytics.
+- **`defer`:** downloads in parallel and executes **strictly in order** after HTML parsing completes, right before `DOMContentLoaded`. `<script type="module">` behaves like `defer` by default.
+:::
+
+:::qa[How does a browser parse and process an HTML document?]
+Tokenizing and parsing bytes into a **DOM tree** in parallel with fetching external resources (preload scanner). Render-blocking CSS pauses rendering (and subsequent script execution), while a synchronous `<script>` without `async`/`defer` blocks the HTML parser itself.
+:::
+
+:::qa[What are Web Components?]
+A native browser standard for building reusable custom elements without frameworks. It comprises three specs: **Custom Elements** (`customElements.define`), **Shadow DOM** (style and markup encapsulation), and **HTML Templates** (`<template>` / `<slot>`).
+:::
+
+## 2. CSS: Cascade, Layout & Modern Features
+
+:::qa[How does the CSS cascade work and how is specificity calculated?]
+The cascade resolves winning rules in this order:
+1. Origin and `!important` (author `!important` beats normal rules).
+2. **`@layer`:** for normal styles, a layer declared **later** wins; unlayered styles beat all layers.
+3. Inline styles (`style="..."`).
+4. **Specificity `(ID, Class/Attr/Pseudo-class, Element/Pseudo-element)`**: e.g., `#nav .item:hover a` → `(1, 2, 1)`. `:where()` has specificity `0`; `:is()` and `:not()` take the highest argument specificity.
+5. Source order (later declarations win).
+:::
+
+:::qa[What are CSS Cascade Layers (`@layer`)?]
+`@layer` lets you explicitly order priority across groups of styles (e.g., `@layer reset, base, components, utilities;`) regardless of import order or selector specificity inside each layer. For `!important` rules, layer priority is **inverted**.
+:::
+
+:::qa[What is the difference between `display: none`, `visibility: hidden`, and `opacity: 0`?]
+- `display: none` — removes the element from layout flow and the accessibility tree; triggers Reflow and cannot be directly animated.
+- `visibility: hidden` — keeps the element's space in flow, but hides it from sight, clicks, and focus (a child with `visibility: visible` can still show).
+- `opacity: 0` — completely transparent, yet **remains** in flow, clickable, and focusable (unless `pointer-events: none` is set); animates smoothly on the GPU.
+:::
+
+:::qa[How does `z-index` work and what is a Stacking Context?]
+`z-index` controls stacking order along the Z-axis **only for positioned elements** (or flex/grid items) inside the same **Stacking Context**.
+
+A new stacking context is created by: `position: fixed/sticky`, `position` + `z-index != auto`, `opacity < 1`, `transform`, `filter`, `isolation: isolate`, `will-change`. A child with `z-index: 9999` can never overlap a sibling with `z-index: 2` if its parent sits inside a context with `z-index: 1`.
+:::
+
+:::qa[What is Flexbox and how do `flex-grow`, `flex-shrink`, and `flex-basis` work?]
+Flexbox is a one-dimensional layout system (row **or** column). `flex-direction` sets the main axis; alignment uses `justify-content` (main axis), `align-items` (cross axis), and `gap`.
+
+- **`flex-basis`** — the element's base size before free space is distributed (takes precedence over `width`/`height` along the main axis).
+- **`flex-grow`** — the ratio by which an element **expands** when extra space exists (`0` by default).
+- **`flex-shrink`** — the ratio by which an element **shrinks** when space is tight (`1` by default).
+:::
+
+:::qa[What is the difference between Flexbox and CSS Grid?]
+**Flexbox** is one-dimensional (aligning content along a single axis: navbars, toolbars, button groups). **Grid** is two-dimensional (rows **and** columns simultaneously: page shells, dashboards, catalogs using `grid-template-areas` and `auto-fit`/`minmax`). In practice they complement each other well.
+:::
+
+:::qa[What is the difference between pseudo-classes and pseudo-elements?]
+- **Pseudo-class** (single colon `:hover`, `:focus-visible`, `:nth-child()`, `:has()`) targets an existing element in a specific state.
+- **Pseudo-element** (double colon `::before`, `::after`, `::placeholder`, `::selection`) styles a part of an element or generates a virtual box inside it (`::before`/`::after` require `content`).
+:::
+
+:::qa[What is the difference between `position: relative`, `absolute`, `fixed`, and `sticky`?]
+- `relative` — stays in normal flow; offsets move relative to its original position and it becomes a containing block for `absolute` descendants.
+- `absolute` — removed from flow; positioned relative to the nearest ancestor with `position != static` (or the viewport).
+- `fixed` — removed from flow; anchored to the viewport (unless an ancestor creates a containing block via `transform`/`filter`).
+- `sticky` — acts like `relative` until reaching a threshold (`top`/`bottom`), then sticks inside its nearest scroll container.
+:::
+
+:::qa[How does `overflow` work?]
+`overflow` (`visible`, `hidden`, `clip`, `scroll`, `auto`) defines how content overflowing a box is handled. `hidden` creates a scroll container (programmatically scrollable), whereas **`clip`** simply crops content without creating a scroll container and **does not break** `position: sticky` descendants.
+:::
+
+:::qa[Which CSS units exist (`px`, `em`, `rem`, `vh`, `vw`, `%`)?]
+- `px` — absolute CSS pixels.
+- `rem` — relative to root `<html>` `font-size` (preferred for type and spacing to respect a11y scaling).
+- `em` — relative to the current (or inherited) element's `font-size` — handy for components scaling with text.
+- `%` — relative to the parent's dimension (depends on the property).
+- `vw` / `vh` — 1% of viewport width / height; on mobile prefer **`dvh` / `svh`** to account for dynamic browser toolbars.
+:::
+
+:::qa[What is the difference between adaptive and responsive design, and what are `@media` queries for?]
+- **Adaptive:** fixed layouts per breakpoint (stepwise switches).
+- **Responsive:** fluid grids with relative units (`%`, `fr`, `clamp()`) + `@media` queries to smoothly adjust for any viewport width, orientation, `prefers-color-scheme`, and `prefers-reduced-motion`.
+:::
+
+:::qa[What are CSS Container Queries (`@container`)?]
+They let you style a component based on the size of **its parent container** rather than the whole viewport (`container-type: inline-size`). This makes components genuinely reusable: the same card adapts differently inside a narrow sidebar versus a wide main column.
+:::
+
+:::qa[What is the `:has()` pseudo-class?]
+The "parent" (and previous-sibling) selector: applies styles to an element if a condition matches inside or next to it. Examples: `.card:has(img)` or `body:has(.modal[open]) { overflow: hidden; }` — replacing lots of JavaScript.
+:::
+
+:::qa[How do CSS Custom Properties differ from preprocessor variables (Sass/Less)?]
+- **Preprocessor (`$color`):** statically compiled at build time — cannot change at runtime and ignores the cascade.
+- **CSS Custom Properties (`--color`):** live in the browser, inherit through the DOM, can be overridden in `@media`, `:hover`, and via JS (`el.style.setProperty`), making them ideal for theming.
+:::
+
+:::qa[How do you implement dark mode with CSS?]
+1. Define semantic tokens (`--background`, `--foreground`) on `:root`.
+2. Override them inside `@media (prefers-color-scheme: dark)` (system default) and/or a `.dark` class / `[data-theme="dark"]` attribute (manual toggle).
+3. Add `color-scheme: light dark` so native scrollbars and inputs adapt automatically.
+:::
+
+:::qa[What are BEM, CSS Modules, and CSS-in-JS?]
+- **BEM** (`block__element--modifier`) — a naming convention for flat specificity and isolation without build tools. Good for classic markup or tool-free libraries.
+- **CSS Modules** — build-time hashed local class scoping (`0 KB` runtime).
+- **CSS-in-JS** (styled-components, Emotion) — styles written in JS; enables dynamic styling, but runtime style injection hurts SSR/RSC performance (zero-runtime solutions like Tailwind CSS or Vanilla Extract are preferred today).
+:::
+
+:::qa[What is the difference between `transition`, `animation`, and `transform`, and what should you animate for 60 FPS?]
+- **`transform`** — the geometry property itself (translate, rotate, scale) that skips Layout.
+- **`transition`** — smooth interpolation between two states (e.g., `:hover`).
+- **`animation`** (`@keyframes`) — multi-step timelines, loops, pauses, and auto-play without triggers.
+
+For **performant animations**, animate only **`transform`** and **`opacity`** (occasionally `clip-path`, `filter`): they run on the **Composite** stage in the compositor thread (GPU), bypassing costly Layout (Reflow) and Paint (Repaint).
+:::

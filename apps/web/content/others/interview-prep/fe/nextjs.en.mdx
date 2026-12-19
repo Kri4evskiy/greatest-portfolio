@@ -1,0 +1,139 @@
+---
+title: "Frontend Interview: Next.js 16 (App Router, RSC, Caching & Server Actions)"
+sidebarLabel: "Next.js (App Router)"
+summary: "Interview answers on Next.js 15/16: App Router vs Pages Router, proxy.ts, next/root-params, CSR/SSR/SSG/ISR, RSC vs Client Components, Hydration Error, caching layers, 'use cache', after(), instrumentation.ts, and Server Actions."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "nextjs", "app-router", "rsc", "ssr", "caching", "server-actions"]
+readingTime: "10 min"
+publishedAt: "2026-12-19"
+order: 5
+---
+
+## 1. Routing, Layouts & Proxy
+
+:::qa[What advantages does Next.js add on top of plain React?]
+A full-stack meta-framework over React: file-based routing, SSR/SSG/ISR/Streaming, Server Components, built-in image/font/script optimization, Route Handlers, Server Actions, SEO metadata, and automatic Code Splitting.
+:::
+
+:::qa[What is the difference between Pages Router and App Router?]
+- **Pages Router** (`pages/`): legacy model using `getServerSideProps` / `getStaticProps`; components run on both client and server.
+- **App Router** (`app/`): modern standard built on **React Server Components**, nested `layout.tsx`, `loading.tsx`, `error.tsx`, `Suspense` streaming, and Server Actions.
+:::
+
+:::qa[What route types exist in App Router?]
+- **Static:** `app/about/page.tsx`.
+- **Dynamic:** `[slug]`, **Catch-all:** `[...slug]` (1+ segments), **Optional Catch-all:** `[[...slug]]` (0+ segments).
+- **Route Groups `(group)`:** organize files and separate `layout.tsx` files **without** appearing in the URL.
+:::
+
+:::qa[What is the difference between `Layout` and `Template`?]
+- **`layout.tsx`** preserves its instance and **React state** across child route navigations (does not remount).
+- **`template.tsx`** creates a **new instance** on every navigation (resets state, reruns `useEffect` and entry animations).
+:::
+
+:::qa[How do `loading.tsx`, `error.tsx`, `notFound()`, and `redirect()` work?]
+- **`loading.tsx`** automatically wraps the segment in `<Suspense fallback={<Loading />}>`.
+- **`error.tsx`** (must be `'use client'`) is a segment Error Boundary with a `reset()` callback.
+- **`notFound()`** aborts rendering and displays the nearest `not-found.tsx` with status `404`.
+- **`redirect()`** triggers a server redirect (internally throws a special exception, so **never call it inside `try/catch`**).
+:::
+
+:::qa[What are Route Handlers and `middleware.ts` vs `proxy.ts`?]
+- **Route Handlers (`route.ts`)** — HTTP endpoints (`GET`, `POST`, `DELETE`) built on Web `Request`/`Response` (ideal for webhooks, SSE, public JSON APIs).
+- **`middleware.ts` / `proxy.ts`:** intercepts requests **before** routing (JWT cookie check, redirects, i18n, headers). In **Next.js 16+**, the file is renamed to **`src/proxy.ts`** exporting `proxy()` to explicitly mark the network boundary.
+:::
+
+## 2. Rendering, RSC & Hydration
+
+:::qa[What is the difference between CSR, SSR, SSG, and ISR?]
+- **CSR:** browser receives empty HTML and renders everything in JS (slower first paint, weaker SEO).
+- **SSR:** HTML is generated on the server **per request** (fresh data, higher TTFB).
+- **SSG:** HTML is built once **at build time** (maximum speed and CDN caching).
+- **ISR:** static page automatically regenerated in the background after `revalidate` expires or on demand (`revalidatePath`/`revalidateTag`).
+:::
+
+:::qa[What is Hydration and why does a Hydration Error happen?]
+**Hydration** is attaching event listeners and state to server-rendered HTML on the client without recreating the DOM.
+
+A **Hydration Error** occurs when server HTML **does not match** the initial client render. Common causes: `Math.random()`, `Date.now()` / local time zones, reading `window`/`localStorage` during render, invalid HTML nesting (`<p><div></div></p>`), or browser extensions.
+:::
+
+:::qa[What is the difference between Server Components and Client Components?]
+- **Server Components (RSC, default):** execute **only on the server**, access DB/secrets/`fs` directly, and ship zero component code/dependencies to the browser bundle. **Cannot** use `useState`/`useEffect`, event handlers, or browser APIs.
+- **Client Components (`'use client'`):** handle interactivity, hooks, subscriptions, and browser APIs; they are **still** pre-rendered to HTML on the server during initial load.
+:::
+
+:::qa[How do Server and Client Components interact? Can you pass a function?]
+- Server can render Client and pass **serializable props** (strings, numbers, plain objects).
+- **Regular functions** cannot be passed from Server to Client (exception: **Server Functions/Actions** marked with `'use server'`).
+- Client **cannot** directly import a Server Component, but can receive an already-rendered Server Component via **`children`** (composition).
+:::
+
+:::qa[What are Streaming Rendering and Partial Prerendering (PPR)?]
+- **Streaming:** the server sends the shell immediately and streams slower `<Suspense>`-wrapped sections over HTTP as they resolve (dramatically lowers TTFB).
+- **Partial Prerendering (PPR):** combines a static CDN shell served instantly with dynamic `<Suspense>` holes streamed per request.
+:::
+
+:::qa[How does server `fetch` differ from client `fetch` and how do you load data in RSC?]
+In RSC, fetch data directly inside `async` components (`await db.query()` or `await fetch()`), running independent calls in parallel with `Promise.all`. Server `fetch` integrates with Next.js caching (tags, `revalidate`, per-request deduplication), unlike plain browser `fetch`.
+:::
+
+## 3. Caching & Optimization
+
+:::qa[What are the 4 caching layers in Next.js?]
+1. **Request Memoization (server, per request):** deduplicates identical `GET fetch` / `React.cache()` calls inside one render pass.
+2. **Data Cache (server, across requests):** persists fetched results until revalidated.
+3. **Full Route Cache (server):** pre-rendered HTML + RSC Payload for static routes.
+4. **Router Cache (client, browser memory):** temporary cache of visited and prefetched segments during SPA navigation.
+:::
+
+:::qa[What are `'use cache'`, `revalidatePath()`, and `revalidateTag()`?]
+- **`'use cache'`** — explicit caching model (replacing implicit `fetch` caching): marks a function or component as cacheable with tag (`cacheTag`) and lifetime (`cacheLife`) support.
+- **`revalidatePath('/blog')`** — invalidates cache for a specific route/segment.
+- **`revalidateTag('posts')`** — surgically invalidates **all** data and routes tagged with that label.
+:::
+
+:::qa[How do Prefetching, `next/image`, `next/font`, and `next/script` work?]
+- **Prefetching:** `<Link>` automatically prefetches the target RSC payload when entering the viewport.
+- **`next/image`:** auto WebP/AVIF conversion, resizing, `lazy loading`, and reserved dimensions to prevent **CLS**.
+- **`next/font`:** downloads fonts at build time for local hosting (zero requests to Google Fonts, fallback metrics preventing text shift).
+- **`next/script`:** controls third-party script priority (`afterInteractive`, `lazyOnload`).
+:::
+
+## 4. Server Actions & Data Handling
+
+:::qa[What is the difference between Server Functions, Server Actions, and Route Handlers?]
+- **Server Functions** — any `async` function marked `'use server'`, callable from the client like an RPC.
+- **Server Actions** — Server Functions wired into a form `action` or mutation handler (with progressive enhancement and cache revalidation).
+- **Route Handlers** — explicit REST/HTTP endpoints (for external clients, webhooks, SSE, custom `Content-Type`, and cached `GET`).
+:::
+
+:::qa[How do you validate, handle errors, and secure Server Actions?]
+Treat every Server Action as a **public HTTP POST endpoint**:
+1. Always **verify session and permissions (RBAC)** inside the action itself (never rely solely on hidden UI buttons or `proxy.ts`).
+2. **Validate inputs** on the server (`Zod.safeParse`).
+3. Return typed error objects (`{ ok: false, error }`) for expected domain errors instead of throwing raw exceptions (especially with `useActionState`).
+4. Next.js checks `Origin` vs `Host` (basic CSRF defense), but add Rate Limiting for sensitive mutations.
+:::
+
+:::qa[How do you work with Cookies, Headers, and databases on the server?]
+In Next.js 15/16, **`cookies()` and `headers()` are asynchronous** (`await cookies()`, `await headers()`) — calling them opts the route into dynamic rendering.
+
+Database clients (Prisma/Drizzle) run strictly on the server (use a `globalThis` singleton in dev to avoid connection leaks, plus pooling like PgBouncer in serverless/edge).
+:::
+
+:::qa[What changed in Next.js 16: Async Request APIs and `next/root-params`?]
+- **`params` and `searchParams`** in `page.tsx`, `layout.tsx`, and `generateMetadata` are now **asynchronous** (`await params`, `await searchParams`).
+- **`next/root-params`** natively reads root dynamic segments (e.g., `await rootParams.locale()`) inside server utilities and `i18n/request.ts`, **without** legacy workarounds like `setRequestLocale()` or prop drilling.
+:::
+
+:::qa[What are `after()` (`next/server`) and `instrumentation.ts` used for?]
+- **`after(async () => { ... })`** schedules non-blocking work **after** the HTTP response is sent (analytics, audit logs, notifications) without slowing TTFB.
+- **`src/instrumentation.ts`** (`register()` and `onRequestError()`) is the standard server startup hook for initializing **Sentry**, OpenTelemetry, and capturing unhandled server errors before the first request.
+:::
+
+:::qa[What are Turbopack and built-in React Compiler integration in Next.js 16?]
+- **Turbopack** (Rust bundler) is the default bundler in Next.js 16, dramatically speeding up cold dev starts, HMR, and production builds versus Webpack.
+- **`reactCompiler` in `next.config.ts`** enables React 19 Compiler out of the box (`compilationMode: 'infer'`), automating component memoization at build time.
+:::
