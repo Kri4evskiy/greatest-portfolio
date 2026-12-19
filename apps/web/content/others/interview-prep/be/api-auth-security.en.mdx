@@ -1,0 +1,103 @@
+---
+title: "Backend Interview: API Design, Auth/JWT & OWASP Security"
+sidebarLabel: "API, Auth & Security"
+summary: "Idempotency keys for payments, Offset vs Cursor pagination, Webhooks (HMAC), RBAC vs ABAC, Session vs JWT, Rotating Refresh + Reuse Detection, OAuth 2.0 PKCE, password hashing (scrypt/Argon2id), and defending against SQLi, IDOR/BOLA, SSRF, and Mass Assignment."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "api", "auth", "jwt", "security", "owasp"]
+readingTime: "11 min"
+publishedAt: "2026-12-19"
+order: 5
+---
+
+## 1. API Design & Reliability
+
+:::qa[What is idempotency and why is `Idempotency-Key` essential for payments?]
+An operation is **idempotent** if repeating it yields the exact same final state as running it once (`GET`, `PUT`, `DELETE` are idempotent; `POST` is not).
+
+**Classic scenario:** a user clicks "Pay", the server charges the card, then the network drops — the client retries `POST /payments`. To avoid **double-charging**, the client sends `Idempotency-Key: <uuid>`; the server persists the key (unique index in DB/Redis) with the original response and returns that stored result on retries.
+:::
+
+:::qa[How does Offset Pagination differ from Cursor (Keyset) Pagination?]
+| Criterion | Offset (`?page=50&limit=20`) | Cursor / Keyset (`?cursor=abc&limit=20`) |
+| :--- | :--- | :--- |
+| **Underlying SQL** | `LIMIT 20 OFFSET 1000` (DB scans and discards 1000 rows!) | `WHERE id > $cursor ORDER BY id LIMIT 20` (uses B-Tree index) |
+| **Deep-page speed** | Degrades linearly (`O(n)`) | Consistently **`O(log n)`** at any depth |
+| **With concurrent inserts** | Duplicates and skipped items across pages | Stable feed without gaps |
+| **Jump to page #17** | ✅ yes | ❌ no (next/previous only) |
+| **Best for** | Small tables, admin panels | Feeds, Infinite Scroll, large catalogs, exports |
+:::
+
+:::qa[How do you version APIs and structure errors (RFC 7807)?]
+- **Versioning:** typically URL-based (`/api/v1/users`) — simple, explicit, cache/OpenAPI-friendly. Breaking changes (removing/renaming fields) go into `v2` with a deprecation window.
+- **Uniform errors (RFC 7807 Problem Details):** predictable JSON `{ statusCode, error, message, details?, requestId }` — **never** expose raw SQL errors or stack traces.
+:::
+
+:::qa[How do you securely handle Webhooks (Stripe, Sentry, Telegram)?]
+Providers `POST` to your public endpoint — anyone can spoof it unless verified:
+1. **Verify HMAC-SHA256 signature:** recompute HMAC over the **`rawBody`** using your shared secret and compare via **`crypto.timingSafeEqual`** (prevents timing attacks).
+2. **Replay defense:** check the timestamp header (reject payloads older than 5 minutes).
+3. **Idempotency:** persist `delivery_id` / `event_id` (providers retry on timeouts — safely ignore duplicates).
+4. **Fast `200 OK`:** offload heavy processing to a queue (BullMQ) to prevent retries/timeouts.
+:::
+
+## 2. Authentication, Authorization & JWT
+
+:::qa[How does Authentication differ from Authorization? RBAC vs ABAC?]
+- **Authentication (AuthN):** *who are you?* (email/password, OAuth, OTP). Failure → **`401 Unauthorized`**.
+- **Authorization (AuthZ):** *what are you allowed to do?* Failure → **`403 Forbidden`**.
+- **RBAC (Role-Based Access Control):** permissions by role (`GUEST`, `USER`, `ADMIN`).
+- **ABAC (Attribute-Based Access Control):** permissions by attributes/rules (*"only the author can edit a draft article"*).
+:::
+
+:::qa[How does Session-based Auth compare to JWT?]
+| Criterion | Server Sessions (Cookie + Redis/DB) | JWT (Access + Refresh) |
+| :--- | :--- | :--- |
+| **Where state lives** | Server-side (Redis/DB) | Inside signed token (stateless Access) |
+| **Instant revocation (Logout)** | ✅ Easy (`DEL session_id`) | ⚠️ Harder (needs short TTL + blacklist/session version in Redis) |
+| **DB hit per request** | 1 Redis lookup | 0 lookups for Access JWT (local/Edge signature verification) |
+| **Pitfall** | Requires shared Redis when scaling | Storing secrets in payload (**JWT is signed, NOT encrypted!** — readable via base64) |
+:::
+
+:::qa[How do Rotating Refresh Tokens, Reuse Detection, and instant JWT revocation work?]
+- **Access JWT** (short TTL: **15m**) in an `HttpOnly, Secure, SameSite=Lax` cookie — verified with zero SQL.
+- **Refresh JWT** (long TTL: **7d**) stored **hashed** in DB/Redis and **rotated on every `/refresh`** (old token marked used, new pair issued).
+- **Reuse Detection:** if an **already-used** Refresh token is replayed, assume theft! Immediately revoke the user's **entire session family**.
+- **Instant revocation (Zero-SQL):** store `tokenVersion` / `revokedBefore` in Redis and enforce on refresh/sensitive routes.
+:::
+
+:::qa[Why OAuth 2.0 + PKCE and how should passwords be hashed?]
+- **OAuth 2.0 + PKCE:** lets users sign in via Google/GitHub without sharing passwords. Client generates a random `code_verifier`, sends its SHA-256 hash (`code_challenge`), and the server verifies it during code exchange (prevents code interception; always validate `state` against CSRF).
+- **Password hashing:** **never** use MD5 or SHA-256 (far too fast — billions of guesses/sec on GPUs!). Use slow memory-hard salted algorithms: **`Argon2id`**, **`scrypt`** (built into `node:crypto`), or **`bcrypt`**. Compare digests with `timingSafeEqual`.
+:::
+
+## 3. Backend Security (OWASP API Top 10)
+
+:::qa[What is SQL Injection and how do you prevent it?]
+Interpolating user input directly into SQL strings (`` `SELECT * FROM users WHERE email = '${email}'` ``), allowing arbitrary queries (`' OR 1=1 --`).
+
+**Defense:** **always** use parameterized queries (`$1, $2`) or ORM builders (`prisma.user.findUnique({ where: { email } })`). For dynamic column/sort names, enforce a strict **allowlist**.
+:::
+
+:::qa[What is IDOR / BOLA (the #1 API vulnerability)?]
+**Broken Object Level Authorization** (Insecure Direct Object Reference): User A changes `/api/orders/101` to `/api/orders/102` and views someone else's order because the backend checked *"is the user logged in?"* instead of *"does this user own this order?"*.
+
+**Defense:** always scope queries by owner (`WHERE id = $1 AND user_id = $2`) and enforce authorization on **every** object access.
+:::
+
+:::qa[What is SSRF (Server-Side Request Forgery)?]
+An attacker supplies a URL (e.g., avatar import or link preview) causing the backend to `fetch` **internal services** (`http://127.0.0.1:6379`, `http://169.254.169.254/latest/meta-data` cloud credentials).
+
+**Defense:** allowlist protocols (`https:`) and domains, resolve DNS and block private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `169.254.0.0/16`, `::1`), and prevent redirects into private networks.
+:::
+
+:::qa[What is Mass Assignment?]
+A client sends extra fields in `PATCH /api/profile` like `{ "name": "Alex", "role": "ADMIN" }`, and the backend blindly passes `req.body` to `db.user.update({ data: req.body })`, escalating privileges.
+
+**Defense:** strict DTO/Zod schemas (`whitelist: true` / `z.object(...).strip()`) and explicit field mapping before DB writes.
+:::
+
+:::qa[How do you protect secrets and sanitize logs?]
+- Never log `password`, `Authorization`, `Cookie`, `Set-Cookie`, JWT/refresh tokens, API keys, or `DATABASE_URL` / `REDIS_URL` credentials.
+- Apply **dual-layer scrubbing**: in your logger and Sentry `beforeSend` (strip sensitive headers and redact URL passwords via regex) **plus** Sensitive Fields rules in the observability platform UI.
+:::

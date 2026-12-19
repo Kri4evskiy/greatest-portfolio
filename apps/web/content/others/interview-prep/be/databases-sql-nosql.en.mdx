@@ -1,0 +1,141 @@
+---
+title: "Backend Interview: Databases (PostgreSQL, MySQL, MongoDB), Indexes & Transactions"
+sidebarLabel: "Databases (SQL & NoSQL)"
+summary: "PostgreSQL vs MySQL vs MongoDB comparison, normalization, JOINs, N+1 problem, safe migrations, index types (B-Tree, GIN, Composite, Partial), EXPLAIN ANALYZE, PgBouncer, ACID, MVCC, isolation levels, locking, and UUIDv7."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "postgresql", "sql", "mongodb", "indexing", "transactions"]
+readingTime: "14 min"
+publishedAt: "2026-12-19"
+order: 3
+---
+
+## 1. Choosing a DB, SQL & Data Modeling
+
+:::qa[How does SQL differ from NoSQL? Compare PostgreSQL, MySQL, and MongoDB]
+| Criterion | PostgreSQL (SQL) | MySQL (SQL) | MongoDB (NoSQL) |
+| :--- | :--- | :--- | :--- |
+| **Data model** | Relational (tables, FKs) + rich `JSONB` | Relational (tables, FKs) | Document (flexible BSON documents) |
+| **Schema** | Strict | Strict | Flexible (optional JSON Schema) |
+| **Transactions (ACID)** | Gold standard (including transactional DDL) | Strong (InnoDB; non-transactional DDL) | Supported (slower cross-document) |
+| **Indexes & features** | B-Tree, GIN, GiST, Partial, CTEs, PostGIS, `pgvector` | B-Tree, Full-text, clustered PK (InnoDB) | Compound, multikey, geo, TTL indexes |
+| **Scaling** | Vertical + Read Replicas + partitioning | Vertical + replicas + sharding (Vitess) | Built-in horizontal sharding |
+| **When to pick** | **Default choice** for most apps (fintech, SaaS, analytics) | Classic web, PHP/WordPress, read-heavy catalogs | Logs, unstructured catalogs, fast-changing schemas |
+:::
+
+:::qa[What is normalization (1NF–3NF) and when should you denormalize?]
+**Normalization** splits data into related tables to eliminate redundancy and update anomalies:
+- **1NF:** atomic values per cell (no comma-separated lists).
+- **2NF:** non-key columns depend on the **entire** composite primary key.
+- **3NF:** no transitive dependencies (non-key columns don't depend on other non-key columns).
+
+**Denormalization** intentionally duplicates data (e.g., storing `totalPrice` on `orders` or `commentsCount` on `posts`) to **speed up reads** at the cost of extra write complexity.
+:::
+
+:::qa[Which `JOIN` types exist and how does `WHERE` differ from `HAVING`?]
+- **`INNER JOIN`** — only matching rows from both tables.
+- **`LEFT JOIN`** — all rows from the left table + matches from the right (otherwise `NULL`).
+- **`RIGHT JOIN`** — mirror of `LEFT JOIN` (rarely needed in practice).
+- **`FULL OUTER JOIN`** — all rows from both tables (`NULL` where unmatched).
+
+**`WHERE` vs `HAVING`:** `WHERE` filters **rows BEFORE grouping** (`GROUP BY`), whereas `HAVING` filters **aggregated groups** (e.g., `HAVING COUNT(*) > 5`).
+:::
+
+:::qa[What is the N+1 query problem and how do you solve it?]
+Fetching 100 users (**1 query**), then looping to fetch each user's orders individually (**100 queries**) → **101 DB round-trips** instead of 1–2.
+
+**Fixes:**
+- SQL `JOIN` or `WHERE user_id = ANY($1)` (batch fetch in one query).
+- ORM eager loading: `include` / `select` (Prisma), `relations` (TypeORM), or **DataLoader** batching in GraphQL.
+- **In production:** log and alert on SQL query count per HTTP request.
+:::
+
+:::qa[ORM (`Prisma`, `Drizzle`, `TypeORM`) vs Raw SQL and safe migrations?]
+- **ORMs** speed up CRUD and offer strong typing (`Prisma` has great DX though complex reports may generate suboptimal SQL; `Drizzle` stays very close to SQL).
+- **Raw SQL** (always parameterized!) excels for analytics, CTEs, window functions, and latency-critical paths.
+- **Migrations:** **never** enable `synchronize: true` in production (it can silently drop columns/data). Apply versioned migrations in CI/CD using **Expand & Contract** (add column/index `CONCURRENTLY` first → deploy code → drop old column later).
+:::
+
+## 2. Indexes, Query Plans & Pooling
+
+:::qa[What is indexing and which index types exist in PostgreSQL?]
+An **index** is an auxiliary data structure (typically a balanced tree) accelerating lookups from `O(n)` (full table scan) to **`O(log n)`**, like a book's index.
+
+| Index type | Best suited for |
+| :--- | :--- |
+| **`B-Tree`** (default) | `=`, `<`, `>`, `BETWEEN`, `ORDER BY`, prefix `LIKE 'abc%'` |
+| **`Hash`** | Exact equality `=` only (rarely beats B-Tree) |
+| **`GIN`** | `JSONB` lookups, array `text[]` containment, full-text search (`tsvector`) |
+| **`GiST`** | Geospatial (PostGIS), ranges (`daterange`), overlap queries |
+| **Composite `(a, b)`** | Multi-column filters — follows the **leftmost prefix rule** (helps `WHERE a = ?` and `WHERE a = ? AND b = ?`, poor for standalone `WHERE b = ?`) |
+| **Partial (`WHERE ...`)** | Indexes a subset of rows (e.g., `WHERE deleted_at IS NULL` or `WHERE status = 'pending'`) — smaller and faster |
+| **Covering (`INCLUDE`)** | Stores extra columns in leaf nodes to serve queries via `Index Only Scan` without hitting the heap |
+:::
+
+:::qa[When can an index hurt performance?]
+Indexes accelerate reads but **slow down every write** (`INSERT`, `UPDATE`, `DELETE`) and consume disk and RAM (`shared_buffers`). On tiny tables (< a few thousand rows) or **low-cardinality** columns (e.g., boolean `is_active` with 50/50 split), the planner usually skips the index altogether.
+:::
+
+:::qa[How do `Seq Scan`, `Index Scan`, and `Index Only Scan` differ? How do you read `EXPLAIN ANALYZE`?]
+- **`Seq Scan`** — scans the entire table sequentially (fine for tiny tables or selecting > 15–20% of rows).
+- **`Index Scan`** — looks up pointers in the index, then fetches rows from the heap.
+- **`Index Only Scan`** — satisfies the query directly from index pages (fastest option).
+
+`EXPLAIN ANALYZE` **actually executes** the query (wrap `UPDATE`/`DELETE` in `BEGIN; ... ROLLBACK;`) and reveals **estimated vs actual rows**, timing, and where time goes (Sort, Hash Join, Seq Scan).
+:::
+
+:::qa[Why do you need Connection Pooling (`pg.Pool` and `PgBouncer`)?]
+Every direct PostgreSQL TCP connection spawns an **OS process** (~5–10 MB RAM). Serverless functions (Vercel/Lambda) or 20 NestJS pods can exhaust `max_connections` (often 100) within seconds.
+- **`pg.Pool` (in-process):** reuses open connections inside a single Node.js instance.
+- **`PgBouncer` (external pooler, Transaction Pooling):** multiplexes thousands of client connections onto a few dozen real Postgres connections (built into Neon via `-pooler` endpoints).
+:::
+
+:::qa[How does Partitioning differ from Sharding?]
+- **Partitioning:** splits one huge table into smaller physical tables **inside a single DB server** (e.g., monthly logs) — speeds queries (partition pruning) and drops old data instantaneously (`DROP PARTITION` vs slow `DELETE`).
+- **Sharding:** distributes data across **multiple independent DB servers** by shard key (e.g., `tenant_id`). Dramatically complicates `JOIN`s, transactions, and migrations — use only after exhausting single-node scaling.
+:::
+
+## 3. Transactions, ACID, MVCC & Locking
+
+:::qa[What is ACID in plain words?]
+- **A (Atomicity):** *all or nothing* — every statement in the transaction succeeds (debit + credit) or all roll back.
+- **C (Consistency):** DB transitions between valid states enforcing `UNIQUE`, `FOREIGN KEY`, and `CHECK` constraints.
+- **I (Isolation):** concurrent transactions don't corrupt each other's view (controlled by isolation level).
+- **D (Durability):** once `COMMIT` returns, data persists safely on disk (WAL — Write-Ahead Log) even after power loss.
+:::
+
+:::qa[What is MVCC in PostgreSQL and why is `VACUUM` required?]
+**MVCC (Multi-Version Concurrency Control):** on `UPDATE`/`DELETE`, PostgreSQL **never overwrites** a row in place; it writes a **new row version (tuple)** and marks the old one invisible to newer transactions. Therefore **readers don't block writers, and writers don't block readers**.
+
+**Trade-off:** old ("dead") tuples accumulate (bloat). Background **`autovacuum`** reclaims them for reuse.
+:::
+
+:::qa[Which 4 transaction isolation levels exist? What is PostgreSQL's default?]
+| Isolation level | Dirty Read | Non-Repeatable Read | Phantom Read |
+| :--- | :---: | :---: | :---: |
+| `Read Uncommitted` | Behaves like `Read Committed` in Postgres | ✅ possible | ✅ possible |
+| **`Read Committed` (Postgres default)** | ❌ no | ✅ possible | ✅ possible |
+| `Repeatable Read` | ❌ no | ❌ no | ❌ no (in Postgres!) |
+| `Serializable` | ❌ no | ❌ no | ❌ no |
+
+Under `Repeatable Read` and `Serializable`, Postgres can raise **`40001 serialization_failure`** — application code should safely retry the transaction.
+:::
+
+:::qa[How do you prevent race conditions: Pessimistic vs Optimistic Locking?]
+Scenario: two concurrent requests buy the last item in stock or debit the same balance.
+- **Atomic `UPDATE` (simplest):** `UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock >= 1` — verify `affectedRows === 1`.
+- **Pessimistic Locking (`SELECT ... FOR UPDATE`):** locks the row until transaction end; concurrent writers wait. Great under high contention.
+- **Optimistic Locking (`version` column):** `UPDATE ... SET balance = $new, version = version + 1 WHERE id = $1 AND version = $old`. Lock-free — if `affectedRows === 0`, refetch and retry. Great under low contention.
+:::
+
+:::qa[What is a Deadlock and how do you prevent it?]
+**Deadlock:** transaction A holds row 1 waiting for row 2, while transaction B holds row 2 waiting for row 1. Postgres detects the cycle and aborts one transaction with **`40P01`**.
+
+**Prevention:** always lock rows in a **consistent order** (e.g., ascending `id`), keep transactions **short** (never make external HTTP calls inside a transaction!), and retry on `40P01`.
+:::
+
+:::qa[What should you pick for Primary Keys: `BIGINT` (`IDENTITY`) vs `UUIDv4` vs `UUIDv7`?]
+- **`BIGINT` (`8 bytes`):** compact, sequential (ideal for B-Tree), yet enumerable in URLs (`/users/42` — risky if authorization checks slip).
+- **`UUIDv4` (`16 bytes`, random):** unguessable and client-generatable, but **fragments B-Tree indexes** (random inserts degrade cache hit rate and write throughput on large tables).
+- **`UUIDv7` (time-ordered):** best modern compromise — globally unique, doesn't leak row counts, and appends sequentially to the B-Tree tail.
+:::

@@ -1,0 +1,112 @@
+---
+title: "Backend-собеседование: NestJS, DI-контейнер и жизненный цикл запроса"
+sidebarLabel: "NestJS & DI"
+summary: "Ответы по архитектуре NestJS: Express vs Fastify, модули и DI, reflect-metadata, Custom Providers, Scopes (DEFAULT/REQUEST/TRANSIENT), полный Request Lifecycle, Guards vs Middleware vs Interceptors, Pipes, фильтры и тестирование."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "nestjs", "di", "architecture", "testing"]
+readingTime: "10 мин"
+publishedAt: "2026-12-19"
+order: 2
+---
+
+## 1. Ядро, модули и Dependency Injection
+
+:::qa[Зачем нужен NestJS и в чём разница между адаптерами Express и Fastify?]
+NestJS — opinionated-фреймворк поверх Node.js (вдохновлённый Angular): даёт из коробки **модульную архитектуру**, **Dependency Injection (DI)**, единый жизненный цикл запроса, встроенную поддержку WebSockets, GraphQL, SSE и микросервисов.
+
+| Критерий | Express (`@nestjs/platform-express`) | Fastify (`@nestjs/platform-fastify`) |
+| :--- | :--- | :--- |
+| **Производительность** | Ниже (~baseline) | Выше на ~15–30% (быстрее роутер и сериализация JSON) |
+| **Экосистема** | Огромная (тысячи middleware) | Растёт, но часть Express-плагинов несовместима |
+| **Выбор** | Максимальная совместимость и простота | Высоконагруженные JSON API |
+:::
+
+:::qa[Как устроены модули NestJS (`@Module`, `@Global`, `forRoot` / `forRootAsync`)?]
+Каждый `@Module` инкапсулирует домен и описывает границы зависимостей:
+- **`controllers`** — HTTP-точки входа.
+- **`providers`** — сервисы, репозитории, адаптеры (создаются DI-контейнером).
+- **`imports`** — другие модули, чьи **экспортированные** провайдеры нужны здесь.
+- **`exports`** — то, что этот модуль открывает наружу (инкапсуляция по умолчанию!).
+
+- **`@Global()`** делает экспорты доступными везде без явного импорта (использовать экономно: `Config`, `Prisma`, `Redis`, `Logger`).
+- **`forRoot()` / `forRootAsync()`** — паттерн **Dynamic Module** для передачи конфигурации (например, `JwtModule.registerAsync({ useFactory: (cfg) => ... })`).
+:::
+
+:::qa[Как работает Dependency Injection в NestJS и зачем нужен `reflect-metadata`?]
+NestJS использует **IoC-контейнер** (Inversion of Control): классы не создают зависимости через `new`, а запрашивают их в конструкторе (`constructor(private readonly users: UsersService) {}`).
+
+**Зачем классы и декораторы, а не TS-интерфейсы?** Интерфейсы полностью стираются при компиляции в JS. Декоратор `@Injectable()` + опция `emitDecoratorMetadata` записывают типы параметров конструктора через **`reflect-metadata`**, и DI-контейнер в рантайме знает, какой экземпляр подставить. Для интерфейсов/строковых ключей используют токен `@Inject('TOKEN')`.
+:::
+
+:::qa[Какие бывают Custom Providers (`useClass`, `useValue`, `useFactory`, `useExisting`)?]
+- **`useClass`** — подставляет другой класс-реализацию (например, `InMemoryMailService` вместо `BrevoMailService` в тестах/dev).
+- **`useValue`** — подставляет готовое значение, константу или mock-объект.
+- **`useFactory`** — создаёт провайдер **динамически или асинхронно** с инъекцией зависимостей (`inject: [ConfigService]`), например подключение к Redis или Stripe SDK.
+- **`useExisting`** — создаёт алиас (псевдоним) на **уже зарегистрированный** экземпляр синглтона без создания второго инстанса.
+:::
+
+:::qa[В чём разница между Scope провайдеров (`DEFAULT`, `REQUEST`, `TRANSIENT`) и в чём ловушка `REQUEST`?]
+- **`DEFAULT` (Singleton):** один экземпляр на всё приложение (дефолт и самый быстрый вариант).
+- **`TRANSIENT`:** новый экземпляр для **каждого** потребителя, который его инжектит.
+- **`REQUEST`:** новый экземпляр создаётся **на каждый входящий HTTP-запрос**.
+
+**Подводный камень:** `REQUEST`-scope «заражает» всё дерево вверх — любой контроллер/сервис, зависящий от `REQUEST`-провайдера, тоже пересоздаётся на **каждый** запрос, резко повышая нагрузку на GC и память (избегай его, когда можно передать `req.user` / `requestId` аргументом метода или через `AsyncLocalStorage`).
+:::
+
+:::qa[Как появляются циклические зависимости и как их решать?]
+Когда `ModuleA` импортирует `ModuleB`, а `ModuleB` импортирует `ModuleA` (или `ServiceA` ↔ `ServiceB`).
+- **Костыль (крайний случай):** `forwardRef(() => ModuleB)` / `@Inject(forwardRef(() => ServiceB))`.
+- **Правильное архитектурное решение:** вынести общую логику в третий модуль (`Shared`), развернуть зависимость через события (`EventEmitter2` / очередь) или выделить общий порт/интерфейс в нижний слой.
+:::
+
+## 2. Request Lifecycle, Валидация и Тестирование
+
+:::qa[В каком точном порядке выполняется жизненный цикл запроса (Request Lifecycle) в NestJS?]
+1. **Middleware** (глобальные → модульные).
+2. **Guards** (Global → Controller → Route) — решают: **пропустить или вернуть `401`/`403`**.
+3. **Interceptors (Pre-controller)** (Global → Controller → Route) — до метода контроллера.
+4. **Pipes** (Global → Controller → Route → Param) — валидация и трансформация входных данных.
+5. **Controller → Service** — бизнес-логика.
+6. **Interceptors (Post-request)** — RxJS-операторы (`map`, `tap`, `timeout`) над ответом.
+7. **Exception Filters** (Route → Controller → Global) — перехват ошибок и формирование ответа.
+
+*(Важно: ошибки, выброшенные внутри Middleware, не попадают в Route-level Guards/Interceptors, но перехватываются глобальным Exception Filter.)*
+:::
+
+:::qa[Чем отличаются Middleware, Guards и Interceptors?]
+| Слой | Доступ к `ExecutionContext` (класс/метод/метаданные) | Доступ к результату ответа | Типичная задача |
+| :--- | :---: | :---: | :--- |
+| **Middleware** | ❌ (только raw `req`/`res`) | ❌ | CORS, CSRF, `helmet`, `cookie-parser`, логгирование IP |
+| **Guard** | ✅ (`Reflector`, `@Roles()`) | ❌ | Аутентификация (JWT), авторизация (RBAC) |
+| **Interceptor** | ✅ | ✅ (RxJS stream) | Логгирование времени ответа, трансформация JSON, кэширование |
+:::
+
+:::qa[Как работают Pipes и в чём разница между `Zod` и `class-validator`?]
+**Pipes** выполняют две задачи: **трансформацию** (строка `'42'` → число `42` через `ParseIntPipe`) и **валидацию** (выброс `400 Bad Request` при невалидном DTO).
+- **`class-validator` + `class-transformer`:** стандарт из коробки (`ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })`), но требует классов и декораторов (нельзя шарить схему напрямую на фронтенд без кодогенерации).
+- **`Zod` (кастомный `ZodValidationPipe`):** одна схема **на фронтенд и бэкенд** (в монорепозитории `@repo/shared-schemas`), чистый TypeScript-вывод типов и strip лишних полей без рефлексии.
+:::
+
+:::qa[Зачем нужны Exception Filters и как правильно обрабатывать ошибки?]
+**Exception Filters** перехватывают исключения (`HttpException` и неожиданные `Error`) и возвращают единый безопасный JSON-формат (без утечки стектрейсов и паролей БД клиенту).
+
+Хорошая практика: в глобальном `SentryExceptionFilter` отправлять в Sentry **только `5xx`**, а ожидаемые `4xx` (`400`, `401`, `404`, `429`) возвращать клиенту без шума в мониторинге.
+:::
+
+:::qa[Какие Lifecycle Hooks есть у модулей и сервисов NestJS?]
+- **`onModuleInit()`** — выполняется после инициализации зависимостей модуля (подключение к Redis/БД).
+- **`onApplicationBootstrap()`** — все модули готовы, прямо перед приёмом трафика.
+- **`onModuleDestroy()` / `beforeApplicationShutdown()` / `onApplicationShutdown(signal)`** — **обязательны** для Graceful Shutdown: закрытие соединений, таймеров и завершение бесконечных RxJS-стримов (`@Sse`, `interval`) через `takeUntil(this.shutdown$)`.
+:::
+
+:::qa[Как в NestJS устроены микросервисы (`@MessagePattern` vs `@EventPattern`)?]
+NestJS поддерживает транспорты **TCP, Redis, RabbitMQ, Kafka, NATS, gRPC**:
+- **`@MessagePattern('get_stats')`** (Request-Response): отправитель **ждёт ответ** (`client.send()`).
+- **`@EventPattern('user_created')`** (Event-driven / Fire-and-forget): отправитель **не ждёт ответ** (`client.emit()`), отлично подходит для фоновой телеметрии и уведомлений.
+:::
+
+:::qa[Как тестировать NestJS (Unit + HTTP E2E)?]
+- **Unit-тесты:** `Test.createTestingModule({ providers: [UsersService, { provide: Repo, useValue: mockRepo }] })` — тестируем бизнес-логику с подменой зависимостей.
+- **HTTP E2E-тесты:** поднимаем реальный `AppModule` (с `configureApp`, пайпами, гвардами и фильтрами) и шлём настоящие HTTP-запросы через **`supertest`** — ловит ошибки в DI, роутинге, валидации, cookies и статусах. В `afterAll` обязательно вызываем `await app.close()`.
+:::

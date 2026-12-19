@@ -1,0 +1,112 @@
+---
+title: "Backend Interview: NestJS, DI Container & Request Lifecycle"
+sidebarLabel: "NestJS & DI"
+summary: "Answers on NestJS architecture: Express vs Fastify, modules and DI, reflect-metadata, Custom Providers, Scopes (DEFAULT/REQUEST/TRANSIENT), full Request Lifecycle, Guards vs Middleware vs Interceptors, Pipes, filters, and testing."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "nestjs", "di", "architecture", "testing"]
+readingTime: "10 min"
+publishedAt: "2026-12-19"
+order: 2
+---
+
+## 1. Core, Modules & Dependency Injection
+
+:::qa[Why use NestJS and how do Express and Fastify adapters differ?]
+NestJS is an opinionated Node.js framework (inspired by Angular) providing **modular architecture**, **Dependency Injection (DI)**, a unified request lifecycle, and built-in WebSockets, GraphQL, SSE, and microservices support.
+
+| Criterion | Express (`@nestjs/platform-express`) | Fastify (`@nestjs/platform-fastify`) |
+| :--- | :--- | :--- |
+| **Throughput** | Baseline | ~15–30% faster (faster router & JSON serialization) |
+| **Ecosystem** | Huge (thousands of middlewares) | Growing, though some Express plugins are incompatible |
+| **Best for** | Maximum compatibility and simplicity | High-throughput JSON APIs |
+:::
+
+:::qa[How do NestJS modules work (`@Module`, `@Global`, `forRoot` / `forRootAsync`)?]
+Every `@Module` encapsulates a domain and declares explicit boundaries:
+- **`controllers`** — HTTP entry points.
+- **`providers`** — services, repositories, adapters managed by the DI container.
+- **`imports`** — other modules whose **exported** providers are needed here.
+- **`exports`** — what this module exposes (encapsulated by default!).
+
+- **`@Global()`** exposes exports app-wide without explicit imports (use sparingly: `Config`, `Prisma`, `Redis`, `Logger`).
+- **`forRoot()` / `forRootAsync()`** — **Dynamic Module** pattern for passing runtime config (e.g., `JwtModule.registerAsync({ useFactory: (cfg) => ... })`).
+:::
+
+:::qa[How does Dependency Injection work in NestJS and why `reflect-metadata`?]
+NestJS uses an **IoC container** (Inversion of Control): classes don't instantiate dependencies with `new`; they declare them in constructors (`constructor(private readonly users: UsersService) {}`).
+
+**Why classes and decorators instead of TS interfaces?** Interfaces are completely erased at compile time. `@Injectable()` + `emitDecoratorMetadata` emit constructor parameter types via **`reflect-metadata`**, allowing the DI container to resolve instances at runtime. For interfaces or string keys, use `@Inject('TOKEN')`.
+:::
+
+:::qa[What Custom Providers exist (`useClass`, `useValue`, `useFactory`, `useExisting`)?]
+- **`useClass`** — swaps in another class implementation (e.g., `InMemoryMailService` instead of `BrevoMailService` in dev/tests).
+- **`useValue`** — provides a ready-made value, constant, or mock object.
+- **`useFactory`** — constructs a provider **dynamically or asynchronously** with injected deps (`inject: [ConfigService]`), e.g., Redis client or Stripe SDK.
+- **`useExisting`** — aliases an **already registered** singleton instance without creating a second one.
+:::
+
+:::qa[How do provider scopes differ (`DEFAULT`, `REQUEST`, `TRANSIENT`) and what is the `REQUEST` trap?]
+- **`DEFAULT` (Singleton):** single instance app-wide (default and fastest).
+- **`TRANSIENT`:** fresh instance for **every** consumer injecting it.
+- **`REQUEST`:** new instance created **per incoming HTTP request**.
+
+**Pitfall:** `REQUEST`-scope bubbles upward — every controller/service injecting a `REQUEST`-scoped provider also gets instantiated on **every** request, inflating GC and memory overhead (avoid it when you can pass `req.user` / `requestId` as method args or use `AsyncLocalStorage`).
+:::
+
+:::qa[How do circular dependencies happen and how do you fix them?]
+When `ModuleA` imports `ModuleB` and `ModuleB` imports `ModuleA` (or `ServiceA` ↔ `ServiceB`).
+- **Last-resort workaround:** `forwardRef(() => ModuleB)` / `@Inject(forwardRef(() => ServiceB))`.
+- **Proper fix:** extract shared logic into a third `Shared` module, decouple via events (`EventEmitter2` / queue), or invert the dependency with a port/interface in a lower layer.
+:::
+
+## 2. Request Lifecycle, Validation & Testing
+
+:::qa[What is the exact NestJS Request Lifecycle order?]
+1. **Middleware** (global → module).
+2. **Guards** (Global → Controller → Route) — allow request or return **`401`/`403`**.
+3. **Interceptors (Pre-controller)** (Global → Controller → Route) — before handler runs.
+4. **Pipes** (Global → Controller → Route → Param) — input validation and transformation.
+5. **Controller → Service** — business logic.
+6. **Interceptors (Post-request)** — RxJS operators (`map`, `tap`, `timeout`) on the response stream.
+7. **Exception Filters** (Route → Controller → Global) — error handling and response formatting.
+
+*(Note: errors thrown inside Middleware bypass route-level Guards/Interceptors, though global Exception Filters still catch them.)*
+:::
+
+:::qa[How do Middleware, Guards, and Interceptors differ?]
+| Layer | Access to `ExecutionContext` (class/method/metadata) | Access to response value | Typical responsibility |
+| :--- | :---: | :---: | :--- |
+| **Middleware** | ❌ (raw `req`/`res` only) | ❌ | CORS, CSRF, `helmet`, `cookie-parser`, IP logging |
+| **Guard** | ✅ (`Reflector`, `@Roles()`) | ❌ | Authentication (JWT), authorization (RBAC) |
+| **Interceptor** | ✅ | ✅ (RxJS stream) | Timing logs, response shaping, caching |
+:::
+
+:::qa[How do Pipes work and how does `Zod` compare to `class-validator`?]
+**Pipes** handle two jobs: **transformation** (string `'42'` → number `42` via `ParseIntPipe`) and **validation** (throwing `400 Bad Request` on invalid DTOs).
+- **`class-validator` + `class-transformer`:** built-in default (`ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })`), requires classes/decorators (cannot share schemas directly with the frontend without codegen).
+- **`Zod` (custom `ZodValidationPipe`):** single schema **shared by FE and BE** (e.g., `@repo/shared-schemas` monorepo package), clean TS inference, and unknown-field stripping without reflection.
+:::
+
+:::qa[What are Exception Filters for and how should errors be handled?]
+**Exception Filters** catch thrown exceptions (`HttpException` and unexpected `Error`) and return a uniform, safe JSON payload (never leaking stack traces or DB credentials to clients).
+
+Best practice: in a global `SentryExceptionFilter`, send **only `5xx`** errors to Sentry while returning expected `4xx` responses (`400`, `401`, `404`, `429`) without alert noise.
+:::
+
+:::qa[Which Lifecycle Hooks exist on NestJS modules and services?]
+- **`onModuleInit()`** — runs once the module's dependencies are resolved (connect to Redis/DB).
+- **`onApplicationBootstrap()`** — all modules ready, just before accepting traffic.
+- **`onModuleDestroy()` / `beforeApplicationShutdown()` / `onApplicationShutdown(signal)`** — **essential** for Graceful Shutdown: close pools, clear timers, and terminate infinite RxJS streams (`@Sse`, `interval`) via `takeUntil(this.shutdown$)`.
+:::
+
+:::qa[How do NestJS microservices work (`@MessagePattern` vs `@EventPattern`)?]
+Built-in transports: **TCP, Redis, RabbitMQ, Kafka, NATS, gRPC**:
+- **`@MessagePattern('get_stats')`** (Request-Response): caller **awaits a reply** (`client.send()`).
+- **`@EventPattern('user_created')`** (Event-driven / Fire-and-forget): caller **does not wait** (`client.emit()`), ideal for async telemetry and notifications.
+:::
+
+:::qa[How do you test NestJS (Unit + HTTP E2E)?]
+- **Unit tests:** `Test.createTestingModule({ providers: [UsersService, { provide: Repo, useValue: mockRepo }] })` — isolate service logic with mocked deps.
+- **HTTP E2E tests:** boot the real `AppModule` (with `configureApp`, pipes, guards, filters) and send real HTTP calls via **`supertest`** — catches DI, routing, validation, cookie, and status bugs. Always call `await app.close()` in `afterAll`.
+:::

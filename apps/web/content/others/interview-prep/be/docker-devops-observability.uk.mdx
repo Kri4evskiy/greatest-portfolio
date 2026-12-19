@@ -1,0 +1,98 @@
+---
+title: "Backend-співбесіда: Docker, DevOps, Observability та System Design кейси"
+sidebarLabel: "Docker, DevOps та Observability"
+summary: "Docker Layer Caching, Multi-stage builds, безпека контейнерів, CMD vs ENTRYPOINT, Volumes vs Bind Mounts, Liveness/Readiness Health Checks, 3 стовпи Observability, Zero-Downtime деплой і розбір кейсів p99 / 10k RPS."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "docker", "devops", "observability", "system-design"]
+readingTime: "10 хв"
+publishedAt: "2026-12-19"
+order: 7
+---
+
+## 1. Docker і контейнеризація
+
+:::qa[У чому різниця між Docker Image і Container? Як працює Layer Caching?]
+- **Image (образ)** — незмінний шаблон із шарів (код, runtime, залежності).
+- **Container (контейнер)** — запущений екземпляр образу з тонким шаром для запису поверх.
+
+**Layer Caching:** кожна інструкція (`FROM`, `COPY`, `RUN`) створює кешований шар. Якщо змінився шар №3, усі шари після нього перезбираються. Тому **спершу** копіюють `package.json` + `pnpm-lock.yaml`, ставлять залежності (`pnpm install --frozen-lockfile`), і **лише потім** копіюють `src/` — тоді правка коду не перевстановлює `node_modules`!
+:::
+
+:::qa[Навіщо потрібні Multi-stage builds для TypeScript/NestJS?]
+В одному `Dockerfile` розділяють етапи збірки (`builder`: TypeScript, devDependencies, `turbo prune`) та фінальний образ запуску (`runner`: мінімальний `node:24-alpine` + лише `dist/` і prod-залежності).
+- Розмір образу падає з **~1.2 ГБ до ~150–200 МБ** (швидший деплой і CI).
+- У проді немає компілятора, тестів, сирців і зайвих утиліт — менша поверхня атаки.
+:::
+
+:::qa[Як безпечно запускати Node.js-контейнер у продакшені?]
+- **Non-root користувач (`USER node`):** якщо зловмисник отримає RCE в застосунку, у нього не буде прав `root` усередині контейнера.
+- **`init: true`** (або `tini`): Node.js не створювався як PID 1 — без init-процесу сигнали `SIGTERM` можуть не доходити й лишаються зомбі-процеси.
+- **`read_only: true`** (файлова система лише для читання + явний `tmpfs: /tmp`).
+- **`cap_drop: [ALL]`** та **`no-new-privileges: true`** — заборона зайвих Linux capabilities.
+- Компактні базові образи (`node:24-alpine` або `distroless`) + `.dockerignore` (виключити `node_modules`, `.env`, `.git`).
+:::
+
+:::qa[У чому різниця між `CMD` та `ENTRYPOINT` у Dockerfile?]
+- **`ENTRYPOINT`** — незмінна основна команда контейнера (наприклад, `["node", "dist/main.js"]`).
+- **`CMD`** — аргументи за замовчуванням для `ENTRYPOINT` (або команда, яку можна **легко перевизначити** при `docker run <image> sh`).
+
+**Завжди** використовуй **exec-форму** (`["node", "dist/main.js"]`), а не shell-форму (`node dist/main.js`), інакше `SIGTERM` перехопить `/bin/sh` і застосунок не отримає сигнал Graceful Shutdown!
+:::
+
+:::qa[У чому різниця між Volumes, Bind Mounts і `tmpfs`?]
+| Тип | Де зберігаються дані | Коли застосовувати |
+| :--- | :--- | :--- |
+| **Named Volume** | Кероване сховище Docker | Персистентні дані БД у `docker-compose` (**PostgreSQL, Redis AOF**) |
+| **Bind Mount** | Конкретна папка на хості | Локальна розробка (hot-reload коду), прокидання конфігу |
+| **`tmpfs`** | Лише в оперативній пам'яті (ОЗП) | Тимчасові секрети, `/tmp` усередині `read_only`-контейнера |
+:::
+
+## 2. Production, Observability та System Design кейси
+
+:::qa[Чим відрізняються Liveness і Readiness Health Checks? Чому `/health` не має смикати важкий SQL?]
+- **`Liveness` (`/health/live`):** *«чи живий процес?»* — при збої оркестратор **перезапускає** контейнер.
+- **`Readiness` (`/health/ready`):** *«чи готовий приймати трафік?»* — при збої балансувальник тимчасово **прибирає** контейнер із ротації (наприклад, поки прогрівається або втратив БД).
+
+**Підводний камінь:** якщо `/health` робить SQL-запит кожні 5 секунд, це будить Serverless БД (Neon Scale-to-Zero → палить безкоштовні години) і при короткочасному лазі БД змушує Kubernetes **перезапускати всі поди одразу** (каскадне падіння). Тримай `/health` легким (0 SQL, 0 Redis), а глибоку перевірку винось в окремий `/health/deep`.
+:::
+
+:::qa[Що таке методологія 12-Factor App?]
+Класичний чекліст для cloud-native бекендів:
+- Одна кодова база в Git, явні залежності (`lockfile`).
+- Конфігурація суворо в `env`-змінних.
+- **Stateless-процеси** (стан у backing services: Postgres, Redis, S3).
+- Логи як потік подій у `stdout` (а не у файли на диску).
+- Швидкий старт і **Graceful Shutdown**.
+- Максимальна схожість dev / staging / production (Docker).
+:::
+
+:::qa[Що таке 3 стовпи Observability (Logs, Metrics, Traces)?]
+1. **Structured Logs (JSON у `stdout`):** структуровані поля `{ level, timestamp, requestId, route, durationMs }` замість нечитабельних рядків `console.log` (легко шукати в Loki / Datadog).
+2. **Metrics (RED / USE):** агреговані числа в часі — **R**ate (RPS), **E**rrors (частка 5xx), **D**uration (перцентилі **p50 / p95 / p99**, не середнє!) + CPU/RAM/Event Loop Lag.
+3. **Distributed Tracing (OpenTelemetry):** один наскрізний `traceId` проходить від браузера → API Gateway → NestJS → PostgreSQL / Redis / мікросервіс — одразу видно, яка ланка гальмує.
+:::
+
+:::qa[Які стратегії Zero-Downtime деплою існують?]
+- **Rolling Update:** по черзі замінює старі контейнери новими (дешево, але на час деплою живуть дві версії — міграції БД зобов'язані бути зворотно сумісними!).
+- **Blue-Green:** піднімає повну копію нової версії (`Green`) поруч зі старою (`Blue`), проганяє перевірки й перемикає балансувальник разом (миттєвий відкат).
+- **Canary:** спершу спрямовує **1–5% трафіку** на нову версію; якщо метрики помилок/latency у нормі — поступово доводить до 100%.
+:::
+
+:::qa[Troubleshooting-кейс: «p99 latency API зросла в 3 рази після релізу — твої кроки?»]
+1. **Визначити масштаб і локалізувати:** який саме ендпоінт/регіон просів? Зріс час у БД, зовнішніх API чи самому Node.js?
+2. **Відкат, якщо горить:** критичну деградацію спершу відкочуємо, потім спокійно розбираємо.
+3. **Перевірити метрики та трейси:**
+   - **Event Loop Lag** / CPU 100% → синхронне блокування в коді (важкий цикл, `JSON.parse`, регулярка).
+   - **DB queries / `EXPLAIN ANALYZE`** → зник індекс, з'явився **N+1**, блокування `FOR UPDATE`, вичерпано пул з'єднань.
+   - **Redis / Cache hit rate** → випадкова зміна ключа кешу (масовий miss).
+   - **Зовнішні HTTP-залежності** → гальмує сторонній API без таймауту.
+4. **Зафіксувати захист:** регресійний тест, індекс/бюджет, алерт.
+:::
+
+:::qa[System Design-кейс: «Флеш-розпродаж / 10 000 RPS на NestJS + PostgreSQL + Redis»]
+1. **Периметр і транспорт:** CDN + строгий Rate Limiting у Redis (Lua Token Bucket) + перемикання NestJS на **`FastifyAdapter`** (+15–30% RPS).
+2. **Розв'язка запису (Queue):** не списувати все й не генерувати чеки синхронно всередині HTTP — швидко резервувати в **Redis** (атомарний Lua-скрипт за залишком), ставити замовлення в **BullMQ** (з `Idempotency-Key`) і повертати **`202 Accepted`**.
+3. **Захист PostgreSQL:** **PgBouncer** перед БД, Read Replicas для каталогу, атомарний `UPDATE ... WHERE stock >= 1`, композитні та часткові індекси, **Cache-Aside + TTL Jitter** для карток товару.
+4. **Спостережуваність і деградація:** `Event Loop Lag`, p99 latency, глибина черги BullMQ, Circuit Breaker на платіжний шлюз.
+:::

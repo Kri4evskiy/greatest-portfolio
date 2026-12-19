@@ -1,0 +1,113 @@
+---
+title: "Backend Interview: Redis, Caching, Pitfalls & Queues"
+sidebarLabel: "Redis, Caching & Queues"
+summary: "Redis internals, data structures (including Sorted Sets and Streams), RDB vs AOF, Eviction Policies, Cache Stampede/Penetration/Avalanche, Lua scripts for Rate Limiting, Distributed Locks, and BullMQ vs Pub/Sub vs Streams."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "redis", "caching", "queues", "rate-limiting"]
+readingTime: "11 min"
+publishedAt: "2026-12-19"
+order: 4
+---
+
+## 1. Redis Internals, Data Structures & Pitfalls
+
+:::qa[Why is Redis so fast and what is it used for?]
+Redis is an **in-memory** key-value store written in C: data lives in **RAM** (microseconds vs disk milliseconds), and commands execute on a **single-threaded event loop** with zero mutex locking overhead between threads.
+
+Common uses: hot-data caching, sessions/JWT revocation, rate limiting, distributed locks, leaderboards, job queues, and Pub/Sub across instances.
+:::
+
+:::qa[Which core Redis data structures exist and where do they fit?]
+- **`String`** — cached JSON, counters (`INCR`), simple TTL flags.
+- **`Hash`** — compact object storage (user profiles, updating individual fields).
+- **`List`** — simple queues (`LPUSH`/`RPOP`), latest N items.
+- **`Set`** — unique elements (tags, unique likes, intersections).
+- **`Sorted Set (ZSET)`** — unique members ordered by `score` (`O(log n)`) — **leaderboards**, Sliding Window rate limiters, delayed jobs.
+- **`Bitmap` / `HyperLogLog`** — ultra-compact unique/activity counting (DAU) in ~12 KB for millions of entries.
+- **`Streams`** — persistent append-only event log with consumer groups (mini-Kafka inside Redis).
+:::
+
+:::qa[How does Redis persistence work: RDB vs AOF?]
+| Mechanism | How it works | Pros | Cons |
+| :--- | :--- | :--- | :--- |
+| **`RDB` (Snapshotting)** | Periodic binary point-in-time snapshot (`dump.rdb`) | Compact file, fast restart, low overhead | Can lose the last minutes of writes on crash |
+| **`AOF` (Append-Only File)** | Logs every write command (`appendfsync everysec`) | Minimal data loss (~1 s) | Larger file, slower recovery |
+
+**Production best practice:** combine **RDB + AOF** for critical queues/sessions, or disable persistence for pure disposable caches.
+:::
+
+:::qa[What are Redis Eviction Policies? (The #1 production pitfall!)]
+When Redis hits `maxmemory`, its eviction policy decides what happens:
+- **`noeviction`** — **never deletes keys**; returns errors on writes (dangerous for caches, **mandatory for queues like BullMQ** so jobs aren't silently dropped!).
+- **`allkeys-lru` / `allkeys-lfu`** — evicts least recently / frequently used keys (**ideal for caches**, e.g., Upstash Free with eviction enabled).
+- **`volatile-lru` / `volatile-ttl`** — evicts only keys with a TTL set.
+
+**Classic outage:** sharing **one** Redis instance for both cache and queues/JWT revocation lists. Under memory pressure, `allkeys-lru` silently evicts revoked tokens or jobs! Always isolate them into separate instances.
+:::
+
+:::qa[Which commands and patterns are dangerous in production Redis (Big Keys, Hot Keys, `KEYS *`)?]
+Because command execution is single-threaded, **one slow command blocks all clients**:
+- **Never run `KEYS *`** (blocks Redis for seconds across millions of keys) → use incremental **`SCAN`**.
+- **Big Keys:** multi-MB values stall networking, deletion (`DEL` → use async **`UNLINK`**), and replication.
+- **Hot Keys:** a single key hammered at 50k RPS overwhelms one shard (mitigate with a short in-process L1 memory cache inside Node.js).
+:::
+
+## 2. Caching Patterns & Traps
+
+:::qa[How do Cache-Aside, Read/Write-Through, and Write-Behind differ?]
+- **`Cache-Aside` (Lazy Loading — most common):** app checks Redis → hit: return → miss: query Postgres, populate Redis with TTL, return. Downside: cold first request.
+- **`Read-Through` / `Write-Through`:** cache layer fetches from DB on miss / synchronously updates both cache and DB on write.
+- **`Write-Behind` (Write-Back):** writes to cache immediately and flushes asynchronously to DB in batches — fastest writes, risks data loss on crash before flush.
+:::
+
+:::qa[What is Cache Stampede (Thundering Herd) and how do you prevent it?]
+When a hot key's TTL expires (e.g., homepage or catalog), **hundreds of concurrent requests** see a cache miss and hammer PostgreSQL simultaneously, potentially taking down the DB.
+
+**Mitigations:**
+- **TTL Jitter:** add random spread (`ttl + random(0..60s)`) so keys don't expire together.
+- **Mutex / Single-Flight Lock:** only one worker queries the DB to refill the cache while others wait or serve slightly stale data.
+- **Probabilistic Early Expiration (Stale-While-Revalidate):** refresh hot keys in the background slightly **before** expiry.
+:::
+
+:::qa[What are Cache Penetration and Cache Avalanche?]
+- **Cache Penetration:** bots request **non-existent IDs** (`/users/99999999`) — cache always misses, every request hits the DB. Fix by **caching `null` results with a short TTL** (30–60 s) or a Bloom Filter.
+- **Cache Avalanche:** massive simultaneous key expiration (or a full Redis outage). Fix with **TTL Jitter**, replication (Sentinel/Cluster), and rate-limited DB fallback.
+:::
+
+:::qa[Which cache invalidation strategies exist?]
+1. **TTL (Time-To-Live):** automatic expiry (great for most read-heavy lists).
+2. **Event-driven / Write-invalidate:** after a DB `UPDATE`/`DELETE`, explicitly delete the key (`DEL`). *(Deleting is usually safer than overwriting to prevent race conditions between concurrent writes.)*
+3. **Versioned keys / tags:** key format `catalog:v42:...` — bump the version counter to invalidate logically.
+:::
+
+## 3. Rate Limiting, Locks & Queues
+
+:::qa[How do you implement Rate Limiting in Redis and why use Lua scripts?]
+Common algorithms: **Fixed Window** (simple counter, boundary bursts), **Sliding Window Log** (`ZSET` — exact), **Token Bucket** (allows controlled short bursts).
+
+**Why Lua scripts:** running `GET` → check → `INCR` → `EXPIRE` as separate network commands creates race conditions — or a crash before `EXPIRE` leaves the key **forever**. A **Lua script runs atomically inside Redis** as one indivisible step in **1 network round-trip**.
+:::
+
+:::qa[How do you safely implement a Distributed Lock in Redis?]
+```text
+Acquire: SET lock:order:42 <random-token> NX PX 10000
+Release: Lua script: IF GET(key) == <random-token> THEN DEL(key)
+```
+
+**Two mandatory rules:**
+1. **Set `NX PX` in one command** (otherwise a crash before setting TTL leaves the lock stuck forever).
+2. **Verify your own `token` via Lua before deleting** — otherwise a slow worker whose lock expired deletes another worker's fresh lock! For strict correctness on financial operations, prefer PostgreSQL transactions/advisory locks over Redlock.
+:::
+
+:::qa[How do Redis Pub/Sub, Redis Streams, and BullMQ differ?]
+| Mechanism | Delivery guarantee | Persistence | When to use |
+| :--- | :--- | :---: | :--- |
+| **Redis Pub/Sub** | At-most-once (**fire-and-forget**: offline subscribers lose messages permanently) | ❌ no | Real-time events, chat fan-out, WebSocket cluster adapter |
+| **Redis Streams** | At-least-once (Consumer Groups + ACK) | ✅ yes (memory/AOF) | Event streaming, analytics, multi-consumer logs |
+| **BullMQ** | At-least-once + retries + backoff + delayed jobs + concurrency + DLQ | ✅ yes (`noeviction`!) | **Background jobs:** emails, PDF generation, webhooks, billing |
+:::
+
+:::qa[How do you scale WebSockets across multiple Node.js instances with Redis?]
+One Node.js process holds only its own connected sockets. If Client A hits Instance #1 and Client B hits Instance #2, they can't see each other's messages. Attach a **Redis Adapter** (`@socket.io/redis-adapter`): events broadcast via **Redis Pub/Sub** to every replica instantly.
+:::

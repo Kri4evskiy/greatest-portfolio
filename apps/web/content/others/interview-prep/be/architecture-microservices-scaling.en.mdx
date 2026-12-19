@@ -1,0 +1,97 @@
+---
+title: "Backend Interview: Architecture, Microservices, Queues & Scaling"
+sidebarLabel: "Architecture & Scaling"
+summary: "Monolith vs Modular Monolith vs Microservices, Clean Architecture, RabbitMQ vs Kafka vs BullMQ, delivery guarantees, Transactional Outbox, Saga, Load Balancer, Circuit Breaker, DB replication, and the CAP theorem."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "architecture", "microservices", "kafka", "rabbitmq", "scaling"]
+readingTime: "11 min"
+publishedAt: "2026-12-19"
+order: 6
+---
+
+## 1. Architectural Styles & Messaging
+
+:::qa[Compare Monolith, Modular Monolith, and Microservices]
+| Criterion | Classic Monolith | Modular Monolith | Microservices |
+| :--- | :--- | :--- | :--- |
+| **Deployment** | Single artifact | Single artifact | Many independent services |
+| **Domain boundaries** | Blurry (spaghetti) | Strict modules & contracts | Separate services & **own DBs** |
+| **Operational cost** | Low | Low | High (network, tracing, K8s, distributed transactions) |
+| **Best for** | Fast prototype | **Best default for most projects** | Large orgs (30+ devs) with distinct scaling/stack needs |
+
+**Golden rule:** don't start a new product with microservices — start with a **modular monolith** and extract services (e.g., `telemetry-ms`, video worker) only when clearly justified.
+:::
+
+:::qa[What are Clean / Hexagonal Architecture and the Repository Pattern?]
+- **Clean / Hexagonal (Ports & Adapters):** domain business logic stays decoupled from frameworks, databases, and HTTP. External systems plug in via **ports (interfaces)** and **adapters** (Prisma repo, Stripe client, Brevo mailer) — making the core easy to test and swap.
+- **Repository Pattern:** encapsulates all SQL/ORM queries inside dedicated classes (`UsersRepository`) so services call domain-meaningful methods rather than raw queries.
+:::
+
+:::qa[How does synchronous differ from asynchronous inter-service communication?]
+- **Synchronous (HTTP/REST, gRPC):** caller blocks waiting for a reply. Downside: **temporal coupling** — if Service B stalls or fails, Service A suffers a cascading failure.
+- **Asynchronous (queues/brokers):** service publishes an event/job and returns immediately; consumers process when ready (smooths traffic spikes and increases resilience).
+:::
+
+:::qa[How do RabbitMQ, Apache Kafka, and BullMQ compare?]
+| Criterion | BullMQ (on Redis) | RabbitMQ | Apache Kafka |
+| :--- | :--- | :--- | :--- |
+| **Model** | Background job queue | Smart broker (exchanges / routing keys) | Distributed append-only **event log** |
+| **Retention** | Memory (+ AOF), dropped once done | Deleted after ACK | Kept for days/weeks (**replayable!**) |
+| **Throughput** | Tens of thousands/s | Tens–hundreds of thousands/s | Millions/s (horizontal partitions) |
+| **Use cases** | Emails, PDFs, webhooks in Node/NestJS apps | Complex task routing, RPC, billing | Event streaming, analytics, audit logs, Big Data |
+:::
+
+:::qa[What are the 3 message delivery guarantees?]
+1. **`At-most-once`:** fire-and-forget — messages may be lost, never duplicated (metrics, Pub/Sub).
+2. **`At-least-once` (most common):** guaranteed delivery, yet network glitches before ACK can cause **duplicates**. Consumers **must** be idempotent!
+3. **`Exactly-once`:** achieved in practice via **`At-least-once` + idempotent consumer** (deduplicating on `event_id` in the DB).
+:::
+
+:::qa[How do distributed transactions work: Transactional Outbox and Saga Pattern?]
+Across microservices you cannot wrap two separate DBs inside one Postgres `BEGIN ... COMMIT`.
+- **Transactional Outbox:** solves "order saved in DB, then Kafka crashed." Within **one local transaction**, write both the order AND an event row in an `outbox` table; a background relay reliably publishes outbox rows to the broker and marks them sent.
+- **Saga Pattern:** sequence of local transactions (order → payment → inventory). If inventory fails, run **compensating actions** backward (refund payment → cancel order).
+:::
+
+## 2. Resilience & Scaling
+
+:::qa[How does vertical scaling differ from horizontal scaling? Why keep APIs Stateless?]
+- **Vertical (Scale Up):** larger CPU/RAM on one server (simple, but hits hardware ceiling and remains a single point of failure).
+- **Horizontal (Scale Out):** multiple identical instances behind a load balancer.
+- **Stateless API:** never store sessions, uploads, or durable state in local memory/disk — persist shared state in Postgres/Redis/S3 so **any** replica can serve any request (and can be killed/restarted safely).
+:::
+
+:::qa[What are a Reverse Proxy and Load Balancer (Nginx, Caddy, Cloudflare)?]
+- **Reverse Proxy** sits in front of your apps: terminates **TLS (HTTPS)**, compresses payloads, adds security headers, blocks DDoS/bots, and hides internal ports.
+- **Load Balancer** spreads traffic across replicas: **L4** (TCP/UDP — ultra-fast) or **L7** (HTTP — routes by path/headers). Algorithms: Round Robin, Least Connections, Consistent Hashing.
+:::
+
+:::qa[What are Circuit Breaker, Retry + Exponential Backoff + Jitter, Timeout, and Bulkhead?]
+4 core resilience patterns against flaky downstream dependencies:
+- **Timeout:** **always** set timeouts on every HTTP/DB call (hanging calls exhaust pools and memory).
+- **Retry + Exponential Backoff + Jitter:** retry only transient errors (`502/503/504`, network timeouts) with growing delays (`100ms → 200ms → 400ms` + random jitter to avoid synchronized storms).
+- **Circuit Breaker:** when Service B fails heavily (e.g., > 50% error rate), "open the circuit" and fail fast / return fallback for 30 s so B can recover.
+- **Bulkhead:** isolate connection pools/workers so one slow external API cannot starve the entire backend.
+:::
+
+:::qa[How does DB replication (Primary-Replica) work and what is Replication Lag?]
+Writes (`INSERT`/`UPDATE`/`DELETE`) go strictly to **Primary**; heavy reads (catalogs, reports) spread across **Read Replicas**.
+
+**Pitfall — Replication Lag:** with async replication, changes reach replicas slightly later (ms to seconds). A user updates their profile, refreshes, hits a lagging replica, and sees their old name! Mitigation: **read-your-own-writes** (route reads to Primary for 2–5 s after a write).
+:::
+
+:::qa[What is the CAP theorem in plain words?]
+During a network partition between nodes (**P — Partition Tolerance**, inevitable in real distributed systems), you must choose between:
+- **CP (Consistency):** prefer returning an error over stale data (banking, balances, sync Postgres).
+- **AP (Availability):** prefer returning slightly stale data over failing requests (social feeds, catalogs, DNS).
+:::
+
+:::qa[How does multi-layer system caching work?]
+A layered funnel from closest to the user down to most expensive:
+1. **Browser Cache** (`Cache-Control`, `ETag`).
+2. **CDN / Edge Cache** (Cloudflare, Vercel Edge) — absorbs 80–90% of static and public traffic.
+3. **API / App L1 Memory Cache** (seconds TTL for ultra-hot keys).
+4. **Redis (L2 distributed cache)** — shared across all replicas.
+5. **PostgreSQL (`shared_buffers` + OS Page Cache)** and **Read Replicas**.
+:::

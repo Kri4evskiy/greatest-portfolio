@@ -1,0 +1,98 @@
+---
+title: "Backend Interview: Docker, DevOps, Observability & System Design Cases"
+sidebarLabel: "Docker, DevOps & Observability"
+summary: "Docker Layer Caching, multi-stage builds, container hardening, CMD vs ENTRYPOINT, Volumes vs Bind Mounts, Liveness/Readiness health checks, 3 pillars of Observability, zero-downtime deploys, and p99 / 10k RPS case studies."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "docker", "devops", "observability", "system-design"]
+readingTime: "10 min"
+publishedAt: "2026-12-19"
+order: 7
+---
+
+## 1. Docker & Containerization
+
+:::qa[How does a Docker Image differ from a Container? How does Layer Caching work?]
+- **Image** — immutable layered blueprint (OS, runtime, deps, compiled code).
+- **Container** — running instance of an image with a thin writable layer on top.
+
+**Layer Caching:** every instruction (`FROM`, `COPY`, `RUN`) creates a cached layer. If layer #3 changes, all subsequent layers rebuild. Therefore copy `package.json` + `pnpm-lock.yaml` and run `pnpm install --frozen-lockfile` **before** copying `src/` — code edits never trigger a full `node_modules` reinstall!
+:::
+
+:::qa[Why use Multi-stage builds for TypeScript/NestJS?]
+Separate the build stage (`builder`: TypeScript, devDependencies, `turbo prune`) from the runtime stage (`runner`: lean `node:24-alpine` + only `dist/` and prod dependencies).
+- Drops image size from **~1.2 GB to ~150–200 MB** (faster deploys and CI pulls).
+- Keeps compilers, tests, source files, and extra tooling out of production — shrinking the attack surface.
+:::
+
+:::qa[How do you harden a Node.js container for production?]
+- **Non-root user (`USER node`):** if an attacker achieves RCE, they don't get `root` inside the container.
+- **`init: true`** (or `tini`): Node.js wasn't built to run as PID 1 — without an init process, `SIGTERM` may be ignored and zombie processes linger.
+- **`read_only: true`** (immutable root filesystem + explicit `tmpfs: /tmp`).
+- **`cap_drop: [ALL]`** and **`no-new-privileges: true`** — drop unnecessary Linux capabilities.
+- Minimal base images (`node:24-alpine` or `distroless`) + `.dockerignore` (exclude `node_modules`, `.env`, `.git`).
+:::
+
+:::qa[What is the difference between `CMD` and `ENTRYPOINT` in a Dockerfile?]
+- **`ENTRYPOINT`** — the container's fixed executable (e.g., `["node", "dist/main.js"]`).
+- **`CMD`** — default arguments passed to `ENTRYPOINT` (or a default command **easily overridden** via `docker run <image> sh`).
+
+**Always** use **exec form** (`["node", "dist/main.js"]`), never shell form (`node dist/main.js`) — otherwise `/bin/sh` intercepts `SIGTERM` and Graceful Shutdown never fires!
+:::
+
+:::qa[How do Volumes, Bind Mounts, and `tmpfs` differ?]
+| Type | Where data lives | When to use |
+| :--- | :--- | :--- |
+| **Named Volume** | Docker-managed storage | Persistent DB state in `docker-compose` (**PostgreSQL, Redis AOF**) |
+| **Bind Mount** | Specific host directory | Local development (hot reload), mounting config files |
+| **`tmpfs`** | RAM only (ephemeral) | Temporary secrets, `/tmp` inside `read_only` containers |
+:::
+
+## 2. Production, Observability & System Design Cases
+
+:::qa[How do Liveness and Readiness Health Checks differ? Why keep `/health` free of heavy SQL?]
+- **`Liveness` (`/health/live`):** *is the process alive?* — failure triggers a container **restart**.
+- **`Readiness` (`/health/ready`):** *can it serve traffic?* — failure temporarily **removes** the pod from load-balancer rotation (e.g., warming up or DB unreachable).
+
+**Pitfall:** running SQL inside `/health` every 5 s wakes Serverless DBs (burning Neon Scale-to-Zero quotas) and can cause Kubernetes to **restart every pod simultaneously** during a brief DB hiccup (cascading outage). Keep `/health` zero-SQL / zero-Redis; expose deep checks at a separate `/health/deep`.
+:::
+
+:::qa[What is the 12-Factor App methodology?]
+Classic blueprint for cloud-native backends:
+- Single Git codebase, explicit locked dependencies.
+- Config strictly in environment variables.
+- **Stateless processes** (durable state lives in backing services: Postgres, Redis, S3).
+- Logs emitted as event streams to `stdout` (not local files).
+- Fast startup and **Graceful Shutdown**.
+- Dev / staging / production parity (Docker).
+:::
+
+:::qa[What are the 3 pillars of Observability (Logs, Metrics, Traces)?]
+1. **Structured Logs (JSON to `stdout`):** machine-queryable fields `{ level, timestamp, requestId, route, durationMs }` instead of raw `console.log` text (indexed by Loki / Datadog).
+2. **Metrics (RED / USE):** time-series aggregates — **R**ate (RPS), **E**rrors (5xx ratio), **D**uration (**p50 / p95 / p99** percentiles, never averages!) plus CPU/RAM/Event Loop Lag.
+3. **Distributed Tracing (OpenTelemetry):** one end-to-end `traceId` flows from browser → gateway → NestJS → Postgres / Redis / microservice, pinpointing the exact slow hop.
+:::
+
+:::qa[Which Zero-Downtime deployment strategies exist?]
+- **Rolling Update:** gradually replaces old pods with new ones (low cost, both versions coexist briefly — DB migrations must stay backward-compatible!).
+- **Blue-Green:** boots a full copy of the new version (`Green`) alongside `Blue`, smoke-tests it, and flips the router atomically (instant rollback).
+- **Canary:** shifts **1–5% of traffic** to the new version first; promotes to 100% only if error/latency metrics stay green.
+:::
+
+:::qa[Troubleshooting case: "API p99 latency tripled after a deploy — walk through your steps"]
+1. **Scope & isolate:** which endpoint/region regressed? Is time spent in DB, external APIs, or Node.js itself?
+2. **Rollback if severe:** restore service health first, investigate calmly second.
+3. **Inspect metrics & traces:**
+   - **Event Loop Lag** / 100% CPU → synchronous blocking code (heavy loop, `JSON.parse`, ReDoS regex).
+   - **DB queries / `EXPLAIN ANALYZE`** → missing index, new **N+1**, `FOR UPDATE` lock contention, exhausted pool.
+   - **Redis / Cache hit rate** → accidental cache key change causing mass misses.
+   - **External HTTP deps** → slow third-party API missing timeouts.
+4. **Prevent recurrence:** regression test, index/budget, alert rule.
+:::
+
+:::qa[System Design case: "Flash sale / 10,000 RPS on NestJS + PostgreSQL + Redis"]
+1. **Edge & transport:** CDN + Redis Lua Token Bucket rate limiting + swap NestJS to **`FastifyAdapter`** (+15–30% throughput).
+2. **Decouple writes (Queue):** avoid synchronous inventory/receipt writes in HTTP — reserve stock atomically in **Redis** (Lua script), enqueue order creation in **BullMQ** (with `Idempotency-Key`), and return **`202 Accepted`**.
+3. **Protect PostgreSQL:** **PgBouncer** connection pooler, Read Replicas for catalog reads, atomic `UPDATE ... WHERE stock >= 1`, composite/partial indexes, **Cache-Aside + TTL Jitter** for product cards.
+4. **Observability & degradation:** track `Event Loop Lag`, p99 latency, BullMQ queue depth, and wrap payment gateways in a Circuit Breaker.
+:::

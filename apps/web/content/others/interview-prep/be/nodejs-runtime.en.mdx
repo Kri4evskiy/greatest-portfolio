@@ -1,0 +1,132 @@
+---
+title: "Backend Interview: Node.js Runtime, Event Loop, Streams & Memory"
+sidebarLabel: "Node.js Runtime"
+summary: "In-depth interview guide to Node.js internals: V8 and libuv, 6 Event Loop phases, nextTick vs setImmediate, Worker Threads vs Cluster, Streams and Backpressure, Graceful Shutdown, memory leaks, and configuration."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "nodejs", "event-loop", "streams", "memory"]
+readingTime: "11 min"
+publishedAt: "2026-12-19"
+order: 1
+---
+
+## 1. Architecture, Event Loop & libuv
+
+:::qa[Is Node.js single-threaded a myth or reality? How do V8 and `libuv` work?]
+**Your JavaScript code** truly runs on a **single main thread** (the **V8** engine). Yet the Node.js runtime itself uses multiple threads under the hood via the C library **`libuv`**:
+- **Network I/O** (HTTP, TCP, sockets) uses non-blocking OS kernel APIs (`epoll` on Linux, `kqueue` on macOS, `IOCP` on Windows) — no thread per connection is needed.
+- **Operations lacking non-blocking OS APIs** (filesystem `fs`, crypto `crypto.scrypt/pbkdf2`, `zlib`, `dns.lookup`) are dispatched to **`libuv`'s Thread Pool** (**4 threads** by default, tunable via `UV_THREADPOOL_SIZE` up to 1024).
+
+**Pitfall:** heavy `scrypt` hashing or large file reads can saturate all 4 pool threads and even stall DNS lookups.
+:::
+
+:::qa[What are the 6 phases of the Node.js Event Loop?]
+Unlike the simplified browser model, Node.js (`libuv`) cycles through 6 phases:
+1. **Timers** — expired `setTimeout` and `setInterval` callbacks.
+2. **Pending callbacks** — system I/O callbacks deferred from the previous tick (e.g., certain TCP errors).
+3. **Idle, prepare** — internal `libuv` housekeeping.
+4. **Poll** — the main phase: retrieves new I/O events (DB responses, HTTP requests, file reads) and blocks briefly if the queue is empty.
+5. **Check** — **`setImmediate()`** callbacks.
+6. **Close callbacks** — cleanup events (`socket.on('close', ...)`).
+
+Between **every** phase transition (and after each callback), microtask queues drain completely: first **`process.nextTick()`**, then **`Promise`**.
+:::
+
+:::qa[What is the difference between `process.nextTick()`, `Promise`, `setImmediate()`, and `setTimeout(fn, 0)`?]
+| Mechanism | When it runs | Key nuance |
+| :--- | :--- | :--- |
+| **`process.nextTick(fn)`** | Immediately after the current operation, **before** `Promise` and any phase | Recursive `nextTick` starves the Event Loop completely |
+| **`Promise.then` / `queueMicrotask`** | Right after `nextTick`, before advancing to the next phase | Standard microtask queue (portable to browsers) |
+| **`setImmediate(fn)`** | **Check** phase (right after Poll) | Inside an I/O callback (`fs.readFile`), **always** fires before `setTimeout(0)` |
+| **`setTimeout(fn, 0)`** | **Timers** phase (clamped to 1 ms in Node) | Outside I/O callbacks, ordering vs `setImmediate` is **non-deterministic** |
+:::
+
+:::qa[How do CPU-bound and I/O-bound tasks differ, and when do you need `Worker Threads` vs `cluster`?]
+- **I/O-bound** (PostgreSQL, Redis, external HTTP APIs): the process mostly **waits** — Node.js easily handles thousands of concurrent connections on one thread.
+- **CPU-bound** (parsing huge JSON, PDF generation, video compression, cryptography, heavy math): monopolize the CPU and **block the Event Loop** for every other user.
+
+| Approach | What it does | When to use |
+| :--- | :--- | :--- |
+| **`Worker Threads`** (`node:worker_threads`) | Spawns JS worker threads inside **one** process (can share memory via `SharedArrayBuffer`) | Heavy CPU tasks (hashing, reports, image processing) |
+| **`cluster`** (or multiple K8s pods) | Forks **copies of the full Node.js process** (one per CPU core) sharing one port | Scaling an HTTP server across cores (in containers, usually prefer orchestrator replicas over `cluster`) |
+:::
+
+:::qa[What are Event Loop blocking and Event Loop Lag?]
+If one HTTP handler blocks synchronously for 300 ms (e.g., `JSON.parse` on a 20 MB payload, `bcrypt.hashSync`, or a ReDoS regex), **every other** request on that instance stalls for 300 ms — even a trivial `/health` check.
+
+**Event Loop Lag** measures the delay between when a tick should have run and when it actually ran (healthy: `< 10–20 ms`; monitor via `perf_hooks.monitorEventLoopDelay()` and export to Prometheus/APM).
+:::
+
+:::qa[How does `EventEmitter` work and what are its pitfalls?]
+`EventEmitter` (`node:events`) implements Publisher/Subscriber (the foundation of HTTP servers, streams, and sockets in Node.js).
+
+**Two classic pitfalls:**
+1. **Unhandled `'error'` event:** calling `emitter.emit('error', err)` with no listener immediately **crashes** the Node.js process.
+2. **Memory leaks:** registering listeners per request without unsubscribing (Node warns *`MaxListenersExceededWarning: 11 listeners added`*). Always clean up with `off()` / `removeListener()` or `once()`.
+:::
+
+:::qa[How do CommonJS and ES Modules differ in modern Node.js?]
+- **CommonJS (`require` / `module.exports`):** synchronous, dynamic, legacy ecosystem default.
+- **ESM (`import` / `export`, `"type": "module"` in `package.json`):** official JS standard supporting **top-level `await`**, static analysis (Tree Shaking), and explicit file extensions on relative imports (`./service.js`).
+- **Node 22–24 LTS:** natively supports TypeScript strip-types and `require()` of simple ESM modules, though enterprise NestJS/TS builds should avoid mixing module systems unnecessarily.
+:::
+
+## 2. Streams, Buffers, Memory & Processes
+
+:::qa[What is a `Buffer` and why does Node.js need it?]
+A `Buffer` is a fixed chunk of **binary memory** allocated outside the V8 heap (backed by `Uint8Array`). It lets Node handle raw bytes directly (TCP packets, files, images, crypto hashes, JWT signatures) without expensive string conversion.
+:::
+
+:::qa[What are Streams and what are the 4 stream types?]
+**Streams** process data in **small chunks** as it arrives instead of loading a 5 GB file completely into RAM:
+1. **`Readable`** — data source (`fs.createReadStream`, incoming HTTP `req`).
+2. **`Writable`** — data sink (`fs.createWriteStream`, outgoing HTTP `res`).
+3. **`Duplex`** — independent read and write sides (TCP socket).
+4. **`Transform`** — duplex stream modifying chunks on the fly (`zlib.createGzip()`, encryption).
+:::
+
+:::qa[What is Backpressure and why use `stream.pipeline()`?]
+**Backpressure** occurs when the **producer** (fast disk read) emits chunks faster than the **consumer** (slow 3G HTTP client) can drain them. Without flow control, chunks pile up in RAM until the server crashes with **OOM (Out of Memory)**.
+
+`readable.pipe(writable)` handles basic backpressure, but **handles errors poorly** (leaking file descriptors). In production always use **`stream.pipeline()`** (from `node:stream/promises`): it pauses reading when the buffer fills, destroys all streams on error, and returns a proper `Promise`:
+
+```ts
+import { createReadStream } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
+import { createGzip } from 'node:zlib'
+
+await pipeline(createReadStream('huge.log'), createGzip(), res)
+```
+:::
+
+:::qa[What is Graceful Shutdown and which signals (`SIGTERM`, `SIGINT`) must you handle?]
+When Docker or Kubernetes restarts a container, it sends **`SIGTERM`** (local `Ctrl+C` sends **`SIGINT`**), waits a grace period (10–30 s), and only then terminates abruptly with **`SIGKILL`**.
+
+**Proper Graceful Shutdown:**
+1. Stop accepting new HTTP connections (`server.close()`) and mark `/health` readiness down.
+2. Wait for in-flight requests to finish (with a hard timeout for stuck ones).
+3. Close DB pools (`prisma.$disconnect()`), Redis (`redis.quit()`), Kafka/RabbitMQ, and flush logs/Sentry.
+4. Exit cleanly with `process.exit(0)`.
+:::
+
+:::qa[How should you handle `uncaughtException` and `unhandledRejection`?]
+- **`unhandledRejection`** — a `Promise` rejected without `.catch()`.
+- **`uncaughtException`** — a synchronous throw bubbling all the way to the top.
+
+**Golden rule:** after `uncaughtException`, process state may be corrupted — **never** keep serving blindly. Log the error (Sentry/stdout), attempt brief cleanup, and exit with code `1` so the orchestrator (Docker/K8s) starts a clean instance.
+:::
+
+:::qa[How do you diagnose a Memory Leak in Node.js?]
+Common causes: unbounded global `Map`/arrays/caches without TTL or max size, leaked `EventEmitter` listeners/timers, unclosed DB handles, or SSE/WebSocket streams left alive after client disconnect.
+
+**Diagnosis:**
+1. Track **RSS / Heap Used** (a sawtooth that climbs and never drops after GC indicates a leak).
+2. Attach via `node --inspect` → Chrome DevTools **Memory** → capture 2–3 **Heap Snapshots** over time and inspect *Comparison* (growing objects and their *Retainers*).
+3. Use `clinic.js` (`doctor` / `heapprofiler`) and `node --heapsnapshot-signal=SIGUSR2` for production diagnostics.
+:::
+
+:::qa[How do you safely manage `process.env` and application configuration?]
+- **Fail-fast at boot:** validate all env vars with **Zod** (`DATABASE_URL`, `JWT_SECRET`, `PORT`) on startup — if a required secret is missing, **crash immediately** instead of failing an hour later on a user request.
+- **Never commit `.env`** (only `.env.example` with placeholders).
+- Avoid scattering raw `process.env` reads across business logic — centralize behind a typed `ConfigService` / `loadAppConfig()`.
+:::
