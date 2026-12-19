@@ -357,6 +357,7 @@ export function useStorefrontEngine() {
       worker?.postMessage({ type: 'stop_stream' } satisfies SkuWorkerRequest)
       ringBuffer.reset()
       catalogStore.clearFlashes()
+      setNaiveState((prev) => (prev.tick === 0 ? prev : { ...prev, tick: 0 }))
       return undefined
     }
 
