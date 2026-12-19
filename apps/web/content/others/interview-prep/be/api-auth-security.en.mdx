@@ -1,13 +1,13 @@
 ---
 title: "Backend Interview: API Design, Auth/JWT & OWASP Security"
 sidebarLabel: "API, Auth & Security"
-summary: "Idempotency keys for payments, Offset vs Cursor pagination, Webhooks (HMAC), RBAC vs ABAC, Session vs JWT, Rotating Refresh + Reuse Detection, OAuth 2.0 PKCE, password hashing (scrypt/Argon2id), and defending against SQLi, IDOR/BOLA, SSRF, and Mass Assignment."
+summary: "Idempotency keys, Offset vs Cursor pagination, RFC 9457 errors, Webhooks (HMAC), Encoding/Hashing/Encryption, RBAC vs ABAC, Session vs JWT & vulnerabilities, OAuth 2.0 + OIDC, password hashing (Salt/Pepper/Argon2id), XSS/CSRF, Security Headers, Brute-Force, Data at Rest, Multi-Tenancy RLS, OWASP API Top 10, and Supply Chain security."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "backend", "api", "auth", "jwt", "security", "owasp"]
-readingTime: "11 min"
+readingTime: "18 min"
 publishedAt: "2026-12-19"
-order: 5
+order: 6
 ---
 
 ## 1. API Design & Reliability
@@ -28,9 +28,9 @@ An operation is **idempotent** if repeating it yields the exact same final state
 | **Best for** | Small tables, admin panels | Feeds, Infinite Scroll, large catalogs, exports |
 :::
 
-:::qa[How do you version APIs and structure errors (RFC 7807)?]
+:::qa[How do you version APIs and structure errors (RFC 9457 Problem Details)?]
 - **Versioning:** typically URL-based (`/api/v1/users`) — simple, explicit, cache/OpenAPI-friendly. Breaking changes (removing/renaming fields) go into `v2` with a deprecation window.
-- **Uniform errors (RFC 7807 Problem Details):** predictable JSON `{ statusCode, error, message, details?, requestId }` — **never** expose raw SQL errors or stack traces.
+- **RFC 9457 Problem Details** *(obsoleted RFC 7807)*: returns `Content-Type: application/problem+json` with standard fields **`{ type, title, status, detail, instance }`** plus optional extension members like `requestId` or `errors[]`. *(Custom envelopes like `{ statusCode, error, message, requestId }` are also common in NestJS — just stay consistent and never leak raw SQL errors or stack traces.)*
 :::
 
 :::qa[How do you securely handle Webhooks (Stripe, Sentry, Telegram)?]
@@ -68,7 +68,7 @@ Providers `POST` to your public endpoint — anyone can spoof it unless verified
 
 :::qa[Why OAuth 2.0 + PKCE and how should passwords be hashed?]
 - **OAuth 2.0 + PKCE:** lets users sign in via Google/GitHub without sharing passwords. Client generates a random `code_verifier`, sends its SHA-256 hash (`code_challenge`), and the server verifies it during code exchange (prevents code interception; always validate `state` against CSRF).
-- **Password hashing:** **never** use MD5 or SHA-256 (far too fast — billions of guesses/sec on GPUs!). Use slow memory-hard salted algorithms: **`Argon2id`**, **`scrypt`** (built into `node:crypto`), or **`bcrypt`**. Compare digests with `timingSafeEqual`.
+- **Password hashing:** **never** use MD5 or SHA-256 (far too fast — billions of guesses/sec on GPUs!). Use slow memory-hard algorithms: **`Argon2id`** (recommended), **`scrypt`** (built into `node:crypto`), or **`bcrypt`** (*watch out: `bcrypt` silently truncates passwords longer than **72 bytes**!*). Always pair with a **unique random Salt** per user (stored alongside the hash to defeat rainbow tables) and optionally a **Pepper** (app-wide secret kept in env/KMS, never in the DB). Compare digests with `timingSafeEqual`.
 :::
 
 ## 3. Backend Security (OWASP API Top 10)
@@ -100,4 +100,64 @@ A client sends extra fields in `PATCH /api/profile` like `{ "name": "Alex", "rol
 :::qa[How do you protect secrets and sanitize logs?]
 - Never log `password`, `Authorization`, `Cookie`, `Set-Cookie`, JWT/refresh tokens, API keys, or `DATABASE_URL` / `REDIS_URL` credentials.
 - Apply **dual-layer scrubbing**: in your logger and Sentry `beforeSend` (strip sensitive headers and redact URL passwords via regex) **plus** Sensitive Fields rules in the observability platform UI.
+:::
+
+:::qa[Compare Encoding, Hashing, Symmetric Encryption, and Asymmetric Encryption]
+| Mechanism | Reversible? | Key(s) | Typical Backend Use Case |
+| :--- | :---: | :--- | :--- |
+| **Encoding** (`Base64`, URL) | ✅ Yes | None | Transporting binary data in text (JWT parts, URLs) — **zero security!** |
+| **Hashing** (`SHA-256`, `Argon2id`) | ❌ One-way | None (+ Salt) | Password storage, integrity checksums, webhook HMAC |
+| **Symmetric Encryption** (`AES-256-GCM`) | ✅ Yes | 1 shared key | Fast bulk encryption of PII/files at rest, TLS payload |
+| **Asymmetric** (`RSA`, `Ed25519`, `ECDH`) | ✅ Yes / Sign | Public + Private pair | TLS handshake, RS256/EdDSA JWT signing, SSH, mTLS |
+:::
+
+:::qa[What is the difference between OAuth 2.0 and OpenID Connect (OIDC)?]
+- **OAuth 2.0** is **delegated authorization** — lets an app access APIs on a user's behalf via an **`access_token`**. Key grant types: **`Authorization Code + PKCE`** (web/mobile user login) and **`Client Credentials`** (machine-to-machine / service-to-service).
+- **OIDC (OpenID Connect)** is a thin **authentication/identity layer on top of OAuth 2.0** — adds a signed **`id_token` (JWT)** and `/userinfo` endpoint proving *who the user is* (`sub`, `email`, `name`).
+:::
+
+:::qa[Explain JWT anatomy and the classic JWT vulnerabilities]
+A JWT has 3 base64url-encoded parts: **`Header.Payload.Signature`** (remember: **JWS is signed, NOT encrypted** — use **JWE** if the payload must stay confidential).
+
+**Classic attacks & defenses:**
+- **`alg: "none"` & `RS256` → `HS256` confusion:** attacker sets `alg` to `none` or tricks the server into verifying an HMAC token using the *public* RSA key! **Fix:** always pin the explicit allowlist of algorithms in `jwtVerify()` (e.g., `algorithms: ['RS256']`).
+- **Weak HMAC secret:** brute-forced offline — use >= 256 bits of CSPRNG entropy.
+- **XSS theft from `localStorage`:** store session tokens in **`HttpOnly, Secure, SameSite=Lax`** cookies instead.
+:::
+
+:::qa[How do backends defend against XSS and CSRF?]
+- **XSS (Cross-Site Scripting):** attackers inject JS into your pages to hijack sessions/actions. Defend with contextual output escaping (React escapes by default; sanitize raw HTML with DOMPurify), strict **CSP**, and **`HttpOnly` cookies** so JS cannot read auth tokens.
+- **CSRF (Cross-Site Request Forgery):** a malicious site tricks the user's browser into sending authenticated cookies to your API (`POST /transfer`). Defend with **`SameSite=Lax` / `Strict`** cookies, checking **`Origin` / `Referer`** headers on mutations, and anti-CSRF tokens (Synchronizer Token or Double-Submit Cookie).
+:::
+
+:::qa[Which HTTP Security Headers should every production backend send (`Helmet`)?]
+- **`Strict-Transport-Security (HSTS)`:** forces browsers to use HTTPS exclusively (`max-age=31536000; includeSubDomains`).
+- **`Content-Security-Policy (CSP)`:** allowlists trusted script/style/connect origins (major XSS mitigation).
+- **`X-Content-Type-Options: nosniff`:** stops browsers from MIME-sniffing uploads into executable scripts.
+- **`X-Frame-Options: DENY` / CSP `frame-ancestors 'none'`:** prevents **Clickjacking** inside hidden iframes.
+- **`Referrer-Policy: strict-origin-when-cross-origin`:** avoids leaking sensitive path/query tokens to third-party sites.
+:::
+
+:::qa[How do you defend APIs against Brute-Force, Credential Stuffing, Enumeration & DoS?]
+- **Per-IP + per-account rate limiting** (Redis Token Bucket/Sliding Window) + step-up CAPTCHA/Turnstile after repeated failures.
+- **Prevent User Enumeration:** return identical messages (`"Invalid email or password"`) on login/password-reset and run a **dummy password hash** when the email doesn't exist so response timing stays constant.
+- **DoS hygiene:** strict JSON body size limits (`100 KB`), pagination `limit` caps, request timeouts, and avoiding vulnerable backtracking regexes (ReDoS).
+:::
+
+:::qa[How do you secure Data in Transit vs Data at Rest (Envelope Encryption)?]
+- **In Transit:** enforce **TLS 1.3** externally and **mTLS** / private VPC networking internally between services, DB, and Redis.
+- **At Rest:** full-disk/volume encryption (AWS KMS / cloud provider) **plus** application-level **field encryption** for high-value secrets/PII (API tokens, tax IDs). Use **Envelope Encryption**: encrypt data with a per-record/tenant **DEK** (Data Encryption Key), and encrypt the DEK with a KMS-managed **KEK** (Key Encryption Key) to enable seamless key rotation.
+:::
+
+:::qa[Compare Multi-Tenancy isolation strategies in SaaS backends]
+| Strategy | Isolation | Cost / Ops Complexity | Best Fit |
+| :--- | :--- | :--- | :--- |
+| **Shared DB + `tenant_id` (+ Postgres RLS)** | Logical (**PostgreSQL Row-Level Security** enforces isolation even if app code forgets `WHERE`!) | Lowest cost, single migration | Most B2B/B2C SaaS apps |
+| **Schema per tenant** | Medium (separate Postgres schema) | Moderate (migrations loop over N schemas; connection pool overhead) | Dozens–hundreds of tenants |
+| **Database per tenant** | Strongest (physical + noisy-neighbor isolation) | Highest cost & ops automation | Enterprise / strict HIPAA/SOC 2 tiers |
+:::
+
+:::qa[What are Supply Chain Security and the Principle of Least Privilege (PoLP)?]
+- **Supply Chain Security:** lock dependencies via committed lockfiles (`pnpm install --frozen-lockfile`), block arbitrary install scripts (`allowBuilds` allowlist), run SCA vulnerability audits (`pnpm audit`, Dependabot, Trivy), pin container image digests, and generate **SBOM**s.
+- **Least Privilege (PoLP):** run apps as a non-root container user, connect to Postgres with a restricted app role (never `superuser` / DDL owner at runtime), scope cloud IAM/API keys to exact required resources, and rotate secrets regularly via a secrets manager (Vault / AWS Secrets Manager).
 :::

@@ -1,13 +1,13 @@
 ---
 title: "Backend-співбесіда: Node.js Runtime, Event Loop, Streams і пам'ять"
 sidebarLabel: "Node.js Runtime"
-summary: "Детальний розбір будови Node.js для інтерв'ю: V8 і libuv, 6 фаз Event Loop, nextTick vs setImmediate, Worker Threads vs Cluster, Streams і Backpressure, Graceful Shutdown, витоки пам'яті та конфігурація."
+summary: "Детальний розбір будови Node.js для інтерв'ю: V8 і libuv, 6 фаз Event Loop, nextTick vs setImmediate, Worker Threads vs child_process vs Cluster, AsyncLocalStorage, GC у V8, AbortController, Streams/Backpressure, Graceful Shutdown і витоки пам'яті."
 category: "others"
 format: "cheat-sheet"
-tags: ["interview", "backend", "nodejs", "event-loop", "streams", "memory"]
-readingTime: "11 хв"
+tags: ["interview", "backend", "nodejs", "event-loop", "streams", "memory", "gc"]
+readingTime: "15 хв"
 publishedAt: "2026-12-19"
-order: 1
+order: 2
 ---
 
 ## 1. Архітектура, Event Loop і libuv
@@ -74,7 +74,7 @@ order: 1
 ## 2. Streams, Buffers, Пам'ять і Процеси
 
 :::qa[Що таке `Buffer` і навіщо він потрібен у Node.js?]
-`Buffer` — фіксована ділянка **бінарної пам'яті** поза V8 heap (реалізована поверх `Uint8Array`). Дозволяє напряму працювати із сирими байтами (TCP-пакети, файли, зображення, крипто-хеші, JWT-підписи) без дорогого перетворення в рядки.
+`Buffer` — фіксована ділянка **бінарної пам'яті**, дані якої виділяються поза JS-купою V8 (видно в `external` / `arrayBuffers` у `process.memoryUsage()`) і реалізовані поверх `Uint8Array`. Дозволяє напряму працювати із сирими байтами (TCP-пакети, файли, зображення, крипто-хеші, JWT-підписи) без дорогого перетворення в рядки. Малі буфери (`<= 4 КБ`) беруться із внутрішнього пулу-слаба розміром 8 КБ (`Buffer.poolSize`).
 :::
 
 :::qa[Що таке Streams та які 4 типи потоків існують?]
@@ -110,7 +110,7 @@ await pipeline(createReadStream('huge.log'), createGzip(), res)
 :::
 
 :::qa[Як обробляти `uncaughtException` та `unhandledRejection`?]
-- **`unhandledRejection`** — відхилення `Promise` без `.catch()`.
+- **`unhandledRejection`** — відхилення `Promise` без `.catch()`. **Починаючи з Node.js 15+**, необроблений rejected-проміс **за замовчуванням завершує процес** із ненульовим кодом (`--unhandled-rejections=throw`), на відміну від старіших версій, де був лише warning.
 - **`uncaughtException`** — неперехоплений синхронний виняток, що дійшов до кореня.
 
 **Золоте правило:** після `uncaughtException` внутрішній стан процесу може бути пошкодженим — **не можна** продовжувати роботу «як ні в чому не бувало». Залогуй помилку (Sentry/stdout), спробуй виконати короткий cleanup і заверши процес із кодом `1`, щоб оркестратор (Docker/K8s) підняв чистий екземпляр.
@@ -129,4 +129,48 @@ await pipeline(createReadStream('huge.log'), createGzip(), res)
 - **Fail-fast на старті:** валідуй усі змінні середовища через **Zod** (`DATABASE_URL`, `JWT_SECRET`, `PORT`) при запуску застосунку — якщо обов'язкового секрету немає, процес має **одразу впасти**, а не зламатися за годину на запиті користувача.
 - **Ніколи не коміть `.env`** (лише `.env.example` із порожніми/безпечними заглушками).
 - Не читай `process.env` хаотично по всьому коду — винеси типізований `ConfigService` / `loadAppConfig()`.
+:::
+
+:::qa[Порівняй `child_process`, `worker_threads` і `cluster` — коли що обирати?]
+| Механізм | Ізоляція / Пам'ять | Головний кейс |
+| :--- | :--- | :--- |
+| **`child_process`** (`spawn`, `exec`, `execFile`, `fork`) | Окремий процес ОС (IPC-канал для `fork`) | Запуск зовнішніх бінарників (`ffmpeg`, Python-скрипти), повна ізоляція збоїв |
+| **`worker_threads`** | Окремий JS-потік усередині **одного** процесу (`SharedArrayBuffer`) | CPU-bound задачі на JS/WASM (хешування, ресайз зображень, звіти) |
+| **`cluster`** | Копії всього HTTP-сервера Node.js на одному порту | Масштабування на всі ядра CPU (у K8s/Docker частіше використовують репліки подів) |
+
+**Підводний камінь безпеки:** `exec()` запускає шел — **ніколи** не підставляй у нього ввід користувача (Command Injection!). Віддавай перевагу `execFile()` або `spawn(cmd, args, { shell: false })`, а для великого виводу бери потоковий `spawn` замість буферизованого `exec`.
+:::
+
+:::qa[Як працює `AsyncLocalStorage` і навіщо він потрібен для спостережуваності?]
+`AsyncLocalStorage` (`node:async_hooks`) зберігає контекст поточного запиту й автоматично проносить його крізь `await`, `Promise`, таймери та колбеки — без прокидання `req` у кожен метод і без накладних витрат `REQUEST`-scope у DI.
+
+Зазвичай зберігають `requestId`, `traceId`, `tenantId` та `userId`. Логер, middleware Prisma та HTTP-клієнт просто читають `als.getStore()` і додають ідентифікатори кореляції до кожного рядка логу й трейсу.
+:::
+
+:::qa[Як влаштований збирач сміття (GC) у V8 і як він впливає на p99 latency у Docker?]
+V8 використовує **GC за поколіннями** (більшість об'єктів помирають молодими):
+- **Young Generation (New Space / Scavenge):** дуже швидке й часте збирання, що копіює об'єкти, які вижили.
+- **Old Generation (Old Space / Mark-Sweep-Compact):** спрацьовує рідше, сканує довгоживучі об'єкти й спричиняє помітні **Stop-The-World** паузи, що б'ють по p99 latency.
+
+**Підводний камінь у Docker:** дефолтний ліміт купи V8 може не враховувати жорсткий ліміт контейнера, і Kubernetes приб'є под через **`OOMKilled` (exit 137)** до активного збирання сміття. Задавай `--max-old-space-size` приблизно на **70–75%** від ліміту RAM контейнера (залишаючи запас під `Buffer`, нативні бібліотеки та стек).
+:::
+
+:::qa[Як скасовувати завислі асинхронні операції через `AbortController` та `AbortSignal`?]
+Якщо клієнт закрив вкладку або минув таймаут, продовження важких запитів до БД чи зовнішнього API марно спалює CPU та пул з'єднань.
+- Для вихідних `fetch()` використовуй вбудований **`AbortSignal.timeout(3000)`**.
+- Прив'язуй `AbortController` до обриву з'єднання (`res.on('close', () => { if (!res.writableEnded) controller.abort() })`) і прокидай `{ signal }` у HTTP-клієнти, стрими та скасовувані задачі.
+:::
+
+:::qa[У чому різниця між `dns.lookup()` і `dns.resolve()`?]
+- **`dns.lookup()`** (за замовчуванням використовується в `node:http` / `fetch`) викликає системний `getaddrinfo()`, синхронний на рівні C, тому виконується в **пулі потоків `libuv` (4 потоки)**. Враховує `/etc/hosts` і конфіг ОС, але сплеск повільних DNS-запитів може забити пул і загальмувати `fs`/`crypto`.
+- **`dns.resolve*()`** шле асинхронні мережеві запити напряму через `c-ares`, не займаючи пул `libuv`, але ігнорує `/etc/hosts`.
+:::
+
+:::qa[Порівняй `Promise.all`, `allSettled`, `race`, `any` — і чим небезпечний безлімітний `Promise.all`?]
+- **`Promise.all`:** чекає всі проміси; відхиляється одразу на першій помилці (fail-fast).
+- **`Promise.allSettled`:** чекає всі й повертає масив `{ status, value | reason }` (зручно для батчів і часткової деградації).
+- **`Promise.race`:** завершується з **першим завершеним** промісом (зручно для таймаутів).
+- **`Promise.any`:** успішно завершується з **першим успішним** промісом; кидає `AggregateError`, лише якщо впали всі.
+
+**Підводний камінь:** `await Promise.all(items.map(callDbOrApi))` на 10 000 елементів запустить 10 000 паралельних запитів і покладе пул БД, сокети або rate limit зовнішнього API. Завжди обмежуй паралелізм (`p-limit`, семафор або батчі).
 :::

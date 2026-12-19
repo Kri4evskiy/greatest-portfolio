@@ -1,13 +1,13 @@
 ---
 title: "Backend Interview: Architecture, Microservices, Queues & Scaling"
 sidebarLabel: "Architecture & Scaling"
-summary: "Monolith vs Modular Monolith vs Microservices, Clean Architecture, RabbitMQ vs Kafka vs BullMQ, delivery guarantees, Transactional Outbox, Saga, Load Balancer, Circuit Breaker, DB replication, and the CAP theorem."
+summary: "Monolith vs Modular Monolith vs Microservices, Clean Architecture, API Gateway/BFF/Service Mesh, CQRS & Event Sourcing, Kafka internals, Consistent Hashing, Saga Orchestration vs Choreography, Transactional Outbox, CAP/PACELC, Consistency Models, Load Shedding, estimations, and classic System Design blueprints."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "backend", "architecture", "microservices", "kafka", "rabbitmq", "scaling"]
-readingTime: "11 min"
+readingTime: "18 min"
 publishedAt: "2026-12-19"
-order: 6
+order: 7
 ---
 
 ## 1. Architectural Styles & Messaging
@@ -85,6 +85,8 @@ Writes (`INSERT`/`UPDATE`/`DELETE`) go strictly to **Primary**; heavy reads (cat
 During a network partition between nodes (**P — Partition Tolerance**, inevitable in real distributed systems), you must choose between:
 - **CP (Consistency):** prefer returning an error over stale data (banking, balances, sync Postgres).
 - **AP (Availability):** prefer returning slightly stale data over failing requests (social feeds, catalogs, DNS).
+
+**PACELC extension:** even when there is **no** network partition (**E**lse), distributed systems still trade off **L**atency vs **C**onsistency (e.g., async replication = lower latency, weaker consistency; sync quorum write = stronger consistency, higher latency).
 :::
 
 :::qa[How does multi-layer system caching work?]
@@ -94,4 +96,69 @@ A layered funnel from closest to the user down to most expensive:
 3. **API / App L1 Memory Cache** (seconds TTL for ultra-hot keys).
 4. **Redis (L2 distributed cache)** — shared across all replicas.
 5. **PostgreSQL (`shared_buffers` + OS Page Cache)** and **Read Replicas**.
+:::
+
+:::qa[Compare Consistency Models: Strong vs Eventual vs Causal / Read-Your-Own-Writes]
+- **Strong Consistency (Linearizability):** every read immediately reflects the latest completed write (banking ledgers, inventory deduction, password changes). Cost: higher latency & lower availability under partition.
+- **Eventual Consistency:** replicas converge over milliseconds/seconds (view counts, search index, analytics, social feeds).
+- **Read-Your-Own-Writes:** a practical hybrid — a user immediately sees their own update (routed to Primary for 2–5 s) while other users read from slightly lagging replicas.
+:::
+
+:::qa[Compare API Gateway, BFF (Backend for Frontend), Service Discovery, and Service Mesh]
+- **API Gateway** (Kong, Envoy, AWS API GW): single public entry point handling TLS, auth, rate limiting, routing, and request/response transforms.
+- **BFF:** dedicated thin backend tailored to one client type (e.g., Web BFF vs Mobile BFF aggregating fewer, smaller payloads).
+- **Service Discovery:** resolves logical service names (`billing-svc`) to dynamic pod IPs (Kubernetes DNS/CoreDNS, Consul).
+- **Service Mesh** (Istio, Linkerd): sidecar proxies transparently adding **mTLS**, traffic splitting (canary), retries, and distributed tracing without touching app code.
+:::
+
+:::qa[What are CQRS and Event Sourcing — and when are they over-engineering?]
+- **CQRS (Command Query Responsibility Segregation):** separates **write models** (normalized Postgres for invariants) from **read models** (Elasticsearch, denormalized projections, Redis) when reads and writes scale or shape completely differently.
+- **Event Sourcing:** stores an immutable append-only log of domain events (`OrderCreated`, `PaymentCaptured`) instead of overwriting current state — current state is derived by replaying events (built-in audit trail & time-travel debugging).
+
+**Pitfall:** for typical CRUD SaaS apps, CQRS + Event Sourcing adds massive complexity (eventual consistency, schema evolution, snapshots). Adopt them only for clear needs (financial ledgers, strict audit logs, complex read projections).
+:::
+
+:::qa[How does Consistent Hashing work and why does `hash(key) % N` fail at scale?]
+With naive `hash(key) % N` across 4 Redis/shard nodes, adding a 5th node changes the divisor — **remapping ~80% of all keys** and causing a massive cache stampede!
+
+**Consistent Hashing** places both nodes and keys onto a circular **hash ring** (`0..2^32 - 1`); each key maps to the next node clockwise. Adding/removing a node remaps only **`~1/N` of keys**. **Virtual nodes** (100–200 ring points per server) keep distribution evenly balanced.
+:::
+
+:::qa[Compare Saga Pattern approaches: Orchestration vs Choreography]
+| Criterion | Choreography (Events) | Orchestration (Coordinator) |
+| :--- | :--- | :--- |
+| **Control flow** | Decentralized — services react to events | Central orchestrator (e.g., Temporal, state machine) calls steps |
+| **Coupling** | Low initially, hard to trace end-to-end | Explicit workflow visible in one place |
+| **Risk** | Cyclic events, hidden failures across teams | Orchestrator complexity / single logical hub |
+| **Best fit** | Simple 2–3 step flows | Complex multi-step billing/booking/fulfillment |
+:::
+
+:::qa[How does Apache Kafka work under the hood (Partitions, Consumer Groups, Offsets)?]
+- **Topic & Partitions:** a topic is split into append-only **partitions** (the unit of parallelism). **Ordering is guaranteed ONLY within a single partition** (route related events by **partition key**, e.g., `orderId`).
+- **Consumer Groups:** inside one group, **each partition is consumed by at most one consumer** (so max useful consumers in a group = partition count!). Different groups read the same topic independently (e.g., Billing + Analytics + Email).
+- **Offsets:** consumers track their own read position — letting them **replay** historical events by resetting the offset.
+:::
+
+:::qa[What are Distributed Backpressure, Load Shedding, and Graceful Degradation?]
+- **Load Shedding:** when queues/CPU hit a safe threshold, intentionally **reject excess low-priority requests early** (`503 Service Unavailable` + `Retry-After`) so core traffic (login, checkout) stays healthy instead of collapsing everything.
+- **Graceful Degradation:** under outage/overload, disable expensive non-critical features (personalized recommendations → cached top-10; live analytics → stale snapshot) rather than returning `500`.
+- **Distributed Backpressure:** propagate slowdown upstream (pause Kafka consumption, enforce bounded queues) so memory never grows unbounded.
+:::
+
+:::qa[What back-of-the-envelope math and latency numbers should every backend dev know?]
+- **Quick RPS math:** `1 day = 86,400 s ≈ 10^5 s`. So **1M requests/day ≈ 12 avg RPS** (assume **3–5× peak** ≈ 40–60 RPS; flash events can hit 20–100×).
+- **Orders of magnitude latency:**
+  - L1 CPU cache: `~1 ns`
+  - Main memory (RAM): `~100 ns`
+  - Redis / same-DC LAN RTT: `~0.5 ms`
+  - NVMe SSD read: `~0.1–1 ms`
+  - PostgreSQL indexed query: `~1–5 ms`
+  - Cross-continent RTT: `~100–150 ms`
+:::
+
+:::qa[Walk through 4 classic System Design blueprints in brief]
+- **URL Shortener (Bitly):** Base62-encoded counter/KGS (unique 7-char key → ~3.5T URLs) + Postgres + Redis cache for hot slugs; **`302`** redirect if you need click analytics (hits your server), **`301`** if you want browser-cached lowest load.
+- **Distributed Rate Limiter:** API Gateway + Redis Lua scripts (Token Bucket / Sliding Window Counter) keyed by `userId`/`IP` with **fail-open** or **fail-closed** policy if Redis goes down.
+- **News Feed (Twitter/X):** **Fan-out on Write** (push post ID to every follower's Redis timeline — fast reads) for regular users + **Fan-out on Read** (pull on demand) for celebrities with millions of followers (**hybrid model**).
+- **Real-Time Chat (WhatsApp/Slack):** stateless WebSocket Gateways + **Redis Pub/Sub / Kafka** routing + presence service + partitioned message DB (cursor pagination) + S3 pre-signed URLs for media.
 :::

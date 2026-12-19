@@ -1,13 +1,13 @@
 ---
 title: "Backend Interview: Databases (PostgreSQL, MySQL, MongoDB), Indexes & Transactions"
 sidebarLabel: "Databases (SQL & NoSQL)"
-summary: "PostgreSQL vs MySQL vs MongoDB comparison, normalization, JOINs, N+1 problem, safe migrations, index types (B-Tree, GIN, Composite, Partial), EXPLAIN ANALYZE, PgBouncer, ACID, MVCC, isolation levels, locking, and UUIDv7."
+summary: "PostgreSQL vs MySQL vs MongoDB, SQL execution order, normalization, JOINs, DELETE vs TRUNCATE vs DROP, CTEs/Window Functions, Materialized Views, indexes (incl. BRIN), EXPLAIN (ANALYZE, BUFFERS), WAL, B-Tree vs LSM, OLTP vs OLAP, FTS, PITR/RPO/RTO, ACID, MVCC, isolation levels, Write Skew, and UUIDv7."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "backend", "postgresql", "sql", "mongodb", "indexing", "transactions"]
-readingTime: "14 min"
+readingTime: "20 min"
 publishedAt: "2026-12-19"
-order: 3
+order: 4
 ---
 
 ## 1. Choosing a DB, SQL & Data Modeling
@@ -56,6 +56,36 @@ Fetching 100 users (**1 query**), then looping to fetch each user's orders indiv
 - **Migrations:** **never** enable `synchronize: true` in production (it can silently drop columns/data). Apply versioned migrations in CI/CD using **Expand & Contract** (add column/index `CONCURRENTLY` first → deploy code → drop old column later).
 :::
 
+:::qa[What is the logical SQL query execution order (and why can't `WHERE` use a `SELECT` alias)?]
+You *write* `SELECT` first, but the database logically *executes* clauses in this order:
+`FROM / JOIN` → `WHERE` → `GROUP BY` → `HAVING` → **`SELECT`** → `DISTINCT` → `ORDER BY` → `LIMIT / OFFSET`.
+
+Because `WHERE` runs **before** `SELECT`, column aliases defined in `SELECT` (`SELECT price * qty AS total ... WHERE total > 100`) do not exist yet — repeat the expression, wrap it in a CTE/subquery, or filter in `HAVING`.
+:::
+
+:::qa[Compare `DELETE`, `TRUNCATE`, and `DROP`]
+| Criterion | `DELETE` | `TRUNCATE` | `DROP` |
+| :--- | :--- | :--- | :--- |
+| **Category** | DML (data) | DDL (fast reset) | DDL (schema) |
+| **Filters rows (`WHERE`)** | ✅ Yes | ❌ No (entire table) | ❌ No (destroys table & indexes) |
+| **Row triggers fired** | ✅ Yes | ❌ No | ❌ No |
+| **Rollback inside tx (Postgres)** | ✅ Yes | ✅ Yes (unlike MySQL!) | ✅ Yes (unlike MySQL!) |
+| **Disk space & speed** | Slow (marks dead tuples; needs `VACUUM`) | Very fast (reclaims pages immediately; optional `RESTART IDENTITY`) | Instant (removes catalog + file) |
+:::
+
+:::qa[Explain `UNION` vs `UNION ALL`, CTEs, and Window Functions]
+- **`UNION` vs `UNION ALL`:** `UNION` deduplicates rows (requires extra Sort/Hash step — slower); **`UNION ALL`** simply appends results and should be your default when duplicates aren't possible or needed.
+- **CTEs (`WITH`):** make complex multi-step queries readable; **Recursive CTEs** traverse trees/hierarchies (org charts, nested comments).
+- **Window Functions** (`ROW_NUMBER()`, `RANK()`, `DENSE_RANK()`, `LAG()`/`LEAD()`, `SUM() OVER (PARTITION BY ...)`): compute running totals, rankings, or previous-row diffs **without collapsing rows** like `GROUP BY` does (far cleaner and faster than self-joins).
+:::
+
+:::qa[What is the difference between a `VIEW` and a `MATERIALIZED VIEW`?]
+- **`VIEW`:** a saved virtual query — stores **zero data** and runs the underlying SQL every time you query it (great for readability/column scoping).
+- **`MATERIALIZED VIEW`:** physically caches the query result on disk like a table (great for expensive dashboards/reports) and must be updated via `REFRESH MATERIALIZED VIEW`.
+
+**Pitfall:** plain `REFRESH` locks reads! Always create a `UNIQUE` index on it and run **`REFRESH MATERIALIZED VIEW CONCURRENTLY`** so readers keep serving seamlessly.
+:::
+
 ## 2. Indexes, Query Plans & Pooling
 
 :::qa[What is indexing and which index types exist in PostgreSQL?]
@@ -63,8 +93,9 @@ An **index** is an auxiliary data structure (typically a balanced tree) accelera
 
 | Index type | Best suited for |
 | :--- | :--- |
-| **`B-Tree`** (default) | `=`, `<`, `>`, `BETWEEN`, `ORDER BY`, prefix `LIKE 'abc%'` |
+| **`B-Tree`** (default) | `=`, `<`, `>`, `BETWEEN`, `ORDER BY`, prefix `LIKE 'abc%'` (leading wildcard `LIKE '%abc%'` **cannot** use B-Tree — needs `pg_trgm` GIN/GiST!) |
 | **`Hash`** | Exact equality `=` only (rarely beats B-Tree) |
+| **`BRIN`** | Block Range Index — tiny footprint for huge append-only tables correlated with physical order (logs, timestamps) |
 | **`GIN`** | `JSONB` lookups, array `text[]` containment, full-text search (`tsvector`) |
 | **`GiST`** | Geospatial (PostGIS), ranges (`daterange`), overlap queries |
 | **Composite `(a, b)`** | Multi-column filters — follows the **leftmost prefix rule** (helps `WHERE a = ?` and `WHERE a = ? AND b = ?`, poor for standalone `WHERE b = ?`) |
@@ -81,7 +112,7 @@ Indexes accelerate reads but **slow down every write** (`INSERT`, `UPDATE`, `DEL
 - **`Index Scan`** — looks up pointers in the index, then fetches rows from the heap.
 - **`Index Only Scan`** — satisfies the query directly from index pages (fastest option).
 
-`EXPLAIN ANALYZE` **actually executes** the query (wrap `UPDATE`/`DELETE` in `BEGIN; ... ROLLBACK;`) and reveals **estimated vs actual rows**, timing, and where time goes (Sort, Hash Join, Seq Scan).
+`EXPLAIN (ANALYZE, BUFFERS)` **actually executes** the query (wrap `UPDATE`/`DELETE` in `BEGIN; ... ROLLBACK;`) and reveals **estimated vs actual rows**, timing, buffer cache efficiency (**`shared hit`** from RAM vs **`shared read`** from disk), and where time goes (Sort, Hash Join, Seq Scan). If estimated rows diverge wildly from actual rows, run **`ANALYZE table_name;`**.
 :::
 
 :::qa[Why do you need Connection Pooling (`pg.Pool` and `PgBouncer`)?]
@@ -119,6 +150,8 @@ Every direct PostgreSQL TCP connection spawns an **OS process** (~5–10 MB RAM)
 | `Serializable` | ❌ no | ❌ no | ❌ no |
 
 Under `Repeatable Read` and `Serializable`, Postgres can raise **`40001 serialization_failure`** — application code should safely retry the transaction.
+
+**Why does `Serializable` still matter if Postgres `Repeatable Read` prevents Phantom Reads?** Because PostgreSQL `Repeatable Read` (Snapshot Isolation) still permits **Write Skew**: two concurrent transactions read overlapping data and write to *different* rows, breaking a cross-row invariant (e.g., the last two on-call doctors both go off shift simultaneously). Only **`Serializable` (SSI)** or explicit locking (`SELECT ... FOR UPDATE`) prevents Write Skew. *(Note: **MySQL InnoDB defaults to `Repeatable Read`** using Gap/Next-Key locks, unlike Postgres's `Read Committed`.)*
 :::
 
 :::qa[How do you prevent race conditions: Pessimistic vs Optimistic Locking?]
@@ -138,4 +171,38 @@ Scenario: two concurrent requests buy the last item in stock or debit the same b
 - **`BIGINT` (`8 bytes`):** compact, sequential (ideal for B-Tree), yet enumerable in URLs (`/users/42` — risky if authorization checks slip).
 - **`UUIDv4` (`16 bytes`, random):** unguessable and client-generatable, but **fragments B-Tree indexes** (random inserts degrade cache hit rate and write throughput on large tables).
 - **`UUIDv7` (time-ordered):** best modern compromise — globally unique, doesn't leak row counts, and appends sequentially to the B-Tree tail.
+:::
+
+:::qa[How does the Write-Ahead Log (WAL) work in PostgreSQL?]
+Before modifying any data page on disk, Postgres **appends** the change sequentially to the **WAL** (Write-Ahead Log) and `fsync`s it. Sequential disk appends are vastly faster than random page writes.
+
+WAL powers 4 pillars simultaneously: **ACID Durability**, **Crash Recovery** (replays committed WAL entries after power loss), **Streaming Replication** (ships WAL to Read Replicas), and **Point-in-Time Recovery (PITR)**.
+:::
+
+:::qa[Compare B-Tree vs LSM-Tree, and Row-oriented (OLTP) vs Column-oriented (OLAP)]
+- **B-Tree (PostgreSQL, MySQL):** updates pages **in place** — great balanced read/write performance and range queries, higher random-write amplification.
+- **LSM-Tree (Cassandra, ScyllaDB, RocksDB):** buffers writes in RAM (**memtable**) and flushes immutable sorted files (**SSTables**) merged by background **compaction** — ultra-fast sequential writes, slightly slower reads (mitigated by **Bloom Filters**).
+- **Row-oriented (OLTP):** stores full rows contiguously — fast single-user lookups/updates (`SELECT * FROM orders WHERE id = 42`).
+- **Column-oriented (OLAP: ClickHouse, BigQuery):** stores each column separately with heavy compression — blazing-fast analytical aggregations scanning billions of rows over 2–3 columns (`AVG(price)`).
+:::
+
+:::qa[How does Full-Text Search work? When is Postgres FTS enough vs Elasticsearch?]
+Full-text search relies on an **inverted index**: instead of scanning every document for a word, it maps each normalized word/stem (`"running" → "run"`) to the list of document IDs containing it.
+- **PostgreSQL FTS (`tsvector` + `GIN` + `pg_trgm`):** zero extra infrastructure, ACID-consistent, handles millions of docs nicely for SaaS search and typo tolerance.
+- **Elasticsearch / OpenSearch:** add when you need distributed multi-node search at huge scale, complex faceted aggregations, custom relevance scoring, or log ingestion at tens of thousands of events/sec.
+:::
+
+:::qa[Explain Backups, PITR, RPO, and RTO in Disaster Recovery]
+- **Logical (`pg_dump`):** portable SQL dump — ideal for migrations and small DBs, slow to restore at TB scale.
+- **Physical + WAL archiving (PITR):** continuous base backups + WAL logs let you restore the database to **any exact second** (e.g., 10 seconds before an accidental `DELETE` without `WHERE`).
+- **RPO (Recovery Point Objective):** *maximum acceptable data loss* (e.g., 5 min).
+- **RTO (Recovery Time Objective):** *maximum acceptable downtime* (e.g., 30 min).
+- **Golden rule:** *an untested backup is not a backup* — automate periodic restore drills into an isolated environment.
+:::
+
+:::qa[What causes sudden query plan regressions and production database pathologies?]
+- **Stale statistics:** planner suddenly flips `Index Scan` → `Seq Scan` after bulk imports — check `ANALYZE` and `autovacuum` thresholds.
+- **Table / index bloat:** lagging `autovacuum` leaves dead tuples bloating RAM and I/O.
+- **`idle in transaction` connections:** an app bug opens a tx and awaits an external API — holds locks and prevents `autovacuum` from cleaning dead rows across the whole DB! Set `idle_in_transaction_session_timeout`.
+- **DDL lock queue pile-up:** `ALTER TABLE` requests an `AccessExclusiveLock` behind one slow query, blocking **every new `SELECT`** behind it! Always set `SET lock_timeout = '2s';` in migrations.
 :::

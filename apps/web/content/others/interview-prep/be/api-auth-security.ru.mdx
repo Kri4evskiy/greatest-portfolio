@@ -1,13 +1,13 @@
 ---
 title: "Backend-собеседование: Проектирование API, Auth/JWT и OWASP-безопасность"
 sidebarLabel: "API, Auth и Безопасность"
-summary: "Идемпотентность платежей, Offset vs Cursor Pagination, Webhooks (HMAC), RBAC vs ABAC, Session vs JWT, Rotating Refresh + Reuse Detection, OAuth 2.0 PKCE, хеширование паролей (scrypt/Argon2id) и защита от SQLi, IDOR/BOLA, SSRF и Mass Assignment."
+summary: "Идемпотентность, Offset vs Cursor Pagination, RFC 9457, Webhooks (HMAC), Encoding/Hashing/Encryption, RBAC vs ABAC, Session vs JWT и его уязвимости, OAuth 2.0 + OIDC, Salt/Pepper/Argon2id, XSS/CSRF, Security Headers, Brute-Force, Data at Rest, Multi-Tenancy RLS, OWASP API Top 10 и Supply Chain."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "backend", "api", "auth", "jwt", "security", "owasp"]
-readingTime: "11 мин"
+readingTime: "18 мин"
 publishedAt: "2026-12-19"
-order: 5
+order: 6
 ---
 
 ## 1. Проектирование API и надёжность
@@ -28,9 +28,9 @@ order: 5
 | **Где применять** | Небольшие таблицы, админки | Ленты, Infinite Scroll, большие каталоги, экспорт |
 :::
 
-:::qa[Как версионировать API и оформлять ошибки (RFC 7807)?]
+:::qa[Как версионировать API и оформлять ошибки (RFC 9457 Problem Details)?]
 - **Версионирование:** чаще всего в URL (`/api/v1/users`) — просто, явно и дружит с кэшем/OpenAPI. Ломающие изменения (удаление/переименование полей) — только в `v2` с периодом deprecation.
-- **Единый формат ошибок (RFC 7807 Problem Details):** предсказуемый JSON `{ statusCode, error, message, details?, requestId }` — **без** сырых SQL-ошибок и стектрейсов.
+- **RFC 9457 Problem Details** *(заменил RFC 7807)*: отдаётся с `Content-Type: application/problem+json` и стандартными полями **`{ type, title, status, detail, instance }`** плюс расширениями вроде `requestId` / `errors[]`. *(Кастомные конверты `{ statusCode, error, message, requestId }` тоже нормальны в NestJS — главное единообразие и отсутствие сырых SQL-ошибок/стектрейсов.)*
 :::
 
 :::qa[Как безопасно принимать Webhooks (Stripe, Sentry, Telegram)?]
@@ -68,7 +68,7 @@ order: 5
 
 :::qa[Зачем нужен OAuth 2.0 + PKCE и как правильно хешировать пароли?]
 - **OAuth 2.0 + PKCE:** безопасный вход через Google/GitHub без передачи пароля. Клиент генерирует случайный `code_verifier`, шлёт его SHA-256 хеш (`code_challenge`), и на обмене `code` → токен сервер проверяет совпадение (защищает от перехвата authorization code + обязательно проверяй `state` против CSRF).
-- **Хеширование паролей:** **никогда** не используй MD5 или SHA-256 (слишком быстрые — перебираются миллиардами в секунду на GPU!). Используй медленные memory-hard алгоритмы с уникальной **солью**: **`Argon2id`**, **`scrypt`** (встроен в `node:crypto`) или **`bcrypt`**. Сравнение — строго через `timingSafeEqual`.
+- **Хеширование паролей:** **никогда** не используй MD5 или SHA-256 (слишком быстрые — перебираются миллиардами в секунду на GPU!). Используй медленные memory-hard алгоритмы: **`Argon2id`** (рекомендуется), **`scrypt`** (встроен в `node:crypto`) или **`bcrypt`** (*подводный камень: `bcrypt` молча обрезает пароли длиннее **72 байт**!*). Обязательно добавляй уникальную случайную **соль (Salt)** на пользователя (хранится рядом с хешем, ломает радужные таблицы) и при необходимости **перец (Pepper)** (общий секрет в env/KMS, вне БД). Сравнение — строго через `timingSafeEqual`.
 :::
 
 ## 3. Бэкенд-безопасность (OWASP API Top 10)
@@ -100,4 +100,64 @@ order: 5
 :::qa[Как защищать секреты и логи (Log / Secret Scrubbing)?]
 - Никогда не логировать `password`, `Authorization`, `Cookie`, `Set-Cookie`, JWT/refresh-токены, ключи API и строки `DATABASE_URL` / `REDIS_URL` с паролями.
 - Внедрять скраббинг на **двух слоях**: в собственном логгере / `beforeSend` у Sentry (удалять чувствительные заголовки и маскировать URL-креды регуляркой) + в настройках Sensitive Fields в самой платформе мониторинга.
+:::
+
+:::qa[Сравни Encoding, Hashing, симметричное и асимметричное шифрование]
+| Механизм | Обратим? | Ключ(и) | Типичный кейс на бэкенде |
+| :--- | :---: | :--- | :--- |
+| **Encoding** (`Base64`, URL) | ✅ Да | Нет | Передача бинарных данных в тексте (части JWT, URL) — **не защита!** |
+| **Hashing** (`SHA-256`, `Argon2id`) | ❌ В одну сторону | Нет (+ Salt) | Хранение паролей, чексуммы, HMAC вебхуков |
+| **Симметричное** (`AES-256-GCM`) | ✅ Да | 1 общий ключ | Быстрое шифрование PII/файлов на диске, трафик TLS |
+| **Асимметричное** (`RSA`, `Ed25519`, `ECDH`) | ✅ Да / Подпись | Публичный + Приватный | TLS handshake, подпись RS256/EdDSA JWT, SSH, mTLS |
+:::
+
+:::qa[В чём разница между OAuth 2.0 и OpenID Connect (OIDC)?]
+- **OAuth 2.0** — это **делегированная авторизация**: позволяет приложению обращаться к API от имени пользователя по **`access_token`**. Главные флоу: **`Authorization Code + PKCE`** (вход пользователя) и **`Client Credentials`** (обмен сервис-сервис).
+- **OIDC (OpenID Connect)** — тонкий **слой аутентификации поверх OAuth 2.0**: добавляет подписанный **`id_token` (JWT)** и `/userinfo`, подтверждающий *личность пользователя* (`sub`, `email`, `name`).
+:::
+
+:::qa[Объясни структуру JWT и классические уязвимости JWT]
+JWT состоит из 3 частей в base64url: **`Header.Payload.Signature`** (помни: **JWS только подписан, НЕ зашифрован** — если нужна скрытность данных, нужен **JWE**).
+
+**Классические атаки и защита:**
+- **`alg: "none"` и подмена `RS256` → `HS256`:** атакующий ставит `none` или заставляет сервер проверить HMAC-подпись *публичным* RSA-ключом! **Защита:** жёстко фиксируй allowlist алгоритмов в `jwtVerify()` (`algorithms: ['RS256']`).
+- **Слабый HMAC-секрет:** подбирается оффлайн — используй >= 256 бит криптостойкой энтропии.
+- **Кража через XSS из `localStorage`:** храни токены сессии в **`HttpOnly, Secure, SameSite=Lax`** cookies.
+:::
+
+:::qa[Как бэкенду защищаться от XSS и CSRF?]
+- **XSS (Cross-Site Scripting):** внедрение чужого JS на страницу для кражи сессии/действий. Защита: экранирование вывода (React экранирует по умолчанию; сырой HTML чистить DOMPurify), строгий **CSP** и **`HttpOnly` cookies** (JS не прочитает токен).
+- **CSRF (Cross-Site Request Forgery):** чужой сайт заставляет браузер отправить запрос с твоими cookies (`POST /transfer`). Защита: **`SameSite=Lax` / `Strict`** cookies, проверка заголовков **`Origin` / `Referer`** на мутациях и anti-CSRF токены (Synchronizer Token / Double-Submit Cookie).
+:::
+
+:::qa[Какие HTTP Security Headers должен отдавать каждый прод-бэкенд (`Helmet`)?]
+- **`Strict-Transport-Security (HSTS)`:** принудительно включает только HTTPS в браузере (`max-age=31536000; includeSubDomains`).
+- **`Content-Security-Policy (CSP)`:** allowlist доверенных источников скриптов/стилей/запросов (главная защита от XSS).
+- **`X-Content-Type-Options: nosniff`:** запрещает браузеру угадывать MIME-тип и запускать загруженные файлы как скрипты.
+- **`X-Frame-Options: DENY` / CSP `frame-ancestors 'none'`:** защита от **Clickjacking** в скрытых iframe.
+- **`Referrer-Policy: strict-origin-when-cross-origin`:** не утекают пути/токены из URL на сторонние домены.
+:::
+
+:::qa[Как защищать API от Brute-Force, Credential Stuffing, Enumeration и DoS?]
+- **Rate limiting по IP + по аккаунту** (Redis Token Bucket/Sliding Window) + CAPTCHA/Turnstile после серии неудач.
+- **Защита от перебора пользователей (Enumeration):** единый ответ (`"Неверный email или пароль"`) при логине/сбросе пароля и **фиктивная проверка хеша** для несуществующего email (одинаковое время ответа).
+- **Гигиена против DoS:** лимит размера тела запроса (`100 КБ`), потолок `limit` в пагинации, таймауты и отказ от уязвимых регулярок (ReDoS).
+:::
+
+:::qa[Как защищать Data in Transit vs Data at Rest (Envelope Encryption)?]
+- **In Transit (в передаче):** **TLS 1.3** снаружи и **mTLS** / приватная VPC-сеть внутри между сервисами, БД и Redis.
+- **At Rest (в хранении):** шифрование дисков/томов (KMS облака) **плюс** шифрование отдельных чувствительных полей в приложении (API-токены, налоговые номера). **Envelope Encryption:** данные шифруются локальным ключом **DEK**, а сам DEK шифруется мастер-ключом **KEK** в KMS для безопасной ротации.
+:::
+
+:::qa[Сравни подходы к изоляции Multi-Tenancy в SaaS-бэкендах]
+| Подход | Изоляция | Стоимость / Сложность | Когда выбирать |
+| :--- | :--- | :--- | :--- |
+| **Общая БД + `tenant_id` (+ Postgres RLS)** | Логическая (**PostgreSQL Row-Level Security** защитит, даже если в коде забыли `WHERE`!) | Минимальная цена, одна миграция | Большинство B2B/B2C SaaS |
+| **Схема на тенанта** | Средняя (отдельная schema в Postgres) | Средняя (миграции по N схемам, пулы) | Десятки–сотни клиентов |
+| **Отдельная БД на тенанта** | Максимальная (физическая, нет noisy neighbor) | Высокая цена и автоматизация | Enterprise / строгие HIPAA/SOC 2 |
+:::
+
+:::qa[Что такое Supply Chain Security и Principle of Least Privilege (PoLP)?]
+- **Supply Chain Security:** фиксация зависимостей через lockfile (`pnpm install --frozen-lockfile`), запрет произвольных install-скриптов (`allowBuilds`), аудит уязвимостей (`pnpm audit`, Dependabot, Trivy), фиксация digest Docker-образов и генерация **SBOM**.
+- **Наименьшие привилегии (PoLP):** запуск контейнера не от `root`, подключение к Postgres под ограниченной ролью (не `superuser`!), минимальные права у облачных ключей и регулярная ротация секретов через Vault / Secrets Manager.
 :::

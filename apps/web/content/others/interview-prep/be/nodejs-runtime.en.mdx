@@ -1,13 +1,13 @@
 ---
 title: "Backend Interview: Node.js Runtime, Event Loop, Streams & Memory"
 sidebarLabel: "Node.js Runtime"
-summary: "In-depth interview guide to Node.js internals: V8 and libuv, 6 Event Loop phases, nextTick vs setImmediate, Worker Threads vs Cluster, Streams and Backpressure, Graceful Shutdown, memory leaks, and configuration."
+summary: "In-depth interview guide to Node.js internals: V8 and libuv, 6 Event Loop phases, nextTick vs setImmediate, Worker Threads vs child_process vs Cluster, AsyncLocalStorage, V8 GC, AbortController, Streams/Backpressure, Graceful Shutdown, and memory leaks."
 category: "others"
 format: "cheat-sheet"
-tags: ["interview", "backend", "nodejs", "event-loop", "streams", "memory"]
-readingTime: "11 min"
+tags: ["interview", "backend", "nodejs", "event-loop", "streams", "memory", "gc"]
+readingTime: "15 min"
 publishedAt: "2026-12-19"
-order: 1
+order: 2
 ---
 
 ## 1. Architecture, Event Loop & libuv
@@ -74,7 +74,7 @@ If one HTTP handler blocks synchronously for 300 ms (e.g., `JSON.parse` on a 20 
 ## 2. Streams, Buffers, Memory & Processes
 
 :::qa[What is a `Buffer` and why does Node.js need it?]
-A `Buffer` is a fixed chunk of **binary memory** allocated outside the V8 heap (backed by `Uint8Array`). It lets Node handle raw bytes directly (TCP packets, files, images, crypto hashes, JWT signatures) without expensive string conversion.
+A `Buffer` is a fixed chunk of **binary memory** whose backing store is allocated outside the V8 JS object heap (reported under `external` / `arrayBuffers` in `process.memoryUsage()`) and implemented on top of `Uint8Array`. It lets Node handle raw bytes directly (TCP packets, files, images, crypto hashes, JWT signatures) without expensive string conversion. Small allocations (`<= 4 KB`) are carved from Node's internal 8 KB slab pool (`Buffer.poolSize`) for speed.
 :::
 
 :::qa[What are Streams and what are the 4 stream types?]
@@ -110,7 +110,7 @@ When Docker or Kubernetes restarts a container, it sends **`SIGTERM`** (local `C
 :::
 
 :::qa[How should you handle `uncaughtException` and `unhandledRejection`?]
-- **`unhandledRejection`** — a `Promise` rejected without `.catch()`.
+- **`unhandledRejection`** — a `Promise` rejected without `.catch()`. **Since Node.js 15+**, unhandled rejections **terminate the process by default** with a non-zero exit code (`--unhandled-rejections=throw`), unlike older Node versions that only logged a warning.
 - **`uncaughtException`** — a synchronous throw bubbling all the way to the top.
 
 **Golden rule:** after `uncaughtException`, process state may be corrupted — **never** keep serving blindly. Log the error (Sentry/stdout), attempt brief cleanup, and exit with code `1` so the orchestrator (Docker/K8s) starts a clean instance.
@@ -129,4 +129,48 @@ Common causes: unbounded global `Map`/arrays/caches without TTL or max size, lea
 - **Fail-fast at boot:** validate all env vars with **Zod** (`DATABASE_URL`, `JWT_SECRET`, `PORT`) on startup — if a required secret is missing, **crash immediately** instead of failing an hour later on a user request.
 - **Never commit `.env`** (only `.env.example` with placeholders).
 - Avoid scattering raw `process.env` reads across business logic — centralize behind a typed `ConfigService` / `loadAppConfig()`.
+:::
+
+:::qa[Compare `child_process`, `worker_threads`, and `cluster` — when should you use each?]
+| Mechanism | Isolation / Memory | Primary Use Case |
+| :--- | :--- | :--- |
+| **`child_process`** (`spawn`, `exec`, `execFile`, `fork`) | Separate OS process (IPC channel for `fork`) | Running external binaries (`ffmpeg`, Python scripts), full crash isolation |
+| **`worker_threads`** | Separate JS thread in **one** process (can share `SharedArrayBuffer`) | CPU-bound JS/WASM tasks (hashing, image resize, report parsing) |
+| **`cluster`** | Copies of the full Node server sharing one listening port | Scaling HTTP server across CPU cores (in K8s/Docker, usually prefer pod replicas) |
+
+**Security pitfall:** `exec()` spawns a shell — **never** pass unsanitized user input to it (Command Injection!). Prefer `execFile()` or `spawn(cmd, args, { shell: false })`. Use `spawn` (streaming) over `exec` (buffered in RAM) for large outputs.
+:::
+
+:::qa[How does `AsyncLocalStorage` work and why is it essential for backend observability?]
+`AsyncLocalStorage` (`node:async_hooks`) provides request-scoped storage that automatically flows across `await`, `Promise`, timers, and callbacks — without threading `req` through every function signature or paying the overhead of `REQUEST`-scoped DI providers.
+
+Typical stored fields: `requestId`, `traceId`, `tenantId`, and `userId`. Your logger, Prisma middleware, and outbound HTTP client simply call `als.getStore()` to attach correlation IDs to every log line and trace span.
+:::
+
+:::qa[How does V8 Garbage Collection work and how does it affect p99 latency in Docker?]
+V8 uses a **generational garbage collector** (most objects die young):
+- **Young Generation (New Space / Scavenge):** very fast, frequent minor GCs copying surviving objects out.
+- **Old Generation (Old Space / Mark-Sweep-Compact):** runs less often, scans long-lived objects, and causes noticeable **Stop-The-World** pauses that spike p99 latency.
+
+**Docker pitfall:** V8's default heap limit may ignore small container memory limits, causing Kubernetes to kill the pod with **`OOMKilled` (exit 137)** before GC runs aggressively. Tune `--max-old-space-size` to roughly **70–75%** of the container memory limit (leaving room for Buffers, native libs, and stack).
+:::
+
+:::qa[How do you cancel in-flight async work with `AbortController` and `AbortSignal`?]
+If a client closes the tab or a request times out, continuing to run heavy DB queries or upstream `fetch()` calls wastes CPU and connection pool slots.
+- Use **`AbortSignal.timeout(3000)`** on outbound `fetch()` calls for built-in timeouts.
+- Wire an `AbortController` to client disconnect (`res.on('close', () => { if (!res.writableEnded) controller.abort() })`) and pass `{ signal }` down to HTTP clients, streams, and cancellable jobs.
+:::
+
+:::qa[What is the difference between `dns.lookup()` and `dns.resolve()`?]
+- **`dns.lookup()`** (used by default in `node:http` / `fetch`) delegates to the OS `getaddrinfo()` call, which is synchronous at the C level — so it runs on **`libuv`'s 4-thread pool**. It respects `/etc/hosts` and OS DNS config, but a burst of slow lookups can starve `fs` and `crypto`.
+- **`dns.resolve*()`** sends asynchronous network queries directly via `c-ares` without blocking the `libuv` thread pool, though it ignores `/etc/hosts`.
+:::
+
+:::qa[Compare `Promise.all`, `allSettled`, `race`, `any` — and why is unbounded `Promise.all` dangerous?]
+- **`Promise.all`:** resolves when all succeed; rejects immediately on the first failure (fail-fast).
+- **`Promise.allSettled`:** waits for all and returns `{ status, value | reason }` (ideal for partial fan-out / batch jobs).
+- **`Promise.race`:** settles with the **first settled** promise (great for timeouts).
+- **`Promise.any`:** resolves with the **first fulfilled** promise; rejects with `AggregateError` only if all fail.
+
+**Pitfall:** running `await Promise.all(items.map(callDbOrApi))` on 10,000 items opens 10,000 concurrent operations and exhausts DB pools, sockets, or upstream rate limits. Always enforce **bounded concurrency** (`p-limit`, semaphore, or chunked batches).
 :::

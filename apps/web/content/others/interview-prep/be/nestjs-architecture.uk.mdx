@@ -1,13 +1,13 @@
 ---
 title: "Backend-співбесіда: NestJS, DI-контейнер і життєвий цикл запиту"
 sidebarLabel: "NestJS & DI"
-summary: "Відповіді щодо архітектури NestJS: Express vs Fastify, модулі та DI, reflect-metadata, Custom Providers, Scopes (DEFAULT/REQUEST/TRANSIENT), повний Request Lifecycle, Guards vs Middleware vs Interceptors, Pipes, фільтри та тестування."
+summary: "Відповіді щодо архітектури NestJS: Express vs Fastify, модулі та DI, reflect-metadata, Custom Providers, Scopes, повний Request Lifecycle, APP_* токени vs useGlobal*, кастомні декоратори, безпечна серіалізація, Cron/SSE у кластері, ExecutionContext та тестування."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "backend", "nestjs", "di", "architecture", "testing"]
-readingTime: "10 хв"
+readingTime: "14 хв"
 publishedAt: "2026-12-19"
-order: 2
+order: 3
 ---
 
 ## 1. Ядро, модулі та Dependency Injection
@@ -68,7 +68,7 @@ NestJS використовує **IoC-контейнер** (Inversion of Control
 3. **Interceptors (Pre-controller)** (Global → Controller → Route) — до методу контролера.
 4. **Pipes** (Global → Controller → Route → Param) — валідація і трансформація вхідних даних.
 5. **Controller → Service** — бізнес-логіка.
-6. **Interceptors (Post-request)** — RxJS-оператори (`map`, `tap`, `timeout`) над відповіддю.
+6. **Interceptors (Post-request)** (у зворотному порядку: Route → Controller → Global) — RxJS-оператори (`map`, `tap`, `timeout`) над відповіддю.
 7. **Exception Filters** (Route → Controller → Global) — перехоплення помилок і формування відповіді.
 
 *(Важливо: помилки, викинуті всередині Middleware, не потрапляють у Route-level Guards/Interceptors, але перехоплюються глобальним Exception Filter.)*
@@ -98,6 +98,8 @@ NestJS використовує **IoC-контейнер** (Inversion of Control
 - **`onModuleInit()`** — виконується після ініціалізації залежностей модуля (підключення до Redis/БД).
 - **`onApplicationBootstrap()`** — усі модулі готові, прямо перед прийманням трафіку.
 - **`onModuleDestroy()` / `beforeApplicationShutdown()` / `onApplicationShutdown(signal)`** — **обов'язкові** для Graceful Shutdown: закриття з'єднань, таймерів і завершення нескінченних RxJS-стрімів (`@Sse`, `interval`) через `takeUntil(this.shutdown$)`.
+
+**Підводний камінь:** `onModuleDestroy` / `beforeApplicationShutdown` / `onApplicationShutdown` **НЕ спрацюють на `SIGTERM`/`SIGINT`, якщо в `main.ts` не викликано `app.enableShutdownHooks()`!**
 :::
 
 :::qa[Як у NestJS влаштовані мікросервіси (`@MessagePattern` vs `@EventPattern`)?]
@@ -109,4 +111,37 @@ NestJS підтримує транспорти **TCP, Redis, RabbitMQ, Kafka, NA
 :::qa[Як тестувати NestJS (Unit + HTTP E2E)?]
 - **Unit-тести:** `Test.createTestingModule({ providers: [UsersService, { provide: Repo, useValue: mockRepo }] })` — тестуємо бізнес-логіку з підміною залежностей.
 - **HTTP E2E-тести:** піднімаємо реальний `AppModule` (із `configureApp`, пайпами, гвардами та фільтрами) і шлемо справжні HTTP-запити через **`supertest`** — ловить помилки в DI, роутингу, валідації, cookies і статусах. В `afterAll` обов'язково викликаємо `await app.close()`.
+:::
+
+:::qa[У чому різниця між `app.useGlobalGuards/Pipes/Interceptors/Filters()` і токенами `APP_*`?]
+- **`app.useGlobalGuards(new AuthGuard(...))`** реєструє екземпляр **поза DI-контейнером NestJS** — у нього не можна інжектити `ConfigService`, `Reflector` або `PrismaService` (і в E2E-тестах без `main.ts` він не застосується).
+- **DI-токени (`APP_GUARD`, `APP_PIPE`, `APP_INTERCEPTOR`, `APP_FILTER`)** у масиві `providers` модуля повноцінно беруть участь у **Dependency Injection**, отримують усі залежності автоматично й коректно працюють у тестах.
+:::
+
+:::qa[Як писати кастомні декоратори в NestJS (`createParamDecorator`, `@SetMetadata`, `applyDecorators`)?]
+- **Декоратор параметра (`createParamDecorator`):** дістає типізовані дані із запиту (наприклад, `@CurrentUser() user: AuthUser` бере `ctx.switchToHttp().getRequest().user`).
+- **Декоратор метаданих (`@SetMetadata` / `Reflector.createDecorator`):** вішає прапорці на зразок `@Roles('ADMIN')` чи `@Public()`, які Guard читає через `Reflector`.
+- **Складений декоратор (`applyDecorators`):** об'єднує кілька декораторів в один — наприклад, `@AdminAuth()` поєднує `@UseGuards(...)`, `@Roles('ADMIN')` і `@ApiBearerAuth()`.
+:::
+
+:::qa[Як безпечно серіалізувати відповіді та не «злити» зайві поля з БД?]
+**Ніколи не повертай сирі сутності Prisma/ORM із контролерів** — нове поле на зразок `passwordHash`, `resetToken` або `internalNotes` мовчки полетить у JSON.
+- **`ClassSerializerInterceptor` + класи DTO:** приховувати поля через `@Exclude()` або задавати allowlist через `@Expose()` (працює лише на екземплярах класів, не на plain objects).
+- **Явний мапер / Zod-схема відповіді (краще у суворому TS):** перетворення через функцію `toPublicUser(row)` або `PublicUserSchema.parse(row)` — без рефлексії та з гарантованим видаленням зайвих полів.
+:::
+
+:::qa[Як поводяться `@nestjs/throttler`, `@Sse` та `@nestjs/schedule` на кількох репліках?]
+- **Rate limiting (`@nestjs/throttler`):** дефолтне сховище — **у пам'яті процесу**. На 5 репліках ліміт фактично множиться на 5! Завжди підключай спільне сховище в **Redis**.
+- **SSE (`@Sse`):** повертає RxJS `Observable<MessageEvent>` — обов'язково завершуй стрим при shutdown (`takeUntil(this.shutdown$)`) та обриві клієнта.
+- **Cron (`@Cron`):** **Підводний камінь!** На 5 репліках крон запуститься **5 разів одночасно** (5 дублів листів/списань). Рішення: розподілений лок у Redis, **BullMQ repeatable jobs** або окремий воркер / Kubernetes `CronJob`.
+:::
+
+:::qa[У чому різниця між `ExecutionContext` і `ArgumentsHost`?]
+- **`ArgumentsHost`** (використовується в Exception Filters) абстрагує транспорт, даючи змогу одному фільтру працювати з **HTTP** (`switchToHttp()`), **WebSockets** (`switchToWs()`) і **Microservices/RPC** (`switchToRpc()`) через перевірку `host.getType()`.
+- **`ExecutionContext`** розширює `ArgumentsHost` (у Guards та Interceptors) і додає **`getClass()`** та **`getHandler()`**, щоб `Reflector` міг читати метадані класу/методу (`@Roles()`, `@Public()`).
+:::
+
+:::qa[Як прискорювати холодний старт NestJS і запускати воркери без HTTP-сервера?]
+- **`LazyModuleLoader`:** відкладено завантажує важкі модулі (генерація PDF, адмін-аналітика) лише при першому зверненні — корисно для serverless і швидкого cold start.
+- **`NestFactory.createApplicationContext(AppModule)`:** піднімає весь DI-контейнер і lifecycle hooks **без відкриття HTTP-порту** — ідеально для CLI-скриптів, BullMQ-воркерів і крон-задач.
 :::

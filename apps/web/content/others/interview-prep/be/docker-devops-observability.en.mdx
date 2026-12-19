@@ -1,13 +1,13 @@
 ---
-title: "Backend Interview: Docker, DevOps, Observability & System Design Cases"
+title: "Backend Interview: Docker, Kubernetes, CI/CD, Observability & SRE"
 sidebarLabel: "Docker, DevOps & Observability"
-summary: "Docker Layer Caching, multi-stage builds, container hardening, CMD vs ENTRYPOINT, Volumes vs Bind Mounts, Liveness/Readiness health checks, 3 pillars of Observability, zero-downtime deploys, and p99 / 10k RPS case studies."
+summary: "Docker Layer Caching, multi-stage builds, container hardening, networking, Kubernetes basics, CI/CD quality gates, Liveness/Readiness/Startup probes, SLI/SLO/SLA & Error Budgets, percentiles vs averages, Incident Response & Post-Mortems, zero-downtime deploys, Feature Flags, and production playbooks."
 category: "others"
 format: "cheat-sheet"
-tags: ["interview", "backend", "docker", "devops", "observability", "system-design"]
-readingTime: "10 min"
+tags: ["interview", "backend", "docker", "kubernetes", "devops", "observability", "sre"]
+readingTime: "16 min"
 publishedAt: "2026-12-19"
-order: 7
+order: 9
 ---
 
 ## 1. Docker & Containerization
@@ -50,7 +50,8 @@ Separate the build stage (`builder`: TypeScript, devDependencies, `turbo prune`)
 
 ## 2. Production, Observability & System Design Cases
 
-:::qa[How do Liveness and Readiness Health Checks differ? Why keep `/health` free of heavy SQL?]
+:::qa[How do Liveness, Readiness, and Startup probes differ? Why keep `/health` free of heavy SQL?]
+- **`Startup` (`/health/startup`):** protects **slow-starting apps** — disables Liveness/Readiness until initial boot finishes (so Kubernetes doesn't kill a warming pod in a CrashLoop).
 - **`Liveness` (`/health/live`):** *is the process alive?* — failure triggers a container **restart**.
 - **`Readiness` (`/health/ready`):** *can it serve traffic?* — failure temporarily **removes** the pod from load-balancer rotation (e.g., warming up or DB unreachable).
 
@@ -73,10 +74,11 @@ Classic blueprint for cloud-native backends:
 3. **Distributed Tracing (OpenTelemetry):** one end-to-end `traceId` flows from browser → gateway → NestJS → Postgres / Redis / microservice, pinpointing the exact slow hop.
 :::
 
-:::qa[Which Zero-Downtime deployment strategies exist?]
+:::qa[Which Zero-Downtime deployment strategies exist (and where do Feature Flags fit)?]
 - **Rolling Update:** gradually replaces old pods with new ones (low cost, both versions coexist briefly — DB migrations must stay backward-compatible!).
 - **Blue-Green:** boots a full copy of the new version (`Green`) alongside `Blue`, smoke-tests it, and flips the router atomically (instant rollback).
 - **Canary:** shifts **1–5% of traffic** to the new version first; promotes to 100% only if error/latency metrics stay green.
+- **Feature Flags:** decouple **code deployment** from **feature release** — ship dark code safely, roll out gradually per user/tenant, and keep an instant kill-switch without redeploying!
 :::
 
 :::qa[Troubleshooting case: "API p99 latency tripled after a deploy — walk through your steps"]
@@ -95,4 +97,59 @@ Classic blueprint for cloud-native backends:
 2. **Decouple writes (Queue):** avoid synchronous inventory/receipt writes in HTTP — reserve stock atomically in **Redis** (Lua script), enqueue order creation in **BullMQ** (with `Idempotency-Key`), and return **`202 Accepted`**.
 3. **Protect PostgreSQL:** **PgBouncer** connection pooler, Read Replicas for catalog reads, atomic `UPDATE ... WHERE stock >= 1`, composite/partial indexes, **Cache-Aside + TTL Jitter** for product cards.
 4. **Observability & degradation:** track `Event Loop Lag`, p99 latency, BullMQ queue depth, and wrap payment gateways in a Circuit Breaker.
+:::
+
+:::qa[How does Docker networking work and how do you isolate internal services?]
+- **`bridge` (default):** isolated virtual subnet. **User-defined bridge networks** add automatic DNS resolution by service name (`postgres:5432`, `redis:6379`).
+- **`host`:** shares the host OS network stack (minimal overhead, zero port isolation).
+- **`none`:** no networking at all (air-gapped batch jobs).
+
+**Security rule:** put PostgreSQL, Redis, and internal microservices on an **internal private network** with **zero published host ports** (`expose` instead of `ports: "5432:5432"` in prod Compose) — only the reverse proxy/API gateway touches the public interface.
+:::
+
+:::qa[What Kubernetes basics should every backend engineer know?]
+- **Pod:** smallest deployable unit (1+ tightly coupled containers sharing IP & volumes).
+- **Deployment:** manages pod replicas, rolling updates, and rollbacks.
+- **Service:** stable virtual IP/DNS routing traffic to matching pods (`ClusterIP` internal, `LoadBalancer` external).
+- **Ingress:** L7 HTTP/HTTPS router (TLS, host/path rules) pointing to Services.
+- **ConfigMap vs Secret:** non-sensitive config vs sensitive credentials (remember: K8s Secrets are only base64-encoded by default — encrypt at rest or sync via External Secrets / Vault!).
+- **`requests` vs `limits`:** `requests` reserve capacity for scheduling; exceeding **memory `limits`** triggers immediate **`OOMKilled` (exit 137)**, while exceeding **CPU `limits`** causes **CPU throttling** (tail-latency spikes!).
+- **HPA (Horizontal Pod Autoscaler):** scales pod count automatically based on CPU/RAM or custom RPS/queue-depth metrics.
+:::
+
+:::qa[What automated quality gates belong in a mature backend CI/CD pipeline?]
+1. **Static checks:** formatting/linting, strict TypeScript `typecheck`, SAST & secret scanning.
+2. **Automated tests:** fast unit tests + real-DB integration tests (Testcontainers / service containers) + contract tests.
+3. **Supply chain & image build:** `pnpm install --frozen-lockfile`, vulnerability scan (`pnpm audit`, Trivy), immutable Docker image tagged by **Git SHA** (never `:latest`!).
+4. **Safe delivery:** backward-compatible DB migration (Expand & Contract) → progressive rollout (Canary / Rolling) → smoke tests → **automated rollback** on error/latency spike.
+:::
+
+:::qa[Explain SLI, SLO, SLA, and Error Budgets with concrete numbers]
+- **SLI (Indicator):** the measured metric (e.g., *% of HTTP requests returning non-5xx in `< 300 ms`*).
+- **SLO (Objective):** internal reliability target (e.g., **`99.9%` over 30 days**).
+- **Error Budget:** `100% - SLO` → `0.1%` of 30 days ≈ **43.2 minutes of allowed downtime/errors per month**. When budget remains, ship fast; when exhausted, freeze risky releases and prioritize reliability fixes!
+- **SLA (Agreement):** external legal contract with customers (usually looser than SLO, e.g., `99.5%`) carrying financial penalties or service credits.
+:::
+
+:::qa[Walk through Incident Response (first 15 min) and a Blameless Post-Mortem]
+**First 15 minutes triage:**
+1. **Declare & communicate:** assign Incident Commander, post status updates in a dedicated channel.
+2. **Mitigate first, debug second:** rollback the latest deploy, flip a Feature Flag off, scale up, or shed non-critical load.
+3. **Diagnose:** check dashboards, recent deploys/config/migrations, structured logs, and distributed traces.
+
+**Blameless Post-Mortem** *(fix systems, never blame humans)*: **Timeline**, **User Impact**, **Root Cause & Contributing Factors**, **What Went Well/Poorly**, and **Concrete Action Items** with owners and due dates.
+:::
+
+:::qa[Why must latency be tracked with percentiles (`p50`, `p95`, `p99`) instead of averages?]
+Averages hide painful outliers! If 99 requests take `50 ms` and 1 request takes `5,000 ms` (GC pause, lock wait, cold start):
+- **Average:** `~100 ms` — looks totally fine!
+- **`p99`:** **`5,000 ms`** — 1 in 100 users waits 5 seconds!
+
+And at **fan-out scale** (one page calling 20 backend services), the chance of hitting at least one `p99` slow service is `1 - 0.99^20 ≈ 18%` — nearly **1 in 5 requests** feels slow!
+:::
+
+:::qa[Playbooks: "CPU is 100% while RPS is flat" & "`OOMKilled` / `Connection Refused` flood"]
+- **CPU 100% with flat RPS:** suspect an **infinite loop**, **catastrophic regex (ReDoS)**, **GC thrashing** (heap nearly full), or tight retry spin. Capture a **CPU profile / flamegraph** (`node --cpu-prof`, `clinic flame`), inspect `Event Loop Lag`, and check recent deploys.
+- **`OOMKilled` (exit 137):** memory leak or V8 heap growing past Docker's `limits.memory`. Compare Heap Snapshots, tune `--max-old-space-size` to ~70–75% of container limit, and verify bounded caches/stream backpressure.
+- **`Connection Refused` flood:** downstream DB/service crashed, pod killed mid-flight without Graceful Shutdown, or missing Readiness probe sending traffic to unready pods. Check pod restart counts (`dmesg`/events), connection pools, and circuit breakers.
 :::

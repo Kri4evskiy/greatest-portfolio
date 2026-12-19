@@ -1,13 +1,13 @@
 ---
 title: "Backend Interview: NestJS, DI Container & Request Lifecycle"
 sidebarLabel: "NestJS & DI"
-summary: "Answers on NestJS architecture: Express vs Fastify, modules and DI, reflect-metadata, Custom Providers, Scopes (DEFAULT/REQUEST/TRANSIENT), full Request Lifecycle, Guards vs Middleware vs Interceptors, Pipes, filters, and testing."
+summary: "Answers on NestJS architecture: Express vs Fastify, modules and DI, reflect-metadata, Custom Providers, Scopes, full Request Lifecycle, APP_* tokens vs useGlobal*, custom decorators, safe serialization, multi-instance Cron/SSE, ExecutionContext, and testing."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "backend", "nestjs", "di", "architecture", "testing"]
-readingTime: "10 min"
+readingTime: "14 min"
 publishedAt: "2026-12-19"
-order: 2
+order: 3
 ---
 
 ## 1. Core, Modules & Dependency Injection
@@ -68,7 +68,7 @@ When `ModuleA` imports `ModuleB` and `ModuleB` imports `ModuleA` (or `ServiceA` 
 3. **Interceptors (Pre-controller)** (Global → Controller → Route) — before handler runs.
 4. **Pipes** (Global → Controller → Route → Param) — input validation and transformation.
 5. **Controller → Service** — business logic.
-6. **Interceptors (Post-request)** — RxJS operators (`map`, `tap`, `timeout`) on the response stream.
+6. **Interceptors (Post-request)** (reverse order: Route → Controller → Global) — RxJS operators (`map`, `tap`, `timeout`) on the response stream.
 7. **Exception Filters** (Route → Controller → Global) — error handling and response formatting.
 
 *(Note: errors thrown inside Middleware bypass route-level Guards/Interceptors, though global Exception Filters still catch them.)*
@@ -98,6 +98,8 @@ Best practice: in a global `SentryExceptionFilter`, send **only `5xx`** errors t
 - **`onModuleInit()`** — runs once the module's dependencies are resolved (connect to Redis/DB).
 - **`onApplicationBootstrap()`** — all modules ready, just before accepting traffic.
 - **`onModuleDestroy()` / `beforeApplicationShutdown()` / `onApplicationShutdown(signal)`** — **essential** for Graceful Shutdown: close pools, clear timers, and terminate infinite RxJS streams (`@Sse`, `interval`) via `takeUntil(this.shutdown$)`.
+
+**Pitfall:** `onModuleDestroy` / `beforeApplicationShutdown` / `onApplicationShutdown` **will NOT fire on `SIGTERM`/`SIGINT` unless you call `app.enableShutdownHooks()` in `main.ts`!**
 :::
 
 :::qa[How do NestJS microservices work (`@MessagePattern` vs `@EventPattern`)?]
@@ -109,4 +111,37 @@ Built-in transports: **TCP, Redis, RabbitMQ, Kafka, NATS, gRPC**:
 :::qa[How do you test NestJS (Unit + HTTP E2E)?]
 - **Unit tests:** `Test.createTestingModule({ providers: [UsersService, { provide: Repo, useValue: mockRepo }] })` — isolate service logic with mocked deps.
 - **HTTP E2E tests:** boot the real `AppModule` (with `configureApp`, pipes, guards, filters) and send real HTTP calls via **`supertest`** — catches DI, routing, validation, cookie, and status bugs. Always call `await app.close()` in `afterAll`.
+:::
+
+:::qa[What is the difference between `app.useGlobalGuards/Pipes/Interceptors/Filters()` and `APP_*` DI tokens?]
+- **`app.useGlobalGuards(new AuthGuard(...))`** registers an instance **outside the NestJS DI container** — you cannot inject `ConfigService`, `Reflector`, or `PrismaService` into it (and it may miss module context in E2E tests that don't run `main.ts`).
+- **DI tokens (`APP_GUARD`, `APP_PIPE`, `APP_INTERCEPTOR`, `APP_FILTER`)** declared inside a module's `providers` array participate fully in **Dependency Injection**, receive injected services automatically, and stay wired cleanly in tests.
+:::
+
+:::qa[How do you build custom decorators in NestJS (`createParamDecorator`, `@SetMetadata`, `applyDecorators`)?]
+- **Parameter decorator (`createParamDecorator`):** extracts typed data from the request (e.g., `@CurrentUser() user: AuthUser` reads `ctx.switchToHttp().getRequest().user`).
+- **Metadata decorator (`@SetMetadata` / `Reflector.createDecorator`):** attaches route flags like `@Roles('ADMIN')` or `@Public()` that Guards read via `Reflector`.
+- **Composite decorator (`applyDecorators`):** bundles multiple decorators into one clean annotation — e.g., `@AdminAuth()` combining `@UseGuards(...)`, `@Roles('ADMIN')`, and `@ApiBearerAuth()`.
+:::
+
+:::qa[How do you safely serialize responses and prevent accidentally leaking DB fields?]
+**Never return raw Prisma/ORM entities directly from controllers** — a future schema column like `passwordHash`, `resetToken`, or `internalNotes` will silently leak in JSON.
+- **`ClassSerializerInterceptor` + DTO classes:** annotate sensitive fields with `@Exclude()` or allowlist with `@Expose()` (note: requires returning class instances, not plain objects).
+- **Explicit mapper / Zod response schema (preferred in strict TS):** map entities through a dedicated `toPublicUser(row)` function or validate output with `PublicUserSchema.parse(row)` — zero reflection overhead and guaranteed stripping.
+:::
+
+:::qa[How do `@nestjs/throttler`, `@Sse`, and `@nestjs/schedule` behave in multi-instance deployments?]
+- **Rate limiting (`@nestjs/throttler`):** the default storage is **in-memory per process**. With 5 replicas, users effectively get 5× the limit! Always plug in a shared **Redis storage** adapter.
+- **SSE (`@Sse`):** returns an RxJS `Observable<MessageEvent>` and must complete cleanly on shutdown (`takeUntil(this.shutdown$)`) and client disconnect.
+- **Cron jobs (`@Cron`):** **Pitfall!** Running `@Cron()` across 5 replicas executes the job **5 times simultaneously** (sending 5 duplicate emails/invoices). Solve with a Redis distributed lock, **BullMQ repeatable jobs**, or a dedicated worker / Kubernetes `CronJob`.
+:::
+
+:::qa[What is the difference between `ExecutionContext` and `ArgumentsHost`?]
+- **`ArgumentsHost`** (used in Exception Filters) abstracts the underlying transport so the same filter can handle **HTTP** (`switchToHttp()`), **WebSockets** (`switchToWs()`), and **Microservices/RPC** (`switchToRpc()`), inspecting `host.getType()`.
+- **`ExecutionContext`** extends `ArgumentsHost` (used in Guards and Interceptors) and adds **`getClass()`** and **`getHandler()`** — enabling `Reflector` to read controller/route metadata such as `@Roles()` or `@Public()`.
+:::
+
+:::qa[How do you optimize NestJS cold starts or run non-HTTP workers?]
+- **`LazyModuleLoader`:** defers loading heavy modules (e.g., PDF export, admin analytics) until actually needed — useful in serverless or cold-start-sensitive deployments.
+- **`NestFactory.createApplicationContext(AppModule)`:** boots the full NestJS DI container and lifecycle hooks **without binding an HTTP server** — ideal for standalone CLI commands, BullMQ workers, and cron runners.
 :::

@@ -1,0 +1,158 @@
+---
+title: "Backend Interview: SOLID, Design Patterns, CS, OS/Linux & Testing"
+sidebarLabel: "CS, SOLID, Linux & Testing"
+summary: "SOLID with backend examples, DRY/KISS/YAGNI, GoF & enterprise patterns, DI vs IoC vs Service Locator, DDD basics, Big O, core data structures, Bloom Filters, Process vs Thread vs Coroutine, Deadlocks, epoll/C10K, Linux troubleshooting, Testing Pyramid, Testcontainers, flaky tests, and load testing."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "solid", "algorithms", "linux", "testing"]
+readingTime: "15 min"
+publishedAt: "2026-12-19"
+order: 8
+---
+
+## 1. OOP, SOLID, DDD & Backend Design Patterns
+
+:::qa[Explain SOLID principles with concrete backend examples]
+- **S — Single Responsibility:** one reason to change. Don't mix HTTP parsing, pricing math, DB queries, and email sending inside a single controller method.
+- **O — Open/Closed:** open for extension, closed for modification. Adding a new SMS/Telegram notification channel means adding a new `NotificationChannel` adapter instead of editing a giant `switch`.
+- **L — Liskov Substitution:** any implementation must honor the parent contract without surprises (e.g., a `ReadOnlyRepository` throwing on `save()` breaks callers expecting a full `Repository` — prefer split interfaces).
+- **I — Interface Segregation:** lean, focused interfaces (`ReadableStorage`, `WritableStorage`) instead of one bloated 20-method interface.
+- **D — Dependency Inversion:** core domain logic depends on abstractions (ports like `MailPort`), not concrete adapters (`BrevoMailService`, `PrismaClient`).
+:::
+
+:::qa[Explain DRY, KISS, YAGNI, and Composition over Inheritance]
+- **DRY** (*Don't Repeat Yourself*): don't duplicate **business rules** — yet avoid premature abstraction (*duplication is far cheaper than the wrong abstraction* coupling two unrelated domains).
+- **KISS** (*Keep It Simple*): prefer boring, readable code over clever meta-programming.
+- **YAGNI** (*You Aren't Gonna Need It*): don't add Kafka, microservices, or plugin hooks before there is a real requirement.
+- **Composition over Inheritance:** deep inheritance trees break easily under change; compose small injectable collaborators (strategies, decorators, helpers) instead.
+:::
+
+:::qa[Which GoF & enterprise design patterns appear most often on the backend?]
+- **Strategy:** swap algorithms/providers at runtime (Stripe vs PayPal, SMTP vs Brevo).
+- **Factory / Builder:** centralize complex object creation or multi-step query/config building.
+- **Adapter:** wrap incompatible third-party SDKs behind your own clean domain interface.
+- **Decorator / Proxy:** wrap behavior transparently (caching, logging, retries, auth checks around a service).
+- **Chain of Responsibility:** request pipelines (Express/NestJS middleware, guards, interceptors).
+- **Observer / Pub-Sub:** decouple domain events (`OrderPaid` → email, analytics, fulfillment).
+- **Unit of Work:** group multiple repository writes inside one atomic database transaction.
+:::
+
+:::qa[Compare Dependency Injection (DI), Inversion of Control (IoC), and Service Locator]
+- **IoC (Inversion of Control):** broad principle where a framework/container calls *your* code and manages object lifecycles instead of you manually constructing everything.
+- **DI (Dependency Injection):** specific form of IoC — dependencies are **passed explicitly** into a constructor or function (`constructor(private readonly db: DbService)`). Makes dependencies obvious and trivial to mock in tests.
+- **Service Locator (anti-pattern):** classes reach into a global registry (`container.get('DbService')`). Hides true dependencies, breaks compile-time clarity, and causes surprising runtime failures in tests.
+:::
+
+:::qa[What are the core DDD (Domain-Driven Design) building blocks?]
+- **Ubiquitous Language:** code names match exact business terms agreed with product/domain experts (no vague `DataManager`).
+- **Bounded Context:** explicit boundary where a model has one clear meaning (e.g., *User* in Auth vs *Customer* in Billing vs *Recipient* in Shipping).
+- **Entity:** defined by a unique **identity** over time (`Order` with `id`).
+- **Value Object:** immutable, defined purely by its **value** with no ID (`Money`, `Email`, `DateRange`).
+- **Aggregate:** cluster of entities/value objects treated as one **consistency boundary** — mutations go only through the **Aggregate Root** (e.g., `Order` enforces rules on its `OrderLine` items).
+:::
+
+## 2. Algorithms, Data Structures & OS / Linux Fundamentals
+
+:::qa[Explain Big O notation with real backend examples]
+Big O measures how runtime or memory **grows** as input size `n` increases (ignoring constants):
+- **`O(1)` Constant:** Redis/HashMap lookup by key, array index access.
+- **`O(log n)` Logarithmic:** B-Tree index search in PostgreSQL, binary search.
+- **`O(n)` Linear:** full table `Seq Scan`, iterating an array once.
+- **`O(n log n)` Linearithmic:** efficient sorting (Timsort, Mergesort) — `ORDER BY` without an index.
+- **`O(n²)` Quadratic:** nested loops checking every pair (classic backend bottleneck on large lists — replace inner scan with a `Set`/`Map` to drop to `O(n)`!).
+:::
+
+:::qa[Compare core data structures under the hood]
+| Structure | Lookup | Insert / Delete | Backend Use Case |
+| :--- | :--- | :--- | :--- |
+| **Array** (contiguous) | `O(1)` by index | `O(n)` mid, `O(1)` amortized push | Lists, buffers, cache-friendly iteration |
+| **Linked List** | `O(n)` | `O(1)` at known node | LRU cache (doubly linked list + HashMap!) |
+| **Hash Table (`Map`/`Set`)** | **`O(1)` avg** | **`O(1)` avg** | Deduplication, indexes, sessions, caches |
+| **Stack / Queue** | `O(n)` | `O(1)` push/pop (LIFO / FIFO) | Call stack, DFS / BFS, task queues |
+| **Binary Heap (Priority Queue)** | `O(1)` peek min/max | `O(log n)` | Delayed job schedulers, timers, top-K metrics |
+
+**Hash table internals:** hashes keys into bucket indexes, resolves **collisions** via **chaining** (linked list/tree per bucket) or **open addressing** (probing), and **resizes/rehashes** when load factor gets high.
+:::
+
+:::qa[What is a Bloom Filter and where do backends use it?]
+A **Bloom Filter** is an ultra-compact probabilistic bit array + `k` hash functions that answers *"is `x` in the set?"*:
+- **`NO` → 100% certain** (zero false negatives).
+- **`MAYBE` → possibly present** (small tunable false-positive rate).
+
+**Backend uses:** defending against **Cache Penetration** (rejecting nonexistent IDs before hitting Postgres) and avoiding wasted disk reads in **LSM-tree databases** (Cassandra, ScyllaDB, RocksDB).
+:::
+
+:::qa[Compare Process, Thread, and Coroutine (Green Thread / Event Loop)]
+| Criterion | Process | OS Thread | Coroutine / Event Loop |
+| :--- | :--- | :--- | :--- |
+| **Memory** | Isolated virtual address space | Shared heap, own stack (~1–8 MB) | Tiny stack/frame (~KB) in user space |
+| **Context switch** | Heavy (kernel + TLB flush) | Medium (OS kernel scheduler) | Very cheap (user-space scheduling) |
+| **Crash blast radius** | Contained to one process | Can crash the whole process | Contained (with proper error handling) |
+| **Examples** | Node `cluster` / K8s pods | Java/C++ thread pools, `worker_threads` | Node.js async, Go goroutines, Rust Tokio |
+:::
+
+:::qa[Explain Concurrency vs Parallelism, Race Conditions, Locks, and Deadlock conditions]
+- **Concurrency:** *dealing with* many tasks at once (interleaving I/O on 1 core, like Node.js Event Loop).
+- **Parallelism:** *executing* multiple tasks simultaneously across multiple CPU cores.
+- **Race Condition:** output depends on unpredictable timing of concurrent access to shared state (e.g., read-modify-write balance lost update).
+- **Primitives:** **Mutex** (exclusive lock, 1 holder), **Semaphore** (allows up to `N` concurrent holders, e.g., rate/pool cap), **RW Lock** (many readers OR 1 writer), **Atomic / CAS** (lock-free CPU instruction).
+- **4 Coffman conditions for Deadlock** (break *any one* to prevent deadlocks): *Mutual Exclusion*, *Hold and Wait*, *No Preemption*, and *Circular Wait* (prevented by always locking in a fixed order!).
+:::
+
+:::qa[Explain OS I/O models and how `epoll` / `kqueue` solved the C10K problem]
+- **Blocking I/O:** thread sleeps until socket data arrives — 10,000 idle connections require 10,000 OS threads (~gigabytes of stack RAM + heavy context switching).
+- **Non-blocking polling:** thread spins in a loop asking *"ready yet?"* — wastes 100% CPU.
+- **I/O Multiplexing (`epoll` on Linux, `kqueue` on macOS, `IOCP` on Windows):** registers thousands of sockets with the kernel and sleeps until the kernel reports **only the ready ones** — enabling Node.js, Nginx, and Redis to handle **10k–100k+ concurrent connections** efficiently (solving the **C10K problem**).
+:::
+
+:::qa[Which Linux CLI tools and concepts should every backend engineer know for troubleshooting?]
+- **CPU & processes:** `ps aux`, `top` / `htop`, `kill -15 <pid>` (`SIGTERM`) vs `kill -9` (`SIGKILL`).
+- **Memory & OOM:** `free -m`, `dmesg` (check if the Linux OOM Killer terminated your process).
+- **Disk:** `df -h` (filesystem free space), `du -sh *` (find huge logs/dirs).
+- **Network & ports:** `ss -tulpn` / `lsof -i :3000` (what's listening on port 3000), `curl -i` / `-v`.
+- **Logs & JSON:** `grep`, `tail -f`, `jq`.
+- **Container basics:** `stdout`/`stderr` streams (never log to local files in containers), **exit codes** (`0` ok, `1` app error, `137` `SIGKILL`/OOM, `143` `SIGTERM`), and `ulimit -n` (open file descriptor limit).
+:::
+
+## 3. Backend Testing & Code Quality
+
+:::qa[Explain the Backend Testing Pyramid / Trophy and why inverted pyramids fail]
+- **Unit tests (fast, many):** pure domain logic, pricing, edge cases, Zod schemas — milliseconds each.
+- **Integration tests (highest ROI on backend!):** real HTTP handlers + DI + real PostgreSQL/Redis (e.g., via Testcontainers / `supertest`) verifying SQL queries, constraints, auth guards, and cookies.
+- **Contract tests (OpenAPI / Zod / Pact):** prevent breaking API changes between FE/BE or microservices.
+- **E2E tests (few, critical journeys):** full user flows (signup → checkout) in a browser/full stack.
+
+**Inverted pyramid ("ice-cream cone"):** relying mostly on slow, brittle E2E tests destroys CI speed and developer trust.
+:::
+
+:::qa[Compare Test Doubles: Dummy, Stub, Mock, Spy, and Fake]
+- **Dummy:** passed only to satisfy a parameter list, never used.
+- **Stub:** returns canned/hardcoded data (e.g., fixed clock or user object).
+- **Mock:** records and **asserts exact interactions** (e.g., `expect(mailer.send).toHaveBeenCalledTimes(1)`). Over-mocking couples tests tightly to internal implementation!
+- **Spy:** wraps a real object to observe calls while preserving real behavior.
+- **Fake:** lightweight **working implementation** unsuitable for production (e.g., `InMemoryMailService`, in-memory repository).
+:::
+
+:::qa[Why use Testcontainers (real Postgres/Redis) instead of mocking your ORM?]
+Mocking `prisma.order.findMany` proves only that your mock returns what you told it to return — it completely **misses** bad SQL, broken migrations, missing unique constraints, wrong foreign keys, `JSONB` query bugs, and race conditions!
+
+**Testcontainers** (or ephemeral CI service containers) spin up real PostgreSQL and Redis in seconds. Keep tests fast and isolated via **per-test transaction rollbacks**, table truncation, or isolated schemas.
+:::
+
+:::qa[What causes Flaky Tests and how do you eliminate them systematically?]
+Common culprits:
+1. **Wall-clock time / timezones:** tests passing at noon and failing at midnight UTC → inject a `Clock` / use fake timers.
+2. **Real async timing (`setTimeout(100)`):** breaks under loaded CI CPUs → await deterministic conditions/events (`waitFor`).
+3. **Shared mutable DB/Redis state** across parallel tests → isolate per test/worker or use unique IDs.
+4. **Live external network calls** → stub/intercept HTTP (MSW / nock / local stub server).
+5. **Non-deterministic ordering:** un-sorted SQL queries without `ORDER BY` or relying on `Math.random()`.
+:::
+
+:::qa[Compare Load, Stress, Spike, and Soak testing (`k6`, Artillery, JMeter)]
+| Test type | Traffic shape | Question it answers |
+| :--- | :--- | :--- |
+| **Load** | Steady expected peak RPS | Do p95/p99 latency and error rate meet SLOs under normal peak? |
+| **Stress** | Ramp steadily beyond capacity | At what exact RPS does the system break, and does it recover? |
+| **Spike** | Sudden massive jump (0 → 10× in seconds) | Do autoscaling, rate limits, queues, and pools survive flash sales? |
+| **Soak (Endurance)** | Moderate load for hours | Are there memory leaks, connection leaks, disk fills, or GC drift? |
+:::

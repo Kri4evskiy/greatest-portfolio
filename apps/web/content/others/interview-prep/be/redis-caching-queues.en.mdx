@@ -1,19 +1,19 @@
 ---
 title: "Backend Interview: Redis, Caching, Pitfalls & Queues"
 sidebarLabel: "Redis, Caching & Queues"
-summary: "Redis internals, data structures (including Sorted Sets and Streams), RDB vs AOF, Eviction Policies, Cache Stampede/Penetration/Avalanche, Lua scripts for Rate Limiting, Distributed Locks, and BullMQ vs Pub/Sub vs Streams."
+summary: "Redis internals, Redis vs Memcached, data structures, RDB vs AOF, Sentinel vs Cluster, Pipelining vs MULTI/EXEC vs Lua, Eviction Policies, Cache Stampede/Penetration/Avalanche, Rate Limiting, Distributed Locks, DLQ/Poison Pills, and BullMQ vs Pub/Sub vs Streams."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "backend", "redis", "caching", "queues", "rate-limiting"]
-readingTime: "11 min"
+readingTime: "14 min"
 publishedAt: "2026-12-19"
-order: 4
+order: 5
 ---
 
 ## 1. Redis Internals, Data Structures & Pitfalls
 
 :::qa[Why is Redis so fast and what is it used for?]
-Redis is an **in-memory** key-value store written in C: data lives in **RAM** (microseconds vs disk milliseconds), and commands execute on a **single-threaded event loop** with zero mutex locking overhead between threads.
+Redis is an **in-memory** key-value store written in C: data lives in **RAM** (microseconds vs disk milliseconds), and commands execute on a **single-threaded event loop** with zero mutex locking overhead between threads. *(Since Redis 6+, optional multi-threaded I/O handles network socket parsing in parallel while command execution stays single-threaded.)*
 
 Common uses: hot-data caching, sessions/JWT revocation, rate limiting, distributed locks, leaderboards, job queues, and Pub/Sub across instances.
 :::
@@ -84,7 +84,7 @@ When a hot key's TTL expires (e.g., homepage or catalog), **hundreds of concurre
 ## 3. Rate Limiting, Locks & Queues
 
 :::qa[How do you implement Rate Limiting in Redis and why use Lua scripts?]
-Common algorithms: **Fixed Window** (simple counter, boundary bursts), **Sliding Window Log** (`ZSET` — exact), **Token Bucket** (allows controlled short bursts).
+Common algorithms: **Fixed Window** (simple counter, boundary bursts), **Sliding Window Log** (`ZSET` — exact), **Sliding Window Counter** (weighted hybrid — low memory), **Leaky Bucket** (smooth constant outflow), and **Token Bucket** (allows controlled short bursts).
 
 **Why Lua scripts:** running `GET` → check → `INCR` → `EXPIRE` as separate network commands creates race conditions — or a crash before `EXPIRE` leaves the key **forever**. A **Lua script runs atomically inside Redis** as one indivisible step in **1 network round-trip**.
 :::
@@ -110,4 +110,32 @@ Release: Lua script: IF GET(key) == <random-token> THEN DEL(key)
 
 :::qa[How do you scale WebSockets across multiple Node.js instances with Redis?]
 One Node.js process holds only its own connected sockets. If Client A hits Instance #1 and Client B hits Instance #2, they can't see each other's messages. Attach a **Redis Adapter** (`@socket.io/redis-adapter`): events broadcast via **Redis Pub/Sub** to every replica instantly.
+:::
+
+:::qa[Compare Redis vs Memcached — why is Redis usually the default?]
+| Criterion | Redis | Memcached |
+| :--- | :--- | :--- |
+| **Data structures** | Strings, Hashes, Lists, Sets, ZSETs, Streams, HyperLogLog | Simple key-value strings only |
+| **Persistence / Replication** | RDB + AOF, replication, Sentinel, Cluster | Pure volatile RAM, no built-in replication |
+| **Threading model** | Single-threaded command loop (+ optional I/O threads) | Multi-threaded (can excel on huge simple KV caches) |
+| **Max value size** | 512 MB | 1 MB |
+| **Best fit** | Default for caching, rate limiting, locks, queues, sessions | Ultra-simple pure RAM caching with minimal overhead |
+:::
+
+:::qa[How do you scale Redis for High Availability: Standalone vs Sentinel vs Cluster?]
+- **Standalone:** single node — simplest, **single point of failure (SPOF)**.
+- **Redis Sentinel:** primary-replica setup where Sentinel monitors health and performs **automatic failover** (promotes a replica if the primary dies).
+- **Redis Cluster:** horizontal **sharding across 16,384 hash slots** spanning multiple primaries + replicas. **Pitfall:** multi-key operations (`MGET`, Lua scripts) fail unless all keys share the same hash slot — use **hash tags** like `{user:42}:profile` and `{user:42}:cart`.
+:::
+
+:::qa[Compare Pipelining, Transactions (`MULTI`/`EXEC` + `WATCH`), and Lua scripts in Redis]
+- **Pipelining:** sends a batch of commands in one network round-trip (dramatically cuts RTT latency), **not atomic** — other clients' commands may interleave.
+- **Transactions (`MULTI`/`EXEC` + `WATCH`):** queues commands atomically (+ optimistic locking via `WATCH`). **Pitfall:** unlike SQL ACID transactions, Redis **`MULTI`/`EXEC` does NOT roll back** earlier commands if a later command throws a runtime error!
+- **Lua scripts (`EVAL`/`EVALSHA`):** truly atomic conditional logic (read → branch → write) executed inside Redis in **1 round-trip** — keep them short because they block the single thread while running.
+:::
+
+:::qa[How do you handle Dead Letter Queues (DLQ), Poison Pills, and idempotent workers in BullMQ?]
+- **Retries + Exponential Backoff:** retry transient failures (e.g., network `503`) with growing delays (`1s → 2s → 4s`) and a strict `attempts` cap.
+- **Poison Pill:** a malformed job that crashes every worker repeatedly. Move permanently failing jobs to a **Dead Letter Queue (DLQ)** (or BullMQ's failed set with alert) so engineers can inspect, fix, and replay them without clogging active queues.
+- **Idempotent Workers:** queues guarantee **at-least-once** delivery, so design every job handler to be safe if executed twice (check `job.id` / DB unique constraint before sending emails or charging cards).
 :::

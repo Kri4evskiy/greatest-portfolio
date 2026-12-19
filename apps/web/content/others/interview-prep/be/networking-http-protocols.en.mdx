@@ -1,0 +1,172 @@
+---
+title: "Backend Interview: Networking, HTTP, REST, GraphQL, gRPC & Real-Time"
+sidebarLabel: "Networking, HTTP & Protocols"
+summary: "End-to-end request lifecycle, TCP vs UDP, DNS, TLS 1.3 & mTLS, HTTP methods and status codes, HTTP/2 & HTTP/3, caching headers, CORS, REST vs GraphQL vs gRPC vs tRPC, SSE vs WebSockets, and connection limits."
+category: "others"
+format: "cheat-sheet"
+tags: ["interview", "backend", "networking", "http", "tcp", "grpc", "graphql"]
+readingTime: "14 min"
+publishedAt: "2026-12-19"
+order: 1
+---
+
+## 1. Networking Fundamentals: DNS, TCP/UDP, TLS & HTTP
+
+:::qa[What happens step-by-step from typing a URL to receiving a backend response?]
+1. **DNS resolution:** Browser checks OS/router/ISP caches and resolves the domain to an IP address (`A` / `AAAA`).
+2. **TCP handshake:** Client and server establish a reliable connection (`SYN → SYN-ACK → ACK`, or QUIC over UDP for HTTP/3).
+3. **TLS handshake:** Negotiates cipher suite, verifies the server certificate chain against trusted CAs, and derives symmetric session keys.
+4. **Edge / Reverse Proxy:** CDN or Load Balancer (Cloudflare, Nginx, Envoy) terminates TLS, checks cache, applies rate limits/WAF, and routes the request to an app instance.
+5. **Backend pipeline:** Middleware → Auth/Guard → Validation → Service logic → Redis/PostgreSQL queries → JSON serialization.
+6. **Response & rendering:** HTTP response flows back (`200 OK` + headers + body); the client parses and renders it.
+:::
+
+:::qa[What is the difference between TCP and UDP? How do the 3-way handshake and 4-way termination work?]
+| Criterion | TCP | UDP |
+| :--- | :--- | :--- |
+| **Connection** | Connection-oriented | Connectionless |
+| **Reliability** | Guarantees delivery, ordering, and deduplication | Best-effort (packets may drop or arrive out of order) |
+| **Overhead** | Higher (handshake, ACK, retransmission, larger header) | Very low (minimal header, zero handshake) |
+| **Flow / Congestion control** | Yes (sliding window, slow start, AIMD) | No (handled at app level, e.g., QUIC) |
+| **Use cases** | HTTP/1.1–2, REST, PostgreSQL, Redis, gRPC | DNS queries, HTTP/3 (QUIC), WebRTC, live video, gaming |
+
+- **3-way handshake (open):** Client sends `SYN` → Server replies `SYN-ACK` → Client sends `ACK`.
+- **4-way termination (close):** Side A sends `FIN` → B sends `ACK` → B finishes sending and sends `FIN` → A sends `ACK` (enters `TIME_WAIT` to drain delayed packets).
+:::
+
+:::qa[Which OSI / TCP-IP layers matter most to a backend engineer?]
+In practice, backend engineers work primarily with the **4-layer TCP/IP model** (mapping onto OSI's 7 layers):
+- **L7 — Application (HTTP, gRPC, WebSocket, DNS, TLS):** Routing by URL/host/headers, JWT inspection, retries, rate limiting.
+- **L4 — Transport (TCP, UDP, ports):** End-to-end process communication, L4 load balancing (fast packet forwarding without parsing HTTP), TLS termination.
+- **L3 — Network (IP, ICMP, NAT, CIDR):** IP routing across subnets/VPCs. **NAT** maps many private container IPs behind one public IP.
+- **L2 / L1 — Link / Physical (Ethernet, ARP, fiber):** Local switching and hardware frames.
+:::
+
+:::qa[How does DNS resolution work under the hood, and what record types matter?]
+When no cache holds the answer, a **recursive resolver** (ISP, `1.1.1.1`, `8.8.8.8`) queries the hierarchy: **Root server** → **TLD server** (`.com`, `.io`) → **Authoritative nameserver** for the domain.
+
+- **`A` / `AAAA`:** Maps domain → IPv4 / IPv6 address.
+- **`CNAME`:** Alias pointing one domain name to another (cannot coexist with other records at the zone apex).
+- **`TXT`:** Arbitrary metadata (domain verification, SPF/DKIM/DMARC for email).
+- **`SRV`:** Host + port for service discovery (e.g., databases, Kubernetes internal services).
+
+**Pitfall:** Every record has a **TTL**. Long TTLs speed up lookups and cut DNS costs, but slow down failover/blue-green IP switches — and some runtimes/HTTP clients aggressively cache stale DNS entries after a cloud IP changes.
+:::
+
+:::qa[How does the HTTPS / TLS 1.3 handshake work, and what is mTLS?]
+- **TLS 1.3 handshake (1-RTT):** Uses **asymmetric cryptography** (ECDHE + server certificate signed by a CA) strictly to verify identity and agree on a shared secret, then switches to fast **symmetric encryption** (AES-GCM / ChaCha20-Poly1305) for all HTTP payloads. **SNI (Server Name Indication)** lets one IP serve certificates for multiple domains.
+- **mTLS (Mutual TLS):** Both the **server AND the client** present cryptographic certificates. Standard for **zero-trust service-to-service communication** inside microservice meshes (Istio, Linkerd) and B2B payment APIs.
+:::
+
+:::qa[What is the anatomy of an HTTP request and response, and what is Content Negotiation?]
+- **Request:** Start-line (`POST /api/v1/orders?dryRun=true HTTP/1.1`) + Headers (`Host`, `Authorization`, `Content-Type`, `Accept`) + optional Body.
+- **Response:** Status-line (`HTTP/1.1 201 Created`) + Headers (`Content-Type`, `Cache-Control`, `Set-Cookie`, `ETag`) + optional Body.
+- **Parameters:** **Path** (`/users/42` — resource identity), **Query** (`?page=2&sort=asc` — filtering/pagination), **Header** (auth, tracing, versioning), **Body** (payload to create/update).
+- **Content Negotiation:** Client declares expected format (`Accept: application/json`, `Accept-Language: en`, `Accept-Encoding: br, gzip`); server responds with matching `Content-Type`, `Content-Encoding`, and `Vary` headers.
+:::
+
+:::qa[Compare HTTP methods: which ones are Safe and Idempotent?]
+| Method | Purpose | Safe (no side effects)? | Idempotent (repeat = same state)? |
+| :--- | :--- | :---: | :---: |
+| **`GET`** | Read a resource | ✅ Yes | ✅ Yes |
+| **`HEAD`** | Same as `GET`, headers only | ✅ Yes | ✅ Yes |
+| **`OPTIONS`** | Capabilities / CORS preflight | ✅ Yes | ✅ Yes |
+| **`PUT`** | **Full replacement** of a resource | ❌ No | ✅ Yes |
+| **`DELETE`** | Delete a resource | ❌ No | ✅ Yes |
+| **`POST`** | Create resource / trigger action | ❌ No | ❌ No (unless using `Idempotency-Key`) |
+| **`PATCH`** | **Partial update** of a resource | ❌ No | ⚠️ Depends (e.g., setting `name` is; `count + 1` isn't) |
+
+**Pitfall:** Never mutate state on `GET` (prefetchers, crawlers, and retries will silently trigger actions like `/logout` or `/delete-item`).
+:::
+
+:::qa[What are the HTTP status code classes and the key codes every backend dev must know?]
+- **`1xx` (Informational):** `101 Switching Protocols` (WebSocket upgrade).
+- **`2xx` (Success):** `200 OK`, `201 Created` (with `Location`), `202 Accepted` (queued async job), `204 No Content` (successful `DELETE`/update with empty body).
+- **`3xx` (Redirection):** `301 Moved Permanently` (cached), `302 Found` (temporary), `304 Not Modified` (use cached copy), `307`/`308` (temporary/permanent preserving HTTP method and body).
+- **`4xx` (Client Error):** `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict` (duplicate email / optimistic lock mismatch), `422 Unprocessable Content`, `429 Too Many Requests` (+ `Retry-After`).
+- **`5xx` (Server Error):** `500 Internal Server Error`, `502 Bad Gateway`, `503 Service Unavailable`, `504 Gateway Timeout`.
+:::
+
+:::qa[Explain the tricky distinctions: 400 vs 422, 401 vs 403, and 502 vs 503 vs 504]
+- **`400` vs `422`:** `400 Bad Request` — malformed syntax (broken JSON, missing required header/type). `422 Unprocessable Content` — valid JSON syntax, but fails semantic/business validation (e.g., `endDate < startDate`, negative transfer amount).
+- **`401` vs `403`:** `401 Unauthorized` actually means **unauthenticated** (missing/invalid/expired token). `403 Forbidden` means **authenticated, but lacks permission** (RBAC/ABAC denied).
+- **`502` vs `503` vs `504`:**
+  - **`502 Bad Gateway`:** Proxy/Load Balancer received an **invalid/broken response** (or crashed socket/connection reset) from the upstream app.
+  - **`503 Service Unavailable`:** Service is temporarily overloaded, draining, or in maintenance (safe to retry with backoff).
+  - **`504 Gateway Timeout`:** Proxy waited for the upstream app to reply and hit its **timeout** (slow DB query, hung upstream, Event Loop blocked).
+:::
+
+## 2. HTTP/2, HTTP/3, API Paradigms & Real-Time
+
+:::qa[How do HTTP/2 and HTTP/3 (QUIC) improve on HTTP/1.1? What is Head-of-Line Blocking?]
+- **HTTP/1.1:** Plain-text requests over TCP. One request at a time per connection causes **HTTP Head-of-Line (HoL) Blocking** (browsers open ~6 parallel TCP connections per origin).
+- **HTTP/2:** Binary framing over **one TCP connection** with **multiplexing** (interleaved streams), **HPACK header compression**, and stream prioritization. Eliminates *HTTP* HoL blocking, **but not TCP HoL blocking**: a single lost TCP packet stalls *all* streams until retransmitted.
+- **HTTP/3 (QUIC over UDP):** Independent streams with built-in TLS 1.3 and **0-RTT/1-RTT** handshakes. A lost packet stalls **only that stream**, and connections survive IP switches (Wi-Fi → 5G) via Connection IDs.
+:::
+
+:::qa[How do HTTP caching headers work (`Cache-Control`, `ETag`, `Last-Modified`, `Vary`)?]
+- **`Cache-Control`:** Primary freshness directive.
+  - `max-age=60` (browser + proxy cache) vs `s-maxage=300` (shared CDN cache only).
+  - **`no-cache`** ≠ do not cache! It means *store it, but revalidate with the origin before reuse*. **`no-store`** forbids storing anywhere (use for PII/auth responses).
+  - `stale-while-revalidate=60` serves slightly stale content instantly while refreshing in the background.
+- **Validation (`304 Not Modified`):** Server sends **`ETag`** (content hash) or **`Last-Modified`**. Client repeats with `If-None-Match` / `If-Modified-Since`; if unchanged, server returns empty `304` saving bandwidth.
+- **`Vary`:** Tells CDNs/proxies which request headers split the cache key (e.g., `Vary: Accept-Encoding, Accept-Language`).
+:::
+
+:::qa[What are Same-Origin Policy, CORS, and Preflight requests? Why can't `*` be used with credentials?]
+- **Same-Origin Policy (SOP):** Browser security rule blocking JS from reading responses across different `scheme + host + port`. Note: **CORS is enforced only by browsers**, not by `curl` or server-to-server requests (never rely on CORS as auth!).
+- **Preflight (`OPTIONS`):** Before non-simple requests (custom headers like `Authorization`, `Content-Type: application/json`, or `PUT`/`DELETE`), the browser asks the server if the origin/method/headers are allowed (`Access-Control-Allow-*`).
+- **Pitfall:** Returning `Access-Control-Allow-Origin: *` together with `Access-Control-Allow-Credentials: true` is **forbidden by browsers** — you must echo a single validated origin from a strict allowlist and set `Vary: Origin`.
+:::
+
+:::qa[What are the REST architectural constraints, and why is HATEOAS rare in practice?]
+The 6 Fielding constraints: **Client-Server**, **Stateless** (every request carries full auth/context), **Cacheable**, **Uniform Interface** (resource-based URIs, standard verbs/status codes), **Layered System** (proxies/CDNs transparent), and optional **Code on Demand**.
+
+**HATEOAS** (*Hypermedia as the Engine of Application State*) embeds actionable `_links` inside every JSON response so clients dynamically discover next steps. Most real-world teams skip strict HATEOAS because OpenAPI/typed SDKs + predictable URL conventions are simpler, smaller, and easier to evolve and cache.
+:::
+
+:::qa[Compare REST, GraphQL, gRPC, and tRPC for backend APIs]
+| Criterion | REST (JSON/HTTP) | GraphQL | gRPC (Protobuf/HTTP/2) | tRPC |
+| :--- | :--- | :--- | :--- | :--- |
+| **Payload** | JSON (text) | JSON (client-selected fields) | Binary Protobuf (tiny & fast) | JSON over HTTP |
+| **Typing / Contract** | OpenAPI / Zod | Strongly typed SDL schema | Strict `.proto` contract | End-to-end TypeScript inference |
+| **HTTP Caching** | Native (CDN, `ETag`, `GET`) | Hard (almost always `POST`) | Minimal / app-level | Limited (via query routes) |
+| **Streaming** | SSE / Chunked | Subscriptions (WS) | Native 4-mode streaming | Subscriptions / SSE |
+| **Best fit** | Public APIs, webhooks, CRUD | Complex client graphs, BFF aggregating services | Low-latency microservice-to-microservice | Full-stack TS monorepos |
+:::
+
+:::qa[What are the biggest backend pitfalls of GraphQL, and how do you defend against them?]
+- **N+1 resolver problem:** Fetching 50 posts + each post's author fires 51 SQL queries. Fix with per-request **DataLoader** (batches IDs inside one event-loop tick into `WHERE id = ANY($1)`).
+- **DoS via deep/expensive queries:** An attacker sends `{ user { friends { friends { ... } } } }`. Defend with **Query Depth Limiting**, **Query Complexity / Cost Analysis**, strict pagination limits, timeouts, and **Persisted Queries** (allowlist of pre-approved queries in production).
+- **Caching & errors:** Almost everything hits `POST /graphql` returning `200 OK` with an `errors` array — losing HTTP CDN caching and standard status-code monitoring unless handled explicitly.
+:::
+
+:::qa[How does gRPC work under the hood, and what are its 4 streaming modes?]
+gRPC runs on **HTTP/2** and serializes messages using **Protocol Buffers (Protobuf)** — compact binary encoding keyed by **numeric field tags** (making renaming safe and backward/forward compatibility explicit: never reuse or change a deleted tag number!).
+
+**4 communication modes:**
+1. **Unary:** 1 request → 1 response (like REST).
+2. **Server streaming:** 1 request → stream of responses (live tickers, log tailing).
+3. **Client streaming:** Stream of requests → 1 response (chunked file upload, telemetry batch).
+4. **Bi-directional streaming:** Both sides stream independently (chat, real-time audio/telemetry).
+
+Always propagate **deadlines/timeouts** across the gRPC call chain so a slow leaf service aborts work immediately when the caller times out.
+:::
+
+:::qa[Compare Short Polling, Long Polling, Server-Sent Events (SSE), and WebSockets]
+| Approach | Direction | Protocol | Reconnection | Typical Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| **Short Polling** | Client pulls repeatedly | Plain HTTP | N/A | Rare updates, simplest fallback |
+| **Long Polling** | Server holds request until data/timeout | Plain HTTP | Manual loop | Legacy environments where WS/SSE fail |
+| **SSE** | **Server → Client** (one-way) | Standard HTTP (`text/event-stream`) | Built-in (`Last-Event-ID`) | AI token streaming, dashboards, notifications |
+| **WebSockets** | **Full-duplex** (bi-directional) | Upgrade to `ws://` / `wss://` | Manual / Socket.IO | Chat, multiplayer, collaborative editors |
+
+**Pitfall:** Reverse proxies (Nginx) buffer SSE chunks by default — disable buffering (`proxy_buffering off;` / `X-Accel-Buffering: no`) and send periodic heartbeat comments to prevent idle timeouts.
+:::
+
+:::qa[Explain TCP Keep-Alive vs HTTP Keep-Alive, ephemeral port exhaustion, and `EMFILE`]
+- **HTTP Keep-Alive** (persistent connections) reuses an open TCP socket across multiple HTTP requests, avoiding repeated TCP/TLS handshakes.
+- **TCP Keep-Alive** sends periodic empty probes at the OS level to detect dead/dropped peers when no application traffic flows.
+- **Ephemeral port exhaustion (`TIME_WAIT`):** Outbound connections consume local ports (`~16k–60k`). Creating a new TCP socket per outbound HTTP/DB call leaves thousands stuck in `TIME_WAIT` (~60s) — solve by **reusing HTTP agents (`undici`/`keepAlive: true`) and DB connection pools**.
+- **`EMFILE: too many open files`:** Every socket, file, and pipe consumes a Linux **file descriptor**. Under high concurrency, raise `ulimit -n` / container `nofile` limits and close leaked streams/sockets.
+:::
