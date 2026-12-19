@@ -20,7 +20,7 @@ import {
   type SkuFilterCriteria,
   type SkuSortBy,
   type SkuStockStatus,
-} from '../../lib/sku-catalog-engine'
+} from '../lib/sku-catalog-engine'
 import {
   CATALOG_SIZE_OPTIONS,
   type CatalogSizeOption,

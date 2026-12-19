@@ -1,7 +1,7 @@
 'use client'
 
 import { Badge } from '@repo/ui'
-import type { CompilerDemoMode, NodeRenderSnapshot, RenderTreeNodeSpec } from '../../lib/react-compiler-engine'
+import type { CompilerDemoMode, NodeRenderSnapshot, RenderTreeNodeSpec } from '../lib/react-compiler-engine'
 
 interface RenderTreeNodeCardProps {
   readonly spec: RenderTreeNodeSpec

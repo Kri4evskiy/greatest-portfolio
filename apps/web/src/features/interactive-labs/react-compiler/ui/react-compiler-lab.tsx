@@ -14,7 +14,7 @@ import {
   type RenderTriggerId,
   simulateRenderCommit,
 } from '../lib/react-compiler-engine'
-import { RenderTreeNodeCard } from './compiler/render-tree-node-card'
+import { RenderTreeNodeCard } from './render-tree-node-card'
 
 const MAX_COMMIT_LOG = 6
 

@@ -2,7 +2,7 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
-import type { SkuWorkerRequest, SkuWorkerResponse } from '../../lib/sku-catalog.worker'
+import type { SkuWorkerRequest, SkuWorkerResponse } from '../lib/sku-catalog.worker'
 import {
   applyTicksToCatalog,
   filterAndSortSkuIds,
@@ -14,7 +14,7 @@ import {
   type SkuItem,
   StorefrontCatalogStore,
   unpackTicksFromInt32Array,
-} from '../../lib/sku-catalog-engine'
+} from '../lib/sku-catalog-engine'
 import { computeP95, useLongTaskCounter } from './storefront-telemetry'
 
 export type RenderMode = 'optimized' | 'naive'
@@ -132,7 +132,7 @@ export function useStorefrontEngine() {
     }
 
     try {
-      const worker = new Worker(new URL('../../lib/sku-catalog.worker.ts', import.meta.url), { type: 'module' })
+      const worker = new Worker(new URL('../lib/sku-catalog.worker.ts', import.meta.url), { type: 'module' })
       workerRef.current = worker
       setComputeMetrics((prev) => ({ ...prev, workerActive: true }))
 

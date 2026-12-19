@@ -19,7 +19,7 @@ import {
   select,
 } from 'd3'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { computeSmaSeries, formatUsdCompact, formatUsdPrice, type SmaPoint, type SmaWindow } from '../../lib/rwa-format'
+import { computeSmaSeries, formatUsdCompact, formatUsdPrice, type SmaPoint, type SmaWindow } from '../lib/rwa-format'
 
 interface RwaD3ChartProps {
   readonly chartKey: string

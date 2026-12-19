@@ -6,8 +6,8 @@ import { useTranslations } from 'next-intl'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { buildLabPath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
-import { RedisBatchBenchmarkSection } from './redis/redis-batch-benchmark-section'
-import { RedisBurstProbeSection } from './redis/redis-burst-probe-section'
+import { RedisBatchBenchmarkSection } from './redis-batch-benchmark-section'
+import { RedisBurstProbeSection } from './redis-burst-probe-section'
 
 export function RedisPlaygroundLab() {
   const t = useTranslations('EngineeringLab.redis')

@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 
 const XyflowArchitectureLab = dynamic(
-  () => import('./xyflow-architecture-lab').then((mod) => mod.XyflowArchitectureLab),
+  () => import('./xyflow-architecture/ui/xyflow-architecture-lab').then((mod) => mod.XyflowArchitectureLab),
   {
     ssr: false,
     loading: () => (
@@ -17,17 +17,20 @@ const XyflowArchitectureLab = dynamic(
   },
 )
 
-const RedisPlaygroundLab = dynamic(() => import('./redis-playground-lab').then((mod) => mod.RedisPlaygroundLab), {
-  ssr: false,
-  loading: () => (
-    <div className="flex min-h-[26rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
-      Loading Redis Playground...
-    </div>
-  ),
-})
+const RedisPlaygroundLab = dynamic(
+  () => import('./redis-playground/ui/redis-playground-lab').then((mod) => mod.RedisPlaygroundLab),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[26rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
+        Loading Redis Playground...
+      </div>
+    ),
+  },
+)
 
 const HighLoadStorefrontLab = dynamic(
-  () => import('./high-load-storefront-lab').then((mod) => mod.HighLoadStorefrontLab),
+  () => import('./high-load-storefront/ui/high-load-storefront-lab').then((mod) => mod.HighLoadStorefrontLab),
   {
     ssr: false,
     loading: () => (
@@ -39,7 +42,7 @@ const HighLoadStorefrontLab = dynamic(
 )
 
 const RwaOnchainExplorerLab = dynamic(
-  () => import('./rwa-onchain-explorer-lab').then((mod) => mod.RwaOnchainExplorerLab),
+  () => import('./rwa-onchain-explorer/ui/rwa-onchain-explorer-lab').then((mod) => mod.RwaOnchainExplorerLab),
   {
     ssr: false,
     loading: () => (
@@ -50,14 +53,17 @@ const RwaOnchainExplorerLab = dynamic(
   },
 )
 
-const ReactCompilerLab = dynamic(() => import('./react-compiler-lab').then((mod) => mod.ReactCompilerLab), {
-  ssr: false,
-  loading: () => (
-    <div className="flex min-h-[26rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
-      Loading React 19 Compiler Render Tree...
-    </div>
-  ),
-})
+const ReactCompilerLab = dynamic(
+  () => import('./react-compiler/ui/react-compiler-lab').then((mod) => mod.ReactCompilerLab),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[26rem] items-center justify-center rounded-xl border border-border/80 bg-surface-subtle/50 font-mono text-xs text-muted-foreground">
+        Loading React 19 Compiler Render Tree...
+      </div>
+    ),
+  },
+)
 
 interface LabWorkspaceLoaderProps {
   readonly slug: string

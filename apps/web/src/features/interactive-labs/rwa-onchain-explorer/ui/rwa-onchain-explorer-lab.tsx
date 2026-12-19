@@ -23,7 +23,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiClientError, apiClient } from '@/shared/lib/api-client'
 import { formatUsdCompact, formatUsdPrice } from '../lib/rwa-format'
-import { RwaD3Chart } from './rwa/rwa-d3-chart'
+import { RwaD3Chart } from './rwa-d3-chart'
 
 const RWA_PAIRS: readonly { readonly value: RwaMarketPair; readonly label: string }[] = [
   { value: 'PAXGUSDT', label: 'PAXG / USDT (Paxos Gold RWA)' },

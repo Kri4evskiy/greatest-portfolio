@@ -6,11 +6,11 @@ import { useTranslations } from 'next-intl'
 import { buildLabPath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import type { SkuStockStatus } from '../lib/sku-catalog-engine'
-import { StorefrontControlsBar } from './storefront/storefront-controls-bar'
-import { StorefrontPerformanceHud } from './storefront/storefront-performance-hud'
-import { StorefrontStampedeSection } from './storefront/storefront-stampede-section'
-import { StorefrontVirtualTable } from './storefront/storefront-virtual-table'
-import { NAIVE_DOM_CAP, ROW_HEIGHT_PX, useStorefrontEngine } from './storefront/use-storefront-engine'
+import { StorefrontControlsBar } from './storefront-controls-bar'
+import { StorefrontPerformanceHud } from './storefront-performance-hud'
+import { StorefrontStampedeSection } from './storefront-stampede-section'
+import { StorefrontVirtualTable } from './storefront-virtual-table'
+import { NAIVE_DOM_CAP, ROW_HEIGHT_PX, useStorefrontEngine } from './use-storefront-engine'
 
 export function HighLoadStorefrontLab() {
   const t = useTranslations('EngineeringLab.storefront')

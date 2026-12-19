@@ -70,7 +70,12 @@ apps/web/
     │   │                                 # + lib/system-status-helpers.ts + ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,admin-finops-control-plane,live-event-log-card,knowledge-leaderboard-card}.tsx
     │   │                                 # + ui/table/{observability-data-table,knowledge-leaderboard-columns,live-event-log-columns}.tsx
     │   │                                 # + __tests__/{knowledge-leaderboard-card.integration.test.tsx,admin-diagnostics-card.test.tsx,admin-finops-control-plane.test.tsx} (RTL + MSW v3)
-    │   ├── interactive-labs/             # Интерактивные песочницы /lab/* (LabWorkspaceLoader через next/dynamic ssr:false, XyflowArchitectureLab, RedisPlaygroundLab + ui/redis/{redis-burst-probe-section,redis-batch-benchmark-section}.tsx, HighLoadStorefrontLab + ui/storefront/{storefront-performance-hud,storefront-controls-bar,storefront-virtual-table,storefront-stampede-section,storefront-telemetry,use-storefront-engine}.ts(x), RwaOnchainExplorerLab + ui/rwa/rwa-d3-chart.tsx, ReactCompilerLab + ui/compiler/render-tree-node-card.tsx, lib/{xyflow-presets,sku-catalog-engine,sku-catalog.worker,rwa-format,react-compiler-engine}.ts + __tests__/{xyflow-presets,sku-catalog-engine,rwa-format,react-compiler-engine}.test.ts)
+    │   ├── interactive-labs/             # FSD Slice Group для /lab/* (AGENTS.md + lab-workspace-loader.tsx на next/dynamic ssr:false, без barrel index.ts):
+    │   │                                 #   • high-load-storefront/{ui/{high-load-storefront-lab,storefront-controls-bar,storefront-performance-hud,storefront-stampede-section,storefront-virtual-table,storefront-telemetry,use-storefront-engine},lib/{sku-catalog-engine,sku-catalog.worker},__tests__/sku-catalog-engine.test.ts}
+    │   │                                 #   • redis-playground/ui/{redis-playground-lab,redis-batch-benchmark-section,redis-burst-probe-section}.tsx
+    │   │                                 #   • rwa-onchain-explorer/{ui/{rwa-onchain-explorer-lab,rwa-d3-chart},lib/rwa-format.ts,__tests__/rwa-format.test.ts}
+    │   │                                 #   • react-compiler/{ui/{react-compiler-lab,render-tree-node-card},lib/react-compiler-engine.ts,__tests__/react-compiler-engine.test.ts}
+    │   │                                 #   • xyflow-architecture/{ui/xyflow-architecture-lab.tsx,lib/xyflow-presets.ts,__tests__/xyflow-presets.test.ts}
     │   └── kb-sandboxes/ui/              # Ленивые клиентские острова (mdx-client-widgets.tsx через next/dynamic, точечный D3, MCP)
     │
     ├── entities/                         # [Слой 4: Business Data Representation]
@@ -100,6 +105,7 @@ apps/web/
 2. **Серверные `queries/` vs браузерные `shared/hooks/`:**
    - **Серверные хуки (`TanStack Query`)** привязаны к конкретному бизнес-домену и API-контракту, поэтому живут строго внутри доменных подпапок `queries/`: `features/auth/queries/use-visitor-profile.ts` и `entities/knowledge-article/queries/use-knowledge-metrics.ts`.
    - **Клиентские хуки** (не делающие прямых сетевых вызовов) вынесены в `shared/hooks/`: `use-cached-auth.ts` (read-only подписка на кэш сессии) и `use-track-exploration.ts` (декларативная фиксация шагов онбординга).
+3. **Вертикальный Slice Group для коллекций стендов (`features/interactive-labs/<slug>/`):** вместо общих плоских папок `ui/`, `lib/` и `__tests__/` на все лабы, каждая песочница изолирована в собственной папке со строгим совпадением имени по `<slug>` (`<slug>/{ui,lib,queries,__tests__}` ↔ `entities/interactive-lab/catalog/<slug>.ts` ↔ `/lab/<slug>`). В корне группы остаются только `AGENTS.md` и lazy-диспетчер `lab-workspace-loader.tsx` (без barrel `index.ts`), поэтому рост до 20+ лаб не смешивает движки, воркеры и тесты между собой.
 
 ---
 

@@ -9,7 +9,7 @@ import {
   type SkuItem,
   type SkuStockStatus,
   type StorefrontCatalogStore,
-} from '../../lib/sku-catalog-engine'
+} from '../lib/sku-catalog-engine'
 
 interface StorefrontVirtualTableProps {
   readonly filteredIds: Int32Array
