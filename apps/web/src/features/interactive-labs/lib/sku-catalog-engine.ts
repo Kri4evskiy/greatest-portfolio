@@ -129,6 +129,62 @@ export function filterAndSortSkus(items: readonly SkuItem[], criteria: SkuFilter
 }
 
 /**
+ * Returns matching SKU IDs in a compact `Int32Array` suitable for zero-copy
+ * `Transferable` transfer from a Web Worker to the Main Thread.
+ */
+export function filterAndSortSkuIds(items: readonly SkuItem[], criteria: SkuFilterCriteria): Int32Array {
+  const filtered = filterAndSortSkus(items, criteria)
+  const ids = new Int32Array(filtered.length)
+  for (let i = 0; i < filtered.length; i++) {
+    const item = filtered[i]
+    if (item) {
+      ids[i] = item.id
+    }
+  }
+  return ids
+}
+
+/**
+ * Stride (int32 slots per tick) for binary zero-copy Worker -> Main Thread streaming.
+ * Layout: `[id, priceCents, deltaCents, stock]`.
+ */
+export const TICK_STRIDE = 4
+
+export function packTicksToInt32Array(ticks: readonly SkuPriceTick[]): Int32Array {
+  const packed = new Int32Array(ticks.length * TICK_STRIDE)
+  for (let i = 0; i < ticks.length; i++) {
+    const tick = ticks[i]
+    if (!tick) continue
+    const offset = i * TICK_STRIDE
+    packed[offset] = tick.id
+    packed[offset + 1] = tick.priceCents
+    packed[offset + 2] = tick.deltaCents
+    packed[offset + 3] = tick.stock
+  }
+  return packed
+}
+
+export function unpackTicksFromInt32Array(packed: Int32Array): SkuPriceTick[] {
+  const count = Math.floor(packed.length / TICK_STRIDE)
+  const ticks: SkuPriceTick[] = new Array(count)
+  for (let i = 0; i < count; i++) {
+    const offset = i * TICK_STRIDE
+    const id = packed[offset] ?? 0
+    const priceCents = packed[offset + 1] ?? 0
+    const deltaCents = packed[offset + 2] ?? 0
+    const stock = packed[offset + 3] ?? 0
+    ticks[i] = {
+      id,
+      priceCents,
+      deltaCents,
+      stock,
+      stockStatus: resolveStockStatus(stock),
+    }
+  }
+  return ticks
+}
+
+/**
  * Generates a deterministic batch of synthetic price/stock updates targeting
  * active SKU indices, simulating a high-frequency market/inventory firehose.
  */
@@ -269,6 +325,181 @@ export function applyTicksToCatalog(
     applied += 1
   }
   return applied
+}
+
+/**
+ * O(U) update helper indexed directly by `sku.id` (where `catalogById[id]?.id === id`).
+ * Keeps Worker cached catalog synchronized with live ticks without scanning all N items.
+ */
+export function applyTicksToCatalogById(
+  catalogById: readonly SkuItem[],
+  updates: ReadonlyMap<number, SkuPriceTick>,
+  tickVersion: number,
+): number {
+  if (updates.size === 0) return 0
+  let applied = 0
+  for (const [id, tick] of updates) {
+    const item = catalogById[id]
+    if (!item || item.id !== id) continue
+    item.priceCents = tick.priceCents
+    item.deltaCents = tick.deltaCents
+    item.stock = tick.stock
+    item.stockStatus = tick.stockStatus
+    item.updatedTick = tickVersion
+    applied += 1
+  }
+  return applied
+}
+
+export interface SkuRowSnapshot {
+  readonly item: SkuItem
+  readonly isFresh: boolean
+}
+
+const FLASH_DURATION_TICKS = 3
+
+/**
+ * React 19 Compiler-safe external store with per-row `useSyncExternalStore` subscriptions.
+ * Updates run in O(U + activeFlashes) and emit immutable `SkuItem` snapshots only for
+ * changed or expired-flash rows so parent controls and sibling rows experience 0 re-renders.
+ */
+export class StorefrontCatalogStore {
+  private catalogById: SkuItem[] = []
+  private readonly snapshots = new Map<number, SkuRowSnapshot>()
+  private readonly activeFlashIds = new Map<number, number>()
+  private readonly rowListeners = new Map<number, Set<() => void>>()
+
+  setCatalog(items: readonly SkuItem[]): void {
+    this.catalogById = new Array(items.length)
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      if (item) {
+        this.catalogById[item.id] = { ...item }
+      }
+    }
+    this.snapshots.clear()
+    this.activeFlashIds.clear()
+
+    for (const [id, listeners] of this.rowListeners) {
+      if (listeners.size === 0) continue
+      const item = this.catalogById[id]
+      if (item) {
+        this.snapshots.set(id, { item, isFresh: false })
+      }
+      for (const listener of listeners) {
+        listener()
+      }
+    }
+  }
+
+  getCatalog(): readonly SkuItem[] {
+    return this.catalogById
+  }
+
+  getRowSnapshot(id: number): SkuRowSnapshot | undefined {
+    const cached = this.snapshots.get(id)
+    if (cached) {
+      return cached
+    }
+    const item = this.catalogById[id]
+    if (!item) {
+      return undefined
+    }
+    const snapshot: SkuRowSnapshot = { item, isFresh: false }
+    this.snapshots.set(id, snapshot)
+    return snapshot
+  }
+
+  subscribeRow(id: number, listener: () => void): () => void {
+    let listeners = this.rowListeners.get(id)
+    if (!listeners) {
+      listeners = new Set()
+      this.rowListeners.set(id, listeners)
+    }
+    listeners.add(listener)
+
+    return () => {
+      const current = this.rowListeners.get(id)
+      if (!current) return
+      current.delete(listener)
+      if (current.size === 0) {
+        this.rowListeners.delete(id)
+      }
+    }
+  }
+
+  applyTicks(updates: ReadonlyMap<number, SkuPriceTick>, tickVersion: number): number {
+    if (updates.size === 0 && this.activeFlashIds.size === 0) {
+      return 0
+    }
+
+    const changedIds = new Set<number>()
+    let applied = 0
+
+    for (const [id, tick] of updates) {
+      const prev = this.catalogById[id]
+      if (!prev || prev.id !== id) continue
+
+      const nextItem: SkuItem = {
+        ...prev,
+        priceCents: tick.priceCents,
+        deltaCents: tick.deltaCents,
+        stock: tick.stock,
+        stockStatus: tick.stockStatus,
+        updatedTick: tickVersion,
+      }
+      this.catalogById[id] = nextItem
+
+      const isFresh = tick.deltaCents !== 0
+      this.snapshots.set(id, { item: nextItem, isFresh })
+      if (isFresh) {
+        this.activeFlashIds.set(id, tickVersion)
+      } else {
+        this.activeFlashIds.delete(id)
+      }
+      changedIds.add(id)
+      applied += 1
+    }
+
+    for (const [id, flashedTick] of this.activeFlashIds) {
+      if (tickVersion - flashedTick > FLASH_DURATION_TICKS) {
+        this.activeFlashIds.delete(id)
+        const currentItem = this.catalogById[id]
+        if (currentItem) {
+          this.snapshots.set(id, { item: currentItem, isFresh: false })
+        }
+        changedIds.add(id)
+      }
+    }
+
+    for (const id of changedIds) {
+      const listeners = this.rowListeners.get(id)
+      if (!listeners) continue
+      for (const listener of listeners) {
+        listener()
+      }
+    }
+
+    return applied
+  }
+
+  clearFlashes(): void {
+    if (this.activeFlashIds.size === 0) return
+    const expiredIds = Array.from(this.activeFlashIds.keys())
+    this.activeFlashIds.clear()
+
+    for (const id of expiredIds) {
+      const currentItem = this.catalogById[id]
+      if (currentItem) {
+        this.snapshots.set(id, { item: currentItem, isFresh: false })
+      }
+      const listeners = this.rowListeners.get(id)
+      if (!listeners) continue
+      for (const listener of listeners) {
+        listener()
+      }
+    }
+  }
 }
 
 export function formatPriceUsd(priceCents: number): string {

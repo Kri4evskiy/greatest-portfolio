@@ -79,6 +79,9 @@ export function buildContentSecurityPolicy(
     // Scripts: 'unsafe-inline' preserves next-themes, static allowlisted PALETTE_INIT_SCRIPT FOUC prevention & RSC payloads
     `script-src ${scriptSrc}`,
 
+    // Web Workers: explicitly authorize same-origin ES-module workers (e.g. sku-catalog.worker.ts) without blob: widening
+    "worker-src 'self'",
+
     // Styles: 'unsafe-inline' required for Tailwind CSS, CSS variables, and dynamic theme switching
     "style-src 'self' 'unsafe-inline'",
 

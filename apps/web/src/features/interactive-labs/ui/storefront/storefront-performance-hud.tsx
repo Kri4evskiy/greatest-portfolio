@@ -1,40 +1,58 @@
 'use client'
 
+import { Badge } from '@repo/ui'
 import { Activity, Cpu, Gauge, Layers } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 interface StorefrontPerformanceHudProps {
   readonly liveFps: number
+  readonly frameTimeP95Ms: number
   readonly renderedDomCount: number
   readonly filteredCount: number
   readonly generateMs: number
   readonly filterMs: number
+  readonly roundTripMs: number
+  readonly longTaskCount: number
   readonly workerActive: boolean
   readonly isStreaming: boolean
   readonly renderMode: 'optimized' | 'naive'
   readonly eventsPerSecActual: number
   readonly coalescedPerSec: number
+  readonly bufferDrops: number
 }
 
-function getFpsBadgeClass(fps: number): string {
-  if (fps >= 50) return 'border-success/40 bg-success/10 text-success'
-  if (fps >= 30) return 'border-warning/40 bg-warning/10 text-warning'
-  return 'border-destructive/40 bg-destructive/10 text-destructive'
+function getFpsBadgeVariant(fps: number): 'success' | 'warning' | 'destructive' {
+  if (fps >= 50) return 'success'
+  if (fps >= 30) return 'warning'
+  return 'destructive'
+}
+
+function getLongTaskBadgeVariant(count: number): 'success' | 'warning' | 'destructive' {
+  if (count === 0) return 'success'
+  if (count <= 3) return 'warning'
+  return 'destructive'
 }
 
 export function StorefrontPerformanceHud({
   liveFps,
+  frameTimeP95Ms,
   renderedDomCount,
   filteredCount,
   generateMs,
   filterMs,
+  roundTripMs,
+  longTaskCount,
   workerActive,
   isStreaming,
   renderMode,
   eventsPerSecActual,
   coalescedPerSec,
+  bufferDrops,
 }: StorefrontPerformanceHudProps) {
   const t = useTranslations('EngineeringLab.storefront')
+
+  const isOptimizedWorker = workerActive && renderMode === 'optimized'
+  const fpsLabel = liveFps >= 50 ? t('fpsSmooth') : liveFps >= 30 ? t('fpsDegraded') : t('fpsJank')
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -43,12 +61,13 @@ export function StorefrontPerformanceHud({
           <span>{t('hudFps')}</span>
           <Gauge aria-hidden="true" className="h-3.5 w-3.5" />
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-2 flex flex-wrap items-baseline gap-2">
           <span className="font-mono text-2xl font-bold text-foreground">{liveFps}</span>
-          <span className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] ${getFpsBadgeClass(liveFps)}`}>
-            {liveFps >= 50 ? '60 FPS' : liveFps >= 30 ? 'Degraded' : 'Jank'}
-          </span>
+          <Badge size="sm" variant={getFpsBadgeVariant(liveFps)} className="font-mono">
+            {fpsLabel}
+          </Badge>
         </div>
+        <p className="mt-1 font-mono text-[10px] text-muted-foreground">{t('hudFrameP95', { ms: frameTimeP95Ms })}</p>
       </div>
 
       <div className="rounded-xl border border-border/80 bg-card p-3.5">
@@ -60,6 +79,9 @@ export function StorefrontPerformanceHud({
           <span className="text-2xl font-bold text-foreground">{renderedDomCount.toLocaleString()}</span>
           <span className="text-xs text-muted-foreground">/ {filteredCount.toLocaleString()}</span>
         </div>
+        <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+          {renderMode === 'optimized' ? t('hudDomOptimized') : t('hudDomNaive')}
+        </p>
       </div>
 
       <div className="rounded-xl border border-border/80 bg-card p-3.5">
@@ -67,12 +89,17 @@ export function StorefrontPerformanceHud({
           <span>{t('hudWorkerTime')}</span>
           <Cpu aria-hidden="true" className="h-3.5 w-3.5" />
         </div>
-        <div className="mt-2 flex items-baseline gap-2 font-mono">
+        <div className="mt-2 flex flex-wrap items-baseline gap-2 font-mono">
           <span className="text-lg font-bold text-foreground">
             {generateMs}ms / {filterMs}ms
           </span>
-          <span className="text-[10px] text-success">{workerActive ? t('hudMainThreadZero') : 'Sync'}</span>
+          <Badge size="sm" variant={getLongTaskBadgeVariant(longTaskCount)} className="font-mono">
+            {t('hudLongTasks', { count: longTaskCount })}
+          </Badge>
         </div>
+        <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+          {isOptimizedWorker ? t('hudWorkerRtt', { ms: roundTripMs }) : t('hudMainThreadSync')}
+        </p>
       </div>
 
       <div className="rounded-xl border border-border/80 bg-card p-3.5">
@@ -80,7 +107,7 @@ export function StorefrontPerformanceHud({
           <span>{t('hudStream')}</span>
           <Activity aria-hidden="true" className="h-3.5 w-3.5" />
         </div>
-        <div className="mt-2 flex items-baseline gap-2 font-mono">
+        <div className="mt-2 flex flex-wrap items-baseline gap-2 font-mono">
           <span className="text-lg font-bold text-foreground">
             {isStreaming ? `${eventsPerSecActual.toLocaleString()}/s` : 'Idle'}
           </span>
@@ -90,6 +117,13 @@ export function StorefrontPerformanceHud({
             </span>
           ) : null}
         </div>
+        <p className={`mt-1 font-mono text-[10px] ${bufferDrops > 0 ? 'text-warning' : 'text-muted-foreground'}`}>
+          {isStreaming && renderMode === 'optimized'
+            ? t('hudDrops', { count: bufferDrops.toLocaleString() })
+            : renderMode === 'optimized'
+              ? 'Ring Buffer · rAF'
+              : 'Direct setState'}
+        </p>
       </div>
     </div>
   )

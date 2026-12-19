@@ -3,38 +3,44 @@
 import { Badge } from '@repo/ui'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { useTranslations } from 'next-intl'
-import type { RefObject } from 'react'
-import { formatPriceUsd, type SkuItem, type SkuStockStatus } from '../../lib/sku-catalog-engine'
+import { type RefObject, useSyncExternalStore } from 'react'
+import {
+  formatPriceUsd,
+  type SkuItem,
+  type SkuStockStatus,
+  type StorefrontCatalogStore,
+} from '../../lib/sku-catalog-engine'
 
 interface StorefrontVirtualTableProps {
-  readonly items: readonly SkuItem[]
+  readonly filteredIds: Int32Array
+  readonly catalogStore: StorefrontCatalogStore
+  readonly naiveSlice: readonly SkuItem[]
+  readonly naiveFilteredCount: number
+  readonly naiveTick: number
   readonly totalCount: number
   readonly renderMode: 'optimized' | 'naive'
   readonly isComputing: boolean
-  readonly frameTick: number
   readonly rowHeightPx: number
   readonly naiveDomCap: number
   readonly scrollContainerRef: RefObject<HTMLDivElement | null>
   readonly virtualRows: readonly VirtualItem[]
   readonly virtualTotalSize: number
-  readonly naiveSlice: readonly SkuItem[]
   readonly stockLabels: Readonly<Record<SkuStockStatus, string>>
 }
 
-function getStockBadgeClass(status: SkuStockStatus): string {
-  if (status === 'in_stock') return 'border-success/35 bg-success/10 text-success'
-  if (status === 'low_stock') return 'border-warning/35 bg-warning/10 text-warning'
-  return 'border-destructive/35 bg-destructive/10 text-destructive'
+function getStockBadgeVariant(status: SkuStockStatus): 'success' | 'warning' | 'destructive' {
+  if (status === 'in_stock') return 'success'
+  if (status === 'low_stock') return 'warning'
+  return 'destructive'
 }
 
-interface SkuRowProps {
+interface SkuRowViewProps {
   readonly item: SkuItem
-  readonly currentTick: number
+  readonly isFresh: boolean
   readonly stockLabels: Readonly<Record<SkuStockStatus, string>>
 }
 
-function SkuRowContent({ item, currentTick, stockLabels }: SkuRowProps) {
-  const isFresh = currentTick > 0 && currentTick - item.updatedTick <= 3 && item.deltaCents !== 0
+function SkuRowView({ item, isFresh, stockLabels }: SkuRowViewProps) {
   const isPriceUp = item.deltaCents > 0
 
   return (
@@ -57,38 +63,56 @@ function SkuRowContent({ item, currentTick, stockLabels }: SkuRowProps) {
       </div>
       <span className="text-right font-mono text-[11px] text-foreground">{item.stock}</span>
       <div className="flex justify-end">
-        <span
-          className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] ${getStockBadgeClass(item.stockStatus)}`}
-        >
+        <Badge size="sm" variant={getStockBadgeVariant(item.stockStatus)} className="font-mono">
           {stockLabels[item.stockStatus]}
-        </span>
+        </Badge>
       </div>
     </div>
   )
 }
 
+interface SubscribedVirtualRowProps {
+  readonly skuId: number
+  readonly store: StorefrontCatalogStore
+  readonly stockLabels: Readonly<Record<SkuStockStatus, string>>
+}
+
+function SubscribedVirtualRow({ skuId, store, stockLabels }: SubscribedVirtualRowProps) {
+  const snapshot = useSyncExternalStore(
+    (onStoreChange) => store.subscribeRow(skuId, onStoreChange),
+    () => store.getRowSnapshot(skuId),
+    () => store.getRowSnapshot(skuId),
+  )
+
+  if (!snapshot) return null
+  return <SkuRowView item={snapshot.item} isFresh={snapshot.isFresh} stockLabels={stockLabels} />
+}
+
 export function StorefrontVirtualTable({
-  items,
+  filteredIds,
+  catalogStore,
+  naiveSlice,
+  naiveFilteredCount,
+  naiveTick,
   totalCount,
   renderMode,
   isComputing,
-  frameTick,
   rowHeightPx,
   naiveDomCap,
   scrollContainerRef,
   virtualRows,
   virtualTotalSize,
-  naiveSlice,
   stockLabels,
 }: StorefrontVirtualTableProps) {
   const t = useTranslations('EngineeringLab.storefront')
+  const visibleCount = renderMode === 'optimized' ? filteredIds.length : naiveFilteredCount
 
   return (
     <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
       <div className="flex items-center justify-between border-b border-border/70 bg-surface-subtle/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
         <span>
           {t('showingCount', {
-            filtered: items.length.toLocaleString(),
+            filtered: visibleCount.toLocaleString(),
             total: totalCount.toLocaleString(),
           })}
         </span>
@@ -110,7 +134,7 @@ export function StorefrontVirtualTable({
         <span className="text-right">{t('colStatus')}</span>
       </div>
 
-      {items.length === 0 ? (
+      {visibleCount === 0 ? (
         <div className="flex h-48 items-center justify-center text-xs text-muted-foreground">{t('emptyFiltered')}</div>
       ) : renderMode === 'optimized' ? (
         <div ref={scrollContainerRef} className="h-[28rem] overflow-y-auto">
@@ -122,11 +146,11 @@ export function StorefrontVirtualTable({
             }}
           >
             {virtualRows.map((virtualRow) => {
-              const item = items[virtualRow.index]
-              if (!item) return null
+              const skuId = filteredIds[virtualRow.index]
+              if (skuId === undefined) return null
               return (
                 <div
-                  key={item.id}
+                  key={skuId}
                   style={{
                     position: 'absolute',
                     top: 0,
@@ -136,7 +160,7 @@ export function StorefrontVirtualTable({
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
                 >
-                  <SkuRowContent item={item} currentTick={frameTick} stockLabels={stockLabels} />
+                  <SubscribedVirtualRow skuId={skuId} store={catalogStore} stockLabels={stockLabels} />
                 </div>
               )
             })}
@@ -146,7 +170,11 @@ export function StorefrontVirtualTable({
         <div className="h-[28rem] overflow-y-auto">
           {naiveSlice.map((item) => (
             <div key={item.id} style={{ height: `${rowHeightPx}px` }}>
-              <SkuRowContent item={item} currentTick={frameTick} stockLabels={stockLabels} />
+              <SkuRowView
+                item={item}
+                isFresh={naiveTick > 0 && naiveTick - item.updatedTick <= 3 && item.deltaCents !== 0}
+                stockLabels={stockLabels}
+              />
             </div>
           ))}
         </div>
