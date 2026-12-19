@@ -44,6 +44,18 @@ Full-stack мета-фреймворк поверх React: файловий ро
 - **`middleware.ts` / `proxy.ts`:** перехоплює запити **до** роутингу (перевірка JWT-куки, редиректи, i18n-локалі, заголовки). У **Next.js 16+** файл перейменовано на **`src/proxy.ts`** з експортом `proxy()` для явного позначення мережевої межі.
 :::
 
+:::qa[Які вбудовані клієнтські хуки є в Next.js App Router (`next/navigation`)?]
+Усі вони працюють лише в **Client Components** (`'use client'`):
+- **`useRouter()`** (строго з `next/navigation`, не `next/router`!) — програмна навігація (`push`, `replace`, `refresh`, `back`, `prefetch`).
+- **`usePathname()`** — поточний pathname URL (підсвітка активного посилання в меню).
+- **`useSearchParams()`** — read-only `URLSearchParams` для query-параметрів. **Підводний камінь:** на статичних сторінках компонент із `useSearchParams()` обов'язково обгортай у `<Suspense>`, інакше збірка впаде або вся сторінка перейде в клієнтський рендер.
+- **`useParams()`** — об'єкт динамічних сегментів поточного маршруту (`[locale]`, `[slug]`).
+- **`useSelectedLayoutSegment()` / `useSelectedLayoutSegments()`** — активний дочірній сегмент(и) нижче поточного layout (зручно для вкладок і breadcrumbs).
+- **`useLinkStatus()`** (Next.js 15.3+/16, із `next/link`) — повертає `{ pending }` усередині нащадків `<Link>`, щоб показувати вбудований індикатор при повільному переході.
+
+*(Не плутай: `useFormStatus`, `useActionState` і `useSyncExternalStore` — це хуки самого **React**, а не Next.js.)*
+:::
+
 ## 2. Рендеринг, RSC та Hydration
 
 :::qa[У чому різниця між CSR, SSR, SSG та ISR?]
@@ -72,7 +84,7 @@ Full-stack мета-фреймворк поверх React: файловий ро
 
 :::qa[Що таке Streaming Rendering та Partial Prerendering (PPR)?]
 - **Streaming:** сервер віддає готовий каркас сторінки одразу, а повільні секції, обгорнуті в `<Suspense>`, досилаються по HTTP-потоку в міру готовності (різко знижує TTFB).
-- **Partial Prerendering (PPR):** об'єднує статичну оболонку (віддається з CDN миттєво) і динамічні «дірки» в `<Suspense>`, що стрімляться на льоту для кожного користувача.
+- **Partial Prerendering (PPR):** об'єднує статичну оболонку (віддається з CDN миттєво) і динамічні «дірки» в `<Suspense>`, що стрімляться на льоту для кожного користувача. *(У **Next.js 16** PPR об'єднано під **Cache Components** — `cacheComponents: true` у `next.config.ts`, що поєднує `'use cache'` і `<Suspense>`.)*
 :::
 
 :::qa[Чим серверний `fetch` відрізняється від клієнтського і як вантажити дані в RSC?]
@@ -91,7 +103,7 @@ Full-stack мета-фреймворк поверх React: файловий ро
 :::qa[Що таке `'use cache'`, `revalidatePath()` і `revalidateTag()`?]
 - **`'use cache'`** — явна модель кешування (замість неявного кешу `fetch`): позначає функцію або компонент як кешований, із підтримкою тегів (`cacheTag`) і часу життя (`cacheLife`).
 - **`revalidatePath('/blog')`** — скидає кеш конкретного маршруту/сегмента.
-- **`revalidateTag('posts')`** — точково інвалідує **усі** дані та сторінки, позначені цим тегом (точніше й передбачуваніше).
+- **`revalidateTag('posts', 'max')`** — точково інвалідує **усі** дані та сторінки, позначені цим тегом. У **Next.js 16** другим аргументом передається профіль `cacheLife` (наприклад, `'max'` для stale-while-revalidate; одноаргументний виклик застарів), а для миттєвого *read-your-own-writes* усередині Server Actions додано **`updateTag('posts')`**.
 :::
 
 :::qa[Як працюють Prefetching, `next/image`, `next/font` і `next/script`?]
@@ -124,7 +136,7 @@ Full-stack мета-фреймворк поверх React: файловий ро
 :::
 
 :::qa[Що змінилося в Next.js 16: Async Request APIs і `next/root-params`?]
-- **`params` і `searchParams`** у `page.tsx`, `layout.tsx`, `generateMetadata` тепер **асинхронні** (`await params`, `await searchParams`).
+- **`params` і `searchParams`** (як і `cookies()`/`headers()`) стали асинхронними ще в Next.js 15 (`await params`, `await searchParams`), а в **Next.js 16 повністю видалено синхронний fallback**.
 - **`next/root-params`** дозволяє нативно читати кореневі динамічні сегменти (наприклад, `await rootParams.locale()`) прямо в серверних утилітах і `i18n/request.ts`, **без** застарілих обхідних костилів на кшталт `setRequestLocale()` і прокидання пропсів згори вниз.
 :::
 

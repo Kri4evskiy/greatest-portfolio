@@ -164,7 +164,7 @@ Remove primitive duplicates: **`[...new Set(arr)]`**.
 
 :::qa[What are `WeakMap` and `WeakSet`, how do they differ from `Map`/`Set`, and when should you use them?]
 Compared to regular `Map` and `Set`:
-- Hold **objects only** (as keys in `WeakMap`, as values in `WeakSet`; primitives are disallowed).
+- Hold **objects only** (as keys in `WeakMap`, as values in `WeakSet`; since **ES2023**, non-registered `Symbol`s created via `Symbol()`, not `Symbol.for()`, are also allowed; other primitives are disallowed).
 - Keep **weak references**: once nothing else references an object, the garbage collector (GC) frees it along with its entry automatically.
 - **Not iterable** (`for...of`, `.keys()`), with no `.size` or `.clear()`.
 

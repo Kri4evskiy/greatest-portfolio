@@ -1,7 +1,7 @@
 ---
 title: "Frontend-собеседование: React, Hooks, React 19 и управление состоянием"
 sidebarLabel: "React & React 19"
-summary: "Ответы по устройству React (Virtual DOM, Reconciliation, Fiber), хукам, новинкам React 19 (use, useTransition, useActionState, useOptimistic, React Compiler), оптимизации ререндеров и State Management."
+summary: "Ответы по устройству React (Virtual DOM, Reconciliation, Fiber), хукам (включая useSyncExternalStore), новинкам React 19 (use, useTransition, useActionState, useOptimistic, React Compiler), оптимизации ререндеров и State Management."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "react", "react-19", "hooks", "state-management", "performance"]
@@ -66,7 +66,7 @@ React — декларативная библиотека для построе�
 
 :::qa[Что такое `Suspense`, `Error Boundaries`, `Portals` и `React.lazy`?]
 - **`Suspense`** — декларативный fallback во время загрузки ленивого компонента (`React.lazy`) или асинхронных данных (`use()`, RSC, TanStack Query `useSuspenseQuery`).
-- **`Error Boundaries`** — классовые компоненты (`getDerivedStateFromError`, `componentDidCatch`), перехватывающие ошибки рендера и жизненного цикла потомков. **НЕ перехватывают** ошибки в обработчиках событий, `setTimeout`/промисах и SSR.
+- **`Error Boundaries`** — классовые компоненты (`getDerivedStateFromError`, `componentDidCatch`), перехватывающие ошибки рендера и жизненного цикла потомков. **НЕ перехватывают** ошибки в обработчиках событий, обычных `setTimeout`/асинхронных колбэках и синхронном `renderToString` SSR *(а вот ошибки из `use(promise)` / `startTransition` в React 19 и серверные ошибки внутри `<Suspense>` при Streaming SSR **попадают** в ближайший Error Boundary)*.
 - **`Portals` (`createPortal`)** — рендерит компонент в другой DOM-узел (например, `document.body` для модалок и тултипов), сохраняя контекст и всплытие React-событий.
 - **`React.lazy`** — динамический импорт компонента в отдельный JS-чанк (Code Splitting).
 :::
@@ -127,6 +127,16 @@ React — декларативная библиотека для построе�
 - **`useActionState`** — управляет состоянием, результатом и `isPending` у form actions / Server Actions.
 - **`useOptimistic`** — мгновенное оптимистичное обновление UI с авто-откатом при ошибке запроса.
 - **`ref` как обычный проп** — больше не нужен `forwardRef` в функциональных компонентах.
+:::
+
+:::qa[Что такое `useSyncExternalStore` и зачем он нужен в React 18/19 и SSR?]
+**`useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot?)`** — встроенный **хук самого React** (не Next.js!), появившийся в React 18 и активно используемый в React 19 и Next.js для безопасной подписки на **внешние хранилища вне React** (Zustand, Redux, TanStack Query, браузерные API вроде `window.matchMedia`, `navigator.onLine`, `localStorage`).
+
+**Две главные задачи, которые он решает:**
+1. **Защита от tearing** в Concurrent Rendering — гарантирует, что все компоненты в одном рендере увидят один и тот же согласованный снимок внешнего стора.
+2. **Защита от Hydration Mismatch в SSR/Next.js** — третий аргумент **`getServerSnapshot`** возвращает стабильное серверное/начальное значение на этапе SSR и первой гидратации.
+
+**Подводный камень:** `getSnapshot` обязан возвращать **кэшированное / ссылочно стабильное** значение (если каждый раз возвращать новый объект `{}` или массив, хук вызовет бесконечный цикл ререндеров!).
 :::
 
 ## 3. Оптимизация производительности

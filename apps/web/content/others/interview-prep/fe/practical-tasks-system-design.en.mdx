@@ -41,17 +41,17 @@ function myPromiseAll<T>(tasks: readonly (T | Promise<T>)[]): Promise<T[]> {
 
 :::qa[How do you implement custom `debounce()` and `throttle()`?]
 ```ts
-function debounce<T extends (...args: never[]) => void>(fn: T, delay: number) {
+function debounce<Args extends unknown[]>(fn: (...args: Args) => void, delay: number) {
   let timer: ReturnType<typeof setTimeout> | undefined
-  return (...args: Parameters<T>) => {
+  return (...args: Args) => {
     clearTimeout(timer)
     timer = setTimeout(() => fn(...args), delay)
   }
 }
 
-function throttle<T extends (...args: never[]) => void>(fn: T, limit: number) {
+function throttle<Args extends unknown[]>(fn: (...args: Args) => void, limit: number) {
   let locked = false
-  return (...args: Parameters<T>) => {
+  return (...args: Args) => {
     if (locked) return
     locked = true
     fn(...args)
@@ -129,12 +129,12 @@ function myMap<T, R>(arr: readonly T[], fn: (v: T, i: number) => R): R[] {
   return out
 }
 
-function once<T extends (...args: never[]) => unknown>(fn: T) {
+function once<Args extends unknown[], R>(fn: (...args: Args) => R) {
   let called = false
-  let value: unknown
-  return (...args: Parameters<T>) => {
+  let value: R
+  return (...args: Args): R => {
     if (!called) { called = true; value = fn(...args) }
-    return value as ReturnType<T>
+    return value
   }
 }
 
@@ -168,7 +168,11 @@ Render via `createPortal(overlay, document.body)`. Must include: `Escape` and ba
 :::
 
 :::qa[How do you write an SSR-safe `useLocalStorage` hook?]
-Use lazy `useState(() => ...)` checking `typeof window === 'undefined'` wrapped in `try/catch` (private mode / quota limits), persist in `useEffect`, and optionally subscribe to the `storage` event for cross-tab sync.
+**Pitfall:** naive lazy `useState(() => typeof window === 'undefined' ? initial : localStorage.getItem(...))` causes a **Hydration Mismatch** in SSR/Next.js (the server renders `initial`, while the client's first render reads the stored value!).
+
+**Two correct SSR-safe approaches:**
+1. **`useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)` (recommended in React 18/19):** `getServerSnapshot` returns a stable `initialValue` during SSR and hydration, while `subscribe` listens to `storage` (other tabs) and a custom same-tab event.
+2. **`useState(initialValue)` + read in `useEffect`:** keeps initial server and client renders identical, then hydrates from `localStorage` after mount (always wrap reads/writes in `try/catch` for private mode / quota errors).
 :::
 
 :::qa[How do you implement optimistic list updates and global state without libraries?]

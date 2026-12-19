@@ -1,7 +1,7 @@
 ---
 title: "Frontend Interview: React, Hooks, React 19 & State Management"
 sidebarLabel: "React & React 19"
-summary: "Answers on React internals (Virtual DOM, Reconciliation, Fiber), hooks, React 19 features (use, useTransition, useActionState, useOptimistic, React Compiler), render optimization, and state managers."
+summary: "Answers on React internals (Virtual DOM, Reconciliation, Fiber), hooks (including useSyncExternalStore), React 19 features (use, useTransition, useActionState, useOptimistic, React Compiler), render optimization, and state managers."
 category: "others"
 format: "cheat-sheet"
 tags: ["interview", "react", "react-19", "hooks", "state-management", "performance"]
@@ -66,7 +66,7 @@ A re-render **does not always** touch the real DOM: in the **Commit** phase Reac
 
 :::qa[What are `Suspense`, `Error Boundaries`, `Portals`, and `React.lazy`?]
 - **`Suspense`** — declarative fallback while lazy components (`React.lazy`) or async resources (`use()`, RSC, TanStack Query `useSuspenseQuery`) load.
-- **`Error Boundaries`** — class components (`getDerivedStateFromError`, `componentDidCatch`) catching render/lifecycle errors in descendants. They do **NOT** catch event handler errors, `setTimeout`/promises, or SSR errors.
+- **`Error Boundaries`** — class components (`getDerivedStateFromError`, `componentDidCatch`) catching render/lifecycle errors in descendants. They do **NOT** catch event handler errors, detached `setTimeout`/async callbacks, or legacy synchronous `renderToString` SSR errors *(however, errors thrown via `use(promise)` / `startTransition` in React 19 and server errors inside `<Suspense>` during Streaming SSR **do** bubble to the nearest Error Boundary)*.
 - **`Portals` (`createPortal`)** — render children into another DOM node (e.g., `document.body` for modals/tooltips) while preserving React context and event bubbling.
 - **`React.lazy`** — dynamically imports a component into a separate JS chunk (Code Splitting).
 :::
@@ -127,6 +127,16 @@ When the next state depends on the previous one, use a **functional updater**: `
 - **`useActionState`** — manages state, result, and `isPending` for form actions / Server Actions.
 - **`useOptimistic`** — instant optimistic UI updates with automatic rollback on error.
 - **`ref` as a regular prop** — eliminates `forwardRef` for function components.
+:::
+
+:::qa[What is `useSyncExternalStore` and why is it essential in React 18/19 and SSR?]
+**`useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot?)`** is a built-in **React hook** (not a Next.js hook!), introduced in React 18 and heavily used in React 19 and Next.js for safely subscribing to **external stores outside React** (Zustand, Redux, TanStack Query, browser APIs like `window.matchMedia`, `navigator.onLine`, `localStorage`).
+
+**Two core problems it solves:**
+1. **Prevents tearing** during Concurrent Rendering — guarantees every component in a single render pass sees one consistent snapshot of the external store.
+2. **Prevents Hydration Mismatches in SSR/Next.js** — the 3rd argument **`getServerSnapshot`** returns a stable server/initial value during SSR and initial hydration.
+
+**Pitfall:** `getSnapshot` must return a **cached / referentially stable** value (returning a brand-new `{}` object or array on every call causes an infinite re-render loop!).
 :::
 
 ## 3. Performance Optimization

@@ -44,6 +44,18 @@ Full-stack мета-фреймворк поверх React: файловый ро
 - **`middleware.ts` / `proxy.ts`:** перехватывает запросы **до** роутинга (проверка JWT-куки, редиректы, i18n-локали, заголовки). В **Next.js 16+** файл переименован в **`src/proxy.ts`** с экспортом `proxy()` для явного обозначения сетевой границы.
 :::
 
+:::qa[Какие встроенные клиентские хуки есть в Next.js App Router (`next/navigation`)?]
+Все они работают только в **Client Components** (`'use client'`):
+- **`useRouter()`** (строго из `next/navigation`, не `next/router`!) — программная навигация (`push`, `replace`, `refresh`, `back`, `prefetch`).
+- **`usePathname()`** — текущий pathname URL (подсветка активной ссылки в меню).
+- **`useSearchParams()`** — read-only `URLSearchParams` для query-параметров. **Подводный камень:** на статических страницах компонент с `useSearchParams()` обязательно оборачивай в `<Suspense>`, иначе сборка упадёт или вся страница уйдёт в клиентский рендер.
+- **`useParams()`** — объект динамических сегментов текущего маршрута (`[locale]`, `[slug]`).
+- **`useSelectedLayoutSegment()` / `useSelectedLayoutSegments()`** — активный дочерний сегмент(ы) ниже текущего layout (удобно для вкладок и breadcrumbs).
+- **`useLinkStatus()`** (Next.js 15.3+/16, из `next/link`) — возвращает `{ pending }` внутри потомков `<Link>`, чтобы показывать встроенный индикатор при медленном переходе.
+
+*(Не путай: `useFormStatus`, `useActionState` и `useSyncExternalStore` — это хуки самого **React**, а не Next.js.)*
+:::
+
 ## 2. Рендеринг, RSC и Hydration
 
 :::qa[В чём разница между CSR, SSR, SSG и ISR?]
@@ -72,7 +84,7 @@ Full-stack мета-фреймворк поверх React: файловый ро
 
 :::qa[Что такое Streaming Rendering и Partial Prerendering (PPR)?]
 - **Streaming:** сервер отдаёт готовый каркас страницы сразу, а медленные секции, обёрнутые в `<Suspense>`, досылаются по HTTP-потоку по мере готовности (резко снижает TTFB).
-- **Partial Prerendering (PPR):** объединяет статическую оболочку (отдаётся с CDN мгновенно) и динамические «дыры» в `<Suspense>`, стримящиеся на лету для каждого пользователя.
+- **Partial Prerendering (PPR):** объединяет статическую оболочку (отдаётся с CDN мгновенно) и динамические «дыры» в `<Suspense>`, стримящиеся на лету для каждого пользователя. *(В **Next.js 16** PPR объединён под **Cache Components** — `cacheComponents: true` в `next.config.ts`, сочетающим `'use cache'` и `<Suspense>`.)*
 :::
 
 :::qa[Чем серверный `fetch` отличается от клиентского и как грузить данные в RSC?]
@@ -91,7 +103,7 @@ Full-stack мета-фреймворк поверх React: файловый ро
 :::qa[Что такое `'use cache'`, `revalidatePath()` и `revalidateTag()`?]
 - **`'use cache'`** — явная модель кэширования (вместо неявного кэша `fetch`): помечает функцию или компонент как кэшируемый, с поддержкой тегов (`cacheTag`) и времени жизни (`cacheLife`).
 - **`revalidatePath('/blog')`** — сбрасывает кэш конкретного маршрута/сегмента.
-- **`revalidateTag('posts')`** — точечно инвалидирует **все** данные и страницы, помеченные этим тегом (точнее и предсказуемее).
+- **`revalidateTag('posts', 'max')`** — точечно инвалидирует **все** данные и страницы, помеченные этим тегом. В **Next.js 16** вторым аргументом передаётся профиль `cacheLife` (например, `'max'` для stale-while-revalidate; одноаргументный вызов устарел), а для мгновенного *read-your-own-writes* внутри Server Actions добавлен **`updateTag('posts')`**.
 :::
 
 :::qa[Как работают Prefetching, `next/image`, `next/font` и `next/script`?]
@@ -124,7 +136,7 @@ Full-stack мета-фреймворк поверх React: файловый ро
 :::
 
 :::qa[Что изменилось в Next.js 16: Async Request APIs и `next/root-params`?]
-- **`params` и `searchParams`** в `page.tsx`, `layout.tsx`, `generateMetadata` теперь **асинхронные** (`await params`, `await searchParams`).
+- **`params` и `searchParams`** (как и `cookies()`/`headers()`) стали асинхронными ещё в Next.js 15 (`await params`, `await searchParams`), а в **Next.js 16 полностью удалён синхронный fallback**.
 - **`next/root-params`** позволяет нативно читать корневые динамические сегменты (например, `await rootParams.locale()`) прямо в серверных утилитах и `i18n/request.ts`, **без** устаревших обходных костылей вроде `setRequestLocale()` и проброса пропсов сверху вниз.
 :::
 

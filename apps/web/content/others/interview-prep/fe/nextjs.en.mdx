@@ -44,6 +44,18 @@ A full-stack meta-framework over React: file-based routing, SSR/SSG/ISR/Streamin
 - **`middleware.ts` / `proxy.ts`:** intercepts requests **before** routing (JWT cookie check, redirects, i18n, headers). In **Next.js 16+**, the file is renamed to **`src/proxy.ts`** exporting `proxy()` to explicitly mark the network boundary.
 :::
 
+:::qa[Which built-in client hooks exist in Next.js App Router (`next/navigation`)?]
+All of them require **Client Components** (`'use client'`):
+- **`useRouter()`** (strictly from `next/navigation`, not `next/router`!) — programmatic navigation (`push`, `replace`, `refresh`, `back`, `prefetch`).
+- **`usePathname()`** — reads the current URL pathname (great for active nav links).
+- **`useSearchParams()`** — read-only `URLSearchParams` for query parameters. **Pitfall:** on statically rendered pages, always wrap components using `useSearchParams()` in `<Suspense>` to avoid build errors or de-opting the whole page to client rendering.
+- **`useParams()`** — reads dynamic route segments (`[locale]`, `[slug]`).
+- **`useSelectedLayoutSegment()` / `useSelectedLayoutSegments()`** — reads the active child route segment(s) below the current layout (ideal for tabs and breadcrumbs).
+- **`useLinkStatus()`** (Next.js 15.3+/16, from `next/link`) — reads `{ pending }` inside `<Link>` descendants to show inline loading indicators during slow transitions.
+
+*(Note: `useFormStatus`, `useActionState`, and `useSyncExternalStore` belong to **React** itself, not Next.js.)*
+:::
+
 ## 2. Rendering, RSC & Hydration
 
 :::qa[What is the difference between CSR, SSR, SSG, and ISR?]
@@ -72,7 +84,7 @@ A **Hydration Error** occurs when server HTML **does not match** the initial cli
 
 :::qa[What are Streaming Rendering and Partial Prerendering (PPR)?]
 - **Streaming:** the server sends the shell immediately and streams slower `<Suspense>`-wrapped sections over HTTP as they resolve (dramatically lowers TTFB).
-- **Partial Prerendering (PPR):** combines a static CDN shell served instantly with dynamic `<Suspense>` holes streamed per request.
+- **Partial Prerendering (PPR):** combines a static CDN shell served instantly with dynamic `<Suspense>` holes streamed per request. *(In **Next.js 16**, PPR is unified under **Cache Components** — `cacheComponents: true` in `next.config.ts` — combining `'use cache'` and `<Suspense>`.)*
 :::
 
 :::qa[How does server `fetch` differ from client `fetch` and how do you load data in RSC?]
@@ -91,7 +103,7 @@ In RSC, fetch data directly inside `async` components (`await db.query()` or `aw
 :::qa[What are `'use cache'`, `revalidatePath()`, and `revalidateTag()`?]
 - **`'use cache'`** — explicit caching model (replacing implicit `fetch` caching): marks a function or component as cacheable with tag (`cacheTag`) and lifetime (`cacheLife`) support.
 - **`revalidatePath('/blog')`** — invalidates cache for a specific route/segment.
-- **`revalidateTag('posts')`** — surgically invalidates **all** data and routes tagged with that label.
+- **`revalidateTag('posts', 'max')`** — surgically invalidates **all** data and routes tagged with that label. In **Next.js 16**, the 2nd argument takes a `cacheLife` profile (e.g., `'max'` for stale-while-revalidate; the single-arg form is deprecated), while **`updateTag('posts')`** provides immediate *read-your-own-writes* expiration inside Server Actions.
 :::
 
 :::qa[How do Prefetching, `next/image`, `next/font`, and `next/script` work?]
@@ -124,7 +136,7 @@ Database clients (Prisma/Drizzle) run strictly on the server (use a `globalThis`
 :::
 
 :::qa[What changed in Next.js 16: Async Request APIs and `next/root-params`?]
-- **`params` and `searchParams`** in `page.tsx`, `layout.tsx`, and `generateMetadata` are now **asynchronous** (`await params`, `await searchParams`).
+- **`params` and `searchParams`** (along with `cookies()`/`headers()`) became asynchronous in Next.js 15 (`await params`, `await searchParams`), and **Next.js 16 completely removed the deprecated synchronous fallback**.
 - **`next/root-params`** natively reads root dynamic segments (e.g., `await rootParams.locale()`) inside server utilities and `i18n/request.ts`, **without** legacy workarounds like `setRequestLocale()` or prop drilling.
 :::
 

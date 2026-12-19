@@ -41,17 +41,17 @@ function myPromiseAll<T>(tasks: readonly (T | Promise<T>)[]): Promise<T[]> {
 
 :::qa[Як реалізувати власні `debounce()` та `throttle()`?]
 ```ts
-function debounce<T extends (...args: never[]) => void>(fn: T, delay: number) {
+function debounce<Args extends unknown[]>(fn: (...args: Args) => void, delay: number) {
   let timer: ReturnType<typeof setTimeout> | undefined
-  return (...args: Parameters<T>) => {
+  return (...args: Args) => {
     clearTimeout(timer)
     timer = setTimeout(() => fn(...args), delay)
   }
 }
 
-function throttle<T extends (...args: never[]) => void>(fn: T, limit: number) {
+function throttle<Args extends unknown[]>(fn: (...args: Args) => void, limit: number) {
   let locked = false
-  return (...args: Parameters<T>) => {
+  return (...args: Args) => {
     if (locked) return
     locked = true
     fn(...args)
@@ -129,12 +129,12 @@ function myMap<T, R>(arr: readonly T[], fn: (v: T, i: number) => R): R[] {
   return out
 }
 
-function once<T extends (...args: never[]) => unknown>(fn: T) {
+function once<Args extends unknown[], R>(fn: (...args: Args) => R) {
   let called = false
-  let value: unknown
-  return (...args: Parameters<T>) => {
+  let value: R
+  return (...args: Args): R => {
     if (!called) { called = true; value = fn(...args) }
-    return value as ReturnType<T>
+    return value
   }
 }
 
@@ -168,7 +168,11 @@ function flatten(arr: readonly unknown[]): unknown[] {
 :::
 
 :::qa[Як написати свій хук `useLocalStorage` (SSR-safe)?]
-Лінива ініціалізація `useState(() => ...)` із перевіркою `typeof window === 'undefined'` та `try/catch` (на приватний режим/переповнення квоти), запис в `useEffect`, опціональна підписка на подію `storage` для синхронізації між вкладками.
+**Підводний камінь:** наївна лінива ініціалізація `useState(() => typeof window === 'undefined' ? initial : localStorage.getItem(...))` спричинить **Hydration Mismatch** в SSR/Next.js (сервер відрендерить `initial`, а перший рендер клієнта прочитає збережене значення!).
+
+**Два коректних SSR-safe підходи:**
+1. **`useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)` (рекомендується в React 18/19):** `getServerSnapshot` повертає стабільний `initialValue` для SSR і гідратації, а `subscribe` слухає `storage` (інші вкладки) і кастомну подію (поточна вкладка).
+2. **`useState(initialValue)` + читання в `useEffect`:** перший рендер на сервері та клієнті збігається, а після гідратації значення підтягується з `localStorage` (читання й запис завжди обгортай у `try/catch` на випадок приватного режиму або переповнення квоти).
 :::
 
 :::qa[Як зробити оптимістичне оновлення списку та глобальний стейт без бібліотек?]

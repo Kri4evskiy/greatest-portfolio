@@ -28,7 +28,7 @@ Core tags: `<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<aside>`, `
 :::qa[What is the difference between `block`, `inline`, and `inline-block` elements?]
 - **`block` (`div`, `section`, `p`, `h1–h6`):** take the full available width, always start on a new line, and respect `width`, `height`, and all `margin`/`padding`.
 - **`inline` (`span`, `a`, `strong`, `em`):** flow within a line and shrink to their content width; they **ignore** `width`/`height` and vertical `margin` (vertical `padding` paints visually without pushing adjacent lines).
-- **`inline-block` (`img`, `button`, `input`, `select`):** stay inline within text flow, yet **respect** `width`, `height`, and vertical/horizontal spacing like a block element.
+- **`inline-block` (`button`, plus similarly behaving replaced `inline` elements `img`, `input`, `select`):** stay inline within text flow, yet **respect** `width`, `height`, and vertical/horizontal spacing like a block element.
 :::
 
 :::qa[What is the difference between `<button>` and `<a>`?]
@@ -81,8 +81,8 @@ A native browser standard for building reusable custom elements without framewor
 :::qa[How does the CSS cascade work and how is specificity calculated?]
 The cascade resolves winning rules in this order:
 1. Origin and `!important` (author `!important` beats normal rules).
-2. **`@layer`:** for normal styles, a layer declared **later** wins; unlayered styles beat all layers.
-3. Inline styles (`style="..."`).
+2. **Inline styles (`style="..."`):** beat both layered and unlayered stylesheet rules (only `!important` in stylesheets overrides normal inline styles).
+3. **`@layer`:** for normal styles, a layer declared **later** wins; unlayered styles beat all layers (for `!important`, layer priority is inverted).
 4. **Specificity `(ID, Class/Attr/Pseudo-class, Element/Pseudo-element)`**: e.g., `#nav .item:hover a` → `(1, 2, 1)`. `:where()` has specificity `0`; `:is()` and `:not()` take the highest argument specificity.
 5. Source order (later declarations win).
 :::
