@@ -80,4 +80,46 @@ describe('LabService (Redis Cache-Aside & Controlled Batch Throughput)', () => {
     expect(result.p95ChunkMs).toBeGreaterThanOrEqual(result.p50ChunkMs)
     expect(result.backend).toBe('redis')
   })
+
+  it('coalesces concurrent stampede callers onto 1 origin fetch with 1 Redis snapshot write', async () => {
+    const redis = createMockRedis(true)
+    const prisma = createMockPrisma()
+    const service = new LabService(redis, prisma)
+
+    const result = await service.runStampedeProbe('user-1', {
+      concurrentRequests: 20,
+      originLatencyMs: 15,
+      skuCode: 'SKU-00001',
+    })
+
+    expect(result.skuCode).toBe('SKU-00001')
+    expect(result.dbPoolSize).toBe(5)
+    expect(result.naive.originCalls).toBe(20)
+    expect(result.naive.coalescedCallers).toBe(0)
+    expect(result.singleFlight.originCalls).toBe(1)
+    expect(result.singleFlight.coalescedCallers).toBe(19)
+    expect(result.dbLoadReductionFactor).toBe(20)
+    expect(result.naive.p95LatencyMs).toBeGreaterThan(result.singleFlight.p95LatencyMs)
+    expect(result.p95SpeedupFactor).toBeGreaterThan(1)
+    expect(result.backend).toBe('redis')
+    expect(redis.setJsonWithJitter).toHaveBeenCalledTimes(1)
+    expect(prisma.getAllArticleMetrics).not.toHaveBeenCalled()
+  })
+
+  it('runs stampede probe in in-memory-fallback mode without Redis writes when Redis is unavailable', async () => {
+    const redis = createMockRedis(false)
+    const prisma = createMockPrisma()
+    const service = new LabService(redis, prisma)
+
+    const result = await service.runStampedeProbe('user-2', {
+      concurrentRequests: 15,
+      originLatencyMs: 15,
+      skuCode: 'SKU-00007',
+    })
+
+    expect(result.backend).toBe('in-memory-fallback')
+    expect(result.singleFlight.originCalls).toBe(1)
+    expect(result.singleFlight.coalescedCallers).toBe(14)
+    expect(redis.setJsonWithJitter).not.toHaveBeenCalled()
+  })
 })

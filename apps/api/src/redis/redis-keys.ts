@@ -41,6 +41,8 @@ export const REDIS_KEYS = {
 
   labRedisProbe: (actorKey: string): string => `lab:redis:probe:${actorKey}`,
   labBatchSummary: (actorKey: string): string => `lab:redis:batch:${actorKey}`,
+  labStorefrontStampede: (actorKey: string, skuCode: string): string =>
+    `lab:storefront:stampede:${actorKey}:${skuCode}`,
   labRwaMetrics: (pair: RwaMarketPair, range: RwaRange): string => `lab:rwa:${pair}:${range}`,
 
   dbHousekeepingLock: 'db:housekeeping:lock',

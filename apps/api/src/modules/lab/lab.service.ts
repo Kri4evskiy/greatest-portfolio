@@ -6,6 +6,8 @@ import type {
   RedisProbeBackend,
   RedisProbeCacheStatus,
   RedisProbeResponse,
+  StorefrontStampedeRequest,
+  StorefrontStampedeResponse,
 } from '@repo/shared-schemas'
 import { PrismaService } from '../../prisma/prisma.service.js'
 import { RedisService } from '../../redis/redis.service.js'
@@ -13,8 +15,51 @@ import { REDIS_KEYS } from '../../redis/redis-keys.js'
 
 const LAB_PROBE_TTL_SECONDS = 15
 const LAB_BATCH_SUMMARY_TTL_SECONDS = 30
+const LAB_STAMPEDE_TTL_SECONDS = 30
+const STAMPEDE_DB_POOL_SIZE = 5
 const BENCHMARK_CHUNK_SIZE = 250
 const MAX_FALLBACK_CACHE_ENTRIES = 100
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+}
+
+/**
+ * Lightweight FIFO semaphore modeling a bounded Postgres connection pool (e.g. `pg.Pool max: 5`
+ * on Render Free / Neon) so stampede simulations show real queuing latency without hitting SQL.
+ */
+function createAsyncPool(limit: number) {
+  let active = 0
+  const waiters: Array<() => void> = []
+
+  const release = () => {
+    active -= 1
+    const next = waiters.shift()
+    if (next) {
+      active += 1
+      next()
+    }
+  }
+
+  return {
+    async run<T>(task: () => Promise<T>): Promise<T> {
+      if (active >= limit) {
+        await new Promise<void>((resolve) => {
+          waiters.push(resolve)
+        })
+      } else {
+        active += 1
+      }
+      try {
+        return await task()
+      } finally {
+        release()
+      }
+    },
+  }
+}
 
 interface ProbeCachePayload {
   readonly articleCount: number
@@ -169,6 +214,113 @@ export class LabService {
       p95ChunkMs,
       ramDeltaMb,
       backend,
+      timestamp: new Date().toISOString(),
+    }
+  }
+
+  /**
+   * Free-Tier-safe Cache Stampede (Thundering Herd) vs Single-Flight comparison:
+   * runs both arms inside 1 POST request against a simulated `pg.Pool max: 5` semaphore
+   * (0 Neon SQL queries, at most 1 Redis snapshot write) and returns real p50/p95 queuing latency.
+   */
+  async runStampedeProbe(actorKey: string, input: StorefrontStampedeRequest): Promise<StorefrontStampedeResponse> {
+    // Arm 1: Naive (no Single-Flight) — every concurrent caller hits the origin pool
+    const naivePool = createAsyncPool(STAMPEDE_DB_POOL_SIZE)
+    let naiveOriginCalls = 0
+    const naiveStartedAt = performance.now()
+    const naiveLatencies = await Promise.all(
+      Array.from({ length: input.concurrentRequests }, async () => {
+        const callerStart = performance.now()
+        await naivePool.run(async () => {
+          naiveOriginCalls += 1
+          await delayMs(input.originLatencyMs)
+        })
+        return performance.now() - callerStart
+      }),
+    )
+    const naiveTotalDurationMs = roundMetric(performance.now() - naiveStartedAt, 2)
+    const sortedNaive = [...naiveLatencies].sort((a, b) => a - b)
+    const naiveP50 = roundMetric(percentile(sortedNaive, 50), 2)
+    const naiveP95 = roundMetric(percentile(sortedNaive, 95), 2)
+
+    // Arm 2: Single-Flight — concurrent callers for the same hot SKU coalesce onto 1 in-flight Promise
+    const sfPool = createAsyncPool(STAMPEDE_DB_POOL_SIZE)
+    const inFlight = new Map<string, Promise<void>>()
+    let sfOriginCalls = 0
+    let sfCoalesced = 0
+    const sfStartedAt = performance.now()
+    const sfLatencies = await Promise.all(
+      Array.from({ length: input.concurrentRequests }, async () => {
+        const callerStart = performance.now()
+        const existing = inFlight.get(input.skuCode)
+        if (existing) {
+          sfCoalesced += 1
+          await existing
+        } else {
+          const flightPromise = sfPool
+            .run(async () => {
+              sfOriginCalls += 1
+              await delayMs(input.originLatencyMs)
+            })
+            .finally(() => {
+              inFlight.delete(input.skuCode)
+            })
+          inFlight.set(input.skuCode, flightPromise)
+          await flightPromise
+        }
+        return performance.now() - callerStart
+      }),
+    )
+    const sfTotalDurationMs = roundMetric(performance.now() - sfStartedAt, 2)
+    const sortedSf = [...sfLatencies].sort((a, b) => a - b)
+    const sfP50 = roundMetric(percentile(sortedSf, 50), 2)
+    const sfP95 = roundMetric(percentile(sortedSf, 95), 2)
+
+    const dbLoadReductionFactor = roundMetric(naiveOriginCalls / Math.max(1, sfOriginCalls), 1)
+    const p95SpeedupFactor = roundMetric(naiveP95 / Math.max(0.1, sfP95), 1)
+
+    const redisReady = this.redis.isReady()
+    const backend: RedisProbeBackend = redisReady ? 'redis' : 'in-memory-fallback'
+
+    if (redisReady) {
+      await this.redis.setJsonWithJitter(
+        REDIS_KEYS.labStorefrontStampede(actorKey, input.skuCode),
+        {
+          skuCode: input.skuCode,
+          concurrentRequests: input.concurrentRequests,
+          dbLoadReductionFactor,
+          p95SpeedupFactor,
+        },
+        LAB_STAMPEDE_TTL_SECONDS,
+      )
+    }
+
+    const serverTiming = `naive;dur=${naiveTotalDurationMs}, singleflight;dur=${sfTotalDurationMs}, pool;desc="max=${STAMPEDE_DB_POOL_SIZE}"`
+
+    return {
+      skuCode: input.skuCode,
+      concurrentRequests: input.concurrentRequests,
+      originLatencyMs: input.originLatencyMs,
+      dbPoolSize: STAMPEDE_DB_POOL_SIZE,
+      naive: {
+        originCalls: naiveOriginCalls,
+        coalescedCallers: 0,
+        totalDurationMs: naiveTotalDurationMs,
+        p50LatencyMs: naiveP50,
+        p95LatencyMs: naiveP95,
+      },
+      singleFlight: {
+        originCalls: sfOriginCalls,
+        coalescedCallers: sfCoalesced,
+        totalDurationMs: sfTotalDurationMs,
+        p50LatencyMs: sfP50,
+        p95LatencyMs: sfP95,
+      },
+      dbLoadReductionFactor,
+      p95SpeedupFactor,
+      serverTiming,
+      backend,
+      cacheTtlSeconds: LAB_STAMPEDE_TTL_SECONDS,
       timestamp: new Date().toISOString(),
     }
   }

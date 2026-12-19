@@ -8,6 +8,7 @@ import { Link } from '@/shared/i18n/navigation'
 import type { SkuStockStatus } from '../lib/sku-catalog-engine'
 import { StorefrontControlsBar } from './storefront/storefront-controls-bar'
 import { StorefrontPerformanceHud } from './storefront/storefront-performance-hud'
+import { StorefrontStampedeSection } from './storefront/storefront-stampede-section'
 import { StorefrontVirtualTable } from './storefront/storefront-virtual-table'
 import { NAIVE_DOM_CAP, ROW_HEIGHT_PX, useStorefrontEngine } from './storefront/use-storefront-engine'
 
@@ -71,6 +72,8 @@ export function HighLoadStorefrontLab() {
         virtualTotalSize={engine.virtualTotalSize}
         stockLabels={stockLabels}
       />
+
+      <StorefrontStampedeSection />
 
       {/* Mutual Cross-Link to Backend High-Load Companion Lab */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-surface-subtle/50 px-4 py-3.5">

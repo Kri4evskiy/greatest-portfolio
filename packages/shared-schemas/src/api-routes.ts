@@ -26,6 +26,7 @@ export const API_ENDPOINTS = {
   adminFinopsProvider: '/api/admin/finops/:provider',
   labRedisProbe: '/api/lab/redis/probe',
   labRedisBatchBenchmark: '/api/lab/redis/batch-benchmark',
+  labStorefrontStampedeProbe: '/api/lab/storefront/stampede-probe',
   labRwaMetrics: '/api/lab/rwa/metrics',
 } as const
 
