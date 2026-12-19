@@ -1,6 +1,6 @@
 import { Callout } from '@repo/ui'
 import { type Components, toJsxRuntime } from 'hast-util-to-jsx-runtime'
-import { CheckSquare, Hash, Square } from 'lucide-react'
+import { CheckSquare, ChevronDown, Hash, Square } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime'
 import {
@@ -285,6 +285,33 @@ function createBlockHastComponents(
         <MdxCodeBlock language={meta.language} title={meta.title} code={meta.code} highlightedHtml={highlightedHtml} />
       )
     },
+    details: (props) => {
+      if (getStringAttr(props, 'data-accordion') === 'true') {
+        return (
+          <details
+            open={props.open ? true : undefined}
+            className="group my-3 overflow-hidden rounded-xl border border-border/70 bg-card/60 transition-colors open:border-border open:bg-card"
+          >
+            {props.children}
+          </details>
+        )
+      }
+      return <details>{props.children}</details>
+    },
+    summary: (props) => {
+      if (getStringAttr(props, 'data-accordion-summary') === 'true') {
+        return (
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-foreground select-none transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1">{props.children}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+            />
+          </summary>
+        )
+      }
+      return <summary>{props.children}</summary>
+    },
     div: (props) => {
       const widgetName = getStringAttr(props, 'data-mdx-widget')
       if (widgetName && SUPPORTED_MDX_WIDGETS.has(widgetName as MdxWidgetName) && renderWidget) {
@@ -295,6 +322,13 @@ function createBlockHastComponents(
           widgetProps,
           childrenPayload,
         })
+      }
+      if (getStringAttr(props, 'data-accordion-body') === 'true') {
+        return (
+          <div className="space-y-3 border-t border-border/60 px-4 py-3.5 text-sm leading-relaxed text-muted-foreground">
+            {props.children}
+          </div>
+        )
       }
       return <div>{props.children}</div>
     },

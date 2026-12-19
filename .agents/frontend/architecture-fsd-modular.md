@@ -94,8 +94,8 @@ apps/web/
     │   │                       # ui/sidebar/{knowledge-sidebar,knowledge-sidebar-panel,knowledge-tree-item,use-kb-sidebar-tree},
     │   │                       # ui/directory/{knowledge-directory-explorer,directory-filter-bar,filtered-article-card,topic-directory-section,subtopic-preview-card},
     │   │                       # queries/use-knowledge-metrics (metrics, paginated metrics, mutations)
-    │   ├── knowledge-content/  # mdx-fs-loader (primitive React.cache), mdx-ast-parser (remark/rehype HAST), mdx-search-index,
-    │   │                       # link-sanitizer, shiki-highlighter (FIFO), default-trending-slugs, mdx-types
+    │   ├── knowledge-content/  # mdx-fs-loader (primitive React.cache), mdx-ast-parser (remark/rehype HAST + :::qa/:::details), mdx-search-index,
+    │   │                       # link-sanitizer, shiki-highlighter (FIFO), default-trending-slugs, mdx-types (+ __tests__)
     │   ├── workfolio-profile/  # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
     │   ├── interactive-lab/    # lab-types.ts + catalog/*.ts (1 файл на лабу) + тонкий lab-registry.ts (+ __tests__/lab-registry.test.ts) + ui/lab-guide-accordion.tsx (Zero-JS RSC <details> гайд)
     │   └── engineering-roadmap/# engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}

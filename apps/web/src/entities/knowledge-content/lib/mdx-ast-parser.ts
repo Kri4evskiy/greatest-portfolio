@@ -319,6 +319,99 @@ function decorateListNode(
   }
 }
 
+function decorateAccordionDirectiveNode(
+  node: DirectiveMdastNode,
+  usedHeadingIds: Map<string, number>,
+  codeBlocks: MdxCodeBlockMeta[],
+): void {
+  const variant: 'qa' | 'details' = node.name === 'qa' ? 'qa' : 'details'
+  const attrs = node.attributes ?? {}
+  const hasOpenAttr = Object.hasOwn(attrs, 'open') && attrs.open !== 'false'
+  const rawChildren = Array.isArray(node.children) ? node.children : []
+  const firstChild = rawChildren[0]
+  const isDirectiveLabel =
+    firstChild?.type === 'paragraph' &&
+    (firstChild.data as { directiveLabel?: boolean } | undefined)?.directiveLabel === true
+
+  const summaryData = {
+    hName: 'summary',
+    hProperties: {
+      'data-accordion-summary': 'true',
+      'data-accordion-variant': variant,
+    },
+  }
+
+  let summaryNode: Paragraph
+  let bodyChildren: RootContent[]
+
+  if (isDirectiveLabel && firstChild.type === 'paragraph') {
+    normalizeInlinePhrasingNodes(firstChild.children)
+    firstChild.data = {
+      ...firstChild.data,
+      ...summaryData,
+    }
+    summaryNode = firstChild
+    bodyChildren = rawChildren.slice(1)
+  } else {
+    const titleAttr =
+      typeof attrs.title === 'string' && attrs.title.trim()
+        ? attrs.title.trim()
+        : typeof attrs.question === 'string' && attrs.question.trim()
+          ? attrs.question.trim()
+          : ''
+
+    if (titleAttr) {
+      const parsedTitle = markdownParser.parse(titleAttr) as MdastRoot
+      const parsedFirst = parsedTitle.children[0]
+      let phrasingChildren: PhrasingContent[] = [{ type: 'text', value: titleAttr }]
+      if (parsedFirst?.type === 'paragraph') {
+        normalizeInlinePhrasingNodes(parsedFirst.children)
+        phrasingChildren = parsedFirst.children
+      }
+      summaryNode = {
+        type: 'paragraph',
+        children: phrasingChildren,
+        data: summaryData,
+      }
+    } else {
+      summaryNode = {
+        type: 'paragraph',
+        children: [{ type: 'text', value: 'Details' }],
+        data: summaryData,
+      }
+    }
+    bodyChildren = rawChildren
+  }
+
+  transformMdastChildren(bodyChildren, usedHeadingIds, null, codeBlocks, true)
+
+  const nextChildren: RootContent[] = [summaryNode]
+  if (bodyChildren.length > 0) {
+    const bodyWrapper: Blockquote = {
+      type: 'blockquote',
+      children: bodyChildren as Blockquote['children'],
+      data: {
+        hName: 'div',
+        hProperties: {
+          'data-accordion-body': 'true',
+        },
+      },
+    }
+    nextChildren.push(bodyWrapper)
+  }
+
+  node.children = nextChildren
+  node.data = {
+    ...node.data,
+    hName: 'details',
+    hProperties: {
+      'data-accordion': 'true',
+      'data-accordion-variant': variant,
+      ...(hasOpenAttr ? { open: true } : {}),
+    },
+  }
+}
+
 function transformMdastChildren(
   children: RootContent[],
   usedHeadingIds: Map<string, number>,
@@ -393,6 +486,13 @@ function transformMdastChildren(
       default: {
         const maybeDirective = child as unknown as DirectiveMdastNode
         if (maybeDirective.type === 'leafDirective' || maybeDirective.type === 'containerDirective') {
+          if (
+            maybeDirective.type === 'containerDirective' &&
+            (maybeDirective.name === 'qa' || maybeDirective.name === 'details')
+          ) {
+            decorateAccordionDirectiveNode(maybeDirective, usedHeadingIds, codeBlocks)
+            break
+          }
           const widget = parseDirectiveWidget(maybeDirective)
           if (widget) {
             const replacement: Paragraph = {

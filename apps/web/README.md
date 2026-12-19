@@ -77,8 +77,8 @@ apps/web/
     │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), workfolio-sections.tsx, workfolio-client-islands.tsx, CvDocumentShowcase (RSC) + CvViewTabs (Client Island)
     │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}.tsx
     │   ├── interactive-lab/              # lab-types.ts + catalog/*.ts (1 файл на лабу) + тонкий lab-registry.ts (+ __tests__/lab-registry.test.ts) + ui/lab-guide-accordion.tsx (Zero-JS RSC <details> гайд)
-    │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer, default-trending-slugs)
-    │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer с DI-слотом renderWidget, TOC на IntersectionObserver, ArticleMetricsBar без лишнего catalog GET, knowledge-skeletons),
+    │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer, default-trending-slugs + __tests__)
+    │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer с DI-слотом renderWidget и Zero-JS :::qa/:::details аккордеонами, TOC на IntersectionObserver, ArticleMetricsBar без лишнего catalog GET, knowledge-skeletons + __tests__),
     │                                     # ui/sidebar/{knowledge-sidebar,knowledge-sidebar-panel,knowledge-tree-item,use-kb-sidebar-tree},
     │                                     # ui/directory/{knowledge-directory-explorer,directory-filter-bar,filtered-article-card,topic-directory-section,subtopic-preview-card},
     │                                     # + queries/use-knowledge-metrics.ts
@@ -141,7 +141,7 @@ apps/web/
 2. **Zero-Eval HAST MDX (`remark-directive` + `hast-util-to-jsx-runtime`) вместо `eval` / `next-mdx-remote`:**
    - Классические MDX-раннеры компилируют Markdown в JS-код и исполняют его через `new Function()` / `eval`, что ломает строгий `CSP` без `'unsafe-eval'` и утяжеляет клиентский бандл.
    - Наш конвейер в `entities/knowledge-content/lib/mdx-ast-parser.ts` строит синтаксическое дерево (`remark-parse` + `remark-gfm` + `remark-directive`), вырезает произвольный сырой HTML, переводит дерево в `HastRoot` (`remark-rehype`) и рендерит React-элементы прямо на сервере через `toJsxRuntime` (`hast-util-to-jsx-runtime`).
-   - Интерактивные виджеты подключаются декларативно через `<Widget />` или директивы `::sandbox{name="..."}` / `:::sandbox{name="..."}` и маппятся через типизированный реестр `MDX_WIDGET_REGISTRY` в `features/kb-sandboxes/ui/mdx-client-widgets.tsx`.
+   - Интерактивные виджеты подключаются декларативно через `<Widget />` или директивы `::sandbox{name="..."}` / `:::sandbox{name="..."}` и маппятся через типизированный реестр `MDX_WIDGET_REGISTRY` в `features/kb-sandboxes/ui/mdx-client-widgets.tsx`, а Zero-JS нативные аккордеоны `<details>/<summary>` оформляются контейнерными директивами `:::qa[...]` / `:::details[...]{open}`.
    - Для скорости в `next dev` и при `next build` дерево сайдбара использует `getAllKnowledgeFrontmatters()` без парсинга тела статей, а `getArticleByPathSegments()` парсит HAST только для одной запрошенной статьи с проверкой `fs.statSync().mtimeMs`.
 3. **Жёсткое разделение серверного стейта (`TanStack Query`) и клиентского UI-стейта (`Zustand`):**
    - Серверные сущности (`/api/auth/me`, `/api/knowledge/metrics`) никогда не дублируются в `Zustand`. Ими управляет `TanStack Query v5` с персистенцией в `IndexedDB` (`src/shared/providers/query-provider.tsx`, `gcTime` и `maxAge` — 24 часа, `staleTime` — 5 минут) и оптимистичными обновлениями (`onMutate` / `onError` в `useIncrementHelpfulMutation`).

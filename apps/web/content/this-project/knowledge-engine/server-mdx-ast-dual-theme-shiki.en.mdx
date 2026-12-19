@@ -76,7 +76,7 @@ All `.mdx` parsing executes strictly on the server inside `apps/web/src/entities
      },
    })
    ```
-2. **Zero-Eval `mdast` ➔ `HAST` (`unified`):** `remarkParse` + `remarkGfm` + `remarkDirective` decorates `h2–h4` headings, GitHub-style callouts (`> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`), task lists, and code blocks, converts registered `<Widget />` tags and `::sandbox` / `:::sandbox` directives into `div[data-mdx-widget]`, and strips arbitrary raw HTML blocks before `remarkRehype` produces `HastRoot` for `toJsxRuntime`.
+2. **Zero-Eval `mdast` ➔ `HAST` (`unified`):** `remarkParse` + `remarkGfm` + `remarkDirective` decorates `h2–h4` headings, GitHub-style callouts (`> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`), task lists, and code blocks, converts `:::qa[...]` / `:::details[...]{open}` container directives into native Zero-JS `<details>/<summary>` accordions (with recursive Markdown/Shiki rendering inside the body and inner headings excluded from `TOC`), turns registered `<Widget />` tags and `::sandbox` / `:::sandbox` directives into `div[data-mdx-widget]`, and strips arbitrary raw HTML blocks before `remarkRehype` produces `HastRoot` for `toJsxRuntime`.
 3. **URL & Backslash Open-Redirect Guard (`apps/web/src/entities/knowledge-content/lib/link-sanitizer.ts`):** `classifySafeMarkdownLink()` and `isSafeMarkdownImageSrc()` reject `//` protocol-relative URLs **and** `/\` backslash-prefixed paths (`!trimmed.startsWith('//') && !trimmed.startsWith('/\\')`), allowlisting only `http:`, `https:`, and `mailto:` (links) or `http:` and `https:` (images).
 
 ---

@@ -76,7 +76,7 @@ export function getArticleByPathSegments(segments: readonly string[], localeInpu
      },
    })
    ```
-2. **Zero-Eval `mdast` ➔ `HAST` (`unified`):** `remarkParse` + `remarkGfm` + `remarkDirective` размечает заголовки `h2–h4`, GitHub Alerts (`> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`), чеклисты и блоки кода, конвертирует зарегистрированные теги `<Widget />` и директивы `::sandbox` / `:::sandbox` в `div[data-mdx-widget]` и вырезает произвольный сырой HTML перед передачей в `remarkRehype` и `toJsxRuntime`.
+2. **Zero-Eval `mdast` ➔ `HAST` (`unified`):** `remarkParse` + `remarkGfm` + `remarkDirective` размечает заголовки `h2–h4`, GitHub Alerts (`> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`), чеклисты и блоки кода, конвертирует контейнерные директивы `:::qa[...]` / `:::details[...]{open}` в нативные Zero-JS аккордеоны `<details>/<summary>` (с рекурсивным рендерингом Markdown/Shiki внутри тела и исключением внутренних заголовков из `TOC`), а зарегистрированные теги `<Widget />` и директивы `::sandbox` / `:::sandbox` — в `div[data-mdx-widget]`, вырезая произвольный сырой HTML перед передачей в `remarkRehype` и `toJsxRuntime`.
 3. **Защита от protocol-relative и `/\` обходов (`apps/web/src/entities/knowledge-content/lib/link-sanitizer.ts`):** `classifySafeMarkdownLink()` и `isSafeMarkdownImageSrc()` блокируют как `//`, так и пути с обратным слэшем `/\` (`!trimmed.startsWith('//') && !trimmed.startsWith('/\\')`), допуская только `http:`, `https:`, `mailto:` (для ссылок) и `http:`, `https:` (для изображений).
 
 ---
