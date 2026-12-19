@@ -16,6 +16,7 @@ export const options = {
   thresholds: {
     'http_req_duration{endpoint:health}': ['p(95)<50', 'p(99)<120'],
     'http_req_duration{endpoint:metrics}': ['p(95)<200', 'p(99)<400'],
+    http_req_failed: ['rate<0.01'],
     checks: ['rate>0.99'],
   },
 }
@@ -30,8 +31,10 @@ export default function () {
   })
 
   // 2) Redis Cache-Aside fast path + Lua @Throttle protection
+  //    Treat expected 429 rate-limit responses as non-errors so http_req_failed flags only 5xx/network failures.
   const metricsRes = http.get(`${BASE_URL}/api/knowledge/metrics`, {
     tags: { endpoint: 'metrics' },
+    responseCallback: http.expectedStatuses(200, 429),
   })
   check(metricsRes, {
     'metrics returns 200 or 429': (r) => r.status === 200 || r.status === 429,
@@ -53,6 +56,7 @@ export default function () {
           Cookie: `kb_access_token=${accessCookie}`,
         },
         tags: { endpoint: 'stampede' },
+        responseCallback: http.expectedStatuses(200, 429),
       },
     )
 

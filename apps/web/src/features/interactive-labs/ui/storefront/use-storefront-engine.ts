@@ -15,6 +15,7 @@ import {
   StorefrontCatalogStore,
   unpackTicksFromInt32Array,
 } from '../../lib/sku-catalog-engine'
+import { computeP95, useLongTaskCounter } from './storefront-telemetry'
 
 export type RenderMode = 'optimized' | 'naive'
 export type CatalogSizeOption = 10_000 | 25_000 | 50_000
@@ -56,13 +57,6 @@ interface NaiveTableState {
   readonly tick: number
 }
 
-function computeP95(samples: readonly number[]): number {
-  if (samples.length === 0) return 0
-  const sorted = [...samples].sort((a, b) => a - b)
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(0.95 * sorted.length) - 1))
-  return Number((sorted[idx] ?? 0).toFixed(1))
-}
-
 const INITIAL_FILTERS: SkuFilterCriteria = {
   query: '',
   category: 'all',
@@ -99,6 +93,13 @@ export function useStorefrontEngine() {
   const [naiveState, setNaiveState] = useState<NaiveTableState>({ items: [], tick: 0 })
   const [computeMetrics, setComputeMetrics] = useState<StorefrontComputeMetrics>(INITIAL_COMPUTE_METRICS)
   const [hudMetrics, setHudMetrics] = useState<StorefrontHudMetrics>(INITIAL_HUD_METRICS)
+  const [workerFailed, setWorkerFailed] = useState(false)
+
+  // Lazy useState initializers avoid allocating & discarding store/ring-buffer instances on every render
+  // and keep render reads compliant with React 19 Rules of React (no ref.current returned during render).
+  const [catalogStore] = useState(() => new StorefrontCatalogStore())
+  const [ringBuffer] = useState(() => new RingTickBuffer(2048))
+  const { getLongTaskCount, resetLongTaskCount } = useLongTaskCounter()
 
   const deferredQuery = useDeferredValue(filters.query)
   const effectiveQuery = renderMode === 'optimized' ? deferredQuery : filters.query
@@ -108,13 +109,10 @@ export function useStorefrontEngine() {
   const requestIdRef = useRef<number>(0)
   const requestSentAtRef = useRef<number>(0)
   const generatedSizeRef = useRef<number>(0)
-  const catalogStoreRef = useRef<StorefrontCatalogStore>(new StorefrontCatalogStore())
   const naiveItemsRef = useRef<SkuItem[]>([])
-  const ringBufferRef = useRef<RingTickBuffer>(new RingTickBuffer(2048))
   const frameTickRef = useRef<number>(0)
   const streamSeedRef = useRef<number>(100)
   const streamMetricsRef = useRef<{ ingested: number; coalesced: number }>({ ingested: 0, coalesced: 0 })
-  const longTaskCountRef = useRef<number>(0)
 
   naiveItemsRef.current = naiveState.items
 
@@ -142,14 +140,14 @@ export function useStorefrontEngine() {
         const payload = event.data
         if (payload.type === 'tick_batch') {
           const unpacked = unpackTicksFromInt32Array(payload.packedTicks)
-          ringBufferRef.current.pushBatch(unpacked)
+          ringBuffer.pushBatch(unpacked)
           return
         }
 
         if (payload.requestId !== requestIdRef.current) return
         const rtt = Number((performance.now() - requestSentAtRef.current).toFixed(2))
         if (payload.type === 'catalog_generated') {
-          catalogStoreRef.current.setCatalog(payload.catalog)
+          catalogStore.setCatalog(payload.catalog)
         }
         setFilteredIds(payload.filteredIds)
         setComputeMetrics((prev) => ({
@@ -166,6 +164,7 @@ export function useStorefrontEngine() {
         worker.terminate()
         workerRef.current = null
         generatedSizeRef.current = 0
+        setWorkerFailed(true)
         setComputeMetrics((prev) => ({ ...prev, workerActive: false, isComputing: false }))
       }
 
@@ -177,37 +176,17 @@ export function useStorefrontEngine() {
         generatedSizeRef.current = 0
       }
     } catch {
+      setWorkerFailed(true)
       setComputeMetrics((prev) => ({ ...prev, workerActive: false }))
       return undefined
     }
-  }, [])
-
-  // Honest Long Task (>50ms) observer so Main Thread locks are measured rather than assumed
-  useEffect(() => {
-    if (typeof PerformanceObserver === 'undefined') return undefined
-    const supported = PerformanceObserver.supportedEntryTypes
-    if (!supported?.includes('longtask')) return undefined
-
-    let observer: PerformanceObserver | null = null
-    try {
-      observer = new PerformanceObserver((list) => {
-        longTaskCountRef.current += list.getEntries().length
-      })
-      observer.observe({ type: 'longtask', buffered: false })
-    } catch {
-      return undefined
-    }
-
-    return () => {
-      observer?.disconnect()
-    }
-  }, [])
+  }, [catalogStore, ringBuffer])
 
   // Reset counters when switching render mode for an apples-to-apples comparison
   const handleModeChange = useCallback(
     (nextMode: RenderMode) => {
       if (nextMode === renderMode) return
-      longTaskCountRef.current = 0
+      resetLongTaskCount()
       streamMetricsRef.current.ingested = 0
       streamMetricsRef.current.coalesced = 0
       setHudMetrics((prev) => ({
@@ -217,11 +196,11 @@ export function useStorefrontEngine() {
         coalescedPerSec: 0,
         bufferDrops: 0,
       }))
-      ringBufferRef.current.reset()
-      catalogStoreRef.current.clearFlashes()
+      ringBuffer.reset()
+      catalogStore.clearFlashes()
       setRenderMode(nextMode)
     },
-    [renderMode],
+    [renderMode, resetLongTaskCount, ringBuffer, catalogStore],
   )
 
   // Run catalog generation or faceted filter/sort:
@@ -238,7 +217,7 @@ export function useStorefrontEngine() {
     requestIdRef.current += 1
     const currentRequestId = requestIdRef.current
 
-    const worker = workerRef.current
+    const worker = workerFailed ? null : workerRef.current
     if (renderMode === 'optimized' && worker) {
       setComputeMetrics((prev) => ({ ...prev, isComputing: true }))
       generatedSizeRef.current = catalogSize
@@ -252,14 +231,14 @@ export function useStorefrontEngine() {
 
     // Synchronous Main Thread path (Naive mode or non-Worker fallback)
     const syncStart = performance.now()
-    let currentCatalog = catalogStoreRef.current.getCatalog()
+    let currentCatalog = catalogStore.getCatalog()
     let nextGenerateMs: number | undefined
     if (needsGenerate || currentCatalog.length !== catalogSize) {
       const genStart = performance.now()
       const generated = generateSkuCatalog(catalogSize)
       nextGenerateMs = Number((performance.now() - genStart).toFixed(2))
-      catalogStoreRef.current.setCatalog(generated)
-      currentCatalog = catalogStoreRef.current.getCatalog()
+      catalogStore.setCatalog(generated)
+      currentCatalog = catalogStore.getCatalog()
       generatedSizeRef.current = catalogSize
     }
 
@@ -278,7 +257,8 @@ export function useStorefrontEngine() {
         ...(nextGenerateMs !== undefined ? { generateMs: nextGenerateMs } : {}),
       }))
     } else {
-      const nextFiltered = filterAndSortSkus(currentCatalog, criteria)
+      // Clone items so Naive in-place stream mutations never corrupt StorefrontCatalogStore snapshots
+      const nextFiltered = filterAndSortSkus(currentCatalog, criteria).map((item) => ({ ...item }))
       const nextFilterMs = Number((performance.now() - filterStart).toFixed(2))
       const nextRoundTripMs = Number((performance.now() - syncStart).toFixed(2))
       setNaiveState((prev) => ({ ...prev, items: nextFiltered }))
@@ -291,7 +271,16 @@ export function useStorefrontEngine() {
         ...(nextGenerateMs !== undefined ? { generateMs: nextGenerateMs } : {}),
       }))
     }
-  }, [renderMode, catalogSize, effectiveQuery, filters.category, filters.stockStatus, filters.sortBy])
+  }, [
+    renderMode,
+    catalogSize,
+    effectiveQuery,
+    filters.category,
+    filters.stockStatus,
+    filters.sortBy,
+    workerFailed,
+    catalogStore,
+  ])
 
   // Continuous live FPS (supports 60 / 120 / 144 / 240Hz+) + p95 frame time monitor & O(U) rAF Ring Buffer flusher
   useEffect(() => {
@@ -307,13 +296,13 @@ export function useStorefrontEngine() {
       prevNow = now
 
       if (isStreaming && renderMode === 'optimized') {
-        const { updates, drained, coalesced } = ringBufferRef.current.flushCoalesced()
+        const { updates, drained, coalesced } = ringBuffer.flushCoalesced()
         if (drained > 0) {
           streamMetricsRef.current.ingested += drained
           streamMetricsRef.current.coalesced += coalesced
           frameTickRef.current += 1
           // Mutate external store & notify ONLY changed visible rows (0 parent re-renders!)
-          catalogStoreRef.current.applyTicks(updates, frameTickRef.current)
+          catalogStore.applyTicks(updates, frameTickRef.current)
         }
       }
 
@@ -321,12 +310,12 @@ export function useStorefrontEngine() {
       if (elapsed >= HUD_SAMPLE_WINDOW_MS) {
         const measuredFps = Math.min(MAX_DISPLAY_FPS_CAP, Math.round((frames * 1000) / elapsed))
         const p95Ms = computeP95(frameDeltas)
-        const currentLongTasks = longTaskCountRef.current
+        const currentLongTasks = getLongTaskCount()
         if (isStreaming) {
           const factor = 1000 / elapsed
           const ingestedRate = Math.round(streamMetricsRef.current.ingested * factor)
           const coalescedRate = Math.round(streamMetricsRef.current.coalesced * factor)
-          const drops = ringBufferRef.current.getStats().overflowDrops
+          const drops = ringBuffer.getStats().overflowDrops
           streamMetricsRef.current.ingested = 0
           streamMetricsRef.current.coalesced = 0
           setHudMetrics({
@@ -357,17 +346,17 @@ export function useStorefrontEngine() {
 
     rafId = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(rafId)
-  }, [isStreaming, renderMode])
+  }, [isStreaming, renderMode, ringBuffer, catalogStore, getLongTaskCount])
 
   // High-frequency synthetic price/stock producer:
   // - Optimized + Worker: runs off-thread inside Web Worker with Transferable Int32Array batches
   // - Naive (or fallback): runs on Main Thread and forces full array reconciliation on every interval
   useEffect(() => {
-    const worker = workerRef.current
+    const worker = workerFailed ? null : workerRef.current
     if (!isStreaming) {
       worker?.postMessage({ type: 'stop_stream' } satisfies SkuWorkerRequest)
-      ringBufferRef.current.reset()
-      catalogStoreRef.current.clearFlashes()
+      ringBuffer.reset()
+      catalogStore.clearFlashes()
       return undefined
     }
 
@@ -383,11 +372,11 @@ export function useStorefrontEngine() {
 
     const timerId = window.setInterval(() => {
       if (renderMode === 'optimized') {
-        const catalog = catalogStoreRef.current.getCatalog()
+        const catalog = catalogStore.getCatalog()
         if (catalog.length === 0) return
         streamSeedRef.current += 1
         const batch = generateSyntheticTickBatch(catalog, eventsPerInterval, streamSeedRef.current)
-        ringBufferRef.current.pushBatch(batch)
+        ringBuffer.pushBatch(batch)
         return
       }
 
@@ -408,7 +397,7 @@ export function useStorefrontEngine() {
     }, TICK_INTERVAL_MS)
 
     return () => window.clearInterval(timerId)
-  }, [isStreaming, renderMode, streamRate])
+  }, [isStreaming, renderMode, streamRate, workerFailed, ringBuffer, catalogStore])
 
   const rowVirtualizer = useVirtualizer({
     count: renderMode === 'optimized' ? filteredIds.length : 0,
@@ -434,7 +423,7 @@ export function useStorefrontEngine() {
     filters,
     updateFilters,
     filteredIds,
-    catalogStore: catalogStoreRef.current,
+    catalogStore,
     naiveSlice,
     naiveFilteredCount: naiveState.items.length,
     naiveTick: naiveState.tick,

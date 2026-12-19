@@ -125,60 +125,66 @@ export function StorefrontVirtualTable({
         </Badge>
       </div>
 
-      <div className="grid grid-cols-[6.5rem_minmax(0,1.4fr)_6.5rem_7rem_6.5rem_6.5rem] gap-2 border-b border-border/80 bg-surface-subtle/40 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-        <span>SKU</span>
-        <span>{t('colProduct')}</span>
-        <span>{t('colCategory')}</span>
-        <span className="text-right">{t('colPrice')}</span>
-        <span className="text-right">{t('colStock')}</span>
-        <span className="text-right">{t('colStatus')}</span>
-      </div>
-
-      {visibleCount === 0 ? (
-        <div className="flex h-48 items-center justify-center text-xs text-muted-foreground">{t('emptyFiltered')}</div>
-      ) : renderMode === 'optimized' ? (
-        <div ref={scrollContainerRef} className="h-[28rem] overflow-y-auto">
-          <div
-            style={{
-              height: `${virtualTotalSize}px`,
-              width: '100%',
-              position: 'relative',
-            }}
-          >
-            {virtualRows.map((virtualRow) => {
-              const skuId = filteredIds[virtualRow.index]
-              if (skuId === undefined) return null
-              return (
-                <div
-                  key={skuId}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: `${virtualRow.size}px`,
-                    transform: `translateY(${virtualRow.start}px)`,
-                  }}
-                >
-                  <SubscribedVirtualRow skuId={skuId} store={catalogStore} stockLabels={stockLabels} />
-                </div>
-              )
-            })}
+      <div className="overflow-x-auto">
+        <div className="min-w-[40rem]">
+          <div className="grid grid-cols-[6.5rem_minmax(0,1.4fr)_6.5rem_7rem_6.5rem_6.5rem] gap-2 border-b border-border/80 bg-surface-subtle/40 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span>SKU</span>
+            <span>{t('colProduct')}</span>
+            <span>{t('colCategory')}</span>
+            <span className="text-right">{t('colPrice')}</span>
+            <span className="text-right">{t('colStock')}</span>
+            <span className="text-right">{t('colStatus')}</span>
           </div>
-        </div>
-      ) : (
-        <div className="h-[28rem] overflow-y-auto">
-          {naiveSlice.map((item) => (
-            <div key={item.id} style={{ height: `${rowHeightPx}px` }}>
-              <SkuRowView
-                item={item}
-                isFresh={naiveTick > 0 && naiveTick - item.updatedTick <= 3 && item.deltaCents !== 0}
-                stockLabels={stockLabels}
-              />
+
+          {visibleCount === 0 ? (
+            <div className="flex h-48 items-center justify-center text-xs text-muted-foreground">
+              {t('emptyFiltered')}
             </div>
-          ))}
+          ) : renderMode === 'optimized' ? (
+            <div ref={scrollContainerRef} className="h-[28rem] overflow-y-auto">
+              <div
+                style={{
+                  height: `${virtualTotalSize}px`,
+                  width: '100%',
+                  position: 'relative',
+                }}
+              >
+                {virtualRows.map((virtualRow) => {
+                  const skuId = filteredIds[virtualRow.index]
+                  if (skuId === undefined) return null
+                  return (
+                    <div
+                      key={skuId}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: `${virtualRow.size}px`,
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
+                    >
+                      <SubscribedVirtualRow skuId={skuId} store={catalogStore} stockLabels={stockLabels} />
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="h-[28rem] overflow-y-auto">
+              {naiveSlice.map((item) => (
+                <div key={item.id} style={{ height: `${rowHeightPx}px` }}>
+                  <SkuRowView
+                    item={item}
+                    isFresh={naiveTick > 0 && naiveTick - item.updatedTick <= 3 && item.deltaCents !== 0}
+                    stockLabels={stockLabels}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

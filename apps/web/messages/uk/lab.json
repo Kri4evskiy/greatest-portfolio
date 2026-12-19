@@ -139,7 +139,8 @@
       "stampedeNaiveTitle": "Без Single-Flight (Stampede)",
       "stampedeSingleFlightTitle": "З Single-Flight (Коалесинг)",
       "stampedeCoalesced": "Злито",
-      "stampedeTotalDuration": "Загальний час"
+      "stampedeTotalDuration": "Загальний час",
+      "stampedeConfigChanged": "Параметри змінено — натисніть Запуск"
     },
     "rwa": {
       "pairLabel": "Торгова пара",

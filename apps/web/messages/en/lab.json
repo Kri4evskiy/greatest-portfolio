@@ -139,7 +139,8 @@
       "stampedeNaiveTitle": "Without Single-Flight (Stampede)",
       "stampedeSingleFlightTitle": "With Single-Flight (Coalesced)",
       "stampedeCoalesced": "Coalesced",
-      "stampedeTotalDuration": "Wall time"
+      "stampedeTotalDuration": "Wall time",
+      "stampedeConfigChanged": "Params changed — click Run"
     },
     "rwa": {
       "pairLabel": "Trading Pair",

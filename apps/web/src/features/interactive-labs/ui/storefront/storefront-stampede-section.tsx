@@ -11,14 +11,24 @@ const CONCURRENT_OPTIONS = [10, 25, 50] as const
 const ORIGIN_LATENCY_OPTIONS = [15, 20, 30] as const
 const DEFAULT_SKU_CODE = 'SKU-00001'
 
+interface LastStampedeConfig {
+  readonly concurrentRequests: number
+  readonly originLatencyMs: number
+}
+
 export function StorefrontStampedeSection() {
   const t = useTranslations('EngineeringLab.storefront')
 
   const [concurrentRequests, setConcurrentRequests] = useState<number>(50)
   const [originLatencyMs, setOriginLatencyMs] = useState<number>(20)
   const [result, setResult] = useState<StorefrontStampedeResponse | null>(null)
+  const [lastRunConfig, setLastRunConfig] = useState<LastStampedeConfig | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isRunning, setIsRunning] = useState(false)
+
+  const isConfigDirty =
+    lastRunConfig !== null &&
+    (lastRunConfig.concurrentRequests !== concurrentRequests || lastRunConfig.originLatencyMs !== originLatencyMs)
 
   const handleRunProbe = async () => {
     setIsRunning(true)
@@ -30,6 +40,7 @@ export function StorefrontStampedeSection() {
         skuCode: DEFAULT_SKU_CODE,
       })
       setResult(data)
+      setLastRunConfig({ concurrentRequests, originLatencyMs })
     } catch (err) {
       const status = err instanceof ApiClientError ? err.status : undefined
       setErrorMsg(status === 429 ? t('stampedeRateLimited') : t('stampedeError'))
@@ -116,6 +127,12 @@ export function StorefrontStampedeSection() {
             ))}
           </ToggleGroup>
         </div>
+
+        {isConfigDirty ? (
+          <Badge variant="warning" size="sm" className="font-mono">
+            {t('stampedeConfigChanged')}
+          </Badge>
+        ) : null}
       </div>
 
       {errorMsg ? (
