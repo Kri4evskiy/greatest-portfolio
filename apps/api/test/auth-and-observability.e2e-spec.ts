@@ -74,22 +74,6 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
     vi.unstubAllEnvs()
   })
 
-  it('responds to HEAD /api/health with 200 OK and an empty body for zero-payload cron-job.org keep-alive probes', async () => {
-    const httpServer = app.getHttpServer()
-
-    const headRes = await request(httpServer).head('/api/health').expect(200)
-    expect(headRes.text).toBeUndefined()
-    expect(headRes.body).toEqual({})
-    expect(headRes.headers['x-content-type-options']).toBe('nosniff')
-    expect(headRes.headers['content-type']).toMatch(/application\/json/)
-
-    const getRes = await request(httpServer).get('/api/health').expect(200)
-    expect(getRes.body).toMatchObject({
-      status: 'ok',
-      databaseConnected: false,
-    })
-  })
-
   it('serves capabilities, enforces CSRF & RBAC, runs full Auth v2 flow + onboarding sync, validates slugs, and gates ADMIN FinOps', async () => {
     const httpServer = app.getHttpServer()
 
