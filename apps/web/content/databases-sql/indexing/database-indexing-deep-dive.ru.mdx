@@ -67,18 +67,20 @@ tldr:
 
 > [!CAUTION]
 > **Классическая ловушка Prisma + PostgreSQL:**
-> При описании связи `@relation(fields: [authorId], references: [id])` в `schema.prisma` **PostgreSQL не создаст индекс на `authorId` автоматически** (и Prisma не добавляет его сама!). Пока в таблице 1 000 строк — всё летает. Как только таблица вырастет до 500 000 строк, каждый `JOIN` и каждое удаление родителя с `onDelete: Cascade` превращается в тяжёлый `Seq Scan` по всей таблице. Всегда добавляйте `@@index([authorId])` явно!
+> При описании связи `@relation(fields: [userId], references: [id])` в `schema.prisma` **PostgreSQL не создаст индекс на `userId` автоматически** (и Prisma не добавляет его сама!). Пока в таблице 1 000 строк — всё летает. Как только таблица вырастет до 500 000 строк, каждый `JOIN` и каждое удаление родителя с `onDelete: Cascade` превращается в тяжёлый `Seq Scan` по всей таблице. Всегда добавляйте `@@index([userId])` явно!
 
 ```prisma title="Правильное объявление FK-индекса в Prisma (PostgreSQL)"
-model ArticleComment {
-  id        String   @id @default(uuid())
-  authorId  String
-  createdAt DateTime @default(now())
+model AuthSession {
+  id        String    @id @default(uuid())
+  userId    String
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
 
-  author VisitorSession @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([authorId])
-  @@index([authorId, createdAt])
+  @@index([userId])
+  @@index([expiresAt, revokedAt])
 }
 ```
 

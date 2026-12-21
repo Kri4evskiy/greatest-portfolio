@@ -40,30 +40,33 @@ tldr:
 
 Чистые Unit-тесты не поднимают DI-контейнер NestJS — они выполняются за доли миллисекунды и идеально проверяют fail-fast конфигурацию и криптографию:
 
-```typescript title="apps/api/src/config/app.config.spec.ts"
+```typescript title="apps/api/src/config/__tests__/app.config.spec.ts"
+import { DEFAULT_DEV_JWT_SECRET } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
-import { loadAppConfig } from './app.config.js'
+import { loadAppConfig } from '../app.config.js'
 
 describe('loadAppConfig (fail-fast security)', () => {
   it('rejects dev default JWT_SECRET in production', () => {
     expect(() =>
       loadAppConfig({
         NODE_ENV: 'production',
-        JWT_SECRET: 'workfolio-super-secret-jwt-key-2026',
-        ADMIN_SECRET_PASSCODE: 'strong-override-passcode-991',
+        WORKFOLIO_DEMO_MODE: 'false',
+        JWT_SECRET: DEFAULT_DEV_JWT_SECRET,
       }),
-    ).toThrow(/Security violation: JWT_SECRET/)
+    ).toThrow(/JWT_SECRET/i)
   })
 
-  it('parses comma-separated WEB_ORIGIN into allowedOrigins in production', () => {
+  it('parses WEB_ORIGIN and enforces TLS (rediss://) for external Redis in production', () => {
     const cfg = loadAppConfig({
       NODE_ENV: 'production',
-      JWT_SECRET: 'prod-secret-minimum-32-characters-long-key',
-      ADMIN_SECRET_PASSCODE: 'real-admin-passcode-2026',
+      WORKFOLIO_DEMO_MODE: 'false',
+      JWT_SECRET: 'prod-super-strong-jwt-secret-key-2026-min-32-chars',
       WEB_ORIGIN: 'https://portfolio.dev, https://staging.portfolio.dev',
+      REDIS_URL: 'rediss://default:secret@eu1-demo.upstash.io:6379',
     })
 
     expect(cfg.allowedOrigins).toEqual(['https://portfolio.dev', 'https://staging.portfolio.dev'])
+    expect(cfg.integrations.redisCache).toBe(true)
   })
 })
 ```

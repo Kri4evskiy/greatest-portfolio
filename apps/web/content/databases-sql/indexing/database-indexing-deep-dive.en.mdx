@@ -67,18 +67,20 @@ One of the costliest migration traps (for instance moving from MySQL to PostgreS
 
 > [!CAUTION]
 > **Classic Prisma + PostgreSQL Trap:**
-> Declaring `@relation(fields: [authorId], references: [id])` in `schema.prisma` does **NOT** create an index on `authorId` in PostgreSQL. With 1,000 rows everything feels instant; at 500,000 rows every `JOIN` and parent `onDelete: Cascade` triggers a full table scan. Always add `@@index([authorId])` explicitly.
+> Declaring `@relation(fields: [userId], references: [id])` in `schema.prisma` does **NOT** create an index on `userId` in PostgreSQL. With 1,000 rows everything feels instant; at 500,000 rows every `JOIN` and parent `onDelete: Cascade` triggers a full table scan. Always add `@@index([userId])` explicitly.
 
 ```prisma title="Explicit Foreign Key Indexing in Prisma (PostgreSQL)"
-model ArticleComment {
-  id        String   @id @default(uuid())
-  authorId  String
-  createdAt DateTime @default(now())
+model AuthSession {
+  id        String    @id @default(uuid())
+  userId    String
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
 
-  author VisitorSession @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([authorId])
-  @@index([authorId, createdAt])
+  @@index([userId])
+  @@index([expiresAt, revokedAt])
 }
 ```
 
