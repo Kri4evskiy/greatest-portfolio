@@ -6,6 +6,7 @@ import {
   EXPLORATION_STEPS,
   type ExplorationMilestone,
   type SupportedLocale,
+  TECH_RADAR_COUNT,
 } from '@repo/shared-schemas'
 import { Button, HairlineRowButton } from '@repo/ui'
 import { ArrowRight, ArrowUpRight, Check, Flame, KeyRound, Lock } from 'lucide-react'
@@ -378,7 +379,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                   ) : (
                     <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-border" />
                   )}
-                  <span className="truncate">{t(`stepLabels.${step}`)}</span>
+                  <span className="truncate">{t(`stepLabels.${step}`, { count: TECH_RADAR_COUNT })}</span>
                 </Button>
               )
             })}

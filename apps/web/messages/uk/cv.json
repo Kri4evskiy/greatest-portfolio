@@ -7,7 +7,7 @@
     "discoverabilityDesc": "Це резюме — частина бойової платформи на Next.js 16, NestJS 12 та Upstash Redis. Зазирніть під капот:",
     "discoverabilityNotes": "16+ розборів архітектури",
     "discoverabilityStatus": "Живий API, Redis та SSE",
-    "discoverabilityRadar": "Tech Radar (17 ADR)",
+    "discoverabilityRadar": "Tech Radar ({count} ADR)",
     "updatedLabel": "Оновлено:",
     "missingPdfBadge": "PDF не знайдено у public/cv/",
     "downloadPdfBtn": "Завантажити CV (PDF)",

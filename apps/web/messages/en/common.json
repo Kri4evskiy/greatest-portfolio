@@ -10,7 +10,7 @@
       "overviewProfileTitle": "Profile & Experience",
       "overviewProfileHint": "Hero, Core Stack & Commercial Timeline",
       "overviewArchitectureTitle": "Architecture & ADRs",
-      "overviewArchitectureHint": "Case Studies, 17-Tech Radar & Backlog",
+      "overviewArchitectureHint": "Case Studies, {count}-Tech Radar & Backlog",
       "knowledgeBase": "Knowledge Base",
       "knowledgeBaseCompact": "Knowledge",
       "cv": "CV",

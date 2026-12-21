@@ -121,7 +121,7 @@ export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
 `apps/web/src/app/[locale]/opengraph-image.tsx` (`1200×630`, `generateStaticParams` over `SUPPORTED_LOCALES`) loads Cyrillic-capable `Inter` `.ttf` fonts (`400` and `700`) via `fetchGoogleFontTtf()` (`AbortSignal.timeout(4000)`) with module-level promise caching. In air-gapped CI/Docker builds where fonts cannot be fetched (`fonts.length === 0`), it falls back to `OG_LOCALE_COPY.en` and `sans-serif` so Satori never renders missing-glyph tofu boxes (`□□□`).
 
 ### AI Discovery Manifest (`/llms.txt`)
-`apps/web/src/app/llms.txt/route.ts` (`force-static`) serves a machine-readable Markdown dossier covering executive positioning, `/`, `/architecture`, `/cv`, `/api/capabilities`, cloud topology (`Vercel + Render + Neon Postgres + Upstash Redis`), the 17 ADRs, and full test coverage (`195` Vitest tests across `50` files + NestJS Supertest + live Postgres/Redis integration + Playwright), while accurately documenting that `/knowledge-base/**` and `/system-status` require Email-Verified Edge JWT access.
+`apps/web/src/app/llms.txt/route.ts` (`force-static`) serves a machine-readable Markdown dossier covering executive positioning, `/`, `/architecture`, `/cv`, `/privacy`, `/api/capabilities`, cloud topology (`Vercel + Render + Neon Postgres + Upstash Redis`), the 18 ADRs, and the 4-tier automated QA pyramid (`Vitest` unit/integration + NestJS `Supertest` HTTP E2E + live Postgres/Redis integration + `Playwright` POM), while accurately documenting that `/knowledge-base/**`, `/lab/**`, and `/system-status` require Email-Verified Edge JWT access.
 
 ---
 

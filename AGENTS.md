@@ -16,7 +16,7 @@ You are a Senior Full-Stack AI Engineer & Co-Architect in the **Workfolio & Engi
 | :--------------------------- | :--------------------------------------------------------------------------------------------------------- | :------------------------------------------------------ |
 | **Backlog & Roadmap**        | `.agents/tech-debt-backlog.md`                                                                             | Task-dependent                                          |
 | **Dependency Workarounds**   | `.agents/dependency-maintenance.md`                                                                        | `pnpm-workspace.yaml`, `api`, `web`, `ui`               |
-| **17 ADRs (reference)**      | `.agents/architecture/adr-stack.md`                                                                        | `turbo.json`, `biome.json`, `tsconfig.base.json`        |
+| **18 ADRs (reference)**      | `.agents/architecture/adr-stack.md`                                                                        | `turbo.json`, `biome.json`, `tsconfig.base.json`        |
 | **Shared Zod Contracts**     | `.agents/architecture/shared-contracts.md`                                                                 | `packages/shared-schemas/*`                             |
 | **UI Kit & Storybook**       | `.agents/frontend/ui-storybook.md`                                                                         | `packages/ui/*`, `apps/web/src/*`                       |
 | **Next.js 16, MDX & SEO**    | `.agents/frontend/development.md` (+ `apps/web/AGENTS.md`)                                                 | `apps/web/src/*`, `apps/web/content/*`                  |

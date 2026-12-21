@@ -10,7 +10,7 @@
       "overviewProfileTitle": "Профіль та досвід",
       "overviewProfileHint": "Hero, ключовий стек та комерційний досвід",
       "overviewArchitectureTitle": "Архітектура та ADR",
-      "overviewArchitectureHint": "Кейси, Tech Radar (17 ADR) та беклог",
+      "overviewArchitectureHint": "Кейси, Tech Radar ({count} ADR) та беклог",
       "knowledgeBase": "База знань",
       "knowledgeBaseCompact": "База",
       "cv": "CV",

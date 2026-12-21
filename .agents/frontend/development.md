@@ -6,7 +6,7 @@ Operational guide for `apps/web` (`Next.js 16`, `React 19 Compiler`, `FSD-Modula
 
 - **Public SEO-indexed routes:**
   - `/[locale]` (`WorkfolioHomePage`): Statement Hero + `LiveSystemBentoCard`, Core Stack, Commercial Experience, Closing CTA.
-  - `/[locale]/architecture`: Live Monorepo Case Studies, `TechRadarTable` (`TanStack Table`, 17 ADRs), `EngineeringRoadmapBoard`.
+  - `/[locale]/architecture`: Live Monorepo Case Studies, `TechRadarTable` (`TanStack Table`, 18 ADRs), `EngineeringRoadmapBoard`.
   - `/[locale]/cv`: `CvDocumentShowcase` (Server Island PDF preview) + `CvViewTabs` (ATS view).
   - `/[locale]/privacy`: Static privacy policy (OAuth & GDPR).
   - `/[locale]/auth/{verify-email,reset-password}`: Public `noindex` token-handling pages (`replaceState` scrubbing).

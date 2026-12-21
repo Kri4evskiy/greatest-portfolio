@@ -1,5 +1,6 @@
 'use client'
 
+import { TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
 import { ChevronDown, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -80,7 +81,9 @@ export function HeaderDesktopNav({
                   />
                   <span className="min-w-0 space-y-0.5">
                     <span className="block text-xs font-medium leading-snug">{t(route.titleKey)}</span>
-                    <span className="block text-[11px] leading-snug text-muted-foreground">{t(route.hintKey)}</span>
+                    <span className="block text-[11px] leading-snug text-muted-foreground">
+                      {t(route.hintKey, { count: TECH_RADAR_COUNT })}
+                    </span>
                   </span>
                 </Link>
               )

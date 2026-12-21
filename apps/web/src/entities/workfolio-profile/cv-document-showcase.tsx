@@ -1,4 +1,4 @@
-import type { SupportedLocale } from '@repo/shared-schemas'
+import { type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { HairlineList, HairlineRow } from '@repo/ui'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
@@ -221,7 +221,7 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
         <CvDiscoverabilityLinks
           notesLabel={t('discoverabilityNotes')}
           statusLabel={t('discoverabilityStatus')}
-          radarLabel={t('discoverabilityRadar')}
+          radarLabel={t('discoverabilityRadar', { count: TECH_RADAR_COUNT })}
         />
       </aside>
 

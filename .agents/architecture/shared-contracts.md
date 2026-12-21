@@ -28,11 +28,11 @@ Check actual exports in `packages/shared-schemas/src/index.ts` instead of duplic
 - `analytics-events.ts` — `CLIENT_ANALYTICS_EVENTS`, `SERVER_ANALYTICS_EVENTS`, `POSTHOG_WEBHOOK_MATCHED_EVENTS`, `ClientAnalyticsEventPayloads`.
 - `exploration.schema.ts` — `EXPLORATION_STEPS`, `EXPLORATION_MILESTONES`, `ExplorationProgressSchema`, onboarding helpers.
 - `finops.schema.ts` — `ADMIN_FINOPS_PROVIDERS`, `AdminFinopsTabResponseSchema`, `AdminFinopsQuerySchema`.
-- `tech-radar.schema.ts` — `TechRadarItemSchema` and 17 localized ADRs.
+- `tech-radar.schema.ts` — `TechRadarItemSchema`, `TECH_RADAR_COUNT`, and 18 localized ADRs.
 - `locale.schema.ts` — `SupportedLocaleEnum` (`en` | `uk` | `ru`), `DEFAULT_LOCALE`, `LOCALE_METADATA`.
 - `lab/*.schema.ts` — Live-backend Engineering Lab schemas (`redis-lab`, `rwa-lab`, `storefront-lab`).
 - `log-sanitizer.util.ts` — `sanitizeLogValue` & `redactSensitiveErrorText` shared by `apps/api` and `apps/telemetry-ms`.
 
 ## 3. Contract Regression Tests
 
-`packages/shared-schemas/src/__tests__/` verifies `resolveEndpoint`, `sanitizeLogValue`, `SystemCapabilitiesSchema`, pagination bounds, disjoint `CLIENT_*` / `SERVER_*` analytics event names (`snake_case`), and 17 localized ADRs.
+`packages/shared-schemas/src/__tests__/` verifies `resolveEndpoint`, `sanitizeLogValue`, `SystemCapabilitiesSchema`, pagination bounds, disjoint `CLIENT_*` / `SERVER_*` analytics event names (`snake_case`), and 18 localized ADRs.

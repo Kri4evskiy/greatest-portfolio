@@ -105,7 +105,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
     <section id="tech-radar" className="scroll-mt-20 space-y-6">
       <EditorialSectionHeader
         indexLabel={t('indexLabel')}
-        title={t('title')}
+        title={t('title', { count: localizedItems.length })}
         description={t('subtitle')}
         action={
           <span className="font-mono text-xs text-muted-foreground">
@@ -129,7 +129,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
           <TabsList variant="underline" className="w-max border-b-0">
             {CATEGORIES.map((category) => (
               <TabsTrigger key={category} value={category} variant="underline" className="font-mono">
-                {category === 'ALL' ? t('allDomains') : category}
+                {category === 'ALL' ? t('allDomains', { count: localizedItems.length }) : category}
               </TabsTrigger>
             ))}
           </TabsList>

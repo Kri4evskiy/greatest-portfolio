@@ -16,7 +16,7 @@ Use this skill when adding UI sections, Knowledge Base topics/articles, navigati
   3. **Right:** Utility cluster (`Cmd+K` search trigger, `ContactPopover` with 1-click Copy Email, `ThemeToggle`, `LanguageSwitcher`, session Popover pill, and `MobileNavSheet` on `< lg`).
 - **Route-split public pages (no long anchor-scrolling monoliths or floating section navigators):**
   - `/`: Statement Hero + `LiveSystemBentoCard`, Core Stack, Commercial Experience, `WorkfolioClosingCta`.
-  - `/architecture`: Live Monorepo Case Studies, `TechRadarTable` (17 ADRs), `EngineeringRoadmapBoard`.
+  - `/architecture`: Live Monorepo Case Studies, `TechRadarTable` (18 ADRs), `EngineeringRoadmapBoard`.
   - `/cv`: `CvDocumentShowcase` + `CvViewTabs`.
 
 ## 2. Responsive Data Views (`< md` Cards vs `>= md` Tables / Canvases)

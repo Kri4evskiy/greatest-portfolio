@@ -7,7 +7,7 @@
     "discoverabilityDesc": "This CV lives inside a production Next.js 16 + NestJS 12 + Redis monorepo. Inspect the engineering work behind it:",
     "discoverabilityNotes": "16+ Architecture Notes",
     "discoverabilityStatus": "Live API, Redis & SSE",
-    "discoverabilityRadar": "Tech Radar (17 ADRs)",
+    "discoverabilityRadar": "Tech Radar ({count} ADRs)",
     "updatedLabel": "Updated:",
     "missingPdfBadge": "PDF not found in public/cv/",
     "downloadPdfBtn": "Download CV (PDF)",

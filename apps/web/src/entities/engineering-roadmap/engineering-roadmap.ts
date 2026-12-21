@@ -1,4 +1,4 @@
-import type { SupportedLocale } from '@repo/shared-schemas'
+import { type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { type LocalizedText, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 
 /**
@@ -442,9 +442,9 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
       ru: 'Read-Only MCP-сервер портфолио на @nestjs/mcp ($0 за токены)',
     },
     summary: {
-      en: 'Expose the 17 ADRs, commercial CV timeline, and MDX summaries via @nestjs/mcp (Streamable HTTP) in apps/api so reviewing CTOs can connect Cursor or Claude Desktop directly to the API.',
-      uk: 'Відкрити 17 ADR, комерційний досвід із CV та конспекти Бази Знань як MCP-ресурси через @nestjs/mcp (Streamable HTTP), щоб CTO міг підключити Cursor або Claude прямо до нашого API.',
-      ru: 'Отдавать 17 ADR, коммерческий опыт из CV и конспекты Базы Знаний как MCP-ресурсы через @nestjs/mcp (Streamable HTTP), чтобы тимлид мог подключить Cursor или Claude к нашему API.',
+      en: `Expose the ${TECH_RADAR_COUNT} ADRs, commercial CV timeline, and MDX summaries via @nestjs/mcp (Streamable HTTP) in apps/api so reviewing CTOs can connect Cursor or Claude Desktop directly to the API.`,
+      uk: `Відкрити ${TECH_RADAR_COUNT} ADR, комерційний досвід із CV та конспекти Бази Знань як MCP-ресурси через @nestjs/mcp (Streamable HTTP), щоб CTO міг підключити Cursor або Claude прямо до нашого API.`,
+      ru: `Отдавать ${TECH_RADAR_COUNT} ADR, коммерческий опыт из CV и конспекты Базы Знаний как MCP-ресурсы через @nestjs/mcp (Streamable HTTP), чтобы тимлид мог подключить Cursor или Claude к нашему API.`,
     },
     rationale: {
       en: 'Strong candidate for the upcoming backend milestone: unlike a hosted chat bot, @nestjs/mcp costs $0 in server LLM tokens (inference runs inside the reviewer’s own Cursor/Claude client) and reuses our @repo/shared-schemas Zod contracts.',

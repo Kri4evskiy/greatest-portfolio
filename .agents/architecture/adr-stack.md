@@ -1,6 +1,6 @@
-# Architecture Decision Records (17 ADRs): Why, Where & How
+# Architecture Decision Records (18 ADRs): Why, Where & How
 
-> **Reference Document:** Authoritative rationale for the 17 core technologies in the monorepo (backs Tech Radar ADR popovers and interview/architecture defense).
+> **Reference Document:** Authoritative rationale for the 18 core technologies and engineering practices in the monorepo (backs Tech Radar ADR popovers and interview/architecture defense).
 
 1. **Monorepo (`pnpm` + `Turborepo`):** Hard-linked isolated `node_modules`, shared Zod contracts across web/api/telemetry, `pnpm 12` `allowBuilds` strictly in `pnpm-workspace.yaml` (no `"pnpm"` in `package.json`), adaptive `scripts/dev-runner.mjs` fallback for Windows Smart App Control.
 2. **Code Quality & DX (`TypeScript 7 Strict` + `Biome` + `Lefthook`):** Single Rust binary replacing ESLint + Prettier; `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noNonNullAssertion`, `noImportCycles`; pre-commit `biome check --write` + `pnpm turbo typecheck`.
@@ -19,3 +19,4 @@
 15. **Observability (`Sentry v11` + `PostHog EU` + `Telegram Admin Ops`):** Same-origin tunnels (`/monitoring`, `/sentry-tunnel`, `/ingest`) keeping strict `'self'` CSP; early ESM `--import` preload; 5xx-only Sentry + two-layer scrubbing; `identified_only` UUID PostHog + Replay cross-links; signed webhooks -> Telegram topics.
 16. **i18n (`next-intl` + Colocated MDX `EN / UK / RU`):** Native `next/root-params` (`as-needed`, `uk -> /ua`, `localeDetection: false`), domain-split JSON dictionaries (`messages/<locale>/*.json`), colocated `*.{en,uk,ru}.mdx` with `.en.mdx` fallback.
 17. **Distributed Cache & Rate Limiting (`Redis` — `Upstash EU` + `ioredis`):** Standard RESP TCP/TLS (`rediss://` guard in prod), atomic Lua `RedisThrottlerStorage` + refresh rotation, Cache-Aside with `+-10%` jitter & `O(1)` versioned invalidation, `ZSET` trending leaderboard, Zero-SQL revocation, bounded In-Memory fallback.
+18. **AI-Native Workflow & Context Governance (`AGENTS.md` + CI Guardrails):** Cascading Progressive Disclosure (`AGENTS.md` <= `10.5 KB` -> 1 domain doc per task), 1 domain = 1 source of truth, Single-Locale First Audit for MDX, automated `Vitest` hygiene guard (`agents-docs-hygiene.test.ts` validating paths, budget, and banned legacy terms via scoped `apps/web/turbo.json`), `/llms.txt` machine-readable dossier, and explicit `Human Architect Ownership` / `Stop & Ask` boundaries.

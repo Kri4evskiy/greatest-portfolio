@@ -28,7 +28,7 @@ export type AppStaticRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES]
 
 /**
  * Strict Edge Auth Gate:
- * - Public & SEO-indexed routes: `/` (Workfolio Profile), `/architecture` (Case Studies, 17 ADRs & Backlog), and `/cv` (PDF + ATS Resume).
+ * - Public & SEO-indexed routes: `/` (Workfolio Profile), `/architecture` (Case Studies, ADRs & Backlog), `/cv` (PDF + ATS Resume), and `/privacy`.
  * - Protected behind Edge Web Crypto HS256 JWT + Silent Refresh: ALL `/knowledge-base*`
  *   (including `/knowledge-base` hub and `/knowledge-base/this-project/**`), `/system-status*`, and `/lab*`.
  */

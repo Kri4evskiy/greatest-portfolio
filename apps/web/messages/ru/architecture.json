@@ -1,10 +1,10 @@
 {
   "ArchitecturePage": {
-    "metaTitle": "Архитектура, 17 ADR и инженерный бэклог — Станислав Кричевский",
-    "metaDescription": "Живые архитектурные кейсы монорепозитория, интерактивный Tech Radar (17 ADR) и прозрачный инженерный бэклог с техническими компромиссами.",
+    "metaTitle": "Архитектура, {count} ADR и инженерный бэклог — Станислав Кричевский",
+    "metaDescription": "Живые архитектурные кейсы монорепозитория, интерактивный Tech Radar ({count} ADR) и прозрачный инженерный бэклог с техническими компромиссами.",
     "backToOverview": "Назад к профилю",
     "eyebrow": "АРХИТЕКТУРА И РЕШЕНИЯ",
-    "title": "Архитектура системы, 17 ADR и бэклог",
+    "title": "Архитектура системы, {count} ADR и бэклог",
     "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы войти и открыть полную MDX-статью."
   },
   "Projects": {
@@ -44,10 +44,10 @@
   },
   "TechRadar": {
     "indexLabel": "TECH RADAR",
-    "title": "Tech Radar Database (17 Architecture Decision Records)",
+    "title": "Tech Radar Database ({count} Architecture Decision Records)",
     "subtitle": "Интерактивная база данных стека на движке TanStack Table. Нажмите «Почему / Где / Как» на любой строке для просмотра ADR.",
     "shownCount": "Показано: {filtered} из {total}",
-    "allDomains": "Все домены (17)",
+    "allDomains": "Все домены ({count})",
     "searchPlaceholder": "Поиск по стеку или ADR...",
     "colTech": "Технология / Инструмент",
     "colDomain": "Домен",

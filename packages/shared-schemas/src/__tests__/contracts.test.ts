@@ -30,6 +30,7 @@ import {
   SUPPORTED_LOCALES,
   SystemCapabilitiesSchema,
   SystemEventsQuerySchema,
+  TECH_RADAR_COUNT,
   TechRadarItemSchema,
   TelemetryAdminDiagnosticsSchema,
   VerifyEmailSchema,
@@ -247,19 +248,22 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     ).toBe(false)
   })
 
-  it('maintains complete locale metadata and valid 17-ADR Tech Radar arrays across EN/UK/RU', () => {
+  it('maintains complete locale metadata and valid localized ADR Tech Radar arrays across EN/UK/RU', () => {
     expect(DEFAULT_LOCALE).toBe('en')
+    expect(TECH_RADAR_COUNT).toBe(18)
     for (const locale of SUPPORTED_LOCALES) {
       expect(LOCALE_METADATA[locale].code).toBe(locale)
       expect(getKnowledgeCategoryLabel('this-project', locale).length).toBeGreaterThan(0)
 
       const items = getTechRadarItems(locale)
-      expect(items).toHaveLength(17)
-      for (const item of items) {
+      expect(items).toHaveLength(TECH_RADAR_COUNT)
+      items.forEach((item, index) => {
         expect(TechRadarItemSchema.safeParse(item).success).toBe(true)
-      }
+        expect(item.adrNumber).toBe(index + 1)
+      })
       expect(items.some((item) => item.id === 'tanstack-table-compiler')).toBe(true)
       expect(items.some((item) => item.id === 'redis-upstash-ioredis')).toBe(true)
+      expect(items.some((item) => item.id === 'ai-native-context-governance')).toBe(true)
     }
   })
 

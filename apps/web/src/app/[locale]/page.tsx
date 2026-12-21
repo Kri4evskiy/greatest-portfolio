@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, SupportedLocaleEnum } from '@repo/shared-schemas'
+import { DEFAULT_LOCALE, SupportedLocaleEnum, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { DEFAULT_TRENDING_SLUGS, getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
@@ -81,10 +81,10 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
           <WorkfolioClosingCta
             eyebrow={tHero('closing.eyebrow')}
             title={tHero('closing.title')}
-            description={tHero('closing.description')}
+            description={tHero('closing.description', { count: TECH_RADAR_COUNT })}
             unlockCta={tHero('closing.unlockCta')}
             openKbCta={tHero('closing.openKbCta')}
-            architectureCta={tHero('closing.architectureCta')}
+            architectureCta={tHero('closing.architectureCta', { count: TECH_RADAR_COUNT })}
             cvCta={tHero('closing.cvCta')}
           />
         </div>

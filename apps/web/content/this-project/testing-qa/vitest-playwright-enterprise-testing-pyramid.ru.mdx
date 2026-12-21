@@ -37,7 +37,7 @@ tldr:
 
 | Уровень | Инструменты | Путь в репозитории | Что гарантирует |
 | :--- | :--- | :--- | :--- |
-| **Контракты (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` (`3` файла, `22` теста) | `resolveEndpoint`, границы пагинации (`offset <= 500`, `nextOffset`), `sanitizeLogValue` (ANSI/CR/LF), консистентность 17 ADR |
+| **Контракты (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` (`3` файла, `22` теста) | `resolveEndpoint`, границы пагинации (`offset <= 500`, `nextOffset`), `sanitizeLogValue` (ANSI/CR/LF), консистентность 18 ADR |
 | **Телеметрия (`Tier 1`)** | `Vitest` (Node) | `apps/telemetry-ms/src/**/__tests__/` (`2` файла, `6` тестов) | Валидация схем, кольцевой буфер на 50 событий, loopback-конфиг `127.0.0.1:4001` |
 | **Web Unit & RTL (`Tier 1–2`)** | `Vitest` + `RTL` + `jsdom` + `MSW v3` | `apps/web/src/**/__tests__/` (`20` файлов, `69` тестов) | `verifyEdgeJwtHs256`, IME-защита и сохранение `#hash` в `Cmd+K`, `DesktopArticleToc` с `IntersectionObserver` + Suspense, пауза `useTelemetryStream` по `visibilitychange`, `AdminFinopsControlPlane` `<TabsContent>` + `<Activity>` без лишнего поллинга |
 | **API Unit (`Tier 1`)** | `Vitest` + `unplugin-swc` | `apps/api/src/**/__tests__/*.spec.ts` (`25` файлов, `98` тестов) | `BoundedTtlStore`, `CsrfOriginMiddleware` (`415` при пустом теле без JSON), `app.config` & `TRUST_PROXY_HOPS`, `scrypt` / OTP / `AuthService`, `JwtRolesGuard`, `RedisService` cold ZSET и Circuit Breaker |

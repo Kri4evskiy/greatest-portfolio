@@ -1,6 +1,6 @@
 ---
-title: "Повний каталог 17 ADR: Монорепозиторій, Biome.js та End-to-End Архітектура"
-sidebarLabel: "17 ADR монорепо (D3 граф)"
+title: "Повний каталог 18 ADR: Монорепозиторій, Biome.js та End-to-End Архітектура"
+sidebarLabel: "18 ADR монорепо (D3 граф)"
 metricSlug: "adr-full-stack-catalog"
 summary: "Чому ми обрали pnpm + Turborepo, Biome.js на Rust, Lefthook та єдиний пакет Zod-контрактів замість дублювання інтерфейсів."
 category: "typescript"
@@ -47,3 +47,10 @@ export type LoginInput = z.infer<typeof LoginSchema>
 
 1. Запускає `biome check --write` на індексованих файлах.
 2. Перевіряє суворі типи `pnpm turbo typecheck` (`noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`), не мутуючи маніфести на кожному коміті й зберігаючи кеші `FULL TURBO` та `--affected`.
+
+## 4. AI-Native Workflow та керування контекстом (ADR #18)
+
+Щоб AI-агенти не галюцинували й не роздували контекст, інструкції побудовані за принципом **Progressive Disclosure**:
+
+- **Кореневий роутер (`AGENTS.md` <= `10.5 KB`):** фіксує глобальні інваріанти й направляє агента лише в 1 доменний файл усередині `.agents/` (1 домен = 1 джерело правди).
+- **Автоматичний CI-гард (`agents-docs-hygiene.test.ts`):** запускається у Vitest (і спрацьовує на PR через scoped `apps/web/turbo.json`), перевіряючи існування шляхів, бюджет розміру та заборону повернення видалених legacy-сутностей.

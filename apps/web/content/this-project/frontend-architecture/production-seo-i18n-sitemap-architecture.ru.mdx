@@ -121,7 +121,7 @@ export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
 Файл `apps/web/src/app/[locale]/opengraph-image.tsx` (`1200×630`, `generateStaticParams` по `SUPPORTED_LOCALES`) загружает TTF-шрифты `Inter` (`400` и `700`) с поддержкой кириллицы через `fetchGoogleFontTtf()` (`AbortSignal.timeout(4000)`) и кэширует промис в памяти. В изолированных Docker/CI-сборках без сети (`fonts.length === 0`) генератор автоматически откатывается на `OG_LOCALE_COPY.en` и `sans-serif`, исключая «квадратики» (`□□□`) вместо кириллицы.
 
 ### Манифест для AI-поисковиков (`/llms.txt`)
-Роут `apps/web/src/app/llms.txt/route.ts` (`force-static`) отдаёт структурированное Markdown-досье: позиционирование, публичные входы (`/`, `/architecture`, `/cv`, `/api/capabilities`), облачную топологию (`Vercel + Render + Neon Postgres + Upstash Redis`), 17 ADR и актуальный тестовый периметр (`195` Vitest-тестов в `50` файлах + NestJS Supertest + live Postgres/Redis интеграция + Playwright), честно указывая, что `/knowledge-base/**` и `/system-status` защищены Email-Verified Edge JWT.
+Роут `apps/web/src/app/llms.txt/route.ts` (`force-static`) отдаёт структурированное Markdown-досье: позиционирование, публичные входы (`/`, `/architecture`, `/cv`, `/privacy`, `/api/capabilities`), облачную топологию (`Vercel + Render + Neon Postgres + Upstash Redis`), 18 ADR и 4-уровневую пирамиду QA (`Vitest` unit/integration + NestJS `Supertest` HTTP E2E + live Postgres/Redis интеграция + `Playwright` POM), честно указывая, что `/knowledge-base/**`, `/lab/**` и `/system-status` защищены Email-Verified Edge JWT.
 
 ---
 

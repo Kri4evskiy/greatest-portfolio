@@ -1,6 +1,6 @@
 ---
-title: "Full Catalog of 17 ADRs: Monorepo, Biome.js & End-to-End Architecture"
-sidebarLabel: "17 Monorepo ADRs (D3)"
+title: "Full Catalog of 18 ADRs: Monorepo, Biome.js & End-to-End Architecture"
+sidebarLabel: "18 Monorepo ADRs (D3)"
 metricSlug: "adr-full-stack-catalog"
 summary: "Why we chose pnpm + Turborepo, Rust-powered Biome.js, Lefthook, and a shared Zod contract package over duplicated DTO interfaces."
 category: "typescript"
@@ -47,3 +47,10 @@ We replaced the slow `ESLint + Prettier` toolchain (120+ packages in `node_modul
 
 1. Runs `biome check --write` on staged files.
 2. Verifies strict types via `pnpm turbo typecheck` (`noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`), preserving `FULL TURBO` and `--affected` caches without mutating package manifests per commit.
+
+## 4. AI-Native Workflow & Context Governance (ADR #18)
+
+To prevent LLM hallucinations and context bloat without slowing down delivery, AI instructions follow a **Progressive Disclosure** architecture:
+
+- **Root router (`AGENTS.md` <= `10.5 KB`):** holds global invariants and routes agents to a single domain doc inside `.agents/` (1 domain = 1 source of truth).
+- **Automated CI Guard (`agents-docs-hygiene.test.ts`):** runs in Vitest (and triggers on PRs via scoped `apps/web/turbo.json`) to verify concrete file paths, enforce size budgets, and block removed legacy identifiers from reappearing.

@@ -39,7 +39,7 @@
       "stepLabels": {
         "cmd_k": "⌘K Search",
         "this_project_kb": "This Project",
-        "tech_radar_adr": "17 ADRs",
+        "tech_radar_adr": "{count} ADRs",
         "cv_view": "CV & PDF",
         "system_status": "Live Status",
         "account_auth": "Account"
@@ -56,10 +56,10 @@
     "closing": {
       "eyebrow": "NEXT STEP",
       "title": "Explore the engineering depth behind this CV",
-      "description": "Browse live architecture case studies, 17 ADRs, and the engineering backlog openly — or sign in to unlock the Knowledge Base and Live System Status.",
+      "description": "Browse live architecture case studies, {count} ADRs, and the engineering backlog openly — or sign in to unlock the Knowledge Base and Live System Status.",
       "unlockCta": "Unlock Engineering Workspace",
       "openKbCta": "Open Knowledge Base",
-      "architectureCta": "Architecture & 17 ADRs",
+      "architectureCta": "Architecture & {count} ADRs",
       "cvCta": "View CV (PDF)"
     }
   },

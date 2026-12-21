@@ -8,7 +8,7 @@
 | :----------------------- | :------------------------------------------------------ | :------------------------------------------------ |
 | `common.json`            | `Metadata`, `Header`, `Footer`, `NotFound`, `ErrorPage` | Root layout, Header, Footer, 404/Error            |
 | `home.json`              | `Hero`, `Experience`                                    | Home `/` (`WorkfolioHomePage`)                    |
-| `architecture.json`      | `ArchitecturePage`, `Projects`, `TechRadar`, `Roadmap`  | `/architecture` (Case Studies, 17 ADRs, Roadmap)  |
+| `architecture.json`      | `ArchitecturePage`, `Projects`, `TechRadar`, `Roadmap`  | `/architecture` (Case Studies, ADRs, Roadmap)     |
 | `cv.json`                | `CvPage`                                                | `/cv` (PDF & ATS Resume)                          |
 | `auth.json`              | `AuthModal`, `AuthPages`, `PrivacyPage`                 | `AuthModal`, `/auth/*`, `/privacy`                |
 | `knowledge-base.json`    | `KnowledgeBase`                                         | `/knowledge-base` and `/knowledge-base/[...slug]` |

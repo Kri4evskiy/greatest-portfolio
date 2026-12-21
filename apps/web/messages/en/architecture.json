@@ -1,10 +1,10 @@
 {
   "ArchitecturePage": {
-    "metaTitle": "Architecture, 17 ADRs & Engineering Backlog — Stanislav Krychevskyi",
-    "metaDescription": "Live Monorepo Architecture Case Studies, interactive 17-Technology Radar (ADRs), and transparent Engineering Backlog with engineering trade-offs.",
+    "metaTitle": "Architecture, {count} ADRs & Engineering Backlog — Stanislav Krychevskyi",
+    "metaDescription": "Live Monorepo Architecture Case Studies, interactive {count}-Technology Radar (ADRs), and transparent Engineering Backlog with engineering trade-offs.",
     "backToOverview": "Back to Profile",
     "eyebrow": "ARCHITECTURE & DECISIONS",
-    "title": "Monorepo Architecture, 17 ADRs & Backlog",
+    "title": "Monorepo Architecture, {count} ADRs & Backlog",
     "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to sign in and read its full MDX deep-dive."
   },
   "Projects": {
@@ -44,10 +44,10 @@
   },
   "TechRadar": {
     "indexLabel": "TECH RADAR",
-    "title": "Tech Radar Database (17 Architecture Decision Records)",
+    "title": "Tech Radar Database ({count} Architecture Decision Records)",
     "subtitle": "Interactive tech-stack database powered by TanStack Table. Click \"Why / Where / How\" on any row to inspect its ADR.",
     "shownCount": "Showing: {filtered} of {total}",
-    "allDomains": "All Domains (17)",
+    "allDomains": "All Domains ({count})",
     "searchPlaceholder": "Search stack or ADR...",
     "colTech": "Technology / Tool",
     "colDomain": "Domain",

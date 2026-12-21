@@ -39,7 +39,7 @@
       "stepLabels": {
         "cmd_k": "Пошук ⌘K",
         "this_project_kb": "This Project",
-        "tech_radar_adr": "17 ADR",
+        "tech_radar_adr": "{count} ADR",
         "cv_view": "CV та PDF",
         "system_status": "Live Status",
         "account_auth": "Акаунт"
@@ -56,10 +56,10 @@
     "closing": {
       "eyebrow": "ДАЛІ",
       "title": "Зазирніть в інженерну глибину цього портфоліо",
-      "description": "Дослідіть архітектурні кейси, 17 ADR та відкритий інженерний беклог без реєстрації — або увійдіть в акаунт для доступу до Бази знань і живої телеметрії.",
+      "description": "Дослідіть архітектурні кейси, {count} ADR та відкритий інженерний беклог без реєстрації — або увійдіть в акаунт для доступу до Бази знань і живої телеметрії.",
       "unlockCta": "Відкрити інженерну платформу",
       "openKbCta": "Відкрити Базу знань",
-      "architectureCta": "Архітектура та 17 ADR",
+      "architectureCta": "Архітектура та {count} ADR",
       "cvCta": "Відкрити CV (PDF)"
     }
   },

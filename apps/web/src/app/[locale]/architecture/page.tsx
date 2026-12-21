@@ -1,4 +1,10 @@
-import { DEFAULT_LOCALE, getTechRadarItems, SUPPORTED_LOCALES, SupportedLocaleEnum } from '@repo/shared-schemas'
+import {
+  DEFAULT_LOCALE,
+  getTechRadarItems,
+  SUPPORTED_LOCALES,
+  SupportedLocaleEnum,
+  TECH_RADAR_COUNT,
+} from '@repo/shared-schemas'
 import { ArrowLeft } from 'lucide-react'
 import type { Metadata } from 'next'
 import { NextIntlClientProvider } from 'next-intl'
@@ -21,8 +27,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const parsed = SupportedLocaleEnum.safeParse(locale)
   const resolvedLocale = parsed.success ? parsed.data : DEFAULT_LOCALE
   const t = await getTranslations({ locale: resolvedLocale, namespace: 'ArchitecturePage' })
-  const title = t('metaTitle')
-  const description = t('metaDescription')
+  const title = t('metaTitle', { count: TECH_RADAR_COUNT })
+  const description = t('metaDescription', { count: TECH_RADAR_COUNT })
 
   return {
     title,
@@ -70,7 +76,7 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
               {t('eyebrow')}
             </p>
             <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
-              {t('title')}
+              {t('title', { count: TECH_RADAR_COUNT })}
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{t('subtitle')}</p>
           </div>

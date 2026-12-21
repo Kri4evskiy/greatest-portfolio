@@ -56,7 +56,7 @@
     "cmdActionCvHome": "Workfolio CV — Overview & Experience",
     "cmdActionCvPdf": "CV / Resume — Visual PDF Preview & Download",
     "cmdActionSystemStatus": "System Observability — Live API & Telemetry Inspector",
-    "cmdActionTechRadar": "Tech Radar — 17 Architecture Decisions (ADR)",
+    "cmdActionTechRadar": "Tech Radar — {count} Architecture Decisions (ADR)",
     "cmdActionRoadmap": "Engineering Backlog — Tech Debt, Ideas & Trade-offs",
     "cmdActionKbOverview": "Knowledge Base — All Topics & Subtopics",
     "cmdHintNavigate": "↑↓ navigate",

@@ -9,7 +9,7 @@ export type TechLevel = z.infer<typeof TechLevelEnum>
 
 export const TechRadarItemSchema = z.object({
   id: z.string().min(1),
-  adrNumber: z.number().int().min(1).max(17),
+  adrNumber: z.number().int().positive(),
   name: z.string().min(1),
   category: TechCategoryEnum,
   experienceYears: z.number().positive(),
@@ -268,6 +268,22 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
     adrHow:
       'ConfigurableModuleBuilder + реестр ключей workfolio:, Lua RedisThrottlerStorage, Cache-Aside (±10% jitter + O(1) versioned invalidation), ZSET Trending Leaderboard, Lua-ротация refresh-токенов с Reuse Detection, мгновенный отзыв сессий и одноразовый OAuth PKCE state (GETDEL).',
   },
+  {
+    id: 'ai-native-context-governance',
+    adrNumber: 18,
+    name: 'AI-Native Workflow & Context Governance (AGENTS.md + CI Guardrails)',
+    category: 'DevOps & DX',
+    experienceYears: 2,
+    level: 'Production',
+    summary:
+      'Каскадный роутер контекста AGENTS.md + .agents/, CI-гард против галлюцинаций/дрейфа и жёсткие границы Human Architect Ownership.',
+    adrWhy:
+      'Неограниченные AI-агенты галлюцинируют устаревшие паттерны (middleware.ts, localStorage JWT, нативные <button>), а раздутые монолитные промпт-файлы вызывают context rot, противоречия с кодом и лишний расход токенов.',
+    adrWhere:
+      'Корневой AGENTS.md, доменные спеки .agents/, локальные плейбуки (messages/AGENTS.md, interactive-labs/AGENTS.md), /llms.txt и Vitest-гард agents-docs-hygiene.test.ts.',
+    adrHow:
+      'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> загрузка строго 1 доменного файла), 1 домен = 1 источник правды, Single-Locale First Audit для MDX, автоматический CI-гард путей/бюджета/legacy-терминов со scoped apps/web/turbo.json и явные границы Stop & Ask.',
+  },
 ] as const
 
 export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
@@ -516,6 +532,22 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     adrWhere: 'Global RedisModule (apps/api/src/redis/*) powering Auth, Knowledge, Telemetry, FinOps, and Webhooks.',
     adrHow:
       'ConfigurableModuleBuilder + unified workfolio: key registry, atomic Lua RedisThrottlerStorage, Cache-Aside (±10% jitter + O(1) versioned invalidation), ZSET Trending Leaderboard, Lua refresh-token rotation with Reuse Detection, instant session blacklists, and single-use OAuth PKCE state (GETDEL).',
+  },
+  {
+    id: 'ai-native-context-governance',
+    adrNumber: 18,
+    name: 'AI-Native Workflow & Context Governance (AGENTS.md + CI Guardrails)',
+    category: 'DevOps & DX',
+    experienceYears: 2,
+    level: 'Production',
+    summary:
+      'Cascading AGENTS.md + .agents/ context router, CI hygiene guardrails against LLM drift/hallucinations, and explicit Human Architect Ownership.',
+    adrWhy:
+      'Unconstrained AI agents hallucinate outdated patterns (middleware.ts, localStorage JWTs, raw <button> tags), while bloated monolithic prompt docs trigger context rot, code contradictions, and wasted tokens.',
+    adrWhere:
+      'Root AGENTS.md, domain-scoped .agents/ specs, colocated playbooks (messages/AGENTS.md, interactive-labs/AGENTS.md), /llms.txt, and Vitest guard agents-docs-hygiene.test.ts.',
+    adrHow:
+      'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> load 1 domain doc per task), 1 domain = 1 source of truth, Single-Locale First Audit for MDX, automated CI path/budget/legacy-term checks with scoped apps/web/turbo.json, and Stop & Ask boundaries.',
   },
 ] as const
 
@@ -767,9 +799,26 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
     adrHow:
       'ConfigurableModuleBuilder + реєстр ключів workfolio:, Lua RedisThrottlerStorage, Cache-Aside (±10% jitter + O(1) versioned invalidation), ZSET Trending Leaderboard, Lua-ротація refresh-токенів із Reuse Detection, миттєве відкликання сесій та одноразовий OAuth PKCE state (GETDEL).',
   },
+  {
+    id: 'ai-native-context-governance',
+    adrNumber: 18,
+    name: 'AI-Native Workflow & Context Governance (AGENTS.md + CI Guardrails)',
+    category: 'DevOps & DX',
+    experienceYears: 2,
+    level: 'Production',
+    summary:
+      'Каскадний роутер контексту AGENTS.md + .agents/, CI-гард проти галюцинацій/дрейфу та чіткі межі Human Architect Ownership.',
+    adrWhy:
+      'Необмежені AI-агенти галюцинують застарілі патерни (middleware.ts, localStorage JWT, нативні <button>), а роздуті монолітні промпт-файли спричиняють context rot, суперечності з кодом і зайву витрату токенів.',
+    adrWhere:
+      'Кореневий AGENTS.md, доменні спеки .agents/, локальні плейбуки (messages/AGENTS.md, interactive-labs/AGENTS.md), /llms.txt та Vitest-гард agents-docs-hygiene.test.ts.',
+    adrHow:
+      'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> завантаження лише 1 доменного файлу), 1 домен = 1 джерело правди, Single-Locale First Audit для MDX, автоматичний CI-гард шляхів/бюджету/legacy-термінів зі scoped apps/web/turbo.json та явні межі Stop & Ask.',
+  },
 ] as const
 
 export const TECH_RADAR_ITEMS: readonly TechRadarItem[] = TECH_RADAR_ITEMS_EN
+export const TECH_RADAR_COUNT = TECH_RADAR_ITEMS_EN.length
 
 export function getTechRadarItems(locale: SupportedLocale = 'en'): readonly TechRadarItem[] {
   if (locale === 'uk') {

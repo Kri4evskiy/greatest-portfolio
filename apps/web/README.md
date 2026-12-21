@@ -45,7 +45,7 @@ apps/web/
     │       ├── layout.tsx                # Корневой layout: next/font, Zero-FOUC palette <script>, metadataBase, нарезанный NextIntlClientProvider
     │       ├── opengraph-image.tsx       # Локализованная (EN/UA/RU + Inter TTF) карточка-превью 1200×630 (Obsidian Editorial Dark, next/og)
     │       ├── page.tsx                  # Главная страница Workfolio: Hero + Live Bento Card, Core Stack, Experience, Closing CTA (RSC)
-    │       ├── architecture/page.tsx     # Публичный роут Architecture & ADRs: Live Case Studies, 17 ADR Tech Radar, Engineering Backlog
+    │       ├── architecture/page.tsx     # Публичный роут Architecture & ADRs: Live Case Studies, 18 ADR Tech Radar, Engineering Backlog
     │       ├── error.tsx                 # Локализованный Error Boundary внутри LocaleRootLayout ('use client')
     │       ├── not-found.tsx             # Локализованная 404 страница внутри LocaleRootLayout (чистый RSC)
     │       ├── [...rest]/page.tsx        # Catch-all роут неизвестных путей внутри локали ➔ notFound()
@@ -190,7 +190,7 @@ apps/web/
 | Маршрут                              | Тип рендеринга                | Назначение                                                                                      |
 | :----------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------------- |
 | `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero + Bento Card, Core Stack, Experience, Closing CTA              |
-| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с AuthModal), Tech Radar (17 ADR), Backlog    |
+| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с AuthModal), Tech Radar (18 ADR), Backlog    |
 | `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим            |
 | `/[locale]/privacy`                  | `SSG`                         | Публичная политика конфиденциальности (Google/GitHub OAuth & GDPR)                              |
 | `/[locale]/auth/*`                   | `SSG` (`noindex`)             | Подтверждение email (`verify-email`) и сброс пароля (`reset-password`) с `replaceState`         |
@@ -200,7 +200,7 @@ apps/web/
 | `/[locale]/knowledge-base/[...slug]` | `SSG` + Edge JWT              | Универсальный catch-all роут: хабы тем, вкладки подтем и статьи с `TOC` и метриками             |
 | `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout             |
 | `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)           |
-| `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 17 ADR и каталога статей для AI-агентов              |
+| `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 18 ADR и каталога статей для AI-агентов              |
 | `/monitoring` и `/sentry-tunnel`     | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)          |
 | `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                        |
 

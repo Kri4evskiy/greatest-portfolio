@@ -1,4 +1,10 @@
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale, SupportedLocaleEnum } from '@repo/shared-schemas'
+import {
+  DEFAULT_LOCALE,
+  SUPPORTED_LOCALES,
+  type SupportedLocale,
+  SupportedLocaleEnum,
+  TECH_RADAR_COUNT,
+} from '@repo/shared-schemas'
 import { ImageResponse } from 'next/og'
 
 export const alt = 'Stanislav Krychevskyi — Senior Frontend / Full-Stack Engineer & Engineering Knowledge Base'
@@ -25,7 +31,7 @@ interface OgLocaleCopy {
 const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
   en: {
     editionLabel: 'EN • DEFAULT EDITION',
-    statusPill: '17 ADRs • Engineering Knowledge Base',
+    statusPill: `${TECH_RADAR_COUNT} ADRs • Engineering Knowledge Base`,
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ENGINEER • 5+ YEARS',
     fullName: 'Stanislav Krychevskyi',
     tagline: 'Interactive Editorial Workfolio, Architecture Case Studies & Engineering Knowledge Base',
@@ -33,7 +39,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
   },
   uk: {
     editionLabel: 'UA • УКРАЇНСЬКА ВЕРСІЯ',
-    statusPill: '17 ADR • Інженерна База Знань',
+    statusPill: `${TECH_RADAR_COUNT} ADR • Інженерна База Знань`,
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ІНЖЕНЕР • 5+ РОКІВ',
     fullName: 'Станіслав Кричевський',
     tagline: 'Інтерактивне Workfolio-резюме, архітектурні кейси та інженерна База Знань',
@@ -41,7 +47,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
   },
   ru: {
     editionLabel: 'RU • РУССКАЯ ВЕРСИЯ',
-    statusPill: '17 ADR • Инженерная База Знаний',
+    statusPill: `${TECH_RADAR_COUNT} ADR • Инженерная База Знаний`,
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ИНЖЕНЕР • 5+ ЛЕТ',
     fullName: 'Станислав Кричевский',
     tagline: 'Интерактивное Workfolio-резюме, архитектурные кейсы и инженерная База Знаний',

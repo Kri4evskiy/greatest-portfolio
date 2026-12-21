@@ -1,6 +1,6 @@
 'use client'
 
-import type { SupportedLocale } from '@repo/shared-schemas'
+import { type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@repo/ui'
 import { Hash, Loader2, Lock, Search, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -108,7 +108,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
         kind: 'quick-action',
         section: 'quick-actions',
         id: 'qa-radar',
-        label: t('cmdActionTechRadar'),
+        label: t('cmdActionTechRadar', { count: TECH_RADAR_COUNT }),
         actionType: 'tech-radar',
       },
       {
