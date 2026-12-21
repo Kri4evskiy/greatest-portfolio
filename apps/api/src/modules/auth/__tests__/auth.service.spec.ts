@@ -141,9 +141,21 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
     expect(decoded.sid).toMatch(/^[0-9a-f-]{36}$/i)
     expect(decoded.email).toBeUndefined()
 
-    // Confirm `lastLoginAt` was stamped on verify-email auto-login
+    // Confirm `lastLoginAt` was stamped on verify-email auto-login and Telegram/PostHog notified
     const storedUser = await (prisma as PrismaService).findUserByEmail('reader@example.com')
     expect(storedUser?.lastLoginAt).not.toBeNull()
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        topic: 'visitors',
+        silent: true,
+        dedupKey: `new-account:${storedUser?.id ?? ''}`,
+        html: expect.stringContaining('Method: <code>email</code>'),
+      }),
+    )
+    expect(captureForUser).toHaveBeenCalledWith(storedUser?.id, SERVER_ANALYTICS_EVENTS.userEmailVerified, {
+      role: ROLES.USER,
+      method: 'email',
+    })
 
     // Duplicate registration of verified email returns neutral response without re-sending email
     const dupResponse = await authService.register({

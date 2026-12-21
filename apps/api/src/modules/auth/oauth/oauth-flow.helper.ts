@@ -114,19 +114,24 @@ export class OAuthStateStore {
   }
 }
 
+export interface ResolvedOAuthUser {
+  user: StoredUser
+  isNewUser: boolean
+}
+
 /**
  * Safe Account Linking shared across OAuth providers:
- * 1. Returns already-linked account if `(provider, providerAccountId)` exists.
- * 2. Links to an existing local account ONLY when `emailVerifiedAt !== null` (pre-hijacking guard).
- * 3. Creates a new verified `USER` account with an unusable random password hash (never elevates to `ADMIN`).
+ * 1. Returns already-linked account if `(provider, providerAccountId)` exists (`isNewUser: false`).
+ * 2. Links to an existing local account ONLY when `emailVerifiedAt !== null` (pre-hijacking guard, `isNewUser: false`).
+ * 3. Creates a new verified `USER` account with an unusable random password hash (never elevates to `ADMIN`, `isNewUser: true`).
  */
 export async function resolveOrLinkOAuthUser(
   prisma: PrismaService,
   params: { provider: 'GOOGLE' | 'GITHUB'; providerAccountId: string; email: string },
-): Promise<StoredUser> {
+): Promise<ResolvedOAuthUser> {
   const linked = await prisma.findUserByOAuthAccount(params.provider, params.providerAccountId)
   if (linked) {
-    return linked
+    return { user: linked, isNewUser: false }
   }
 
   const normalizedEmail = params.email.trim().toLowerCase()
@@ -141,11 +146,12 @@ export async function resolveOrLinkOAuthUser(
       providerAccountId: params.providerAccountId,
       email: normalizedEmail,
     })
-    return existing
+    return { user: existing, isNewUser: false }
   }
 
   const unusablePasswordHash = await hashPassword(randomBytes(32).toString('base64url'))
   let created: StoredUser
+  let isNewUser = true
   try {
     created = await prisma.createUser({
       email: normalizedEmail,
@@ -158,6 +164,7 @@ export async function resolveOrLinkOAuthUser(
       const raced = await prisma.findUserByEmail(normalizedEmail)
       if (raced?.emailVerifiedAt) {
         created = raced
+        isNewUser = false
       } else {
         throw new OAuthFlowError('oauth_account_conflict')
       }
@@ -172,5 +179,5 @@ export async function resolveOrLinkOAuthUser(
     providerAccountId: params.providerAccountId,
     email: normalizedEmail,
   })
-  return created
+  return { user: created, isNewUser }
 }

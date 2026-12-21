@@ -1,7 +1,9 @@
 import { JwtModule } from '@nestjs/jwt'
 import { Test } from '@nestjs/testing'
-import { ROLES } from '@repo/shared-schemas'
+import { ROLES, SERVER_ANALYTICS_EVENTS } from '@repo/shared-schemas'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PostHogService } from '../../../../common/observability/posthog.service.js'
+import { TelegramNotifierService } from '../../../../common/observability/telegram-notifier.service.js'
 import { appConfig } from '../../../../config/app.config.js'
 import { MailService } from '../../../../mail/mail.service.js'
 import { PrismaService } from '../../../../prisma/prisma.service.js'
@@ -11,6 +13,8 @@ import { GitHubOAuthService } from '../github-oauth.service.js'
 
 async function createGitHubOAuthHarness() {
   const prisma = new PrismaService()
+  const captureForUser = vi.fn()
+  const sendNotification = vi.fn().mockResolvedValue(true)
   const moduleRef = await Test.createTestingModule({
     imports: [
       JwtModule.register({
@@ -24,6 +28,8 @@ async function createGitHubOAuthHarness() {
       GitHubOAuthService,
       { provide: PrismaService, useValue: prisma },
       { provide: TelemetryService, useValue: { publishEvent: vi.fn(async () => undefined) } },
+      { provide: PostHogService, useValue: { captureForUser } },
+      { provide: TelegramNotifierService, useValue: { sendNotification } },
       {
         provide: MailService,
         useValue: {
@@ -37,6 +43,8 @@ async function createGitHubOAuthHarness() {
   return {
     githubOAuth: moduleRef.get(GitHubOAuthService),
     prisma,
+    captureForUser,
+    sendNotification,
   }
 }
 
@@ -135,7 +143,7 @@ describe('GitHubOAuthService (PKCE S256, Primary Verified Email & Safe Account L
   })
 
   it('creates a verified USER and safely links existing verified accounts without role elevation', async () => {
-    const { githubOAuth, prisma } = await createGitHubOAuthHarness()
+    const { githubOAuth, prisma, captureForUser, sendNotification } = await createGitHubOAuthHarness()
     const start = await githubOAuth.startAuthorization('en', '/knowledge-base/this-project')
 
     vi.stubGlobal(
@@ -171,5 +179,43 @@ describe('GitHubOAuthService (PKCE S256, Primary Verified Email & Safe Account L
     const linkedUser = await prisma.findUserByOAuthAccount('GITHUB', '900123')
     expect(linkedUser?.email).toBe('gh-dev@example.com')
     expect(linkedUser?.emailVerifiedAt).not.toBeNull()
+
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        topic: 'visitors',
+        silent: true,
+        dedupKey: `new-account:${linkedUser?.id ?? ''}`,
+        html: expect.stringContaining('Method: <code>github</code>'),
+      }),
+    )
+    expect(captureForUser).toHaveBeenCalledWith(linkedUser?.id, SERVER_ANALYTICS_EVENTS.userRegistered, {
+      method: 'github',
+      locale: 'en',
+      hasPreSignupOnboarding: false,
+    })
+    expect(captureForUser).toHaveBeenCalledWith(linkedUser?.id, SERVER_ANALYTICS_EVENTS.userEmailVerified, {
+      role: ROLES.USER,
+      method: 'github',
+    })
+
+    // Repeat GitHub sign-in for the already-linked account must NOT re-fire Telegram or userRegistered
+    sendNotification.mockClear()
+    captureForUser.mockClear()
+    const repeatStart = await githubOAuth.startAuthorization('en', '/knowledge-base/this-project')
+    const repeatResult = await githubOAuth.handleCallback({
+      code: 'gh-code-repeat',
+      state: repeatStart.stateNonce,
+      providerError: undefined,
+      cookieNonce: repeatStart.stateNonce,
+      userAgent: 'Vitest',
+    })
+    expect(repeatResult.ok).toBe(true)
+    expect(sendNotification).not.toHaveBeenCalled()
+    expect(captureForUser).not.toHaveBeenCalledWith(
+      expect.anything(),
+      SERVER_ANALYTICS_EVENTS.userRegistered,
+      expect.anything(),
+    )
   })
 })

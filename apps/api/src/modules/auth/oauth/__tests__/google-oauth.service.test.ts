@@ -1,7 +1,9 @@
 import { JwtModule } from '@nestjs/jwt'
 import { Test } from '@nestjs/testing'
-import { ROLES } from '@repo/shared-schemas'
+import { ROLES, SERVER_ANALYTICS_EVENTS } from '@repo/shared-schemas'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PostHogService } from '../../../../common/observability/posthog.service.js'
+import { TelegramNotifierService } from '../../../../common/observability/telegram-notifier.service.js'
 import { appConfig } from '../../../../config/app.config.js'
 import { MailService } from '../../../../mail/mail.service.js'
 import { PrismaService } from '../../../../prisma/prisma.service.js'
@@ -17,6 +19,8 @@ function createFakeIdToken(claims: Record<string, unknown>): string {
 
 async function createGoogleOAuthHarness() {
   const prisma = new PrismaService()
+  const captureForUser = vi.fn()
+  const sendNotification = vi.fn().mockResolvedValue(true)
   const moduleRef = await Test.createTestingModule({
     imports: [
       JwtModule.register({
@@ -30,6 +34,8 @@ async function createGoogleOAuthHarness() {
       GoogleOAuthService,
       { provide: PrismaService, useValue: prisma },
       { provide: TelemetryService, useValue: { publishEvent: vi.fn(async () => undefined) } },
+      { provide: PostHogService, useValue: { captureForUser } },
+      { provide: TelegramNotifierService, useValue: { sendNotification } },
       {
         provide: MailService,
         useValue: {
@@ -43,6 +49,8 @@ async function createGoogleOAuthHarness() {
   return {
     googleOAuth: moduleRef.get(GoogleOAuthService),
     prisma,
+    captureForUser,
+    sendNotification,
   }
 }
 
@@ -187,9 +195,9 @@ describe('GoogleOAuthService (PKCE S256, CSRF/Replay Protection & Safe Account L
   })
 
   it('creates a verified USER for a new Google account and safely links verified existing accounts without role promotion', async () => {
-    const { googleOAuth, prisma } = await createGoogleOAuthHarness()
+    const { googleOAuth, prisma, captureForUser, sendNotification } = await createGoogleOAuthHarness()
 
-    // 1. New user flow -> creates USER with emailVerifiedAt set
+    // 1. New user flow -> creates USER with emailVerifiedAt set, notifies Telegram & emits registration analytics
     const start1 = await googleOAuth.startAuthorization('uk', '/knowledge-base/this-project')
     const nonce1 = new URL(start1.authorizationUrl).searchParams.get('nonce') ?? ''
 
@@ -227,7 +235,65 @@ describe('GoogleOAuthService (PKCE S256, CSRF/Replay Protection & Safe Account L
     const createdUser = await prisma.findUserByEmail('new-oauth@example.com')
     expect(createdUser?.emailVerifiedAt).not.toBeNull()
 
-    // 2. Existing verified ADMIN user -> links OAuth and keeps role intact
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        topic: 'visitors',
+        silent: true,
+        dedupKey: `new-account:${createdUser?.id ?? ''}`,
+        html: expect.stringContaining('Method: <code>google</code>'),
+      }),
+    )
+    expect(captureForUser).toHaveBeenCalledWith(createdUser?.id, SERVER_ANALYTICS_EVENTS.userRegistered, {
+      method: 'google',
+      locale: 'uk',
+      hasPreSignupOnboarding: false,
+    })
+    expect(captureForUser).toHaveBeenCalledWith(createdUser?.id, SERVER_ANALYTICS_EVENTS.userEmailVerified, {
+      role: ROLES.USER,
+      method: 'google',
+    })
+
+    // 1b. Repeat Google login for the same already-linked user must NOT re-send Telegram or userRegistered
+    sendNotification.mockClear()
+    captureForUser.mockClear()
+    const start1Repeat = await googleOAuth.startAuthorization('uk', '/knowledge-base/this-project')
+    const nonce1Repeat = new URL(start1Repeat.authorizationUrl).searchParams.get('nonce') ?? ''
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          id_token: createFakeIdToken({
+            iss: 'https://accounts.google.com',
+            aud: 'test-google-client.apps.googleusercontent.com',
+            exp: Math.floor(Date.now() / 1_000) + 300,
+            sub: 'google-sub-new',
+            nonce: nonce1Repeat,
+            email: 'new-oauth@example.com',
+            email_verified: true,
+          }),
+        }),
+      })),
+    )
+
+    const res1Repeat = await googleOAuth.handleCallback({
+      code: 'code-repeat',
+      state: start1Repeat.stateNonce,
+      providerError: undefined,
+      cookieNonce: start1Repeat.stateNonce,
+      userAgent: 'Vitest',
+    })
+    expect(res1Repeat.ok).toBe(true)
+    expect(sendNotification).not.toHaveBeenCalled()
+    expect(captureForUser).not.toHaveBeenCalledWith(
+      expect.anything(),
+      SERVER_ANALYTICS_EVENTS.userRegistered,
+      expect.anything(),
+    )
+
+    // 2. Existing verified ADMIN user -> links OAuth, keeps role intact, and does NOT fire new-account alerts
     await prisma.createUser({
       email: 'verified-admin@example.com',
       passwordHash: 'hash',
@@ -269,5 +335,6 @@ describe('GoogleOAuthService (PKCE S256, CSRF/Replay Protection & Safe Account L
       expect(res2.issued.profile.role).toBe(ROLES.ADMIN)
       expect(res2.redirectUrl).toBe(`${appConfig.publicWebOrigin}/system-status`)
     }
+    expect(sendNotification).not.toHaveBeenCalled()
   })
 })

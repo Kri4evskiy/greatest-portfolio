@@ -372,6 +372,21 @@ export class AuthService {
     }
   }
 
+  private notifyNewVerifiedAccount(user: StoredUser, method: 'email' | 'google' | 'github'): void {
+    void this.telegram?.sendNotification({
+      topic: 'visitors',
+      dedupKey: `new-account:${user.id}`,
+      cooldownMs: 60_000,
+      silent: true,
+      html: [
+        '✅ <b>New Verified Account</b>',
+        `Member: <b>${escapeTelegramHtml(formatUserDisplayName(user))}</b>`,
+        `Role: <code>${escapeTelegramHtml(user.role)}</code>`,
+        `Method: <code>${escapeTelegramHtml(method)}</code>`,
+      ].join('\n'),
+    })
+  }
+
   private async handleRefreshReuseDetected(sessionId: string, userId?: string | undefined): Promise<void> {
     this.logger.warn(`[Security] REFRESH_TOKEN_REUSE_DETECTED: revoking entire session family (sid=${sessionId})`)
     await this.revokeSession(sessionId)
@@ -481,6 +496,7 @@ export class AuthService {
 
     this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userRegistered, {
       locale,
+      method: 'email',
       hasPreSignupOnboarding: Boolean(input.onboarding && input.onboarding.steps.length > 0),
     })
 
@@ -570,17 +586,10 @@ export class AuthService {
 
     this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userEmailVerified, {
       role: freshUser.role,
+      method: 'email',
     })
 
-    void this.telegram?.sendNotification({
-      topic: 'visitors',
-      silent: true,
-      html: [
-        '✅ <b>New Verified Account</b>',
-        `Member: <b>${escapeTelegramHtml(formatUserDisplayName(freshUser))}</b>`,
-        `Role: <code>${escapeTelegramHtml(freshUser.role)}</code>`,
-      ].join('\n'),
-    })
+    this.notifyNewVerifiedAccount(freshUser, 'email')
 
     return issued
   }
@@ -682,11 +691,13 @@ export class AuthService {
     user: StoredUser,
     provider: 'google' | 'github',
     userAgent?: string | undefined,
+    options?: { isNewUser?: boolean | undefined; locale?: SupportedLocale | undefined } | undefined,
   ): Promise<IssuedAuthSession> {
     if (!user.emailVerifiedAt) {
       throw new ForbiddenException({ message: 'Email address is not verified.', code: 'EMAIL_NOT_VERIFIED' })
     }
 
+    const isNewUser = Boolean(options?.isNewUser)
     const wasAlreadyCompleted = user.onboardingCompletedAt !== null
     const onboarding = await this.prisma.syncUserOnboardingSteps(user.id, {
       steps: [{ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: new Date().toISOString() }],
@@ -703,8 +714,21 @@ export class AuthService {
 
     await this.telemetry.publishEvent({
       type: 'USER_AUTHENTICATED',
-      message: 'Member signed in',
+      message: isNewUser ? 'Verified account activated' : 'Member signed in',
     })
+
+    if (isNewUser) {
+      this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userRegistered, {
+        method: provider,
+        ...(options?.locale ? { locale: options.locale } : {}),
+        hasPreSignupOnboarding: false,
+      })
+      this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userEmailVerified, {
+        role: freshUser.role,
+        method: provider,
+      })
+      this.notifyNewVerifiedAccount(freshUser, provider)
+    }
 
     this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userLoginSucceeded, {
       role: freshUser.role,

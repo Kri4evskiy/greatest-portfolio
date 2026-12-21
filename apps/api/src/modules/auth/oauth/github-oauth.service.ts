@@ -209,12 +209,15 @@ export class GitHubOAuthService {
 
       const accessToken = await this.exchangeCodeForAccessToken(input.code, record.codeVerifier)
       const identity = await this.fetchVerifiedIdentity(accessToken)
-      const user = await resolveOrLinkOAuthUser(this.prisma, {
+      const { user, isNewUser } = await resolveOrLinkOAuthUser(this.prisma, {
         provider: GITHUB_PROVIDER,
         providerAccountId: identity.providerAccountId,
         email: identity.email,
       })
-      const issued = await this.authService.issueSocialSession(user, OAUTH_PROVIDERS.github, input.userAgent)
+      const issued = await this.authService.issueSocialSession(user, OAUTH_PROVIDERS.github, input.userAgent, {
+        isNewUser,
+        locale,
+      })
 
       return {
         ok: true,

@@ -73,7 +73,7 @@ EU Cloud (`https://eu.posthog.com` / `https://eu.i.posthog.com`, hard-cap `1 000
 
 - **`TelegramNotifierService` (`apps/api/src/common/observability/telegram-notifier.service.ts`):**
   - Zero-dependency `fetch` на Telegram Bot API `sendMessage` с `AbortSignal.timeout(5_000)` и безопасным экранированием HTML (`escapeTelegramHtml`).
-  - Роутинг по топикам супергруппы через `message_thread_id`: `errors` (`#errors` — Sentry 5xx), `visitors` (`#visitors` — тихие `silent: true` / `disable_notification: true` бизнес-сигналы: `New Verified Account`, `cv_pdf_downloaded`), `alerts` (`#alerts` — строго критичные security-инциденты вроде `REFRESH_TOKEN_REUSE_DETECTED`). Микро-события (`Article Marked Helpful`, `rate_limit_triggered`) не шлются в реальном времени в Telegram, чтобы не засорять чат, и анализируются в воронках PostHog.
+  - Роутинг по топикам супергруппы через `message_thread_id`: `errors` (`#errors` — Sentry 5xx), `visitors` (`#visitors` — тихие `silent: true` / `disable_notification: true` бизнес-сигналы: `New Verified Account` для `email`/`google`/`github`, `cv_pdf_downloaded`), `alerts` (`#alerts` — строго критичные security-инциденты вроде `REFRESH_TOKEN_REUSE_DETECTED`). Микро-события (`Article Marked Helpful`, `rate_limit_triggered`) не шлются в реальном времени в Telegram, чтобы не засорять чат, и анализируются в воронках PostHog.
   - Bounded in-memory cooldown map (макс. `500` ключей, защита от спама одинаковыми событиями) и проверка `https:` для inline-кнопок.
   - Конструктор без аргументов (для тестов — `TelegramNotifierService.createForTesting()`).
 - **`WebhooksModule` (`apps/api/src/modules/webhooks/*`):**

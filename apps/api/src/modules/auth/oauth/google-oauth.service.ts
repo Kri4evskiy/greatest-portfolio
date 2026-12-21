@@ -168,12 +168,15 @@ export class GoogleOAuthService {
         throw new OAuthFlowError('oauth_email_unverified')
       }
 
-      const user = await resolveOrLinkOAuthUser(this.prisma, {
+      const { user, isNewUser } = await resolveOrLinkOAuthUser(this.prisma, {
         provider: GOOGLE_PROVIDER,
         providerAccountId: claims.sub,
         email: claims.email,
       })
-      const issued = await this.authService.issueSocialSession(user, OAUTH_PROVIDERS.google, input.userAgent)
+      const issued = await this.authService.issueSocialSession(user, OAUTH_PROVIDERS.google, input.userAgent, {
+        isNewUser,
+        locale,
+      })
 
       return {
         ok: true,
