@@ -1,12 +1,7 @@
 export type CompilerDemoMode = 'compiler' | 'legacy' | 'opt-out'
 export type RenderTriggerId = 'counter' | 'filter' | 'theme' | 'query'
 export type RenderNodeId =
-  | 'app-shell'
-  | 'header-toolbar'
-  | 'filter-sidebar'
-  | 'metrics-chart'
-  | 'activity-feed'
-  | 'feed-item'
+  'app-shell' | 'header-toolbar' | 'filter-sidebar' | 'metrics-chart' | 'activity-feed' | 'feed-item'
 
 export interface RenderTreeNodeSpec {
   readonly id: RenderNodeId
