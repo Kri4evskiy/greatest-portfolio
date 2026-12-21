@@ -1,24 +1,24 @@
 ---
 title: "Enterprise-пирамида тестирования в монорепозитории TypeScript 7 и NestJS ESM: Vitest, SWC, MSW v3, Live Postgres/Redis и Playwright"
 sidebarLabel: "Пирамида тестов (Vitest и Playwright)"
-summary: "Как мы построили 4-уровневую систему тестирования: 195 Vitest-тестов в 50 файлах, Supertest HTTP E2E с общим configureApp(), живая интеграция с PostgreSQL 16 + Redis 7 в CI и Playwright POM E2E за Strict Edge Auth Gate."
+summary: "Как мы построили 4-уровневую систему тестирования: мульти-воркспейсные Vitest-сьюты в 4 пакетах, Supertest HTTP E2E с общим configureApp(), живая интеграция с PostgreSQL 16 + Redis 7 в CI и Playwright POM E2E за Strict Edge Auth Gate."
 category: "this-project"
 format: "deep-dive"
 tags: ["vitest", "playwright", "testing-pyramid", "swc", "msw", "supertest", "ci-cd"]
-readingTime: "13 мин"
+readingTime: "14 мин"
 publishedAt: "2026-11-24"
-updatedAt: "2026-12-07"
+updatedAt: "2026-12-21"
 order: 1
 tldr:
-  - "**4-уровневая пирамида на Native ESM:** `195` Vitest-тестов распределены по `50` тестовым файлам (`@repo/shared-schemas` `3/22`, `@repo/telemetry-ms` `2/6`, `@repo/api` `25/98`, `@repo/web` `20/69`) в связке с `Supertest` HTTP E2E (`auth-and-observability.e2e-spec.ts`), живой интеграцией PostgreSQL 16 + Redis 7 (`postgres-redis.integration-spec.ts`) и `Playwright` POM E2E."
+  - "**4-уровневая пирамида на Native ESM:** Мульти-воркспейсные unit- и компонентные Vitest-сьюты покрывают `@repo/shared-schemas`, `@repo/telemetry-ms`, `@repo/api` и `@repo/web` в связке с `Supertest` HTTP E2E (`auth-and-observability.e2e-spec.ts`), живой интеграцией PostgreSQL 16 + Redis 7 (`postgres-redis.integration-spec.ts`) и `Playwright` POM E2E."
   - "**Паритет с продакшеном через `configureApp()` (`apps/api/src/app.bootstrap.ts`):** `main.ts`, `auth-and-observability.e2e-spec.ts` и `postgres-redis.integration-spec.ts` вызывают одну и ту же функцию `configureApp(app)` — тесты проверяют реальные Helmet CSP, JSON-лимит 100kb, Cookie Parser, `SentryExceptionFilter`, `LoggingInterceptor` и CORS."
-  - "**`Zero-Cruft data-testid` и 6 шагов `test.step` в Playwright POM:** `AuthModalPage` (`auth-modal.page.ts`) и `SystemStatusPage` (`system-status.page.ts`) проверяют публичность `/cv` и `/architecture`, редирект Strict Edge Auth `307 -> ?unlock=access` на `/system-status` и `/knowledge-base/*`, Privacy Notice строго на Sign Up, вход по Email+Password, `HttpOnly` куки и гидратацию MDX."
+  - "**Гибридный ESM и per-file `// @vitest-environment node`:** Пакеты без `\"type\": \"module\"` (корень, `apps/web`) используют `.mts`-конфиги Vitest под Node 24 / Vite `configLoader: 'native'`, а чистые logic/FS-тесты в `apps/web` явно переключаются на `node` и `import.meta.url` — сокращая накладные расходы `jsdom` вдвое."
   - "**Решённые инфраструктурные ловушки:** `SWC_NATIVE_BINDING_CACHE` + `passThroughEnv` в Turborepo, IPv6 Happy Eyeballs в Node 24 (`--dns-result-order=ipv4first`), проверка `window.indexedDB`, гигиена `User-Agent` в `superagent`, покрытие `BoundedTtlStore` / `sanitizeLogValue` и кэш Chromium + `actionlint` в GitHub Actions."
 ---
 
 ## 1. Архитектура 4-уровневой пирамиды тестирования
 
-Вместо того чтобы гонять тяжёлый браузер ради проверки Zod-схем или подменять базу моками там, где критичны реальные SQL/Lua-запросы, каждый слой использует минимально достаточный инструмент. Итог — **`195` Vitest-тестов в `50` файлах**, контрактный **Supertest HTTP E2E**, **интеграция с реальными PostgreSQL 16 + Redis 7** и **Playwright Chromium POM E2E**:
+Вместо того чтобы гонять тяжёлый браузер ради проверки Zod-схем или подменять базу моками там, где критичны реальные SQL/Lua-запросы, каждый слой использует минимально достаточный инструмент. Итог — **мульти-воркспейсные Vitest-сьюты во всех 4 пакетах**, контрактный **Supertest HTTP E2E**, **интеграция с реальными PostgreSQL 16 + Redis 7** и **Playwright Chromium POM E2E**:
 
 ```text
                           ▲
@@ -31,16 +31,16 @@ tldr:
                    /-------------\
                   /  HTTP & UI Int\ Уровень 2: Supertest AppModule E2E & RTL + MSW v3 + TanStack Query
                  /-----------------\ configureApp(), AuthModal, FinOps Tabs, пагинация лидерборда
-                /   Unit & Schema   \ Уровень 1: Чистый Vitest (195 тестов / 50 файлов в 4 пакетах)
-               /_____________________\ shared-schemas (22), web (69), api (98), telemetry-ms (6)
+                /   Unit & Schema   \ Уровень 1: Чистый Vitest во всех 4 пакетах монорепозитория
+               /_____________________\ @repo/shared-schemas, @repo/telemetry-ms, @repo/api, @repo/web
 ```
 
 | Уровень | Инструменты | Путь в репозитории | Что гарантирует |
 | :--- | :--- | :--- | :--- |
-| **Контракты (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` (`3` файла, `22` теста) | `resolveEndpoint`, границы пагинации (`offset <= 500`, `nextOffset`), `sanitizeLogValue` (ANSI/CR/LF), консистентность 18 ADR |
-| **Телеметрия (`Tier 1`)** | `Vitest` (Node) | `apps/telemetry-ms/src/**/__tests__/` (`2` файла, `6` тестов) | Валидация схем, кольцевой буфер на 50 событий, loopback-конфиг `127.0.0.1:4001` |
-| **Web Unit & RTL (`Tier 1–2`)** | `Vitest` + `RTL` + `jsdom` + `MSW v3` | `apps/web/src/**/__tests__/` (`20` файлов, `69` тестов) | `verifyEdgeJwtHs256`, IME-защита и сохранение `#hash` в `Cmd+K`, `DesktopArticleToc` с `IntersectionObserver` + Suspense, пауза `useTelemetryStream` по `visibilitychange`, `AdminFinopsControlPlane` `<TabsContent>` + `<Activity>` без лишнего поллинга |
-| **API Unit (`Tier 1`)** | `Vitest` + `unplugin-swc` | `apps/api/src/**/__tests__/*.spec.ts` (`25` файлов, `98` тестов) | `BoundedTtlStore`, `CsrfOriginMiddleware` (`415` при пустом теле без JSON), `app.config` & `TRUST_PROXY_HOPS`, `scrypt` / OTP / `AuthService`, `JwtRolesGuard`, `RedisService` cold ZSET и Circuit Breaker |
+| **Контракты (`Tier 1`)** | `Vitest` (Node) | `packages/shared-schemas/src/__tests__/` | `resolveEndpoint`, границы пагинации (`offset <= 500`, `nextOffset`), `sanitizeLogValue` (ANSI/CR/LF), консистентность 18 ADR |
+| **Телеметрия (`Tier 1`)** | `Vitest` (Node) | `apps/telemetry-ms/src/**/__tests__/` | Валидация схем, кольцевой буфер на 50 событий, loopback-конфиг `127.0.0.1:4001` |
+| **Web Unit & RTL (`Tier 1–2`)** | `Vitest` (`node` + `jsdom`) + `RTL` + `MSW v3` | `apps/web/src/**/__tests__/` | `verifyEdgeJwtHs256`, guard-тесты `ui-kit-hygiene` и `agents-docs-hygiene`, IME-защита и сохранение `#hash` в `Cmd+K`, `DesktopArticleToc` с `IntersectionObserver` + Suspense, пауза `useTelemetryStream` по `visibilitychange`, `AdminFinopsControlPlane` `<TabsContent>` + `<Activity>` без лишнего поллинга |
+| **API Unit (`Tier 1`)** | `Vitest` + `unplugin-swc` | `apps/api/src/**/__tests__/*.spec.ts` | `BoundedTtlStore`, `CsrfOriginMiddleware` (`415` при пустом теле без JSON), `app.config` & `TRUST_PROXY_HOPS`, `scrypt` / OTP / `AuthService`, `JwtRolesGuard`, `RedisService` cold ZSET и Circuit Breaker |
 | **API HTTP E2E (`Tier 2`)** | `Vitest` + `Supertest` | `apps/api/test/auth-and-observability.e2e-spec.ts` | Полный `AppModule` + `configureApp()` в demo-режиме: `/api/capabilities`, RBAC `403`, CSRF `415`/`403`, `X-Request-Id`, `offset=501` ➔ `400`, битый курсор ➔ `400` |
 | **Live DB & Redis (`Tier 3`)** | `Vitest` + `pg` + `ioredis` | `apps/api/test/postgres-redis.integration-spec.ts` | Реальные `postgres:16-alpine` + `redis:7-alpine`: `prisma migrate deploy`, реальный `P2002`, атомарная блокировка OTP на `5` попытке (`401` при неверном коде), обрезка `normalizeUserAgent <= 256`, reuse-ротация, ZSET, курсор Prisma 7 `400`, HMAC-вебхуки и `±5m` replay |
 | **Browser E2E (`Tier 4`)** | `Playwright` Chromium | `apps/web/e2e/{fixtures,pages,specs}/` | Strict Edge Auth на `/cv`, `/architecture`, `/system-status`, `/knowledge-base/*`, вход через `AuthModal`, `HttpOnly` куки и пагинация |
@@ -81,6 +81,11 @@ function resolveTsExtensionPlugin(): Plugin {
 - **`reflect-metadata` + `pool: 'forks'`:** `apps/api/vitest.setup.ts` один раз подключает `'reflect-metadata'`, а `pool: 'forks'` защищает нативный `@swc/core` от падений в многопоточных воркерах на Windows и Linux.
 - **`SWC_NATIVE_BINDING_CACHE` + `passThroughEnv`:** кэш нативного бинарника направлен в короткий путь `../../.turbo/swc` (меньше лимита `MAX_PATH` на Windows) и проброшен в `turbo.json`.
 
+### Гибридные ESM-конфиги под Vite `configLoader: 'native'` (`.mts` vs `"type": "module"`)
+Нативный запуск TypeScript в Node.js 24 и будущий дефолт Vite `configLoader: 'native'` строго ориентируются на поле `"type"` ближайшего `package.json`:
+- **ESM-пакеты (`apps/api`, `apps/telemetry-ms`, `packages/shared-schemas`):** уже содержат `"type": "module"`, поэтому обычные `vitest.config.ts` работают нативно — достаточно указать явное расширение у относительных импортов (`import { createApiVitestConfig } from './vitest.base.ts'`).
+- **Пакеты без `"type": "module"` (корень монорепозитория и Next.js `apps/web`):** намеренно сохраняют стандартный режим ради совместимости с экосистемой Next.js/Webpack (`postcss.config.mjs`). Расширение **`.mts`** (`vitest.config.mts`, `apps/web/vitest.config.mts`) явно фиксирует эти конфиги как ES-модули для Node 24, Vite и TypeScript, не затрагивая остальные файлы пакета.
+
 ---
 
 ## 3. Tier 3: Живая интеграция с PostgreSQL 16 + Redis 7 (`db-integration`)
@@ -93,8 +98,9 @@ function resolveTsExtensionPlugin(): Plugin {
 
 ## 4. Tier 2 Фронтенд: React 19, `TanStack Query v5` и `MSW v3`
 
+- **Per-file `// @vitest-environment node` и `import.meta.url` вместо `process.cwd()`:** Хотя в `apps/web/vitest.config.mts` по умолчанию задан `jsdom` (для React-компонентов, сторов и Axios-тестов), все чистые logic-, MDX/FS-, Route Handler- и hygiene-тесты (`.test.ts`) указывают `// @vitest-environment node` в первой строке. Это вдвое снижает затраты на инициализацию `jsdom` и запускает серверный код в честном Node.js. Файловые guard-тесты (`ui-kit-hygiene.test.ts`, `agents-docs-hygiene.test.ts`) вычисляют пути через `fileURLToPath(new URL(..., import.meta.url))` вместо `process.cwd()`, благодаря чему корневой `pnpm exec vitest run` работает независимо от текущей директории.
 - **Явный импорт `'vitest'` + `afterEach(cleanup)`:** При `globals: false` автоматическая очистка RTL не срабатывает, поэтому `apps/web/vitest.setup.ts` явно вызывает `afterEach(() => cleanup())`.
-- **Жёсткий `MSW v3`:** Тесты падают на любом незамоканном запросе к `/api/*`, проверяя реальную работу Axios, `ApiClientError`, кэширование и инвалидацию `TanStack Query`.
+- **Жёсткий `MSW v3` (`onUnhandledFrame: 'error'`):** Тесты падают на любом незамоканном запросе к `/api/*`, проверяя реальную работу Axios, `ApiClientError`, кэширование и инвалидацию `TanStack Query`.
 - **Защита `window.indexedDB`:** `QueryProvider` проверяет `typeof window.indexedDB !== 'undefined'` перед подключением `idb-keyval`, исключая сбои в SSR и `jsdom`.
 - **Моки Observer для TS7 DOM:** Мок `IntersectionObserver` в TypeScript 7 обязательно реализует новое свойство `readonly scrollMargin` (проверено в `article-toc.test.tsx`).
 
@@ -124,7 +130,7 @@ Page Objects находятся в `apps/web/e2e/pages/`:
 - **`lint`:** Проверка форматирования/циклов через `Biome.js` + статический анализ workflow-файлов через кэшированный `actionlint`.
 - **`security`:** Валидация обоих файлов Compose (`docker-compose.yml` и `docker-compose.prod.yml config --quiet`).
 - **`typecheck`:** Строгий `TypeScript 7` во всех 5 воркспейсах (`noUncheckedIndexedAccess: true`).
-- **`unit-tests`:** `Vitest` (`195` тестов / `50` файлов при полном прогоне) + `apps/api` Supertest HTTP E2E (`configureApp()`).
+- **`unit-tests`:** `Vitest`-сьюты по затронутым воркспейсам (все 4 пакета) + `apps/api` Supertest HTTP E2E (`configureApp()`).
 - **`db-integration`:** Живые контейнеры `postgres:16-alpine` и `redis:7-alpine` + миграции Prisma + интеграционный прогон.
 - **`build` + `storybook` + `e2e`:** Сборка монорепозитория, Storybook `@repo/ui` и Playwright E2E с кэшем Chromium и загрузкой артефактов строго при падении (`failure()`).
 

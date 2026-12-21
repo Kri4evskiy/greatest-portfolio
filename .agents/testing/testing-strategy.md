@@ -21,8 +21,11 @@ Single source of truth for writing, structuring, and debugging tests across the 
 ## 3. Vitest Nuances (Frontend & Backend)
 
 - **Explicit Imports:** Always `import { describe, expect, it, vi } from 'vitest'` (no `globals: true`). All configs enforce `clearMocks: true`, `unstubEnvs: true`, `unstubGlobals: true`.
+- **Native ESM Configs (`configLoader: 'native'`):** Packages without `"type": "module"` (repo root, `apps/web`) use `.mts` (`vitest.config.mts`, `apps/web/vitest.config.mts`) so Node 24 / Vite native loaders treat them as ESM without altering Next.js CJS defaults; `"type": "module"` packages (`apps/api`) use explicit `.ts` extensions (`./vitest.base.ts`) in Vitest configs.
 - **Build Exclusions:** `packages/shared-schemas/tsconfig.build.json` and `apps/api/tsconfig.build.json` exclude `**/*.test.ts`, `**/*.spec.ts`, and `test/`.
 - **Frontend (`apps/web`):**
+  - Default environment is `jsdom` for React/DOM/store/Axios tests; add `// @vitest-environment node` on line 1 of pure logic, FS, Route Handler, and hygiene `.test.ts` files to skip `jsdom` startup.
+  - Resolve filesystem paths via `fileURLToPath(new URL(..., import.meta.url))` instead of `process.cwd()` so root `pnpm exec vitest run` succeeds regardless of working directory.
   - `apps/web/vitest.setup.ts` registers explicit `afterEach(() => { cleanup() })`.
   - **MSW v3 API:** Uses `onUnhandledFrame: 'error'` (replaces v2 `onUnhandledRequest`).
   - Always create fresh `makeQueryClient()` in tests (never reuse browser singleton).
