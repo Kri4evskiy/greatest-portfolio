@@ -115,10 +115,10 @@ apps/web/
 Входящий HTTP / RSC-запрос
   │
   ▼ 1. Edge Proxy (src/proxy.ts)
-       Проверка маршрутов /knowledge-base* и /system-status* (isProtectedRoutePath) ➔ verifyEdgeJwtHs256() через Web Crypto API (crypto.subtle)
+       Проверка маршрутов /knowledge-base*, /system-status* и /lab* (isProtectedRoutePath) ➔ verifyEdgeJwtHs256() через Web Crypto API (crypto.subtle)
        Протухший 15m kb_access_token при наличии kb_has_refresh=1 ➔ Silent Refresh Bounce (/?refresh=access&redirect=...)
        Нет активной сессии ➔ Redirect на /?unlock=access&redirect=...
-       Валидна (или публичный роут `/` / `/cv`) ➔ next-intl роутинг (en без префикса, /ua, /ru)
+       Валидна (или публичный роут `/` / `/architecture` / `/cv` / `/privacy`) ➔ next-intl роутинг (en без префикса, /ua, /ru)
   │
   ▼ 2. Server Components / SSG (app/[locale]/*)
        Дерево и хабы: getAllKnowledgeFrontmatters() (только gray-matter + mtimeMs-кэш, 0 парсинга тела)
@@ -133,7 +133,7 @@ apps/web/
   ▼ 4. Client State & Offline Cache
        Typed apiClient (shared/lib/api-client.ts) на базе Axios (interceptors, X-Request-Id, timeout, AbortSignal) + Zod-валидация и API_ENDPOINTS
        3-слойные queries/*.ts (Standalone Fetcher ➔ queryOptions / infiniteQueryOptions ➔ use* Hook)
-       TanStack Query v5 + IndexedDB Persister (idb-keyval, 24h TTL) кэширует ответы API (/api/auth/me, /api/capabilities, /api/knowledge/metrics*, /api/telemetry/*)
+       TanStack Query v5 + IndexedDB Persister (idb-keyval, 24h TTL, allowlist строго `['knowledge', ...]`; auth/telemetry никогда не персистятся в IndexedDB)
        Zustand (useUIStore) хранит только локальное UI-состояние (модалки, фильтры Tech Radar, папки сайдбара в sessionStorage)
 ```
 
@@ -159,7 +159,7 @@ apps/web/
 5. **CSS-first Tailwind CSS v4, 2D Appearance (`Mode × Palette`), Zero-CLS шрифты и осознанные Modern Web trade-offs:**
    - **Composition Root + инверсия зависимостей:** `apps/web/src/app/globals.css` запускает движок `@tailwindcss/postcss`, импортирует чистый контракт дизайн-системы `@repo/ui/theme.css` (`@theme inline`, `@custom-variant dark`) и объявляет границы сканирования `@source` для `src/`, `content/` и `packages/ui/src`.
    - **Cascade Layers & Baseline UX:** в `@layer base` включены `scrollbar-gutter: stable`, `scrollbar-width: thin`, `scroll-padding-top`, `text-wrap: balance` (заголовки) и `text-wrap: pretty` (абзацы); `.shiki`, `@starting-style` анимации входа `Dialog` и синхронизированные с Radix Popper `@keyframes` входа/выхода для `Popover` и `Tooltip` изолированы в `@layer components`; `@media (prefers-reduced-motion: reduce)` вынесено вне `@layer`, чтобы перекрывать утилиты без `!important`.
-   - **2D Appearance и Zero-CLS шрифты:** `ThemeToggle` объединяет тему (`Light / Dark / System`) и семантическую палитру (`Warm Paper / Graphite / Sepia`) с Zero-FOUC `<Script strategy="beforeInteractive">` (`PALETTE_INIT_SCRIPT`); `Inter` и `JetBrains Mono` (`latin + cyrillic`) встраиваются на этапе сборки через `next/font/google`.
+   - **2D Appearance и Zero-CLS шрифты:** `ThemeToggle` объединяет тему (`Light / Dark / System`) и семантическую палитру (`Warm Paper / Graphite / Sepia`) с Zero-FOUC `<Script strategy="beforeInteractive">` (`PALETTE_INIT_SCRIPT`); `Inter`, `JetBrains Mono` и акцентный `Lora` (`latin + cyrillic`) встраиваются на этапе сборки через `next/font/google`.
    - **Точечные `@container` queries и компромиссы:** `Card` и `ArticleImageGrid` адаптируются от ширины собственного контейнера (`@xs`, `@sm`, `@md`); для модальных окон и `CommandPaletteModal` осознанно оставлен `Radix UI Dialog` (фокус-трап и scroll-lock) с CSS `@starting-style` вместо нативного `<dialog>`, а `CSS Anchor Positioning` и `light-dark()` отложены до полного соответствия нашему `browserslist` (`Chrome >= 111`, `Edge >= 111`, `Firefox >= 128`, `Safari >= 16.4`).
 6. **Production Observability (`Sentry v11` + `PostHog EU` + `ObservabilityIdentityBridge`):**
    - Оба SDK работают **строго в `production`** по умолчанию (на `dev` включаются только вручную флагами `NEXT_PUBLIC_*_ENABLE_IN_DEV=true`) и проксируются через `'self'` (`/monitoring` ➔ `@sentry/nextjs/tunnel` и `/ingest/*` ➔ EU Cloud `eu.i.posthog.com`, исключённые в `src/proxy.ts`), что обходит AdBlockers и сохраняет строгий `CSP`.
@@ -178,7 +178,7 @@ apps/web/
    - На Edge перед рендерингом `/knowledge-base` проверяется `alg === 'HS256'`, `exp` и криптографическая подпись через нативный `crypto.subtle.verify` с кэшированием `CryptoKey` (`0 KB` внешних JWT-библиотек).
 3. **RBAC UI, Open Redirect и санитизация контента:**
    - Доступ к Базе Знаний и закрытым кейсам контролируется на уровне UI (`WorkfolioHeader`, `CaseStudyReadButton` с открытием `AuthModal`) и на уровне Edge (`src/proxy.ts`) + API (`JwtRolesGuard`), а публичный SSE-стрим и фронтенд не экспонируют чувствительные поля и админские секреты.
-   - `AuthModal` нормализует `?redirect=` через `normalizeAuthRedirectPath` (разрешены строго внутренние защищённые пути `/knowledge-base*` и `/system-status*`).
+   - `AuthModal` нормализует `?redirect=` через `normalizeAuthRedirectPath` (разрешены строго внутренние защищённые пути `/knowledge-base*`, `/system-status*` и `/lab*`).
    - `link-sanitizer.ts` (`classifySafeMarkdownLink`, `isSafeMarkdownImageSrc`) блокирует `javascript:`, `data:` и protocol-relative `//` ссылки в Markdown.
 
 ---
@@ -192,13 +192,16 @@ apps/web/
 | `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero + Bento Card, Core Stack, Experience, Closing CTA              |
 | `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с AuthModal), Tech Radar (17 ADR), Backlog    |
 | `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим            |
+| `/[locale]/privacy`                  | `SSG`                         | Публичная политика конфиденциальности (Google/GitHub OAuth & GDPR)                              |
+| `/[locale]/auth/*`                   | `SSG` (`noindex`)             | Подтверждение email (`verify-email`) и сброс пароля (`reset-password`) с `replaceState`         |
 | `/[locale]/system-status`            | `SSG` + Edge JWT              | Инспектор API: матрица `/api/capabilities`, Cursor-лог событий (`SSE`), Offset-рейтинг и FinOps |
+| `/[locale]/lab` и `/lab/[slug]`      | `SSG` + Edge JWT              | Интерактивная лаборатория (5 живых стендов, `next/dynamic ssr: false`, Zero-JS гайды)           |
 | `/[locale]/knowledge-base`           | `SSG` + Edge JWT              | Обзорный каталог Базы Знаний с фильтром по категориям, форматам и `#тегам`                      |
 | `/[locale]/knowledge-base/[...slug]` | `SSG` + Edge JWT              | Универсальный catch-all роут: хабы тем, вкладки подтем и статьи с `TOC` и метриками             |
 | `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout             |
 | `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)           |
 | `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 17 ADR и каталога статей для AI-агентов              |
-| `/monitoring`                        | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)          |
+| `/monitoring` и `/sentry-tunnel`     | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)          |
 | `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                        |
 
 ### Команды разработки

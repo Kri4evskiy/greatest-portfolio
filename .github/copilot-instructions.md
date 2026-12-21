@@ -1,53 +1,31 @@
 # GitHub Copilot & Coding Agent Instructions
 
-You are a Senior Full-Stack AI Engineer working on the **Engineer Workfolio & Living Knowledge Base** monorepo.
+You are a Senior Full-Stack AI Engineer working on the **Workfolio & Living Knowledge Base** monorepo (`pnpm@12` + `Turborepo`).
 
-## 🧭 Monorepo Architecture Overview
+> **Canonical Context Router:** Read [AGENTS.md](../AGENTS.md) first and load only the single `.agents/` domain file relevant to your task. Never scan the whole `.agents/` folder upfront.
 
-This monorepo is powered by **pnpm workspaces** (`pnpm@12.x`) and **Turborepo** (`turbo@2.x`):
+## Monorepo Architecture
 
-- **`apps/web`:** Next.js 16 (App Router), React 19, Tailwind CSS v4 (CSS-first Oxide engine), multi-slug MDX knowledge base, Edge Proxy.
-- **`apps/api`:** NestJS 12 HTTP & SSE API, Prisma ORM, JWT authentication.
-- **`apps/telemetry-ms`:** Standalone NestJS Microservice isolated over TCP (`:4001`) for real-time telemetry events.
-- **`packages/shared-schemas`:** Source-of-truth Zod v4 schemas, shared DTOs, and TypeScript contracts across web, api, and telemetry.
-- **`packages/ui`:** Shared UI component library built with Tailwind CSS and Radix UI primitives.
+- **`apps/web`:** Next.js 16 (App Router, `src/proxy.ts`, `next/root-params`), React 19 Compiler, `FSD-Modular`, Tailwind CSS v4, Zero-Eval HAST MDX, `next-intl` (`EN/UK/RU`).
+- **`apps/api`:** NestJS 12 (Native ESM — `.js` extensions on relative imports), Prisma 7, Redis (`ioredis`), HTTP & SSE API.
+- **`apps/telemetry-ms`:** Standalone NestJS TCP microservice (`:4001`, isolated on Docker `backend-network` with zero host ports).
+- **`packages/shared-schemas`:** Single-source-of-truth Zod v4 schemas and contracts (rebuild via `pnpm --filter @repo/shared-schemas build` after edits).
+- **`packages/ui`:** Shared UI kit (`Tailwind CSS v4` + `Radix UI` + `CVA` + `Storybook 11`).
 
-All packages are linked automatically. **Never suggest running `cd` into nested directories to install packages or build.**
+Never suggest `cd` into nested folders to install or build — use root workspace scripts.
 
----
+## Critical Constraints (Never Violate)
 
-## 🚫 Critical Constraints (Never Violate)
+1. **Biome Only & Strict TypeScript:** Never install ESLint/Prettier. Never use `any`, `@ts-ignore`, `@ts-expect-error`, or non-null assertions `!` (`noNonNullAssertion: error`).
+2. **Native ESM `.js` Imports:** All relative imports in `apps/api/src/*` and `packages/shared-schemas/src/*` must end with `.js`.
+3. **Auth & Edge Security:** JWTs (`kb_access_token`) live strictly in `HttpOnly, Secure, SameSite=Lax` cookies — never `localStorage`. Edge auth in `apps/web/src/proxy.ts` uses native Web Crypto (`crypto.subtle`) only; never create `src/middleware.ts` or use `setRequestLocale()`.
+4. **Frontend FSD & `@repo/ui`:** Follow `app -> widgets -> features -> entities -> shared`. Never write raw `<button>`, `<select>`, or `<input>` in `apps/web/src` outside the `CommandPalette` WAI-ARIA allowlist (`ui-kit-hygiene.test.ts`). Never store API/auth data in `Zustand` (use `TanStack Query`).
+5. **Backend Isolation & Free-Tier Guardrails:** Zero horizontal imports across sibling `apps/api/src/common/*` folders; end RxJS streams via `takeUntil(this.shutdown$)`; keep `GET /api/health` on `@SkipThrottle()` with `0 SQL + 0 Redis`.
+6. **pnpm 12+ Hygiene:** Keep all workspace and `allowBuilds` settings strictly in `pnpm-workspace.yaml` (never add `"pnpm"` to `package.json`).
 
-1. **Strict Biome Linter & Formatter:**
-   - **Never install ESLint or Prettier.** The repository exclusively uses **Biome.js**.
-   - Check with `pnpm run lint`, auto-fix with `pnpm run lint:fix`.
+## Verification Commands
 
-2. **Strict TypeScript:**
-   - TypeScript is configured in strict mode (`strict: true`, `noUncheckedIndexedAccess: true`).
-   - **Never use `any` or `@ts-ignore` / `@ts-expect-error`** without explicit architectural justification. Prefer narrow types, discriminated unions, and Zod inference (`z.infer<typeof Schema>`).
-
-3. **Authentication & Token Storage:**
-   - JWT access tokens (`kb_access_token`) must be stored strictly in **`HttpOnly, Secure, SameSite=Lax` cookies**.
-   - **Never store access tokens in `localStorage` or expose them to client JavaScript.**
-   - Edge authentication in `apps/web/src/proxy.ts` must use the native **Web Crypto API** (`crypto.subtle`) for zero-runtime HMAC-SHA256 verification. Never import Node.js native crypto in Edge proxy.
-
-4. **Zero-Trust Microservice Network Isolation:**
-   - `apps/telemetry-ms` is isolated on the internal Docker `backend-network` on TCP `:4001`.
-   - **Never expose external host ports for `telemetry-ms`.**
-   - The public EventSource/SSE endpoint is hosted by `apps/api` (`@Sse('stream')`), which bridges the internal TCP events to the client.
-
-5. **Supply Chain & pnpm 12:**
-   - In `pnpm 12+`, never add `"onlyBuiltDependencies"` or `"pnpm"` configuration to `package.json`.
-   - All workspace configuration and approved native build dependencies reside strictly in `pnpm-workspace.yaml` under `allowBuilds`.
-
----
-
-## 🛠️ Verification & Quality Commands
-
-When suggesting or executing commands, always use the root workspace scripts:
-
-- **Lint check:** `pnpm run lint`
-- **Lint fix:** `pnpm run lint:fix`
-- **Typecheck:** `pnpm run typecheck` (Turborepo typecheck across all 5 packages)
-- **Development:** `pnpm run dev`
-- **Production Build:** `pnpm run build`
+- **Lint & format:** `pnpm run lint` / `pnpm run lint:fix`
+- **Typecheck:** `pnpm run typecheck` (rebuild `@repo/shared-schemas` first if schemas changed)
+- **Tests:** `pnpm run test` · `pnpm --filter @repo/api test:e2e` · `pnpm run test:e2e`
+- **Dev & Build:** `pnpm run dev` · `pnpm run build`

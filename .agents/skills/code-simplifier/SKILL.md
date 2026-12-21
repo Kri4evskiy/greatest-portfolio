@@ -6,16 +6,12 @@ description: Simplify code for clarity and maintainability while preserving exac
 
 # Code Simplifier
 
+Refactor over-complex code locally without changing behavior.
+
 ## Principles
 
-- не менять поведение;
-- предпочитать ясность компактности;
-- уменьшать вложенность и лишние абстракции;
-- не тащить новые слои без необходимости;
-- не использовать nested ternary там, где читаемость падает.
-
-## Apply when
-
-- код стал перегруженным;
-- нужна локальная чистка;
-- нужна выверенная небольшая реорганизация без смены логики.
+- Preserve exact external behavior and contracts.
+- Prefer clarity over cleverness or terse nesting.
+- Reduce indentation and remove dead/speculative abstractions.
+- Do not introduce new architectural layers unless justified.
+- Replace hard-to-read nested ternaries with clear branches or helpers.

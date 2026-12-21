@@ -269,7 +269,7 @@ greatest-portfolio/
 - [Backend API Service Guide (`apps/api/README.md`, RU)](./apps/api/README.md)
 - [Root AI Context Router (`AGENTS.md`)](./AGENTS.md)
 - [FSD-Modular Frontend Architecture (`.agents/frontend/architecture-fsd-modular.md`)](./.agents/frontend/architecture-fsd-modular.md)
-- [NestJS Enterprise Modular Backend Architecture (`.agents/backend/architecture-enterprise-modular.md`)](./.agents/backend/architecture-enterprise-modular.md)
+- [NestJS Enterprise Modular Backend Architecture (`.agents/backend/development.md`)](./.agents/backend/development.md)
 - [Tech Debt & Post-MVP Roadmap (`.agents/tech-debt-backlog.md`)](./.agents/tech-debt-backlog.md)
 - [Testing Strategy & Enterprise Testing Guide (`.agents/testing/testing-strategy.md`)](./.agents/testing/testing-strategy.md)
 - [Full Catalog of 17 ADRs: Why, Where & How (`.agents/architecture/adr-stack.md`)](./.agents/architecture/adr-stack.md)

@@ -1,119 +1,91 @@
-# 🔐 Full Production Auth & Onboarding Architecture (`Email + Password`, Strict Verification, Multi-Device Sessions)
+# Full Production Auth, OAuth, Mail & RBAC (`@repo/shared-schemas`, `apps/api`, `apps/web`)
 
-Этот документ — единая сквозная спецификация подсистемы аутентификации, почтовых уведомлений (`MailModule`), сессий и онбординга по всему монорепозиторию (`@repo/shared-schemas` + `apps/api` + `apps/web`).
+Single end-to-end contract for authentication, session lifecycle, RBAC guards, Social OAuth, and transactional email. Frontend Edge Proxy / `AuthModal` UX specifics live in [.agents/frontend/security-auth.md](../frontend/security-auth.md).
 
----
+## 1. Token Model, Password Hashing & `HttpOnly` Cookies
 
-## 1. Модель данных (`Prisma 7` + `Neon PostgreSQL 18`)
+- **Zero LocalStorage JWT:** Tokens are never returned in JSON bodies for `localStorage`.
+- **Passwords (`apps/api/src/common/utils/password.util.ts`):** Async `node:crypto.scrypt` (`N=16384, r=8, p=1, keylen=64, maxmem=32MB`, 16B random salt, `timingSafeEqual`; verify upper bounds `N <= 131_720, r <= 16, p <= 4`). Always run dummy `scrypt` via `getDummyPasswordHash()` on unknown emails (anti-enumeration). Never leak `passwordHash` — map users exclusively through `toSessionProfile()`.
+- **Zero-PII JWT Payload (`HS256`):** `{ jti, sub: user.id, sid: session.id, displayName, role, iat, exp }`. **`email` never enters the JWT cookie** (returned only in `GET /api/auth/me` JSON). `sub` is the stable identity for PostHog/Sentry/onboarding; `sid` identifies the device session.
+- **3 Auth Cookies (issued strictly after `emailVerifiedAt !== null`):**
+  1. `kb_access_token`: `HttpOnly`, `Secure` (`isProduction && !isDemoMode`), `SameSite=Lax`, `Path=/`, `15m`.
+  2. `kb_refresh_token`: Opaque `<sid>.<32B base64url>`, `HttpOnly`, `Secure`, `SameSite=Lax`, **`Path=/api/auth`**, `7d` (only `SHA-256` hash stored in Redis/`AuthSession`).
+  3. `kb_has_refresh`: Non-secret `'1'` (`HttpOnly`, `Path=/`, `7d`) enabling Edge Proxy Silent Refresh.
+- **Zero-SQL Revocation (`apps/api/src/redis/redis-keys.ts`):**
+  - Per-session: `auth:revoked:<sid>` (`TTL 15m`).
+  - User-wide (`reset-password` / `logout-all`): `auth:user:revoked-before:<userId>` (`TTL 15m`, epoch ms; rejects tokens where `iat * 1000 < revokedBeforeMs`).
+  - `JwtRolesGuard` enforces fail-closed revocation checks for `ADMIN`.
 
-- **`User` (единая модель для `USER` и `ADMIN`):**
-  - `id` (`uuid`), `email` (`@unique`, строго `trim().toLowerCase()`), `passwordHash` (`scrypt$16384$8$1$<saltHex>$<hashHex>`), `firstName` (`String?`, опционально — при регистрации просим только `email` + `password`), `lastName` (`String?`), `role` (`USER` | `ADMIN`).
-  - Безопасность и активность: `emailVerifiedAt` (`DateTime?`), `passwordChangedAt` (`DateTime?`), `lastLoginAt` (`DateTime?`, проиндексировано `@@index([lastLoginAt])` под будущую очистку неактивных `USER` > 6 мес без затрагивания `ADMIN`). **Инвариант:** при `register` `lastLoginAt = null`, а при каждом успешном `verify-email` (авто-логин) и `login` обязательно обновляется `lastLoginAt = new Date()`.
-  - Онбординг: `firstSeenAt` (`DateTime?`, из клиентского `ExplorationProgress.startedAt`, clamped на сервере), `onboardingVersion` (`Int @default(1)`), `onboardingCompletedAt` (`DateTime?`, вычисляется **строго сервером**, когда закрыты все 6 `EXPLORATION_MILESTONES`; `onboardingSkippedAt` отсутствует, т.к. шаги нативные).
-  - Индексы: `@@index([lastLoginAt])`, `@@index([createdAt])` (без `@@index([role])` из-за низкой кардинальности).
-  - `ArticleMetrics` не имеет FK на `User`, поэтому каскадное удаление аккаунта никогда не сбрасывает счётчики статей.
-- **`AuthSession` (мульти-устройства и ротация `7d` Refresh):**
-  - `id` (`uuid`), `userId` (`FK -> User`, `onDelete: Cascade`), `refreshTokenHash` (`SHA-256`), `userAgent`, `revokedAt`, `createdAt`, `expiresAt` (`7d`).
-  - Индексы: `@@index([userId])`, `@@index([expiresAt])`.
-- **`UserOnboardingStep` (6 шагов `EXPLORATION_STEPS`, включая `ACCOUNT_AUTH = 'account_auth'`):**
-  - `userId`, `stepKey` (валидируется `ExplorationMilestoneSchema`), `completedAt`, `source` (`web` | `pre_signup_merge`).
-  - `@@id([userId, stepKey])`, `@@index([stepKey, completedAt])`.
-  - Клиентские таймстемпы при `sync` жёстко клампятся на сервере в `[now - 30d, now + 5m]`.
-- **`AuthToken` (одноразовые токены верификации Email и сброса пароля):**
-  - `id`, `userId`, `type` (`EMAIL_VERIFICATION` | `PASSWORD_RESET`), `tokenHash` (`@unique`, `SHA-256` от 32B URL-токена), `codeHash` (`HMAC-SHA256(secret, "${userId}:${otp6}")`, только для `EMAIL_VERIFICATION`), `attempts` (`Int @default(0)` — авто-инвалидация при `>= 5`), `expiresAt` (`15m`), `consumedAt`, `createdAt`.
-  - При перевыпуске нового токена предыдущие неиспользованные токены того же `type` для `userId` немедленно помечаются `consumedAt = now`, а протухшие токены этого пользователя попутно удаляются (`0` фоновых кронов).
+## 2. RBAC (`GUEST` / `USER` / `ADMIN`) & Environment Isolation
 
----
+- **`GUEST`:** Unauthenticated; read-only public endpoints (`/api/health`, `/api/capabilities`, `/api/auth/me`, `/api/knowledge/{metrics*,trending}`, `/api/telemetry/{stream,events,stats}`).
+- **`USER`:** Verified account (`emailVerifiedAt !== null`); accesses `/knowledge-base*`, `/system-status*`, `/lab*`, metric mutations, onboarding sync.
+- **`ADMIN`:** Real `User` with `role = 'ADMIN'` (no static passcode). Login alerts Telegram `#alerts`. Unlocks `/api/telemetry/admin-diagnostics` and `/api/admin/finops/*`.
+- **Dev / Demo (`!isProduction || isDemoMode`):** `AuthRepository.seedDevDemoAccountsIfAllowed()` auto-seeds verified `demo@workfolio.dev` (`WorkfolioDemo2026!`, `USER`) and `admin@workfolio.dev` (`WorkfolioAdmin2026!`, `ADMIN`); `MailModule` logs `[DEV MAIL]` OTP/links to console.
+- **Cloud Production (`isProduction && !isDemoMode`):** Auto-seed is physically disabled; create admin via `ADMIN_EMAIL=... ADMIN_PASSWORD=... pnpm --filter @repo/api seed:admin`; `loadAppConfig()` fails closed if `JWT_SECRET` is missing, `< 32` chars, or equals dev default; `MailModule` degrades to silent `noop` (never logs OTP/tokens to stdout).
 
-## 2. Критические инварианты JWT, Redis, Edge Proxy и Безопасности
+## 3. Transactional `MailModule` (`apps/api/src/mail/*`, HTTPS 443 Only)
 
-1. **Разделение JWT `sub` и `sid` + отсутствие PII в JWT:**
-   - `sub` = `User.id` (стабильный ID пользователя для PostHog Persons, Sentry User, `kb:helpful:dedup`, `UserOnboardingStep`).
-   - `sid` = `AuthSession.id` (для точечного отзыва устройства и Refresh Rotation).
-   - Минимальный JWT payload: `jti`, `sub`, `sid`, `role`, `displayName`, `iat`, `exp`. **`email` никогда не кладётся в JWT-куку** (отдаётся только в JSON-ответе `GET /api/auth/me`).
-   - `formatUserDisplayName(user)`: `[firstName, lastName].filter(Boolean).join(' ')` ➔ фоллбэк на локальную часть `email` до `@` (усечённую до `40` символов, **без домена**) ➔ `'Member'`.
-2. **Гарантия не-утечки `passwordHash`:**
-   - Ни один метод контроллеров/сервисов не возвращает сырой `StoredUser` / Prisma `User` наружу — строго явный DTO-маппер `toSessionProfile(user, session, onboarding?)`.
-3. **Строгая верификация Email + Stateless Edge Proxy (`apps/web/src/proxy.ts`):**
-   - `kb_access_token` (`15m`) и `kb_refresh_token` (`7d`, `Path=/api/auth`) выдаются **только после `emailVerifiedAt !== null`**.
-   - Публично открыты строго `/`, `/architecture`, `/cv` и auth-страницы `/auth/*`; `/knowledge-base*` и `/system-status*` закрыты за `verifyEdgeJwtHs256` + Silent Refresh (`kb_has_refresh=1`).
-4. **Мгновенный отзыв без SQL-запросов в Neon (`passwordChangedAt` / `logout-all`):**
-   - Ключи строго в `apps/api/src/redis/redis-keys.ts`: `authSessionRevoked(sid)` (`auth:revoked:<sid>`, TTL `15m`) и `authUserRevokedBefore(userId)` (`auth:user:revoked-before:<uid>`, TTL `15m`, epoch ms).
-   - При `reset-password` / `logout-all`: обновляется `User.passwordChangedAt`, отзываются все `AuthSession`, пишется `authUserRevokedBefore(userId) = Date.now()` в Redis и удаляются активные `auth:rt:<sid>`. Проверка в `resolveSessionFromToken`: `iat * 1000 < revokedBeforeMs` ➔ сессия отозвана (`0` SQL-запросов).
-5. **Render-safe `crypto.scrypt` (`512 MB RAM`):**
-   - Строго **асинхронный** `crypto.scrypt` (`N=16384, r=8, p=1, keylen=64, maxmem=32MB`, `timingSafeEqual`).
-   - Верхние границы DoS-защиты при верификации: `N <= 131_072`, `r <= 16`, `p <= 4`, явная hex-проверка `/^[0-9a-f]+$/i`.
-   - Dummy `scrypt` через `getDummyPasswordHash()` при несуществующем email (защита от User Enumeration + сброс кэшированного Promise при ошибке).
-6. **Вход `ADMIN` без `ADMIN_SECRET_PASSCODE` + Локальный Dev/Demo-режим (Batch C):**
-   - `ADMIN` — обычный `User` с `role = "ADMIN"`, создаваемый/повышаемый в продакшене через CLI `pnpm --filter @repo/api seed:admin` (`DIRECT_URL ?? DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD >= 16`).
-   - Успешный вход `ADMIN` отправляет уведомление в `Telegram #alerts` (без секретов/паролей).
-   - **Zero-Setup Dev/Demo-сид (`!isProduction || isDemoMode`):** чтобы локальная разработка (`pnpm turbo dev` в In-Memory режиме без `DATABASE_URL`) и локальный Docker (`WORKFOLIO_DEMO_MODE=true`) работали из коробки без боевого Neon, при старте **строго когда `!appConfig.isProduction || appConfig.isDemoMode`** (физически отключено в cloud `NODE_ENV=production` + `WORKFOLIO_DEMO_MODE=false`) автоматически засеваются два уже верифицированных аккаунта:
-     - `admin@workfolio.dev` / `WorkfolioAdmin2026!` (`role: 'ADMIN'`, `emailVerifiedAt: now`)
-     - `demo@workfolio.dev` / `WorkfolioDemo2026!` (`role: 'USER'`, `emailVerifiedAt: now`)
-   - При старте в dev-терминале однократно выводится подсказка с этими локальными логинами; параллельно остаётся доступен полный цикл регистрации любых новых email через `[DEV MAIL]` (OTP/ссылка в консоли `apps/api`), а для проверки реальных SQL-миграций и `seed:admin` используется изолированный локальный контейнер `docker compose up -d postgres redis`.
-7. **PII, Sentry Scrubbing и URL-гигиена:**
-   - `email` и ФИО никогда не попадают в публичный `SystemEventLog` / SSE и `Sentry.setUser` (только `id` и короткий `displayName`).
-   - На `/[locale]/auth/reset-password` (и verify-странице): токен сразу забирается в state, URL очищается через `window.history.replaceState({}, '', pathname)`, формы помечаются `data-ph-no-capture="true"`, страница закрыта `robots: { index: false, follow: false }`.
-   - В `SENSITIVE_BODY_KEYS` (`apps/api/src/instrument.ts`): `newpassword`, `currentpassword`, `otpcode`, `code`, `resettoken`, `verificationtoken`, `resendapikey`, `brevoapikey`.
+Render Free blocks outbound SMTP (`25`/`465`/`587`), so `MailModule` (`ConfigurableModuleBuilder`) uses zero-dep `fetch` (`AbortSignal.timeout(5_000)`):
 
----
+- **`brevo`:** `https://api.brevo.com/v3/smtp/email` (`BREVO_API_KEY` + `MAIL_FROM`, 300 emails/day free) — the only external provider implemented in code (`MAIL_PROVIDER: 'auto' | 'brevo' | 'console'`).
+- **`console` (dev/demo only):** Prints `[DEV MAIL]` preview with OTP/URL.
+- **`noop` (prod fallback):** Silent warning without leaking OTP/links.
+- Localized HTML + plain-text templates (`EN / RU / UK`) in `mail-templates.ts`.
 
-## 3. Почтовый модуль (`MailModule`, `$0/мес`, строго HTTPS `443`)
+## 4. Auth, OAuth & Onboarding Endpoints (`apps/api/src/modules/auth/*`)
 
-Render Free блокирует исходящие SMTP-порты (`25`/`465`/`587`), поэтому `MailModule` (`apps/api/src/mail/*`) строится через `ConfigurableModuleBuilder` строго на zero-dep `fetch` (`AbortSignal.timeout(5_000)`):
+All mutating routes pass `CsrfOriginMiddleware` (strict JSON `Content-Type` + `Origin`/`Sec-Fetch-Site`).
 
-- **Resend HTTP API** (`https://api.resend.com/emails`, `RESEND_API_KEY` + `MAIL_FROM`) — `3 000` писем/мес бесплатно (с верифицированным доменом).
-- **Brevo HTTP API** (`https://api.brevo.com/v3/smtp/email`, `BREVO_API_KEY` + `MAIL_FROM`) — `300` писем/день бесплатно (работает сразу с верифицированным sender email без собственного домена).
-- **Dev Console Fallback** — при отсутствии ключей в dev/Docker выводит письмо и OTP/ссылку в лог; в `production` работает как graceful no-op **без утечки OTP/токенов в stdout**.
-- Локализованные адаптивные HTML + plain-text шаблоны на `EN / RU / UK`.
+- `POST /api/auth/register` (`5/min`): Creates unverified `User`, merges optional `onboarding`, issues `AuthToken` (`EMAIL_VERIFICATION`, `15m`, `maxAttempts: 5`), sends email, issues **no** cookies.
+- `POST /api/auth/verify-email` (`10/min`): Accepts 6-digit OTP (`HMAC-SHA256`) or 32B URL token (`SHA-256`), invalidates token at `>= 5` failed attempts, sets `emailVerifiedAt` + `lastLoginAt`, creates `AuthSession`, sets 3 cookies.
+- `POST /api/auth/resend-verification` (`3/min` + `60s` per-email cooldown): Anti-enumeration resend.
+- `POST /api/auth/login` (`5/min`): `scrypt` check (dummy hash on miss); `403 EMAIL_NOT_VERIFIED` if unverified; otherwise creates `AuthSession` and sets 3 cookies.
+- `POST /api/auth/forgot-password` (`3/min`) & `POST /api/auth/reset-password` (`5/min`): Anti-enumeration reset; updates `passwordHash` + `passwordChangedAt`, revokes all `AuthSession`s, writes `auth:user:revoked-before:<userId>`.
+- `POST /api/auth/refresh` (`15/min`): Atomic Lua rotation (`ROTATE_REFRESH_TOKEN_LUA_SCRIPT`) or Prisma CAS; on token reuse revokes entire session family and fires `REFRESH_TOKEN_REUSE_DETECTED` -> Telegram `#alerts` + PostHog.
+- `POST /api/auth/logout` & `POST /api/auth/logout-all` (`@Roles(USER, ADMIN)`, `5/min`): Immediate Redis revocation + cookie clear.
+- `GET /api/auth/me`: Validates `kb_access_token` + revocation keys; returns `401` when access expired while `kb_has_refresh=1` (triggers client single-flight refresh).
+- `GET /api/auth/oauth/{google,github}` & `/callback` (`10/min`, `Cache-Control: no-store, private`): Server-side **Google OIDC** (`openid email`) and **GitHub OAuth 2.0** (`user:email` + primary verified check) using **Authorization Code + PKCE (`S256`)**, single-use Redis `GETDEL` state (`auth:oauth:state:<nonce>`, `10m`) + `HttpOnly` cookie `auth_oauth_state` (`Path=/api/auth/oauth`), redirect sanitization, and **Safe Account Linking** (links to `UserOAuthAccount` only when both provider email and local `User.emailVerifiedAt` are verified; never auto-promotes to `ADMIN`; never stores provider tokens).
+- `POST /api/users/me/onboarding/sync` (`@Roles(USER, ADMIN)`, `30/min`): Idempotent merge of `UserOnboardingStep` with server-side timestamp clamping (`[now - 30d, now + 5m]`) and server-computed `onboardingCompletedAt`.
 
----
+## 5. Rate Limiting & Secret Scrubbing
 
-## 4. Аналитика (Disjoint Ownership — без Double-Counting)
+- Global `ThrottlerGuard`: `60 req/min` per IP via atomic Lua `RedisThrottlerStorage` (In-Memory fallback); external `REDIS_URL` requires `rediss://` TLS in production.
+- Sentry `beforeSend` in `apps/api/src/instrument.ts` scrubs cookies, auth/webhook headers, `SENSITIVE_BODY_KEYS`, `SENSITIVE_QUERY_KEYS`, and embedded URL credentials.
 
-- **Client (`CLIENT_ANALYTICS_EVENTS` — UI-интент):** `authModalOpened`, `authSignUpSubmitted`, `authLoginSubmitted`, `authPasswordResetRequested`.
-- **Server (`SERVER_ANALYTICS_EVENTS` — бизнес-факты):** `userRegistered`, `userEmailVerified`, `emailVerificationResent`, `userLoginSucceeded`, `userLoginFailed`, `adminLoginSucceeded`, `userLoggedOut`, `passwordResetRequested`, `passwordResetCompleted`, `allSessionsRevoked`, `onboardingCompleted`.
+## 6. File Ownership & Change-Impact Map
 
----
+When changing any auth behavior, check every coupled file across layers:
 
-## 5. UX-спецификация `AuthModal` (Batch D — Минимализм и Privacy-First)
+| Concern                         | Files to Update Together                                                                                                                                                                                                                                                           | Notes / Do Not Mix                                                                            |
+| :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
+| **DTOs, Cookies & JWT Claims**  | `packages/shared-schemas/src/auth.schema.ts`, `packages/shared-schemas/src/capabilities.schema.ts`                                                                                                                                                                                 | Rebuild `@repo/shared-schemas` immediately after edits                                        |
+| **Core Auth & Sessions (API)**  | `apps/api/src/modules/auth/auth.controller.ts`, `apps/api/src/modules/auth/auth.service.ts`, `apps/api/src/modules/auth/auth-crypto.util.ts`, `apps/api/src/modules/auth/guards/jwt-roles.guard.ts`                                                                                | Never return raw `StoredUser`; always map via `toSessionProfile()`                            |
+| **OAuth Providers (API)**       | `apps/api/src/modules/auth/oauth/oauth.controller.ts`, `apps/api/src/modules/auth/oauth/oauth-flow.helper.ts`, `apps/api/src/modules/auth/oauth/google-oauth.service.ts`, `apps/api/src/modules/auth/oauth/github-oauth.service.ts`                                                | Keep PKCE `S256` + single-use Redis `GETDEL` state + Safe Account Linking                     |
+| **Persistence, Redis & Mail**   | `apps/api/prisma/schema.prisma`, `apps/api/src/prisma/repositories/auth.repository.ts`, `apps/api/src/redis/redis-keys.ts`, `apps/api/src/mail/mail.service.ts`, `apps/api/src/config/app.config.ts`                                                                               | Keep In-Memory fallback parity in `auth.repository.ts`                                        |
+| **Edge Proxy & Client Refresh** | `apps/web/src/proxy.ts`, `apps/web/src/shared/lib/edge-jwt.ts`, `apps/web/src/shared/lib/api-client.ts`, `apps/web/src/shared/lib/auth-refresh-coordinator.ts`, `apps/web/src/shared/i18n/app-routes.ts`                                                                           | `proxy.ts` and `edge-jwt.ts` MUST stay pure Web Crypto (`crypto.subtle`, zero Node imports)   |
+| **Auth UI & Cross-Tab Sync**    | `apps/web/src/features/auth/auth-modal.tsx`, `apps/web/src/features/auth/auth-modal-loader.tsx`, `apps/web/src/features/auth/queries/use-visitor-profile.ts`, `apps/web/src/features/auth/lib/auth-cross-tab-sync.ts`, `apps/web/src/features/auth/lib/clear-client-auth-state.ts` | Keep `data-ph-no-capture="true"` on auth forms and `replaceState` scrubbing on `/auth/*`      |
+| **Scrubbing & Security Docs**   | `apps/api/src/instrument.ts`, `apps/api/src/__tests__/instrument.spec.ts`, `SECURITY.md`                                                                                                                                                                                           | Add any new cookie/header/token/env key to `instrument.ts` and Sentry Global Sensitive Fields |
 
-1. **Полное удаление упоминаний `"1-click"` / `"Guest Pass"`:**
-   - Во всём UI (`AuthModal`, Header, Hero Bento Card, Closing CTA, `apps/web/messages/{en,ru,uk}/*.json`), в `llms.txt` и документации убрать все формулировки `1-click` / `Guest Pass` — в продакшене работает полноценная JWT-аутентификация.
-2. **Минималистичный дизайн и чёткое разделение режимов:**
-   - В шапке модального окна — компактный segmented switch **`Sign In` / `Sign Up`** (без визуального шума, без выбора ролей, без сниппетов и без `Admin Passcode`):
-     - **`Sign In`:** 2 поля (`Email`, `Password` + toggle показа пароля) + ссылка `Forgot password?`.
-     - **`Sign Up`:** 3 поля (`Email`, `Password`, `Confirm password` с клиентской проверкой совпадения; `firstName`/`lastName` не запрашиваются при регистрации).
-     - **`Verify Email`:** 6-значный OTP-инпут + кнопка повторной отправки с 60s cooldown + подсказка про ссылку в письме.
-     - **`Forgot Password`:** 1 поле (`Email`) + нейтральное подтверждение отправки.
-3. **Заметный Privacy & Zero-Spam Notice (EN / RU / UK) прямо в `AuthModal`:**
-   - Спокойная, но сразу заметная информационная плашка внутри модалки (на `Sign Up` и `Sign In`):
-     - Мы не собираем и не храним лишних персональных данных — требуется **только `email`**.
-     - **Никакого спама и рассылок:** письма приходят исключительно по действиям безопасности (подтверждение регистрации и сброс пароля по запросу).
-     - **Никаких рекламных или сторонних трекинговых cookies:** в браузере используются строго технические `HttpOnly` cookies для самой JWT-сессии.
-4. **Архитектурный слот под Social OAuth (`Google`, `GitHub`, `Telegram`):**
-   - В `AuthModal` закладывается чистая модульная композиция с опциональным слотом под будущие провайдеры (`or continue with` + кнопки провайдеров, управляемые через `GET /api/capabilities`), но в Batch D нерабочие заглушки не рендерятся.
+## 7. Frozen "Do Not Break" Guardrails (Ask Before Changing)
 
----
+Never weaken or alter these invariants without explicit user approval:
 
-## 6. Расширение сразу после Auth v2: Social OAuth 2.0 / OIDC (`Google` + `GitHub`)
+1. **Zero-PII JWT & Cookie-Only Tokens:** Never add `email` to JWT payload; never store tokens in `localStorage`, `Zustand`, or `IndexedDB`.
+2. **Strict Cookie Scoping & Verification Gate:** Keep `kb_refresh_token` scoped to `Path=/api/auth`; never issue session cookies before `emailVerifiedAt !== null`.
+3. **Fail-Closed Security Controls:** Keep fail-closed `JWT_SECRET` (`>= 32` chars in prod), fail-closed `ADMIN` revocation, `CsrfOriginMiddleware`, dummy `scrypt` anti-enumeration, and Safe Account Linking (never auto-promote to `ADMIN`, never persist third-party OAuth tokens).
+4. **Prod vs Dev/Demo Isolation:** Never enable `seedDevDemoAccountsIfAllowed()` or `[DEV MAIL]` OTP logging in `NODE_ENV=production` without `WORKFOLIO_DEMO_MODE=true`.
+5. **Single-Flight Refresh Coalescing:** Never bypass `navigator.locks` + 5s `last_refreshed_at` coalescing in `auth-refresh-coordinator.ts` (otherwise waking multiple tabs triggers false `REFRESH_TOKEN_REUSE_DETECTED` and revokes the session).
+6. **URL Token Scrubbing:** Keep `window.history.replaceState` before API calls on `/auth/verify-email` and `/auth/reset-password`.
 
-Вынесено в отдельную задачу сразу после завершения и проверки Batch E (детали и best practices — в `.agents/tech-debt-backlog.md`):
+## 8. Mandatory Auth Regression Gate
 
-- Prisma 7: таблица `UserOAuthAccount` (`provider`, `providerAccountId`, `userId -> User onDelete: Cascade`, `@@unique([provider, providerAccountId])`) + опциональный `User.passwordHash String?`.
-- **Authorization Code Flow + PKCE (`S256`)** строго через `apps/api` (никаких токенов провайдера в браузере), одноразовые `state` + `nonce` + `code_verifier` в Redis (`TTL 10m`, атомарный `GETDEL`) + `HttpOnly, SameSite=Lax` cookie против Login CSRF / Replay.
-- **Safe Account Linking:** авто-привязка к существующему `User` только если email подтверждён провайдером (`email_verified === true` / GitHub `verified && primary`) **и** в нашей БД (`emailVerifiedAt !== null`); без автоматического повышения до `ADMIN`.
-- **Minimal Scopes:** Google строго `openid email`, GitHub строго `read:user user:email`; сторонние OAuth-токены не сохраняются в БД — после верификации сразу выпускается наша стандартная пара `kb_access_token` (`15m`) + `kb_refresh_token` (`7d`).
+After **any** edit touching auth, OAuth, cookies, Edge Proxy, or `MailModule`, run:
 
----
-
-## 7. План деплоя БД и финальной документации в Батче E (Чистый старт миграций на Neon)
-
-1. Сброс схемы в Neon SQL Editor (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`) — удаляет legacy `VisitorSession` и тестовых пользователей.
-2. Создание чистой базовой миграции `prisma migrate dev --name init_auth_v2` (через `DIRECT_URL`).
-3. Применение в проде: `prisma migrate deploy` ➔ `pnpm --filter @repo/api prisma:seed` ➔ `pnpm --filter @repo/api seed:admin`.
-4. Настройка `BREVO_API_KEY` (или `RESEND_API_KEY`) + `MAIL_FROM` в Render и удаление `ADMIN_SECRET_PASSCODE`.
-5. **Обязательная финальная синхронизация документации (Auth v2 + Dev/Demo vs Production изоляция):**
-   - **`SECURITY.md`:** полная модель Auth v2 (`scrypt`, `sub`+`sid` без `email` в JWT, `AuthToken` + 5-attempt lockout, `authUserRevokedBefore`, HTTPS-only `MailModule`, строгая граница между Zero-Setup Dev/Demo auto-seed / `[DEV MAIL]` и Cloud Production `seed:admin` + silent prod no-op).
-   - **`.agents/*` для AI-агентов:** полная синхронизация `.agents/architecture/auth-full-spec.md`, `.agents/backend/security-jwt.md`, `.agents/frontend/security-auth.md`, `apps/{web,api}/README.md`, корневого `README.md` и `apps/web/src/app/llms.txt/route.ts`.
-   - **Статьи Базы Знаний (`apps/web/content/this-project/security/*.{en,ru,uk}.mdx`):** подробное инженерное описание Full Auth v2, `MailModule` (HTTPS 443, Render SMTP block), Privacy-First `AuthModal` и Zero-Setup Dev/Demo-режима vs Production hardening во всех трёх локалях (сначала Single-Locale Audit).
+```bash
+pnpm --filter @repo/shared-schemas build
+pnpm --filter @repo/shared-schemas test
+pnpm --filter @repo/api test
+pnpm --filter @repo/api test:e2e
+pnpm --filter @repo/web test
+```

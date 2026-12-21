@@ -4,36 +4,33 @@ name: mobile-first-workfolio
 description: Architectural and UX guidelines for maintaining and extending the Mobile-First Workfolio CV, 3-Tier Multi-Slug MDX Knowledge Base, Cmd+K search, and Living Engineering Backlog.
 ---
 
-# Mobile-First Workfolio & 3-Tier Second Brain Skill
+# Mobile-First Workfolio & 3-Tier Knowledge Base Skill
 
-Use this skill whenever adding UI sections, Knowledge Base topics/articles, navigation controls, or extending the Workfolio Editorial visual design system in `apps/web`.
+Use this skill when adding UI sections, Knowledge Base topics/articles, navigation controls, or extending the Workfolio Editorial visual language in `apps/web`.
 
-## 1. Sticky 3-Zone Header & Ergonomic Section Navigation (`360px` First)
+## 1. Sticky 3-Zone Header & Route-Split Pages (`360px` First)
 
-- **Keep `WorkfolioHeader` clean (Editorial 3-Zone layout):** Never display loud orange lock/`[Protected]` badges in the header. Keep strictly 3 zones:
-  1. **Left:** Author monogram & name (`SK / Stanislav Krychevskyi`, truncated gracefully on `< sm` / `lg` so `RU`/`UK` labels never wrap)
-  2. **Center (`lg+`):** Borderless top-level navigation with bottom `--brand-accent` active indicator: `Overview ▾` (Popover dropdown linking to real Next.js routes: `Profile & Experience` `/` and `Architecture & ADRs` `/architecture`), `Knowledge Base`, top-level `CV`, `Live Status` (with pulsing green dot), and disabled `Lab · Soon` slot until Priority #2
-  3. **Right:** Compact utility cluster (`⌘K` search trigger, `ContactPopover` with 1-click Copy Email, `ThemeToggle`, `LanguageSwitcher`, active `USER`/`ADMIN` session Popover pill, and `MobileNavSheet` on `< lg`)
-- **Keep public pages focused & route-split instead of long anchor-scrolling pages:**
-  - `/` (`WorkfolioHomePage`): Statement Hero + `LiveSystemBentoCard`, Core Engineering Stack, Commercial Experience, and `WorkfolioClosingCta` (no floating `PageSectionNavigator` or brittle numeric section prefixes).
-  - `/architecture` (`ArchitecturePage`): Public route hosting Live Monorepo Case Studies (click opens `AuthModal`), `TechRadarTable` (17 ADRs), and `EngineeringRoadmapBoard`.
+- **Keep `WorkfolioHeader` clean (3-Zone Editorial Layout, `apps/web/src/widgets/header/`):** Never show loud orange lock/`[Protected]` badges in the header.
+  1. **Left:** Author monogram & name (`SK / Stanislav Krychevskyi`, truncated cleanly on `< sm` / `lg` so `RU`/`UK` never wraps).
+  2. **Center (`lg+`, `header-nav-config.ts`):** Borderless top-level nav with bottom `--brand-accent` active indicator: `Overview` dropdown (`/` Profile & Experience, `/architecture` Architecture & ADRs), `Knowledge Base` (`/knowledge-base`), `CV` (`/cv`), `Live Status` (`/system-status`, pulsing live dot), and `Lab` (`/lab`).
+  3. **Right:** Utility cluster (`Cmd+K` search trigger, `ContactPopover` with 1-click Copy Email, `ThemeToggle`, `LanguageSwitcher`, session Popover pill, and `MobileNavSheet` on `< lg`).
+- **Route-split public pages (no long anchor-scrolling monoliths or floating section navigators):**
+  - `/`: Statement Hero + `LiveSystemBentoCard`, Core Stack, Commercial Experience, `WorkfolioClosingCta`.
+  - `/architecture`: Live Monorepo Case Studies, `TechRadarTable` (17 ADRs), `EngineeringRoadmapBoard`.
+  - `/cv`: `CvDocumentShowcase` + `CvViewTabs`.
 
 ## 2. Responsive Data Views (`< md` Cards vs `>= md` Tables / Canvases)
 
-- **Dense tables (`TanStack Table`):** Provide a stacked `Card View` (`md:hidden`) for smartphones and render the full table on `hidden md:block`.
-- **Interactive SVG / Canvas visualizations (`D3.js`, `XYFlow`):** Wrap wide diagrams in `overflow-x-auto` with `min-w-[540px]` so node labels remain legible on `360px` screens instead of shrinking into unreadable micro-text.
+- **Dense tables (`TanStack Table`):** Render a stacked `Card View` (`md:hidden`) on mobile and full table on `hidden md:block`.
+- **Interactive SVG / Canvas visualizations (`D3.js`, `XYFlow`):** Wrap wide diagrams in `overflow-x-auto` with `min-w-[540px]` so node labels remain legible on `360px` viewports.
 
 ## 3. 3-Tier Multi-Slug Knowledge Base (`Topic -> Subtopic -> Articles`)
 
 - Store localized notes in `apps/web/content/<topic>/<subtopic>/<slug>.{en,uk,ru}.mdx`.
-- Register human-readable localized subtopic titles in `LOCALIZED_SUBTOPIC_LABELS` inside `packages/shared-schemas/src/knowledge.schema.ts` (and run `pnpm --filter @repo/shared-schemas build`).
-- Every `.mdx` frontmatter must include:
-  - `title`, `sidebarLabel` (concise 2–4 words for single-line sidebar rendering), `summary`, `category`, `format` (`"cheat-sheet" | "deep-dive" | "adr"`), `tags: [...]`, `readingTime`, `publishedAt`, `order`, and `tldr` (2–4 actionable bullets).
+- Register subtopic labels in `LOCALIZED_SUBTOPIC_LABELS` inside `packages/shared-schemas/src/knowledge.schema.ts` and rebuild `@repo/shared-schemas`.
+- Required `.mdx` frontmatter: `title`, `sidebarLabel` (2-4 words for single-line sidebar), `summary`, `category`, `format` (`"cheat-sheet" | "deep-dive" | "adr"`), `tags: [...]`, `readingTime`, `publishedAt`, `order`, `tldr` (2-4 actionable bullets).
 - **RSC Payload Discipline:** Never pass full `article.hast` AST trees to Client Components (`CommandPaletteModal`, `KnowledgeDirectoryExplorer`). Use `getAllKnowledgeFrontmatters` on the server and serialize lightweight frontmatter/TOC projections only.
 
-## 4. Living Engineering Backlog & Trade-offs (`engineering-roadmap.ts`)
+## 4. Living Engineering Backlog (`engineering-roadmap.ts`)
 
-- Whenever the author proposes a new feature idea, identifies tech debt, or decides to defer an over-engineered solution, record it in `apps/web/src/entities/engineering-roadmap/engineering-roadmap.ts` with:
-  - `status` (`'planned' | 'evaluating' | 'deferred' | 'shipped'`)
-  - `rationale` (why prioritized next or why deferred)
-  - `pros` (concrete engineering/product value) and `constraints` (bundle size, maintenance cost, security, or UX trade-offs).
+- Record notable feature trade-offs or deferred architectural choices in `apps/web/src/entities/engineering-roadmap/engineering-roadmap.ts` with `status` (`'planned' | 'evaluating' | 'deferred' | 'shipped'`), `rationale`, `pros`, and `constraints`.

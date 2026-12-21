@@ -1,49 +1,31 @@
-# 🎨 UI-система, Workfolio Design Language и Storybook (`packages/ui`)
+# UI Kit, Workfolio Design Language & Storybook (`packages/ui`)
 
-Этот документ описывает дизайн-систему проекта в `packages/ui` (`@repo/ui`) и визуальный язык приложения `apps/web`.
+Design system standards for `@repo/ui` (`packages/ui`) and visual rules for `apps/web`.
 
-## 1. Визуальный ориентир: Workfolio Editorial & Mobile-First Aesthetic
+## 1. Workfolio Editorial Design Invariants
 
-Стартовая страница портфолио (CV) и База Знаний строятся в редакционной **Mobile-First Workfolio** эстетике с инженерным уклоном:
+- **Aesthetic (Editorial Craft x Linear Precision):** High-contrast typography (`Inter` `--font-inter`, `JetBrains Mono` `--font-jetbrains-mono`, italic editorial `Lora` `--font-lora` — self-hosted via `next/font/google`, CSP `font-src 'self' data:`).
+- **70% "Border Diet" Rule:** Use framed cards (`rounded-xl border bg-card`) **only** for interactive islands, showcases, and modals. Lists (skills, experience, case studies, metadata) use typography, grids, and hairline dividers (`HairlineList` / `HairlineRow` / `divide-y` / `border-border/50`) — no "boxes inside boxes".
+- **Typography & Rhythm:** Clear `h1` -> `h2` (`EditorialSectionHeader` with mono index `01 /`), restrained `Lora` italic accents (1-2 per hero/quote), generous section spacing (`space-y-20 sm:space-y-28`). Column widths: `max-w-7xl` (home/CV), `max-w-[84rem]` (Header/Footer), `max-w-[90rem]` (KB with sidebar).
+- **Restrained `--brand-accent` (<= 5% viewport):** Must pass **WCAG AA (>= 4.5:1)** across all 6 combinations (`Light/Dark x Warm Paper/Graphite/Sepia`). Use only for primary CTA, active nav indicator, focus ring, and live emphasis.
+- **Anti-AI Icon Hygiene:** No decorative `lucide-react` icons next to every `h2`, no `<ShieldCheck />` in experience bullets (use `—` and metrics). Keep `14-16px` (`strokeWidth={1.75}`) icons strictly functional.
+- **Tactile CSS Micro-Interactions:** Native `active:scale-[0.985]`, smooth arrow `transition-transform`, CSS `@starting-style` / `@keyframes`, strict `prefers-reduced-motion: reduce`. No WebGL, 3D spheres, or heavy JS animation runtimes.
 
-- **Чистая редакционная верстка (Editorial Craft × Linear Precision):** Высококонтрастная типографика (`Inter` через `--font-inter` для UI и статей, `JetBrains Mono` через `--font-jetbrains-mono` для кода, метаданных, нумерации `01 /` и метрик, плюс акцентный Editorial Serif `Lora` `italic 400/500` через `--font-lora` — self-hosted Zero-CLS `next/font/google` с сабсетами `latin` + `cyrillic` и жесткой политикой CSP `font-src 'self' data:`), принцип «Border Diet» (волосяные разделители `border-border/60` вместо коробок в коробках) и дозированный фирменный акцент `--brand-accent` (терракота для `Warm Paper`, кобальт для `Graphite`, бордо для `Sepia`).
-- **Модульная редакционная структура и таблицы данных:**
-  - Четкая колонка контента (`max-w-7xl` на главной и CV, `max-w-[84rem]` в Header/Footer, `max-w-[90rem]` с сайдбаром в Базе знаний).
-  - Карточки проектов (Interactive Project Gallery), таймлайн опыта (Experience & Resume), callout-блоки с архитектурными заметками и интерактивная таблица стека Tech Radar (`TanStack Table`).
-  - Мгновенно считываемые статусы: бейдж доступности (`Available for Senior / Full-Stack roles`) и живой индикатор телеметрии (`SSE Live Stream`).
-- **Инварианты дизайн-языка (чтобы не скатываться в шаблонный AI/shadcn UI на новых страницах и виджетах):**
-  - **Правило 70% «Border Diet»:** рамки (`rounded-xl border bg-card`) используются **только** для интерактивных островов, выделенных витрин и модалок. Списки навыков, опыта, архива кейсов и метаданных строятся на типографике, сетке и волосяных разделителях (`HairlineList` / `divide-y` / `border-border/50`) без «коробок в коробках».
-  - **Типографическая шкала и ритм:** выраженный контраст `h1` (`clamp(2.4rem, 5vw, 3.85rem)`, `tracking-[-0.035em]`) → `h2` (`text-2xl sm:text-3xl` + верхний моноширинный индекс `01 / ...` через `EditorialSectionHeader`); `Lora` italic используется строго точечно (1–2 смысловых акцента в `h1`/цитатах); свободный вертикальный ритм между секциями (`space-y-20 sm:space-y-28`).
-  - **Дозированный `--brand-accent` (≤ 5% площади экрана):** проверяется на контраст **WCAG AA (≥ 4.5:1)** во всех 6 комбинациях (`Light/Dark × Warm Paper/Graphite/Sepia`); применяется только для главного CTA, активной навигационной метки, фокус-кольца и живого акцента.
-  - **Анти-AI гигиена иконок:** никаких декоративных `lucide-react` в каждом заголовке `h2` и никаких щитов/галочек (`<ShieldCheck />`) в буллитах опыта (используй длинное тире `—` и акцент на метриках). Иконки (`14–16px`, `strokeWidth={1.75}`) остаются только там, где несут функцию (действия, `↗`, поиск, статус, тултипы).
-  - **Тактильные CSS-микровзаимодействия без тяжёлого JS:** нативный `active:scale-[0.985]`, плавный `transition-transform` стрелок `↗`/`→`, скользящий тональный hover строк, примитивы React 19.2+ (`<Activity>`, `useEffectEvent`), строгий `prefers-reduced-motion: reduce`; никакого WebGL, 3D-шаров и параллакса.
+## 2. `@repo/ui` Architecture (`Tailwind CSS v4` + `Radix UI` + `CVA`)
 
-## 2. Архитектура пакета `packages/ui` (`Tailwind CSS v4`)
+- **Source of Truth:** `packages/ui/src/index.ts` exports all UI primitives (18 components + pattern recipes). Zero app-specific business logic in `packages/ui`.
+- **CSS-First Theme:** `packages/ui/src/styles/theme.css` (exported as `@repo/ui/theme.css` with `@theme inline`, `@custom-variant dark`, `@layer base/components`, `@starting-style`, `@container` queries). Composed in `apps/web/src/app/globals.css` with `@source` directives.
+- **Strict UI Kit Hygiene (Composition over God Components):**
+  - In `apps/web/src`, **never** write raw `<button>`, `<select>`, `<input>`, or hand-rolled badge `<span>` pills outside `@repo/ui` — enforced by `apps/web/src/shared/ui/__tests__/ui-kit-hygiene.test.ts` (only documented allowlist: WAI-ARIA combobox/option in `features/search/ui/command-palette-{modal,item}.tsx`).
+  - **Do not bloat primitives** (no `Button variant="unstyled"`, no mega-`Input`). Create dedicated compositional primitives in `packages/ui` (`PasswordInput`, `SearchInput`, `HairlineRowButton`, `CardButton`) with Storybook coverage.
+  - **Touch Target (WCAG 2.2 AA SC 2.5.8):** Icon buttons and swatches must be at least `size="icon-xs"` (`h-7 w-7` = `28x28px` > `24x24px` minimum).
+- **Semantic Tokens Only:** Never hardcode palette colors (`#ffffff`, `emerald-*`, `amber-*`, `slate-*`) in components or `D3.js` SVGs. Always use semantic tokens (`bg-background`, `bg-surface-subtle`, `bg-card`, `text-foreground`, `text-muted-foreground`, `text-success`, `text-warning`, `text-info`, `text-destructive`, `hsl(var(--chart-*))`).
+- **Browserslist:** Shared baseline (`Chrome >= 111`, `Edge >= 111`, `Firefox >= 128`, `Safari >= 16.4`) in `packages/ui/package.json` and `apps/web/package.json`.
 
-- Основан на `Tailwind CSS v4` (CSS-first конфигурация в `packages/ui/src/styles/theme.css`, экспортируемая как `@repo/ui/theme.css` с `@theme inline` и `@custom-variant dark`) + безголовые примитивы `Radix UI` + `CVA` (с владением исходным кодом в стиле shadcn, полной поддержкой `WAI-ARIA` и клавиатурной навигации).
-- Поддерживает нативные CSS-платформенные паттерны без лишнего JS-рантайма: GPU-анимации входа `@starting-style` для `Dialog`, чистые CSS `@keyframes` (`data-state`/`data-side` + `--radix-popper-transform-origin` / `--radix-collapsible-content-height`) для `Popover`, `Tooltip` и `Collapsible` в `@layer components`, unlayered `prefers-reduced-motion: reduce`, Baseline-правила в `@layer base` (`scrollbar-gutter: stable`, `scroll-padding-top: 5rem`, `text-wrap: balance/pretty`) и `@container` queries (включая `Card`).
-- Актуальный каталог базовых компонентов (Single Source of Truth — **18/18 компонентов + Pattern Recipes в Storybook 11**):
-  - `Badge` (корневой тег `<span>`, валиден внутри `<button>`/`<p>`, включая `variant="muted"` и `size="sm"` для компактных тегов), `Button` (включая `variant="accent"`, `variant="link"`, `active:scale-[0.985]` и компактные `size="inline"`, `size="icon-sm"`, `size="icon-xs"`), `Callout`, `Card` / `CardButton` (отдельный интерактивный примитив кликабельной карточки с `forwardRef` и `focus-visible`), `Collapsible` (`@radix-ui/react-collapsible`), `Dialog` (`AuthModal`, ADR-инспектор, `CommandPaletteModal` и `MobileNavSheet`), `EditorialSectionHeader` (моноширинный индекс `01 /` + `h2`), `Field` (`FieldGroup`, `Field`, `FieldLabel`, `FieldDescription`, `FieldError` — модульный shadcn-стандарт с `data-invalid` и WCAG `role="alert"`), `HairlineList` / `HairlineRow` / `HairlineRowButton` (сетка, редакционные списки и выделенный интерактивный `<button>`-ряд с опцией `inset` без «коробок в коробках»), `Input` (с нативной поддержкой `aria-invalid` и `data-valid`), `PasswordInput` (`Input` + `Button variant="ghost" size="icon-xs"` + `forwardRef` под uncontrolled RHF), `Popover` (`@radix-ui/react-popover` — `ThemeToggle`, `ContactPopover`, User Pill), `SearchInput` (специализированный поиск поверх `Input` с иконкой `Search` и кнопкой очистки `X`), `Select` (`@radix-ui/react-select` с размерами `sm`/`default` и семантическими токенами), `Skeleton`, `Tabs` (варианты `pill` и `underline`), `ToggleGroup` (`@radix-ui/react-toggle-group`), `Tooltip` (`'use client'` + `Portal`, единый `TooltipProvider` в корневом `LocaleRootLayout`).
-- **Строгий инвариант UI Kit (Composition over God Components):**
-  - В `apps/web/src` **запрещено** писать нативные `<button>`, `<select>`, `<input>` и рукописные плашки/бейджи в обход `@repo/ui` (автоматически контролируется guard-тестом `apps/web/src/shared/ui/__tests__/ui-kit-hygiene.test.ts`; единственное документированное исключение — WAI-ARIA `role="combobox"` / `role="option"` внутри `features/search/ui/command-palette-{modal,item}.tsx`).
-  - Не раздувать базовые примитивы в «комбайны» (например, `Button variant="unstyled"` или смешение `Input`/`PasswordInput`/`SearchInput`): для каждого самостоятельного UI-паттерна заводится отдельный композиционный примитив в `packages/ui` (`PasswordInput`, `SearchInput`, `HairlineRowButton`, `CardButton`) с обязательным покрытием в Storybook.
-  - **Мобильный тач-таргет (WCAG 2.2 AA SC 2.5.8):** интерактивные иконочные кнопки и свотчи обязаны иметь кликабельную область не меньше `size="icon-xs"` (`h-7 w-7` = `28×28 px`, с запасом выше минимума `24×24 px`), даже если сам визуальный значок внутри меньше (`14–16 px`).
-- Витрина паттернов: `packages/ui/src/patterns/form-composition.stories.tsx` (`Patterns/Form Composition` — recipe-демонстрация доступных форм в 4 темах без утечки `react-hook-form` в production-бандл `@repo/ui`).
-- Все компоненты экспортируются из `packages/ui/src/index.ts` и не содержат бизнес-логики конкретного приложения. Фиксируется единый `browserslist` (`Chrome >= 111`, `Edge >= 111`, `Firefox >= 128`, `Safari >= 16.4`) в `packages/ui/package.json` и `apps/web/package.json`.
+## 3. Storybook 11 & 2D Appearance (`Mode x Palette`)
 
-## 3. Изолированная документация в Storybook 11
-
-- Каждый компонент в `packages/ui/src/components/*` обязан иметь рядом файл `*.stories.tsx` (100% покрытие).
-- В **Storybook 11** (с нативным плагином `@tailwindcss/vite`, компилирующим `packages/ui/src/styles/globals.css`) настроены 4 пресета оформления (`Warm Paper / Dark / Graphite / Sepia`) и состояния (`Default`, `Hover`, `Disabled`, `Loading`), чтобы любой рекрутер или тимлид мог открыть витрину UI-кита (`pnpm --filter @repo/ui storybook`) и проверить контрастность и компонентную культуру.
-
-## 4. Система 2D-оформления (`Mode × Palette` — Zero-FOUC)
-
-- **Ось 1 — Color Mode (`next-themes`):**
-  - В `apps/web/src/shared/providers/theme-provider.tsx` настроен `NextThemesProvider` с `attribute="class"`, `defaultTheme="system"`, `enableSystem`, `storageKey="workfolio-theme"` и `disableTransitionOnChange` (управляет классом `.dark` и `prefers-color-scheme`).
-- **Ось 2 — Semantic Palette (`workfolio-palette`):**
-  - Поддерживаются палитры `default` (`Warm Paper`), `graphite` и `sepia` через атрибут `html[data-palette]` (`apps/web/src/shared/lib/palette.ts`).
-  - В корневом `LocaleRootLayout` (`apps/web/src/app/[locale]/layout.tsx`, где также задан `data-scroll-behavior="smooth"`) через `<Script id="palette-init" strategy="beforeInteractive">` из `next/script` подключается allowlisted скрипт `PALETTE_INIT_SCRIPT` (Next.js поднимает его в `<head>` при SSR для Zero-FOUC до гидратации без dev-предупреждений React 19).
-  - После монтирования корневой `ThemeProvider` выполняет гидратацию стора и кросс-вкладочную синхронизацию `storage` императивно через `uiStore.getState().actions.syncPaletteFromStorage()` (без лишней подписки `useSyncExternalStore`), а `ThemeToggle` в `WorkfolioHeader` собран целиком на переиспользуемых примитивах `@repo/ui` (`Button`, `Tooltip`, `Popover`, `ToggleGroup`).
-- **Composition Root & Семантические HSL-токены (`packages/ui/src/styles/theme.css`):**
-  - `apps/web/src/app/globals.css` выступает точкой композиции для `@tailwindcss/postcss` (`@import "tailwindcss"; @import "@repo/ui/theme.css";` + `@source` директивы), сохраняя инверсию зависимостей для `@repo/ui`.
-  - Никогда не используй захардкоженные палитровые HEX/Tailwind-цвета (`#ffffff`, `emerald-*`, `amber-*`, `slate-*`) для карточек, текста, статусов или фонов (включая `D3.js` SVG-графы) — всегда используй семантические токены (`bg-background`, `bg-surface-subtle`, `bg-card`, `text-foreground`, `text-success`, `text-warning`, `text-info`, `text-destructive`, `hsl(var(--chart-*))`).
+- **100% Story Coverage:** Every component in `packages/ui/src/components/*` must have a colocated `*.stories.tsx` tested across 4 presets (`Warm Paper / Dark / Graphite / Sepia`). Form recipes live in `packages/ui/src/patterns/form-composition.stories.tsx` without leaking `react-hook-form` into `@repo/ui` production deps.
+- **TS7 + Storybook 11 Docgen:** `packages/ui/package.json` uses side-by-side TS6 docgen workaround — see [.agents/dependency-maintenance.md](../dependency-maintenance.md).
+- **2D Theme (`Zero-FOUC`):**
+  - Axis 1 (Mode): `next-themes` (`attribute="class"`, `storageKey="workfolio-theme"`) in `apps/web/src/shared/providers/theme-provider.tsx`.
+  - Axis 2 (Palette): `html[data-palette]` (`default` | `graphite` | `sepia`) initialized before hydration via `<Script id="palette-init" strategy="beforeInteractive">` (`PALETTE_INIT_SCRIPT` in `apps/web/src/shared/lib/palette.ts`) and synced post-mount via `uiStore.getState().actions.syncPaletteFromStorage()`.

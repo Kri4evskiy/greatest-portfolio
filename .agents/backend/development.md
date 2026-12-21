@@ -1,50 +1,60 @@
-# ⚙️ Архитектура основного бэкенда NestJS (`apps/api`)
+# NestJS Core Backend Architecture & Standards (`apps/api`, NestJS 12 ESM)
 
-Этот документ описывает правила разработки в приложении `apps/api` по 4-компонентному Enterprise-стандарту (`common`, `config`, `migrations`, `modules`).
+Single source of truth for `apps/api` (`NestJS 12 Native ESM`, `Prisma 7`, `Redis/ioredis`, `ZodValidationPipe`).
 
-## 1. Структура слоёв (`apps/api/src`)
+## 1. Layer Map (4-Component Enterprise Modular Structure)
 
-1. **`common/` — Сквозные компоненты фреймворка (Cross-Cutting Concerns):**
-   - `decorators/`: `public.decorator.ts` (`@Public()`), `skip-timeout.decorator.ts` (`@SkipTimeout()`).
-   - `dto/`: `pagination-query.dto.ts` (реэкспорт `OffsetPaginationQuerySchema` и `CursorPaginationQuerySchema` из `@repo/shared-schemas`).
-   - `filters/`: `sentry-exception.filter.ts` (глобальный фильтр 5xx и необработанных исключений с возвратом `requestId`).
-   - `interceptors/`: `logging.interceptor.ts` (глобальное логирование HTTP-времени ответа и `4xx`/`5xx` с `requestId`; подавляет шум покадровых SSE-событий `/telemetry/stream`), `timeout.interceptor.ts` (глобальный таймаут 15с через `APP_INTERCEPTOR` с `408 Request Timeout`; автоматически пропускает `@Sse()` и `@SkipTimeout()`).
-   - `middleware/`: `logging.middleware.ts` (подключён в `AppModule.configure()` для всех маршрутов `'{*path}'`, прокидывает `X-Request-Id`), `csrf-origin.middleware.ts` (строгий JSON `Content-Type` включая `Content-Length: 0`, проверка `Origin`/`Sec-Fetch-Site`, возврат `requestId` и `path` при 415/403).
-   - `pipes/`: `zod-validation.pipe.ts` (сквозная валидация через схемы из `@repo/shared-schemas`).
-   - `utils/`: `request-id.util.ts` (`resolveCorrelationRequestId` с защитой `X-Request-Id` от CRLF / Log Injection), `log-sanitizer.util.ts` (`sanitizeLogValue`, `normalizeUserAgent` <= 256 символов, redaction учётных данных).
-2. **`config/` — Централизованная типизированная конфигурация:**
-   - `app.config.ts`: Zod-валидация env-переменных при старте процесса (`PORT`, `WEB_ORIGIN`, `WORKFOLIO_DEMO_MODE`, `JWT_SECRET`, `ADMIN_SECRET_PASSCODE`, `TELEMETRY_MS_HOST/PORT`, `SENTRY_DSN`, а также опциональные ключи интеграций `REDIS_URL`, `S3_*`, `TELEGRAM_BOT_TOKEN`, преобразуемые в булевы флаги `integrations` для `GET /api/capabilities`). В режиме `NODE_ENV === 'production'` (при `WORKFOLIO_DEMO_MODE !== 'true'`) запуск блокируется, если `JWT_SECRET` (`< 32` символов) или `ADMIN_SECRET_PASSCODE` не переопределены.
-   - `database.config.ts`: валидация `DATABASE_URL` и `DIRECT_URL` (допускает пустые значения для In-Memory fallback).
-3. **`migrations/` — Слой управления миграциями и сидированием БД:**
-   - `scripts/seed-data.ts`: единый источник начальных метрик статей (переиспользуется и в `seed.ts`, и в In-Memory fallback `PrismaService`).
-   - `scripts/seed.ts`: идемпотентный CLI-скрипт сидирования `ArticleMetrics` в PostgreSQL.
-4. **`prisma/` — Доступ к данным (`@Global()` `PrismaModule`, `PrismaService`):**
-   - Управляет жизненным циклом соединения с PostgreSQL (`Neon.tech` / локальный Docker Postgres) и автоматическим In-Memory fallback.
-5. **`redis/` — Распределённый кэш и Rate Limiting (`@Global()` `RedisModule`, `RedisService`, `RedisThrottlerStorage`):**
-   - Оформлен через `ConfigurableModuleBuilder` (`forRoot`, `isGlobal: true`) поверх `ioredis` (fail-fast `enableOfflineQueue: false`, `keepAlive`, `OnModuleDestroy` ➔ `quit()`, TLS `rediss://` guard в `app.config.ts`) и собственного Lua `RedisThrottlerStorage` с автоматическим In-Memory fallback.
-6. **`modules/` — Изолированные доменные модули (Domain-Driven NestJS Modules):**
-   - `auth/` (`guards/jwt-roles.guard.ts`, `decorators/roles.decorator.ts`, `dto/auth.dto.ts`, `auth.controller.ts`, `auth.service.ts`, `auth.module.ts`): Выпуск и верификация `JWT` в `HttpOnly Cookies`, управление гостевыми сессиями (`VisitorSession`) и `RBAC`.
-   - `finops/` (`dto/finops.dto.ts`, `finops.controller.ts`, `finops.service.ts`, `cloud-finops-providers.service.ts`, `finops.types.ts`, `finops.module.ts`): Строго `@Roles(ROLES.ADMIN)` Cloud FinOps Control Plane (`GET /api/admin/finops/:provider`, `20/min`, 15m Redis-кэш для `ok` / 60s negative cache для `degraded`, 0 Redis-команд и 0 сетевых вызовов для неконфигурированных облачных табов, 60s cooldown на ручной refresh, single-flight дедупликация и `3s` таймаут).
-   - `knowledge/` (`dto/knowledge.dto.ts`, `knowledge.controller.ts`, `knowledge.service.ts`, `knowledge.module.ts`): Управление метриками статей Базы Знаний — публичное чтение `GET /api/knowledge/metrics`, `GET /api/knowledge/metrics/paginated` (Redis Cache-Aside `60s ± 10%` + `O(1)` versioned invalidation + анти-Cache-Flooding лимит `offset <= 200`), `GET /api/knowledge/trending` (Redis `Sorted Sets` Leaderboard `views + 5×helpful` с DB fallback) и защищённые `@Roles('USER', 'ADMIN')` мутации (`POST /api/knowledge/:slug/view`, `POST /api/knowledge/:slug/helpful` с распределённой дедупликацией `SET NX EX 86400`).
-   - `telemetry/` (`dto/telemetry.dto.ts`, `telemetry.controller.ts`, `telemetry.service.ts`, `telemetry.module.ts`): Проксирование событий в микросервис `apps/telemetry-ms` (`:4001`), проверка TCP-доступности для `GET /api/capabilities`, короткий Redis-кэш (`15s ± 10%`) на `GET /api/telemetry/stats`, Cursor-пагинация логов (`GET /api/telemetry/events` с фильтром `eventType`) и раздача реального времени клиентам через `@Sse('/api/telemetry/stream')` с чистым завершением потоков через `takeUntil(this.shutdown$)` в `onModuleDestroy()`.
+```text
+apps/api/
+├── vitest.{base,config,e2e.config,integration.config}.ts  # Vitest + unplugin-swc + ESM
+├── load-tests/                      # Local Docker k6 smoke scripts (guarded against prod)
+├── test/                            # HTTP E2E (Supertest) & live Postgres/Redis integration
+└── src/
+    ├── instrument.ts                # Sentry v11 + OTel preload (--import ./dist/instrument.js)
+    ├── app.bootstrap.ts             # Shared configureApp(app): Helmet, CORS, Cookies, Filters
+    ├── main.ts                      # Early instrument import, rawBody: true, enableShutdownHooks
+    ├── app.module.ts                # Root DI: Sentry, Observability, Redis, Mail, Throttler
+    ├── app.controller.ts            # GET /api/health (@SkipThrottle, 0 SQL/Redis) & /api/capabilities
+    ├── common/                      # Cross-cutting concerns (no horizontal imports between siblings!)
+    │   ├── decorators/              # @Public(), @SkipTimeout()
+    │   ├── dto/                     # Shared pagination DTO re-exports
+    │   ├── filters/                 # SentryExceptionFilter (5xx-only + headersSent SSE guard)
+    │   ├── interceptors/            # LoggingInterceptor, TimeoutInterceptor (15s, skips @Sse)
+    │   ├── middleware/              # LoggingMiddleware (X-Request-Id), CsrfOriginMiddleware
+    │   ├── observability/           # ObservabilityModule, PostHogService, TelegramNotifierService
+    │   ├── pipes/                   # ZodValidationPipe
+    │   └── utils/                   # Shared types & pure utils (request-id, log-sanitizer, password, uuid, bounded-ttl)
+    ├── config/                      # Zod fail-fast env config (app.config.ts, database.config.ts)
+    ├── migrations/scripts/          # seed.ts, seed-data.ts, seed-admin.ts
+    ├── prisma/                      # @Global() PrismaModule, repositories/*, DatabaseHousekeepingService
+    ├── redis/                       # @Global() RedisModule (ConfigurableModuleBuilder), redis-keys.ts, Lua Throttler
+    ├── mail/                        # @Global() MailModule (HTTPS 443 Brevo / dev console / prod no-op)
+    └── modules/                     # Isolated business domains (controllers + services + DTOs + tests)
+        ├── auth/                    # Email+Password, OTP, Refresh rotation, OAuth (Google/GitHub), Onboarding
+        ├── finops/                  # @Roles(ADMIN) Cloud FinOps Control Plane (15m Redis cache, 0 idle polling)
+        ├── knowledge/               # Metrics, offset pagination, ZSET trending, view/helpful mutations
+        ├── lab/                     # Engineering Lab backend (Redis probe, batch benchmark, stampede, RWA CB)
+        ├── telemetry/               # TCP bridge to telemetry-ms (:4001), Cursor events, @Sse('stream')
+        └── webhooks/                # Signed Sentry (HMAC-SHA256 rawBody) & PostHog webhooks -> Telegram Ops
+```
 
-## 2. Сквозная валидация через `ZodValidationPipe`
+## 2. Hard Invariants
 
-- Вместо дублирования классов с `class-validator`, все входящие `Body`, `Query` и `Params` валидируются кастомным `ZodValidationPipe`, который принимает схемы напрямую из `@repo/shared-schemas` (через доменные реэкспорты в `modules/*/dto/`).
-- При ошибке валидации возвращается структурированный `400 Bad Request` со списком полей `issues`.
+1. **Native ESM `.js` Extensions:** Every relative import inside `apps/api/src/*` MUST include the `.js` extension (e.g. `import { appConfig } from './config/app.config.js'`).
+2. **Zero Horizontal Imports inside `common/`:** Sibling folders (`filters/`, `middleware/`, `interceptors/`, `guards/`, `pipes/`) must **never** import each other directly. Extract shared request types, header constants, and pure helpers into `common/utils/*`.
+3. **No Direct `process.env` Reads:** Validate all env vars at startup via Zod in `config/app.config.ts` or `config/database.config.ts`. Never read `process.env` inside domain services.
+4. **No Business Logic in Controllers / `AppModule`:** Validate `Body`/`Query`/`Params` with `ZodValidationPipe(Schema)` using schemas from `@repo/shared-schemas` (re-exported via `modules/*/dto/`). Global prefix `/api`, body limit `100kb`, strict CORS (`credentials: true`, `exposedHeaders: ['X-Request-Id']`).
+5. **No Magic Strings or Custom Validators:** Use `ROLES` from `@repo/shared-schemas`, Redis keys strictly from `apps/api/src/redis/redis-keys.ts`, and `Zod v4` (`isValidUuid`) instead of ad-hoc regexes.
+6. **Configurable Global Adapters & Singletons:** Build dynamic infra modules (`prisma/`, `redis/`, `mail/`, future `storage/`) with NestJS `ConfigurableModuleBuilder` (`forRoot` / `forRootAsync`, `isGlobal: true`) and put DI tokens in `<domain>.constants.ts` to avoid circular imports. Keep services `Scope.DEFAULT` (no `Scope.REQUEST`).
+7. **Graceful Shutdown (`SIGTERM < 200ms`):** Every service holding RxJS streams (`@Sse`, `interval`, `Subject`) or external pools/TCP clients must implement `OnModuleDestroy` and terminate streams with `takeUntil(this.shutdown$)`.
+8. **Parallel IO & Circuit Breakers:** Batch independent Redis/PostgreSQL calls via `Promise.all(...)`. Protect external/TCP calls with timeouts + Circuit Breaker + graceful fallback.
+9. **Free-Tier Redis FinOps Guardrail:** `GET /api/health` MUST keep `@SkipThrottle()` and execute **0 SQL + 0 Redis commands** (Render/Docker probes + `cron-job.org` would otherwise burn Upstash's 500k monthly command quota). Keep `THROTTLER_LUA_SCRIPT` free of unnecessary `PTTL` calls when `blockDurationMs == 0`.
+10. **Defense-in-Depth Secret Scrubbing:** Whenever adding new cookies, tokens, webhook headers, or `*_URL` / `*_SECRET` keys, update `apps/api/src/instrument.ts`, `apps/api/src/__tests__/instrument.spec.ts`, and [.agents/architecture/observability.md](../architecture/observability.md).
+11. **`@nestjs/throttler` CJS/ESM Workaround:** See [.agents/dependency-maintenance.md](../dependency-maintenance.md) before touching the `Reflector` bridge in `app.module.ts` or `isHttpExceptionLike()` in `sentry-exception.filter.ts`.
 
-## 3. Стандарты контроллеров и сервисов
+## 3. Verification
 
-- Никакой бизнес-логики в контроллерах или корневом `AppModule`.
-- Глобальный префикс API: `/api`, лимит тела запроса `100kb` (`json` и `urlencoded`), активирован `app.enableShutdownHooks()`.
-- Включен `cookie-parser`, `LoggingInterceptor`, `LoggingMiddleware` и строгий `CORS` с `credentials: true` и `exposedHeaders: ['X-Request-Id']`, разрешающий обмен `HttpOnly` куками с `apps/web`.
-- Все исключения проходят через `SentryExceptionFilter` (с возвратом `requestId` и интеграцией в `Sentry`).
-- **Никаких magic strings и самописных валидаторов:** роли бери строго из `ROLES` (`@repo/shared-schemas`), ключи Redis — из `src/redis/redis-keys.ts`, а внутренние проверки форматов (UUID, URL) делегируй `Zod v4` (`isValidUuid(unknown)`) вместо дублируемых регулярок.
-- **Параллельный IO:** независимые вызовы к Redis / PostgreSQL (например, инвалидация версии кэша + `ZINCRBY`, либо отзыв ключей + апдейт БД) объединяй через `Promise.all(...)`, чтобы не удваивать сетевую задержку до облачных сервисов (Upstash / Neon).
-- **Free-Tier Redis FinOps Guardrail (`@SkipThrottle()` на healthcheck):** инфраструктурные liveness/health эндпоинты (`GET /api/health` в `AppController`) **ОБЯЗАНЫ** иметь `@SkipThrottle()` и выполнять **0 SQL + 0 Redis команд** — облачные оркестраторы (Render Health Check каждые 5с, Docker/K8s probes, `cron-job.org`) без `@SkipThrottle()` сжигают `~1.6M` Redis Lua-команд/мес, мгновенно исчерпывая `500k` квоту Upstash Free. Аналогично, `THROTTLER_LUA_SCRIPT` не должен вызывать `PTTL blockKey`, если `blockDurationMs == 0`.
-- **Defense-in-Depth Secret Scrubbing:** при добавлении новых кук, токенов, заголовков вебхуков или `*_URL` секретов обязательно обновлять `apps/api/src/instrument.ts` (`sanitizeSentryEvent`), `src/__tests__/instrument.spec.ts` и чек-лист `Global Sensitive Fields` в `.agents/architecture/observability.md`.
-
-## 4. Тестирование (`Vitest` + `unplugin-swc` + `Supertest`)
-
-- Colocated unit-тесты лежат в `src/**/__tests__/*.spec.ts` (`__tests__/{app.controller,instrument}.spec.ts`, `common/interceptors/__tests__/logging.interceptor.spec.ts`, `common/middleware/__tests__/csrf-origin.middleware.spec.ts`, `common/utils/__tests__/request-id.util.spec.ts`, `config/__tests__/app.config.spec.ts`, `prisma/__tests__/prisma.service.spec.ts`, `redis/__tests__/redis-throttler.storage.spec.ts`, `modules/auth/__tests__/{auth.service,auth.controller,jwt-roles.guard}.spec.ts`, `modules/finops/__tests__/finops.service.spec.ts`), HTTP E2E через общий `configureApp` — в `test/auth-and-observability.e2e-spec.ts`, а интеграционный контур против живых PostgreSQL + Redis — в `test/postgres-redis.integration-spec.ts` (`pnpm --filter @repo/api test:integration`).
-- Правила компиляции ESM + `emitDecoratorMetadata` через `unplugin-swc` и `vitest.base.ts` (включая `SWC_NATIVE_BINDING_CACHE`) описаны в `.agents/testing/testing-strategy.md`.
+- Unit tests (`src/**/__tests__/*.spec.ts`): `pnpm --filter @repo/api test`
+- HTTP E2E (`test/*.e2e-spec.ts` via shared `configureApp` + Supertest): `pnpm --filter @repo/api test:e2e`
+- Live Postgres + Redis integration (`test/*.integration-spec.ts`): `pnpm --filter @repo/api test:integration`
+- Full testing & SWC/ESM rules: [.agents/testing/testing-strategy.md](../testing/testing-strategy.md).

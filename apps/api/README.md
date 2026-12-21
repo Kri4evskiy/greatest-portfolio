@@ -168,7 +168,7 @@ apps/api/
    - Вместо дублирования DTO-классов с `class-validator`, монорепозиторий использует **единый контракт на базе `Zod v4`** в пакете `@repo/shared-schemas`.
    - TypeScript-типы `z.infer<...>` стираются после компиляции, поэтому `reflect-metadata` не видит схему в runtime. Для этого наш `ZodValidationPipe` принимает конкретную Zod-схему точечно в параметре (`@Body(new ZodValidationPipe(LoginSchema))`), а файлы `modules/*/dto/*.dto.ts` служат доменными реэкспортами из `@repo/shared-schemas`.
 4. **Мост для `@nestjs/throttler` в `AppModule`:**
-   - `@nestjs/core@12` работает на нативном ESM, тогда как `@nestjs/throttler@6.7.1` публикуется как CommonJS. В `AppModule` добавлен явный мост токена `Reflector` через `Reflect.getMetadata('design:paramtypes', ThrottlerGuard)?.[2]`, чтобы DI работал одинаково и в `tsx watch`, и в скомпилированном `dist/`.
+   - `@nestjs/core@12` работает на нативном ESM, тогда как `@nestjs/throttler@6.8.0` публикуется как CommonJS. В `AppModule` добавлен явный мост токена `Reflector` через `Reflect.getMetadata('design:paramtypes', ThrottlerGuard)?.[2]`, чтобы DI работал одинаково и в `tsx watch`, и в скомпилированном `dist/`.
 
 ---
 
@@ -188,7 +188,7 @@ apps/api/
 
 ## 4. База данных, In-Memory Fallback и Сидирование
 
-- **PostgreSQL + Prisma 7 (`prisma.config.ts` + `src/prisma/prisma.service.ts`):** генератор `prisma-client` (Rust-free Wasm, Native ESM в `src/generated/prisma/`), драйверный адаптер `@prisma/adapter-pg` + `pg.Pool`, модели `User`, `AuthSession`, `UserOnboardingStep`, `AuthToken`, `ArticleMetrics`, `SystemEventLog`. Конфиг `prisma.config.ts` использует `DIRECT_URL` (или `DATABASE_URL` с безопасным placeholder для автономного `prisma generate`).
+- **PostgreSQL + Prisma 7 (`prisma.config.ts` + `src/prisma/prisma.service.ts`):** генератор `prisma-client` (Rust-free Wasm, Native ESM в `src/generated/prisma/`), драйверный адаптер `@prisma/adapter-pg` + `pg.Pool`, модели `User`, `AuthSession`, `UserOAuthAccount`, `UserOnboardingStep`, `AuthToken`, `ArticleMetrics`, `SystemEventLog`. Конфиг `prisma.config.ts` использует `DIRECT_URL` (или `DATABASE_URL` с безопасным placeholder для автономного `prisma generate`).
 - **Resilient In-Memory Fallback:** если `DATABASE_URL` не задан или проверка `SELECT 1` при старте в `onModuleInit` обнаруживает недоступность PostgreSQL, `PrismaService` корректно закрывает пул и автоматически переключается на встроенное хранилище в памяти (`Map`), используя те же начальные данные `INITIAL_ARTICLE_SEEDS`. Это позволяет поднимать 100% функционала API локально без внешней БД.
 - **Сидирование реальной БД (`src/migrations/scripts/seed.ts`):** standalone CLI-скрипт (через `pnpm --filter @repo/api prisma:seed` или `prisma db seed`), который при старте сервера **не** запускается, а вызывается вручную или на этапе деплоя для идемпотентного `upsert` начальных записей `ArticleMetrics`.
 
@@ -198,7 +198,7 @@ apps/api/
 
 | Метод и путь                              | Доступ / Лимит                                                  | Назначение                                                                                                                       |
 | :---------------------------------------- | :-------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                         | Public (`60/min`)                                               | Проверка состояния сервиса и подключения к PostgreSQL                                                                            |
+| `GET /api/health`                         | Public (`@SkipThrottle()`, 0 SQL / 0 Redis)                     | Проверка состояния сервиса и кэшированного статуса PostgreSQL (Render / `cron-job.org`)                                          |
 | `GET /api/capabilities`                   | Public (`60/min`)                                               | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                                                     |
 | `POST /api/auth/register`                 | Public (`5/min`)                                                | Регистрация `Email + Password` (`scrypt`), нейтральный ответ, отправка OTP + ссылки (`MailModule`), без выдачи кук               |
 | `POST /api/auth/verify-email`             | Public (`10/min`)                                               | Подтверждение Email (6-значный OTP `HMAC-SHA256` с блокировкой после 5 попыток или 32B URL-токен) ➔ авто-логин `7d`              |
@@ -230,7 +230,7 @@ apps/api/
 | `POST /api/lab/storefront/stampede-probe` | `@Roles('USER', 'ADMIN')`, `@Throttle` `4/30s`, `Server-Timing` | Free-Tier-safe Cache Stampede vs Single-Flight Promise coalescing зонд (`pg.Pool(max=5)` семафор, 0 SQL, ≤1 Redis write)         |
 | `GET /api/lab/rwa/metrics`                | `@Roles('USER', 'ADMIN')`, `20/min`, 60s Redis cache + CB       | Строго Read-Only рыночные пары (Binance Vision klines + 3-state Circuit Breaker + `bypassCache`) для `/lab/rwa-onchain-explorer` |
 | `POST /api/webhooks/sentry`               | HMAC-SHA256 `Sentry-Hook-Signature`, `30/min`                   | Верификация `rawBody` подписи Sentry и отправка алерта с `[Open in Sentry]` в Telegram                                           |
-| `POST /api/webhooks/posthog`              | `X-PostHog-Webhook-Secret`, `30/min`                            | Верификация секрета PostHog и отправка алерта в Telegram (`#alerts`)                                                             |
+| `POST /api/webhooks/posthog`              | `X-PostHog-Webhook-Secret`, `30/min`                            | Верификация секрета PostHog и форвард в Telegram (`cv_pdf_downloaded` ➔ `#visitors` silent, прочие ➔ `#alerts`)                  |
 
 ---
 

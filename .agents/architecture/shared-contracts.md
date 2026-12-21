@@ -1,92 +1,38 @@
-# 📦 Общие контракты и Zod-схемы (`packages/shared-schemas`)
+# Shared Contracts & Zod Schemas (`packages/shared-schemas`)
 
-Этот документ регламентирует работу с пакетом `@repo/shared-schemas` (`packages/shared-schemas`), который является **единым источником истины (Single Source of Truth)** для валидации и типов между `apps/web` (Next.js) и `apps/api` / `apps/telemetry-ms` (NestJS).
+`@repo/shared-schemas` is the **Single Source of Truth** for runtime validation and TypeScript contracts across `apps/web`, `apps/api`, and `apps/telemetry-ms`.
 
-## 🎯 Архитектурные правила
+## 1. Hard Rules
 
-1. **Запрет на дублирование типов:** Никогда не создавай ручные интерфейсы DTO на фронтенде или бэкенде, если эти данные пересекают границу сети (HTTP / SSE / Microservice).
-2. **Схема первична, тип вторичен:** Сначала описывается `Zod`-схема, затем из неё выводится тип через `z.infer<typeof Schema>`.
-3. **Zero Runtime Dependencies (кроме `zod`):** В `packages/shared-schemas` не должно быть зависимостей от React, Next.js, NestJS или Prisma.
+1. **No Duplicate DTOs:** Never hand-write network-boundary interfaces in `apps/web` or `apps/api` — import Zod schemas and inferred types (`z.infer<typeof Schema>`) from `@repo/shared-schemas`.
+2. **Zero Framework Dependencies:** Only `zod` is allowed as a runtime dependency (never import React, Next.js, NestJS, or Prisma).
+3. **Native ESM `.js` Extensions:** Relative imports inside `packages/shared-schemas/src/*` must use `.js` extensions.
+4. **Rebuild After Edits (Critical):** `turbo.json` runs `typecheck` with `dependsOn: ["^typecheck"]` (not `^build`), while `apps/api` consumes built `dist/` declarations. After changing any file in `packages/shared-schemas/src/`, run:
 
-## 🧱 Обязательные схемы пакета
+   ```bash
+   pnpm --filter @repo/shared-schemas build
+   pnpm --filter @repo/shared-schemas test
+   ```
 
-### 1. Роли и RBAC (`roles.schema.ts`)
+## 2. Package Map (`packages/shared-schemas/src/`)
 
-- `RoleEnum = z.enum(['GUEST', 'USER', 'ADMIN'])`
-- `VisitorRoleType = z.enum(['TEAM_LEAD', 'RECRUITER', 'DEVELOPER', 'FOUNDER', 'OTHER'])`
+Check actual exports in `packages/shared-schemas/src/index.ts` instead of duplicating field lists in docs:
 
-### 2. Контракты аутентификации и профиля (`auth.schema.ts`)
+- `roles.schema.ts` — `RoleEnum` (`GUEST` | `USER` | `ADMIN`), `ROLES`, `VisitorRoleType`.
+- `auth.schema.ts` — `RegisterSchema`, `LoginSchema`, `VerifyEmailSchema`, `ResendVerificationSchema`, `ForgotPasswordSchema`, `ResetPasswordSchema`, `SessionProfileSchema`, `JwtSessionPayloadSchema`, cookie name constants (`KB_ACCESS_COOKIE_NAME`, `KB_HAS_REFRESH_COOKIE_NAME`), `resolveJwtSecret`.
+- `knowledge.schema.ts` — `KnowledgeCategoryEnum`, `LOCALIZED_SUBTOPIC_LABELS`, `getKnowledgeCategoryLabel`, `formatKnowledgeSegmentLabel`, `ArticleMetaSchema`, `KnowledgeSearchPayloadSchema`.
+- `telemetry.schema.ts` — `TelemetryEventTypeEnum` (`USER_AUTHENTICATED` | `ARTICLE_VIEWED` | `ARTICLE_HELPFUL` | `SYSTEM_HEARTBEAT`), `TelemetryEventSchema`, `SystemEventsQuerySchema`, `TelemetryStatsResponseSchema`.
+- `pagination.schema.ts` — `OffsetPaginationQuerySchema`, `CursorPaginationQuerySchema`, paginated response factories.
+- `capabilities.schema.ts` — `SystemCapabilitiesSchema` (`mode`, `persistence`, `rateLimiter`, `telemetryMode`, `integrations`, `oauthProviders`), `OAUTH_ERROR_CODES`.
+- `api-routes.ts` — `API_ENDPOINTS`, `ApiEndpointPath`, `resolveEndpoint(template, pathParams)`.
+- `analytics-events.ts` — `CLIENT_ANALYTICS_EVENTS`, `SERVER_ANALYTICS_EVENTS`, `POSTHOG_WEBHOOK_MATCHED_EVENTS`, `ClientAnalyticsEventPayloads`.
+- `exploration.schema.ts` — `EXPLORATION_STEPS`, `EXPLORATION_MILESTONES`, `ExplorationProgressSchema`, onboarding helpers.
+- `finops.schema.ts` — `ADMIN_FINOPS_PROVIDERS`, `AdminFinopsTabResponseSchema`, `AdminFinopsQuerySchema`.
+- `tech-radar.schema.ts` — `TechRadarItemSchema` and 17 localized ADRs.
+- `locale.schema.ts` — `SupportedLocaleEnum` (`en` | `uk` | `ru`), `DEFAULT_LOCALE`, `LOCALE_METADATA`.
+- `lab/*.schema.ts` — Live-backend Engineering Lab schemas (`redis-lab`, `rwa-lab`, `storefront-lab`).
+- `log-sanitizer.util.ts` — `sanitizeLogValue` & `redactSensitiveErrorText` shared by `apps/api` and `apps/telemetry-ms`.
 
-- `RegisterSchema`, `LoginSchema`, `VerifyEmailSchema`, `ResendVerificationSchema`, `ForgotPasswordSchema`, `ResetPasswordSchema`:
-  - `email`: `NormalizedEmailSchema` (`trim().toLowerCase().max(254)` + `z.email()`).
-  - `password` / `newPassword`: `PasswordSchema` (`min(5).max(128)`), `code`: `OtpCodeSchema` (`/^\d{6}$/`).
-  - `onboarding`: опциональный `OnboardingSyncInputSchema` для бесшовного `pre_signup_merge`.
-- `SessionProfileSchema`:
-  - `id`: `z.uuid().nullable()`
-  - `displayName`: `z.string().nullable()`
-  - `role`: `RoleEnum` (`GUEST` | `USER` | `ADMIN`)
-  - `expiresAt`: `z.iso.datetime().nullable()`
+## 3. Contract Regression Tests
 
-### 3. Метаданные Базы Знаний (`knowledge.schema.ts`)
-
-- `KnowledgeCategoryEnum = z.enum(['this-project', 'react', 'nextjs', 'typescript', 'nestjs', 'nestjs-prisma', 'architecture-devops', 'databases-sql', 'testing', 'system-design', 'others'])`
-- `getKnowledgeCategoryLabel(category, locale)` и `formatKnowledgeSegmentLabel(segment, locale)` — локализованные названия корневых разделов и вложенных подпапок любой глубины.
-- `ArticleMetaSchema`:
-  - `slug`: `z.string().min(1)`
-  - `category`: `KnowledgeCategoryEnum`
-  - `viewsCount`: `z.number().int().nonnegative()`
-  - `helpfulCount`: `z.number().int().nonnegative()`
-  - `updatedAt`: `z.iso.datetime()`
-- `KnowledgeSearchItemSchema` и `KnowledgeSearchPayloadSchema` — единый контракт ответа `/search-index/[locale]` и клиентского `Cmd+K` (`items`, `topTags`, без дублирования локальных Zod-схем в `apps/web`).
-
-### 4. События телеметрии и SSE (`telemetry.schema.ts`)
-
-- `TelemetryEventTypeEnum = z.enum(['GUEST_PASS_ISSUED', 'ARTICLE_VIEWED', 'ARTICLE_HELPFUL', 'SYSTEM_HEARTBEAT'])`
-- `TelemetryEventSchema`:
-  - `id`: `z.uuid()`
-  - `type`: `TelemetryEventTypeEnum`
-  - `message`: `z.string()`
-  - `actorName`: `z.string().optional()`
-  - `actorRole`: `VisitorRoleType.optional()`
-  - `slug`: `z.string().optional()`
-  - `timestamp`: `z.iso.datetime()`
-
-### 5. Матрица технологий и ADR (`tech-radar.schema.ts`)
-
-- `TechCategoryEnum = z.enum(['Frontend', 'Backend', 'Database & Storage', 'DevOps & DX', 'Architecture'])`
-- `TechRadarItemSchema`:
-  - `id`: `z.string()`
-  - `name`: `z.string()`
-  - `category`: `TechCategoryEnum`
-  - `experienceYears`: `z.number()`
-  - `level`: `z.enum(['Core', 'Production', 'Experimental'])`
-  - `adrWhy`: `z.string()`
-  - `adrWhere`: `z.string()`
-  - `adrHow`: `z.string()`
-
-### 6. Мультиязычность и локали (`locale.schema.ts`)
-
-- `SupportedLocaleEnum = z.enum(['en', 'uk', 'ru'])`
-- `DEFAULT_LOCALE = 'en'`
-- `LOCALE_METADATA`: словарь кодов, коротких меток (`EN`, `UA`, `RU`), нативных названий языков, тегов для `Intl` (`intlLocale`: `'en-US' | 'uk-UA' | 'ru-RU'`), OpenGraph-локалей (`ogLocale`: `'en_US' | 'uk_UA' | 'ru_RU'`) и URL-префиксов (`urlPrefix`: `'' | '/ua' | '/ru'`).
-
-### 7. Контракты Offset и Cursor пагинации (`pagination.schema.ts`, `knowledge.schema.ts`, `telemetry.schema.ts`)
-
-- `OffsetPaginationQuerySchema` (`limit`, `offset`), `PaginatedArticleMetricsQuerySchema` (`limit`, `offset`, `category`, `sortBy: 'viewsCount' | 'helpfulCount'`) и фабрика `createOffsetPaginatedResponseSchema(ItemSchema)` (используется в `PaginatedArticleMetricsResponseSchema` для `GET /api/knowledge/metrics/paginated`).
-- `CursorPaginationQuerySchema` (`limit`, `cursor`), `SystemEventsQuerySchema` (`limit`, `cursor`, `eventType`), `TelemetryStatsResponseSchema` и фабрика `createCursorPaginatedResponseSchema(ItemSchema)` (используется в `PaginatedSystemEventsResponseSchema` для `GET /api/telemetry/events`).
-
-### 8. Возможности системы, общие роуты и реестр событий аналитики (`capabilities.schema.ts`, `api-routes.ts`, `analytics-events.ts`)
-
-- `SystemCapabilitiesSchema` (`status: 'ok'`, `mode: 'demo' | 'development' | 'production'`, `persistence: 'postgresql' | 'in-memory-fallback'`, `rateLimiter: 'redis' | 'in-memory'`, `telemetryMode: 'tcp-microservice' | 'in-process-fallback'`, `telemetryTcpConnected: boolean`, `integrations: { redisCache, s3ObjectStorage, telegramBotAuth, sentryObservability, posthogAnalytics }`, `timestamp: z.iso.datetime()`).
-- `API_ENDPOINTS`, типы `ApiEndpointPath` / `EndpointPathParams` и универсальный резолвер `resolveEndpoint(template, pathParams)` — единый реестр клиентских `/api/*` путей (включая параметризованные шаблоны вроде `/api/knowledge/:slug/view`), потребляемый Axios-клиентом `apiClient` (`apps/web/src/shared/lib/api-client.ts`).
-- `CLIENT_ANALYTICS_EVENTS`, `SERVER_ANALYTICS_EVENTS`, `ANALYTICS_EVENTS` и `POSTHOG_WEBHOOK_MATCHED_EVENTS` (`analytics-events.ts`) — единый типизированный реестр событий PostHog для фронтенда и бэкенда без magic strings (проверяется на непересечение клиентских/серверных событий и `snake_case` в `contracts.test.ts`).
-- `EXPLORATION_STEPS`, `EXPLORATION_MILESTONES`, `ExplorationMilestoneSchema`, `ExplorationProgressSchema` (`exploration.schema.ts`) — единый типизированный контракт шагов онбординга/исследования системы с ISO-таймстемпами (`startedAt`, `completedAt`, `steps[step]: ISO | null`), хелперами `markExplorationStep`, `isOnboardingCompleted` и `getTimeToCompleteMs` (нулевые magic strings между `apps/web` и будущим Prisma-модулем пользователей в `apps/api`).
-- `ADMIN_FINOPS_PROVIDERS`, `AdminFinopsTabResponseSchema`, `AdminFinopsQuerySchema` (`finops.schema.ts`) — единый контракт вкладок Admin Cloud FinOps Control Plane (`redis`, `postgres`, `render`, `vercel`, `sentry`, `posthog`).
-
-### 8.5. Общий санитайзер логов (`log-sanitizer.util.ts`)
-
-- `sanitizeLogValue(value: string, maxLength = 300): string` — единая чистая функция защиты от Log Forging (удаляет ANSI escape-последовательности, `CR/LF` и ASCII control chars, обрезает строку по `maxLength`), переиспользуемая одновременно в `apps/api` и `apps/telemetry-ms`.
-
-### 9. Тестирование контрактов (`src/__tests__/`)
-
-- Регрессионные unit-тесты на `Vitest` (`api-routes.test.ts`, `contracts.test.ts` и `log-sanitizer.util.spec.ts`) покрывают `resolveEndpoint`, `sanitizeLogValue`, валидацию `SystemCapabilitiesSchema`, `PaginatedArticleMetricsQuerySchema` (defaults & bounds), `SystemEventsQuerySchema` и целостность 17 локализованных ADR в `tech-radar.schema.ts` (см. `.agents/testing/testing-strategy.md`).
+`packages/shared-schemas/src/__tests__/` verifies `resolveEndpoint`, `sanitizeLogValue`, `SystemCapabilitiesSchema`, pagination bounds, disjoint `CLIENT_*` / `SERVER_*` analytics event names (`snake_case`), and 17 localized ADRs.

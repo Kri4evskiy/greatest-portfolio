@@ -6,21 +6,18 @@ description: Use when an approved plan already exists and work should be execute
 
 # Executing Plans
 
-## Purpose
-
-Выполнять уже утверждённый план без потери контроля над качеством.
+Execute an approved plan in small verified batches without scope drift.
 
 ## Workflow
 
-1. Прочитать план и проверить, нет ли противоречий.
-2. Разбить исполнение на небольшие батчи.
-3. После каждого батча запускать релевантные проверки.
-4. Фиксировать прогресс кратко и предметно.
-5. Останавливаться при блокере, а не угадывать.
+1. Review the plan for contradictions against current code.
+2. Execute in small, logical batches.
+3. Run targeted verification (`lint`, `typecheck`, relevant tests) after each batch.
+4. Report concise factual progress.
+5. Stop and ask on blockers instead of guessing.
 
 ## Rules
 
-- не начинать реализацию, если план ещё спорный;
-- не пропускать верификацию;
-- не расширять scope самовольно;
-- при изменении архитектурного решения сначала обновлять документы.
+- Do not expand scope unprompted.
+- Never skip verification gates.
+- Keep relevant docs/contracts synchronized when architectural behavior changes.

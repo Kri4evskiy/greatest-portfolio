@@ -6,29 +6,22 @@ description: Use before creative or architectural work. Clarify intent, constrai
 
 # Brainstorming
 
-## Purpose
+Turn raw ideas into clear architectural decisions before writing code.
 
-Превращать сырую идею в внятное проектное решение до начала реализации.
+## When to Use
 
-## When to use
-
-- выбор стека;
-- выбор архитектуры;
-- проектирование новой фичи;
-- спорные инженерные развилки;
-- подготовка `PROJECT_PLAN.md`, `ARCHITECTURE.md`, `AGENTS.md`.
+Stack choices, architecture shifts, new feature design, contentious engineering trade-offs, or updating specs/ADRs.
 
 ## Workflow
 
-1. Сначала изучить текущий контекст проекта и существующие документы.
-2. Уточнить цель, ограничения и критерии успеха.
-3. Предложить 2-3 подхода с trade-offs.
-4. Дать рекомендацию с обоснованием.
-5. Зафиксировать согласованное решение в `.md` документе.
+1. Inspect existing project context and relevant `.agents/` docs.
+2. Clarify goal, constraints, and success criteria.
+3. Present 2-3 options with concrete trade-offs.
+4. Recommend the simplest correct approach with rationale.
+5. Record agreed decisions before implementing.
 
 ## Rules
 
-- не прыгать в код до согласования направления;
-- не смешивать brainstorming и реализацию;
-- признавать конфликты и ограничения явно;
-- предпочитать минимально сложное правильное решение.
+- Do not jump into code before alignment.
+- Surface conflicts and Free-Tier / security constraints explicitly.
+- Prefer minimal complexity that satisfies requirements.

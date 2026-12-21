@@ -1,43 +1,44 @@
-# 🧠 Управление состоянием, Offline-First кэш и Формы (`apps/web`)
+# State Management, Offline Cache & Forms (`apps/web`)
 
-Этот документ устанавливает строгие границы между серверным кэшем, клиентским UI-стейтом и формами.
+Strict separation between server cache (`TanStack Query v5`), client UI state (`Zustand`), offline storage (`IndexedDB`), and client forms (`React Hook Form` + `Zod`).
 
-## 1. Железное правило разделения стейта
+## 1. Server State (`TanStack Query v5` in `queries/*.ts`)
 
-- **Серверный стейт (`TanStack Query v5`):** Любые данные, приходящие из `apps/api` (профиль текущей сессии `/api/auth/me`, матрица `/api/capabilities`, метрики статей `/api/knowledge/metrics*`, телеметрия `/api/telemetry/*`, отправка реакции `helpful`).
-  - **Стандарт 3-слойной структуры `queries/*.ts`:**
-    1. **Standalone Fetcher (Service):** экспортируемая функция (`fetchSystemCapabilities(signal?)`, `fetchPaginatedKnowledgeMetrics(params, signal?)`), использующая `apiClient` (`apps/web/src/shared/lib/api-client.ts` поверх `Axios` с `withCredentials: true`, `allowAbsoluteUrls: false`, `timeout: 16_000ms` > 15s бэкенда, `get/post/put/patch/delete`, `interceptors`, `X-Request-Id`, `204 No Content`, `onUploadProgress`, `AbortSignal` и Zod-валидацией) с типизированными `ApiEndpointPath` роутами.
-    2. **Options Factory (`queryOptions` / `infiniteQueryOptions`):** единый источник `queryKey`, `queryFn: ({ signal }) => fetcher(..., signal)` и `staleTime` — переиспользуется и в хуках, и при императивном `prefetchQuery` / `invalidateQueries`. При размонтировании/смене фильтров отмена пробрасывается в `fetch`, а глобальный `QueryCache.onError` в `QueryProvider` отфильтровывает `AbortError` / `CancelledError` (включая штатные отмены `React 19 StrictMode` в `dev` — в DevTools Network их можно скрыть фильтром `-status-code:0`) и передаёт реальные 5xx/сетевые сбои в prod-only `captureClientException` (`NODE_ENV === 'production'`).
-    3. **Hook Controller (`use*`):** тонкий хук (`useQuery(...)`, `useInfiniteQuery(...)`, `useMutation(...)`) для UI-компонентов.
-  - **Стандарт деструктуризации хуков `TanStack Query v5` (`useQuery`, `useInfiniteQuery`, `useMutation`):**
-    - В `TanStack Query v5` возвращаемый объект результата создаётся заново на каждом рендере, тогда как методы действий (`mutate`, `mutateAsync`, `reset`, `refetch`, `fetchNextPage`) референциально стабильны.
-    - Для `useQuery` / `useInfiniteQuery` дополнительно работает механизм **Tracked Properties** (`notifyOnChangeProps: 'tracked'`): библиотека отслеживает через getter'ы, к каким именно полям обратился компонент, и не ре-рендерит его при изменении неиспользуемых полей (например `isFetching` или `dataUpdatedAt`). **Запрещено** пробрасывать весь объект `query` целиком или делать `{ ...query }` (это считывает все getter'ы и отключает оптимизацию).
-    - В компонентах **всегда деструктуризируй** только нужные поля (`const { data, isPending, isError, refetch } = use*Query()` и `const { mutateAsync, reset, isPending, isError, error } = use*Mutation()`) — это даёт стабильные зависимости в `useEffect` / `useCallback`, сохраняет Tracked Properties и идеально дружит с `React 19 Compiler`. (Если в одном компоненте несколько запросов, используй явные алиасы при деструктуризации: `const { data: capabilities, isPending: isCapabilitiesPending } = useSystemCapabilities()`.)
-- **Клиентский UI-стейт (`Zustand`):** Только синхронное состояние интерфейса, не принадлежащее серверу:
-  - [`apps/web/src/shared/store/use-ui-store.ts`](../../apps/web/src/shared/store/use-ui-store.ts): модалки `AuthModal` и `Cmd+K`, выбранная технология в `ADR Inspector` и фильтры `Tech Radar`, состояние открытых веток сайдбара Базы Знаний (`expandedKbFolders`), активная палитра `palette` (с императивным вызовом `uiStore.getState().actions.syncPaletteFromStorage()` в `ThemeProvider` без лишней подписки на стор).
-  - **ЗАПРЕЩЕНО** сохранять ответы `fetch` / `axios` или JWT-токены внутри `Zustand`.
+All API data (`/api/auth/me`, `/api/capabilities`, `/api/knowledge/*`, `/api/telemetry/*`, `/api/lab/*`, `/api/admin/finops/*`) belongs strictly in `TanStack Query` — **never** in `Zustand`.
 
-### Стандарт написания Zustand-сторов (Обязательно для всех новых сторов)
+- **Mandatory 3-Layer `queries/*.ts` Structure:**
+  1. **Standalone Fetcher:** Exported async function (`fetchX(params, signal?)`) using `apiClient` (`apps/web/src/shared/lib/api-client.ts`: Axios, `withCredentials: true`, `allowAbsoluteUrls: false`, `timeout: 16_000ms` > 15s backend timeout, `X-Request-Id`, `AbortSignal`, Zod validation) and typed `ApiEndpointPath` routes.
+  2. **Options Factory:** `queryOptions(...)` / `infiniteQueryOptions(...)` defining `queryKey`, `queryFn: ({ signal }) => ...`, and `staleTime` (reused for `prefetchQuery` / `invalidateQueries`). Global `QueryCache.onError` filters `AbortError`/`CancelledError` and reports real 5xx/network failures in production only.
+  3. **Thin Hook Controller:** `use*Query` / `use*Mutation` wrapping the options factory.
+- **Destructuring Rule (Tracked Properties & React 19 Compiler):**
+  - Result objects are recreated each render while action methods (`mutate`, `mutateAsync`, `reset`, `refetch`, `fetchNextPage`) are referentially stable.
+  - **Never** pass or spread the whole query object (`{ ...query }` breaks `notifyOnChangeProps: 'tracked'`).
+  - Always destructure only needed fields (`const { data, isPending, isError, refetch } = use*Query()`). Use explicit aliases when calling multiple queries in one component.
 
-1. **Разделение `State` и `actions`:** описывай `interface DomainState` (данные) и `interface DomainActions` (мутаторы) раздельно (`type DomainStore = DomainState & { actions: DomainActions }`). Объект `actions` создаётся один раз при инициализации стора, имеет стабильную ссылку и не вызывает ре-рендеров при смене полей состояния.
-2. **Приватный базовый стор:** `const useDomainStoreBase = create<DomainStore>(...)` **никогда не экспортируется** напрямую — на уровне TypeScript исключается случайный вызов `useStore()` без селектора (подписка на весь стор).
-3. **Экспорт только явных атомарных хуков и `use<Domain>Actions()`:**
-   - для каждого поля состояния экспортируй точечный хук: `export const usePalette = () => useUIStoreBase((s) => s.palette)`;
-   - для экшенов экспортируй единый хук: `export const useUIActions = () => useUIStoreBase((s) => s.actions)`;
-   - для императивных вызовов вне React-компонентов (провайдеры, `storage`-слушатели, unit-тесты) экспортируй non-hook хендл: `export const uiStore: Pick<StoreApi<UIStore>, 'getState' | 'subscribe'> = { getState: useUIStoreBase.getState, subscribe: useUIStoreBase.subscribe }`.
-4. **Совместимость с `React 19 Compiler` и Next.js SSR/SSG:**
-   - **НЕ используй `createSelectors` (`store.use.field()`):** при включённом `babel-plugin-react-compiler` динамический вызов хуков через свойство объекта не соответствует статическому правилу `use*` и может ломать авто-мемоизацию / Rules of Hooks.
-   - **НЕ читай `localStorage` / `sessionStorage` на top-level модуля** при инициализации `initialState`: в Next.js App Router (SSR/SSG) это приведёт к `ReferenceError` на сервере или `Hydration Mismatch` — гидратацию браузерного хранилища выполняй строго после монтирования через экшены (`syncPaletteFromStorage`, `hydrateKbFoldersFromSession`) или `<head>` Zero-FOUC скрипт.
+## 2. Client UI State (`Zustand` Standard)
 
-## 2. Браузерная БД `IndexedDB` + `TanStack Query Persister`
+Use `Zustand` (`apps/web/src/shared/store/*`) strictly for synchronous UI state (modals, `TechRadar` filters, `expandedKbFolders`, `palette`, exploration milestones). **Never** store API responses or JWT tokens in `Zustand`.
 
-- Для реализации стандарта **Offline-First** используется синглтон `getQueryClient()` в `apps/web/src/shared/providers/query-provider.tsx` (изолированный инстанс на каждый SSR/SSG-рендер на сервере и единый `browserQueryClient` в браузере) совместно с однократным восстановлением из `IndexedDB` (`greatest-portfolio-query-cache`) через низкоуровневые `persistQueryClientRestore` / `persistQueryClientSubscribe` и `IsRestoringProvider` (`@tanstack/react-query-persist-client` + `idb-keyval`).
-- Такой паттерн обязателен для Next.js 16 с `next/root-params`, где `app/[locale]/layout.tsx` является корневым layout: при переключении локали (`[locale]`) `QueryProvider` перемонтируется, но кэш в памяти и флаг завершения первичной гидратации сохраняются без сброса `isRestoring` в `true` и без hydration mismatch при холодном старте.
-- Политика жизни и безопасности кэша: `gcTime: 1000 * 60 * 60 * 24` (24 часа) и `maxAge: 1000 * 60 * 60 * 24` (24 часа), но в `persistQueryClientSubscribe` действует жёсткий allowlist `shouldPersistQueryToIndexedDb` (`dehydrateOptions.shouldDehydrateQuery`): в `IndexedDB` сохраняются **только** успешные офлайн-безопасные запросы `['knowledge', ...]`. Auth-сессия (`['auth', 'me']`) и живая телеметрия (`['telemetry', ...]`, `['system', ...]`) никогда не персистятся в `IndexedDB`, чтобы не воскрешать просроченные/отозванные сессии.
-- Когда Team Lead повторно открывает прочитанную статью или переключает вкладки даже с отключенной сетью в Chrome DevTools (`Offline`), метаданные и клиентский кэш отдаются из `IndexedDB` за `0 мс`.
+1. **Split `State` and `actions`:** Define `DomainState` and `DomainActions` separately (`type DomainStore = DomainState & { actions: DomainActions }`). `actions` stays referentially stable across state changes.
+2. **Private Base Store:** Never export `useDomainStoreBase` directly (prevents accidental whole-store `useStore()` subscriptions at the TS level).
+3. **Explicit Atomic Hooks + Non-Hook Handle:**
+   - Export per-field selectors: `export const usePalette = () => useUIStoreBase((s) => s.palette)`.
+   - Export actions hook: `export const useUIActions = () => useUIStoreBase((s) => s.actions)`.
+   - Export imperative handle for providers/listeners/tests: `export const uiStore: Pick<StoreApi<UIStore>, 'getState' | 'subscribe'> = { getState: ..., subscribe: ... }`.
+4. **React 19 Compiler & SSR Safety:**
+   - **Never** use `createSelectors` (`store.use.field()`) — dynamic property hook calls break React Compiler auto-memoization / Rules of Hooks.
+   - **Never** read `localStorage`/`sessionStorage` at module top-level during `initialState` — hydrate strictly post-mount via store actions or Zero-FOUC `<head>` script.
 
-## 3. Формы и валидация (`React Hook Form` + `Zod`)
+## 3. Offline-First `IndexedDB` Persister (`QueryProvider`)
 
-- Все формы строятся исключительно на `react-hook-form` + `@hookform/resolvers/zod`.
-- Схемы валидации импортируются напрямую из `@repo/shared-schemas` (например, `LoginSchema`, `RegisterSchema`).
-- Инпуты работают без лишних ререндеров всего дерева формы; кнопки сабмита блокируются на время `isSubmitting` / `mutation.isPending` и поддерживают Optimistic UI для реакций на статьи.
+- `apps/web/src/shared/providers/query-provider.tsx` keeps an isolated `QueryClient` per SSR render and a browser singleton `browserQueryClient` across `[locale]` root-layout remounts, restored once via `persistQueryClientRestore` / `persistQueryClientSubscribe` + `IsRestoringProvider` (`idb-keyval`, `gcTime` & `maxAge` = 24h).
+- **Security Allowlist (`shouldPersistQueryToIndexedDb`):** Persist **only** successful offline-safe `['knowledge', ...]` queries. **Never** persist auth (`['auth', 'me']`) or live telemetry/system queries (`['telemetry', ...]`, `['system', ...]`) in `IndexedDB`.
+- Guard `typeof window.indexedDB === 'undefined'` for `jsdom` tests.
+
+## 4. Client Forms (`React Hook Form` + `Zod`)
+
+- Build all client forms (`AuthModal`, `/auth/*`, settings/filters) with `react-hook-form` + `@hookform/resolvers/zod` using schemas imported from `@repo/shared-schemas` (`LoginSchema`, `RegisterSchema`, `VerifyEmailSchema`, `ForgotPasswordSchema`, `ResetPasswordSchema`).
+- Always provide explicit `defaultValues`.
+- Avoid top-level `watch()` (triggers full-form re-renders); prefer `useWatch()` scoped to child components.
+- Wire controlled `@repo/ui` inputs cleanly via `Controller` or `useController` and `Field` primitives (`Field`, `FieldLabel`, `FieldError`).
+- Disable submit buttons while `isSubmitting || mutation.isPending` and handle error/reset states deterministically.

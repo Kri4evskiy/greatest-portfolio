@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*",
+        "$TURBO_ROOT$/AGENTS.md",
+        "$TURBO_ROOT$/.agents/**/*.md",
+        "$TURBO_ROOT$/.github/copilot-instructions.md"
+      ]
+    }
+  }
+}

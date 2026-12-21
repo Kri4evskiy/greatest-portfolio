@@ -6,21 +6,11 @@ description: Create distinctive, production-grade UI with a clear visual directi
 
 # Frontend Design
 
-## Purpose
-
-Собирать сильный интерфейс, который выглядит как осознанный продукт, а не как шаблонный AI-output.
+Build intentional editorial engineering interfaces instead of generic AI templates.
 
 ## Rules
 
-- сначала выбрать визуальное направление;
-- типографика и композиция важнее декоративных эффектов;
-- не использовать безопасные шаблонные hero/block patterns по инерции;
-- не перегружать интерфейс карточками, градиентами и glow-эффектами;
-- responsive и accessibility обязательны;
-- дизайн должен быть совместим с production-разработкой.
-
-## For this project
-
-- сохранять ощущение современного инженерного продукта;
-- уважать контент: статьи, проекты, идеи должны читаться легко;
-- визуальный язык должен поддерживать личный бренд, а не спорить с ним.
+- Commit to the Workfolio Editorial visual direction (`Border Diet`, high-contrast typography, restrained `--brand-accent`).
+- Prioritize typography, spacing, and hierarchy over decorative cards, gradients, glow effects, or icon clutter.
+- Enforce mobile-first responsiveness (`360px+`), WCAG AA contrast, and `prefers-reduced-motion`.
+- Use only `@repo/ui` primitives and semantic tokens — keep every design choice production-ready.

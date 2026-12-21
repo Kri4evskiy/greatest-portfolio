@@ -1,82 +1,50 @@
-# 🐳 Инфраструктура, Docker и Cloud-деплой (`docker/`, `Vercel`, `Render`, `Neon`)
+# Docker, Cloud Free-Tier Deploy & Keep-Alive (`docker/`, Vercel, Render, Neon, Upstash)
 
-Этот документ описывает правила контейнеризации монорепозитория, Cloud Free-Tier топологию и инварианты Keep-Alive. Правила наблюдаемости (`Sentry v11`, `PostHog EU`, `Telegram Admin Ops`, webhooks) вынесены в отдельный доменный файл **`.agents/architecture/observability.md`**.
+Containerization rules, `$0/mo` EU production topology, and incident troubleshooting runbook. Observability specifics live in [.agents/architecture/observability.md](./observability.md).
 
-## 1. Multi-stage Dockerfiles с `turbo prune`
+## 1. Multi-Stage Dockerfiles (`docker/`)
 
-Каждое приложение (`apps/web`, `apps/api`, `apps/telemetry-ms`) собирается по 3-ступенчатому шаблону в папке `docker/`:
+Each app (`web`, `api`, `telemetry-ms`) uses a 3-stage `node:24-alpine` build:
 
-1. **Stage 1 (`pruner`):** Использует `turbo prune @repo/<app-name> --docker`, чтобы вырезать из монорепозитория только те пакеты (`packages/shared-schemas`, `packages/ui`), от которых зависит конкретный сервис, и сформировать изолированный lockfile.
-2. **Stage 2 (`installer & builder`):** Предварительно прогревает бинарник `pnpm@12.29.0` в кэшируемом слое (`corepack prepare ... && pnpm --version`), ставит зависимости через `pnpm install --frozen-lockfile --ignore-scripts` с использованием BuildKit Cache Mount (`--mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store`), запускает `pnpm turbo run build --filter=@repo/<app-name>...` и очищает `devDependencies` (`pnpm prune --prod --ignore-scripts`). Для `api` на базе Rust-free Prisma 7 не требуется обход с `/tmp/.prisma`: сгенерированный ESM-клиент компилируется `tsc` прямо в `apps/api/dist/generated/prisma/`, а WASM-рантайм остаётся в production-зависимостях `@prisma/client`.
-3. **Stage 3 (`runner`):** Чистый `node:24-alpine` образ, работающий от непривилегированного пользователя (`USER node` / `nextjs`), содержащий только скомпилированный артефакт (`standalone` для Next.js, `dist` + production `node_modules` для NestJS — без `openssl` в рантайме для `api`).
+1. **`pruner`:** `turbo prune @repo/<app> --docker` extracts minimal workspace subset and lockfile.
+2. **`builder`:** Pre-warms `pnpm` from `packageManager`, installs via `pnpm install --frozen-lockfile --ignore-scripts` with BuildKit store cache mount, builds via `pnpm turbo run build --filter=@repo/<app>...`, prunes dev deps (`pnpm prune --prod --ignore-scripts`). Rust-free Prisma 7 compiles ESM client directly into `apps/api/dist/generated/prisma/`.
+3. **`runner`:** Non-root (`USER node`/`nextjs`), minimal runtime artifact (`standalone` for Next.js; `dist` + prod `node_modules` for NestJS). `docker/api.Dockerfile` starts via `node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`.
 
-## 2. Разделение `docker-compose.yml` (Zero-Friction Demo) и `docker-compose.prod.yml` (Strict Production)
+## 2. Compose Dual-Mode & Sync Rule
 
-> **⚠️ ПРАВИЛО СИНХРОНИЗАЦИИ COMPOSE-ФАЙЛОВ:** При добавлении новых сервисов (например, `redis`, `minio`, `nginx`), сетей, volumes или переменных окружения **ОБЯЗАТЕЛЬНО** синхронизировать изменения сразу в обоих файлах (`docker-compose.yml` и `docker-compose.prod.yml`) с учетом их режима безопасности.
+> **Compose Sync Rule:** When adding/changing services, networks, volumes, or env vars, update **both** `docker-compose.yml` and `docker-compose.prod.yml` respecting their security posture.
 
-Оркестрация разделена на два режима с сохранением двух изолированных bridge-сетей (`backend-network` и `frontend-network`):
+- **`docker-compose.yml` (Local Reviewer Demo — 1-command start without `.env`):**
+  - Sets `WORKFOLIO_DEMO_MODE: "true"` (auto-seeds demo/admin accounts, `secure: false` cookies for `http://localhost:3000`, falls back to `DEFAULT_DEV_JWT_SECRET`).
+  - Binds `postgres` (`127.0.0.1:5432`) and `redis` (`127.0.0.1:6379`) to loopback only; `telemetry-ms` (`:4001`) has no host ports.
+- **`docker-compose.prod.yml` (Strict Production):**
+  - Hardened (`init: true`, `read_only: true`, `cap_drop: ALL`, `redis:7-alpine` with `chmod 600 /tmp/redis.conf` + AOF + `noeviction`).
+  - No `WORKFOLIO_DEMO_MODE`; fails fast via `${VAR:?}` and `loadAppConfig()` if `JWT_SECRET` (`>= 32` chars), `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `WEB_ORIGIN`, or `NEXT_PUBLIC_SITE_URL` are missing.
+  - Zero host ports on `postgres`, `redis`, and `telemetry-ms` (`backend-network` only). `api` bridges `backend-network` + `frontend-network`; `web` sits on `frontend-network` only and waits for `api` `service_healthy`.
 
-1. **`docker-compose.yml` (Local Reviewer Demo — запуск в 1 команду без `.env`):**
-   - Поднимается командой `docker compose up --build -d`.
-   - В `api` передается `WORKFOLIO_DEMO_MODE: "true"` и `JWT_SECRET: ${JWT_SECRET:-}` (если `.env` нет, оба сервиса `api` и `web` автоматически подтягивают единый `DEFAULT_DEV_JWT_SECRET` из `@repo/shared-schemas` через `resolveJwtSecret()`).
-   - При `isProduction && isDemoMode` в `apps/api/src/config/app.config.ts` разрешается старт с демо-кредами, выводится предупреждение `[WORKFOLIO DEMO MODE]` в лог, а кука `kb_access_token` ставится с `secure: false` для работы по `http://localhost:3000`.
-2. **`docker-compose.prod.yml` (Strict Production):**
-   - Поднимается командой `docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d`.
-   - `WORKFOLIO_DEMO_MODE` отсутствует: `JWT_SECRET` (`>= 32` символов), `ADMIN_SECRET_PASSCODE`, `POSTGRES_PASSWORD`, `WEB_ORIGIN` и `NEXT_PUBLIC_SITE_URL` принудительно проверяются на уровне парсинга Compose (`${VAR:?}`) и fail-fast валидацией `loadAppConfig()` в NestJS.
-   - Порт `postgres` (`5432`) **не публикуется** на хост-машину и доступен исключительно внутри закрытой сети `backend-network`.
+## 3. Live Cloud Production (`$0/mo`, EU Frankfurt, Node 24 LTS)
 
-Сетевая сегментация (Zero-Trust Network Segmentation):
+- **Vercel Hobby (`fra1`, `apps/web`):** `https://greatest-workfolio.vercel.app`, Root Directory `apps/web`, Node `24.x`, Fluid Compute ON, Native Skip Deployments (`Automatic`, no legacy `turbo-ignore`), Production Toolbar **OFF** (conflicts with strict CSP). Secrets: `JWT_SECRET`, `API_INTERNAL_URL`; Config: `NEXT_PUBLIC_SITE_URL`, telemetry-off vars.
+- **Render Free Docker (`EU Frankfurt`, `apps/api`):** `https://workfolio-api.onrender.com`, `docker/api.Dockerfile` (context `.`), Health Check `/api/health`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, `NODE_OPTIONS=--max-old-space-size=384` (512 MB RAM guard), `telemetryMode: "in-process-fallback"`, `pg.Pool` (`max: 5`). `DIRECT_URL` and `WORKFOLIO_DEMO_MODE` are **absent** from Render runtime env.
+  - **Build Filters:** Included `apps/api/**`, `packages/shared-schemas/**`, `docker/api.Dockerfile`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`, `tsconfig.base.json`, `turbo.json`; Ignored `apps/api/**/*.md`, `apps/api/test/**`.
+- **Neon.tech Free (`PostgreSQL 18`, `AWS eu-central-1`):** `0.25-0.5 CU`, `Scale to Zero: 5 min`, `History: 6h`, pooled `-pooler` URL (`?sslmode=require`) in Render.
+- **Upstash Redis Free (`EU Frankfurt`):** TLS `rediss://`, Eviction ON, backs `RedisThrottlerStorage`, Cache-Aside, ZSET leaderboard, refresh rotation, and revocation keys.
 
-- **`backend-network` (полностью закрытый контур):**
-  - `postgres`: `postgres:16-alpine` с healthcheck (`pg_isready`) и volume. В локальном `docker-compose.yml` порт `127.0.0.1:5432:5432` привязан строго к loopback-интерфейсу хоста (для DBeaver/DataGrip); в `docker-compose.prod.yml` секция `ports` удалена полностью.
-  - `redis` **[Planned — Приоритет №2, ещё не добавлен в `docker-compose.yml`]:** планируемый in-memory кэш и distributed rate limiter (`redis:7-alpine`) с healthcheck (`redis-cli ping`). Будет привязан к `127.0.0.1:6379:6379` локально для Redis Insight и изолирован строго внутри `backend-network` в продакшене (с graceful in-memory fallback без `REDIS_URL`).
-  - `telemetry-ms`: микросервис телеметрии (TCP `:4001`). Порт **не экспонируется наружу** на хост и доступен только для `api` внутри docker-сети.
-- **`frontend-network` (демилитаризованный контур):**
-  - `api`: основной бэкенд NestJS 12. Подключен к **обеим сетям**, выступает защищенным шлюзом. Оснащен встроенным healthcheck (`wget http://127.0.0.1:4000/api/health`).
-  - `web`: фронтенд Next.js 16 (порт `3000:3000`). Подключен только к `frontend-network`, не имеет прямого доступа к базе данных и TCP-микросервису. Запускается строго после успешного healthcheck API (`condition: service_healthy`).
+## 4. Keep-Alive Invariant (`cron-job.org`)
 
-## 3. Связь Docker-рантайма с Наблюдаемостью
+- Render Free sleeps after `15m` idle (`750h/mo` account limit -> max **1** always-on Free service per account).
+- External `cron-job.org` pings **`GET https://workfolio-api.onrender.com/api/health`** every `10m` (`Save responses = OFF`, alert after 2 failures).
+- **NEVER switch to `HEAD`:** Render Free's edge proxy rejects `HEAD` from `cron-job.org` with `502 Bad Gateway` and does NOT reset the idle sleep timer.
+- **CRITICAL:** `GET /api/health` MUST remain public, `@SkipThrottle()`, and execute **0 SQL + 0 Redis commands** (keeps Render warm while allowing Neon to Scale-to-Zero and protecting Upstash quota).
+- `.github/workflows/api-keep-alive.yml` is intentionally `workflow_dispatch`-only — do **not** re-add `schedule: cron` unless explicitly requested.
 
-Полная спецификация `Sentry v11`, `PostHog EU`, `Telegram Admin Ops` и вебхуков вынесена в **👉 [observability.md](./observability.md)**. На уровне Docker-инфраструктуры важно сохранять ровно два контракта:
+## 5. Cloud Troubleshooting Runbook
 
-- В `docker/api.Dockerfile` процесс API стартует через `node --import ./apps/api/dist/instrument.js apps/api/dist/main.js` (ранний ESM-предзагрузчик OpenTelemetry; при отсутствии `SENTRY_DSN` работает как мгновенный no-op).
-- В `docker-compose.prod.yml` пробрасываются опциональные env-переменные Observability (`SENTRY_*`, `POSTHOG_*`, `TELEGRAM_*`) без обязательного требования для автономного self-hosted запуска.
-
-## 4. Nginx Reverse Proxy, Load Balancer и Dual-Mode (Офлайн vs Облако)
-
-Подробная архитектурная спецификация Nginx, пакета `@repo/redis`, интеграции с Cloudflare R2 / AWS S3 и работы системы в автономном режиме («The Big Toggle») задокументирована в:
-👉 **[enterprise-infrastructure-roadmap.md](./enterprise-infrastructure-roadmap.md)**.
-
-## 5. Боевой Cloud Free-Tier стек, лимиты и инвариант Keep-Alive (`cron-job.org`)
-
-- **Живой продакшен (`$0/мес`, EU Frankfurt, Node.js 24 LTS):**
-  - **Frontend (`apps/web`) — Vercel Hobby (`fra1` Frankfurt):**
-    - URL: `https://greatest-workfolio.vercel.app`, Root Directory: `apps/web`, Node.js `24.x`, Fluid Compute: `Enabled`, Deployment Protection: `Standard` (только Preview), Vercel Toolbar в Production: **OFF** (иначе конфликт со строгим CSP).
-    - **Skip Deployments:** включён нативный пропуск (`Ignored Build Step ➔ Behavior: Automatic` — не использовать устаревший `npx turbo-ignore`).
-    - **Env (строго Production):** 🔒 Secret: `JWT_SECRET`, `API_INTERNAL_URL`; `<>` Config: `NEXT_PUBLIC_SITE_URL`, `NEXT_TELEMETRY_DISABLED=1`, `TURBO_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1` _(переменные Sentry/PostHog см. в [observability.md](./observability.md))_.
-  - **Backend (`apps/api`) — Render Free (`EU Frankfurt`):**
-    - URL: `https://workfolio-api.onrender.com`, Runtime: Docker (`docker/api.Dockerfile`, context `.`), Health Check: `/api/health`, `TRUST_PROXY_HOPS=2`, `WEB_ORIGIN=https://greatest-workfolio.vercel.app`, `NODE_OPTIONS=--max-old-space-size=384` (защита от OOM на 512 MB RAM), `telemetryMode: "in-process-fallback"`, явные лимиты `pg.Pool` (`max: 5`, `idleTimeoutMillis: 30_000`, `connectionTimeoutMillis: 10_000`) _(переменные Sentry/PostHog/Telegram Ops см. в [observability.md](./observability.md))_.
-    - **Секреты рантайма:** `DIRECT_URL` и `WORKFOLIO_DEMO_MODE` **удалены** из Render Environment (в рантайме используется только pooled `DATABASE_URL`; `DIRECT_URL` применяется только локально для Prisma миграций).
-    - **Build Filters:**
-      - `Included Paths`: `apps/api/**`, `packages/shared-schemas/**`, `docker/api.Dockerfile`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`, `tsconfig.base.json`, `turbo.json`.
-      - `Ignored Paths`: `apps/api/**/*.md`, `apps/api/test/**`.
-  - **Database — Neon.tech Free (`PostgreSQL 18`, `AWS EU Central 1 Frankfurt`):**
-    - Compute Autoscaling: **`0.25 CU` (~1 GB RAM) ➔ `0.5 CU` (~2 GB RAM)** (ограничивает расход CU-hours при спайках), **Scale to Zero: `5 minutes`** (минимум Free), **History window: `6h`** (максимум Free), **Logical Replication: `Not enabled`**.
-    - В Render используется только **Pooled** URL (`-pooler`, PgBouncer до 10,000 подключений, `?sslmode=require`).
-
-- **Keep-Alive через внешний `cron-job.org` (обязательный инвариант для агентов):**
-  - Render Free усыпляет сервис после **15 минут** без входящих HTTP-запросов (лимит аккаунта — **750 бесплатных часов/мес**; 1 круглосуточный сервис = `744 ч/мес`, поэтому **нельзя** поднимать второй always-on Free-сервис на том же аккаунте Render).
-  - На внешнем **`cron-job.org`** настроена постоянная задача: **`GET https://workfolio-api.onrender.com/api/health`** каждые **10 минут** (`*/10 * * * *`), `Save responses in job history = OFF`, алерт на email после **2 падений подряд** (фильтрует 30–60s рестарты при деплоях) + уведомление о восстановлении. **Не переключать на `HEAD`:** входной прокси Render Free Tier отбивает `HEAD`-запросы от `cron-job.org` с `502 Bad Gateway` ещё до контейнера и не сбрасывает 15-минутный таймер сна (причина прошлых редких `Response data too big` — HTML-страницы Render `502`/`503` во время деплоя, а не наш ~145-байтный JSON).
-  - **Критический инвариант `GET /api/health`:** эндпоинт должен оставаться быстрым, публичным (`200 OK`, `@SkipThrottle()`) и **НЕ выполнять SQL- и Redis-запросы** (возвращать кэшированный `this.prisma.isDatabaseConnected()`). Благодаря этому `cron-job.org` держит тёплым Render, но **не будит Neon** — база засыпает через 5 минут после реального трафика и не сжигает лимит `100 CU-hours/мес`.
-  - Воркфлоу `.github/workflows/api-keep-alive.yml` намеренно переведён строго на ручной **`workflow_dispatch`** (`permissions: {}`, без `checkout`, URL переопределяется через GitHub Repository Variable `API_HEALTH_URL`, дефолт — `https://workfolio-api.onrender.com/api/health`), чтобы не засорять историю GitHub Actions. **Не** возвращай туда `schedule: cron` без явного запроса пользователя.
-
-- **Cloud Limits & AI Troubleshooting Runbook (быстрая диагностика инцидентов):**
-
-| Симптом / Ошибка                                                   | Вероятная причина (Cloud Quota / Guardrail)                                                                                                       | Что проверить агенту / инженеру                                                                                                                                  |
-| :----------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Render API упал с `exit code 137` / перезагружается под нагрузкой  | Linux OOM-killer на лимите **Render Free `512 MB RAM`**                                                                                           | Проверить `NODE_OPTIONS=--max-old-space-size=384` в Render Env, график RAM в Render `Metrics` и лимиты SSE (`MAX_SSE_STREAMS_GLOBAL = 50`)                       |
-| Коммит в `main` не пересобрал API на Render или Web на Vercel      | Штатная работа **Render Build Filters** или **Vercel Skip Deployments**                                                                           | Проверить, входят ли изменённые файлы в `Included Paths` (Render) / граф `@repo/web` (Vercel); при смене корневых конфигов убедиться, что путь есть в фильтре    |
-| `/api/capabilities` показывает `persistence: "in-memory-fallback"` | Превышен лимит **Neon Free (`100 CU-hours/мес` или `0.5–1 GB` storage)**, либо обрыв при старте контейнера                                        | Проверить Neon `All projects ➔ Billing`, убедиться, что `/api/health` не делает SQL-запросов, и проверить логи старта `PrismaService`                            |
-| Render `503` / холодный старт `50s+` или `502` на `cron-job.org`   | Остановлен `cron-job.org`, запущен 2-й сервис на Render Free или в джобе выставлен `HEAD` (прокси Render Free отбивает `HEAD` с `502` и усыпляет) | Проверить статус джобы на `cron-job.org` (метод **`GET`**, `Save responses = OFF`), при необходимости дёрнуть `Manual API Warmup & Healthcheck` в GitHub Actions |
-| Vercel возвращает паузу проекта / ошибки CSP в консоли владельца   | Исчерпаны квоты Vercel Hobby (уведомление на email при 75%/90%) или случайно включён **Vercel Production Toolbar**                                | Проверить `Usage` в Vercel Account и убедиться, что Vercel Toolbar выключен для Production                                                                       |
-| Preview URL (`*.vercel.app`) получает `403` на `POST /api/*`       | Штатная защита `CsrfOriginMiddleware` (`WEB_ORIGIN` разрешает только продовый домен)                                                              | Не расширять `WEB_ORIGIN` до wildcard `*.vercel.app`, чтобы тестовые превью не мутировали продовую БД                                                            |
+| Symptom                                                     | Likely Cause                                                            | What to Check                                                                                                 |
+| :---------------------------------------------------------- | :---------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| Render API `exit code 137` / OOM restarts                   | Render Free `512 MB RAM` limit                                          | Verify `NODE_OPTIONS=--max-old-space-size=384`, Render Memory graph, SSE caps (`MAX_SSE_STREAMS_GLOBAL = 50`) |
+| Push to `main` skipped deploy                               | Render Build Filters or Vercel Skip Deployments                         | Check if changed files match `Included Paths` / `@repo/web` dependency graph                                  |
+| `persistence: "in-memory-fallback"`                         | Neon Free quota (`100 CU-h/mo`) or startup DB timeout                   | Check Neon Billing, confirm `/api/health` runs 0 SQL, inspect `PrismaService` startup logs                    |
+| Render `503` / `50s+` cold start or `502` in `cron-job.org` | `cron-job.org` paused, 2nd Render service, or method switched to `HEAD` | Verify `cron-job.org` uses **`GET`** (`Save responses = OFF`); trigger manual `api-keep-alive.yml` if needed  |
+| Vercel CSP errors for owner                                 | Vercel Production Toolbar enabled                                       | Ensure Vercel Toolbar is OFF for Production                                                                   |
+| Preview `*.vercel.app` gets `403` on `POST /api/*`          | Expected `CsrfOriginMiddleware` protection                              | Do **not** add wildcard `*.vercel.app` to `WEB_ORIGIN`                                                        |
