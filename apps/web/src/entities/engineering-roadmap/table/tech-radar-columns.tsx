@@ -9,9 +9,8 @@ export interface TechRadarColumnLabels {
   colTech: string
   colDomain: string
   colStatus: string
-  colExp: string
+  colScope: string
   inspectBtn: string
-  formatYears: (years: number) => string
 }
 
 interface CreateTechRadarColumnsParams {
@@ -74,7 +73,7 @@ export function createTechRadarColumns({ labels, onInspectAdr }: CreateTechRadar
       },
     },
     {
-      accessorKey: 'experienceYears',
+      accessorKey: 'scope',
       header: ({ column }) => (
         <Button
           type="button"
@@ -83,12 +82,14 @@ export function createTechRadarColumns({ labels, onInspectAdr }: CreateTechRadar
           onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
           className="h-auto gap-1 px-1 py-0.5 font-mono text-xs font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground"
         >
-          <span>{labels.colExp}</span>
+          <span>{labels.colScope}</span>
           <ArrowUpDown className="h-3 w-3" />
         </Button>
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-xs font-medium">{labels.formatYears(row.original.experienceYears)}</span>
+        <span className="font-mono text-xs font-medium whitespace-nowrap text-muted-foreground">
+          {row.original.scope}
+        </span>
       ),
     },
     {

@@ -67,7 +67,8 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
         return (
           item.name.toLowerCase().includes(normalizedQuery) ||
           item.summary.toLowerCase().includes(normalizedQuery) ||
-          item.category.toLowerCase().includes(normalizedQuery)
+          item.category.toLowerCase().includes(normalizedQuery) ||
+          item.scope.toLowerCase().includes(normalizedQuery)
         )
       }),
     [categoryFilter, localizedItems, normalizedQuery],
@@ -93,9 +94,8 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
           colTech: t('colTech'),
           colDomain: t('colDomain'),
           colStatus: t('colStatus'),
-          colExp: t('colExp'),
+          colScope: t('colScope'),
           inspectBtn: t('inspectBtn'),
-          formatYears: (years) => t('yearsSuffix', { years }),
         },
       }),
     [handleInspectAdr, t],
@@ -160,7 +160,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
                     #{String(item.adrNumber).padStart(2, '0')} · {item.category}
                   </span>
                   <span>
-                    {item.level} · {t('yearsSuffix', { years: item.experienceYears })}
+                    {item.level} · {item.scope}
                   </span>
                 </div>
 
@@ -201,8 +201,8 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
                   <span>{activeDialogItem.category}</span>
                   <span>/</span>
                   <Badge variant="secondary" className="px-1.5 py-0 font-mono text-[10px]">
-                    {t('dialogExpBadge', {
-                      years: activeDialogItem.experienceYears,
+                    {t('dialogScopeBadge', {
+                      scope: activeDialogItem.scope,
                       level: activeDialogItem.level,
                     })}
                   </Badge>

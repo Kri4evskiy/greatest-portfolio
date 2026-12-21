@@ -52,11 +52,10 @@
     "colTech": "Технологія / Інструмент",
     "colDomain": "Домен",
     "colStatus": "Статус",
-    "colExp": "Досвід",
-    "yearsSuffix": "{years}+ р.",
+    "colScope": "Контур",
     "inspectBtn": "Чому / Де / Як",
     "emptyResult": "Нічого не знайдено за вашим запитом.",
-    "dialogExpBadge": "{years}+ років досвіду • {level}",
+    "dialogScopeBadge": "{scope} • {level}",
     "whyHeading": "1. ЧОМУ ОБРАНО (WHY)",
     "whereHeading": "2. ДЕ ЗАСТОСОВАНО В МОНОРЕПОЗИТОРІЇ (WHERE)",
     "howHeading": "3. ЯК РЕАЛІЗОВАНО (HOW)"

@@ -93,11 +93,11 @@ export function GET() {
   }
   lines.push('')
 
-  lines.push(`## ${techRadar.length} Architecture Decision Records (Tech Radar — Engineer Proficiency)`)
+  lines.push(`## ${techRadar.length} Architecture Decision Records (Tech Radar — System Scope)`)
   lines.push('')
   for (const item of techRadar) {
     lines.push(
-      `- **${item.name}** (${item.category} • Engineer Proficiency: ${item.level}, ${item.experienceYears} yrs): ${item.adrWhy}`,
+      `- **#${String(item.adrNumber).padStart(2, '0')} ${item.name}** (${item.category} • Scope: ${item.scope} • ${item.level}): ${item.adrWhy}`,
     )
   }
   lines.push('')

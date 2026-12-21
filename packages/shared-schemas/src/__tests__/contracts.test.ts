@@ -261,9 +261,11 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
         expect(TechRadarItemSchema.safeParse(item).success).toBe(true)
         expect(item.adrNumber).toBe(index + 1)
       })
+      expect(items[0]?.id).toBe('pnpm-turborepo')
+      expect(items[1]?.id).toBe('jwt-httponly-rbac')
+      expect(items[TECH_RADAR_COUNT - 1]?.id).toBe('ai-native-context-governance')
       expect(items.some((item) => item.id === 'tanstack-table-compiler')).toBe(true)
       expect(items.some((item) => item.id === 'redis-upstash-ioredis')).toBe(true)
-      expect(items.some((item) => item.id === 'ai-native-context-governance')).toBe(true)
     }
   })
 

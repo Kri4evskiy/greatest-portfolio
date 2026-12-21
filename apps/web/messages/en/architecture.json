@@ -52,11 +52,10 @@
     "colTech": "Technology / Tool",
     "colDomain": "Domain",
     "colStatus": "Status",
-    "colExp": "Exp",
-    "yearsSuffix": "{years}+ yrs",
+    "colScope": "Scope",
     "inspectBtn": "Why / Where / How",
     "emptyResult": "No technologies match your search query.",
-    "dialogExpBadge": "{years}+ yrs exp • {level}",
+    "dialogScopeBadge": "{scope} • {level}",
     "whyHeading": "1. WHY IT WAS CHOSEN (WHY)",
     "whereHeading": "2. WHERE IT IS USED IN MONOREPO (WHERE)",
     "howHeading": "3. HOW IT IS IMPLEMENTED (HOW)"
