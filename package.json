@@ -27,13 +27,13 @@
     "prepare": "lefthook install"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@types/node": "^24.19.4",
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.2",
-    "lefthook": "^2.3.2",
-    "turbo": "^2.11.14",
-    "typescript": "^7.0.2",
+    "lefthook": "^2.3.3",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
