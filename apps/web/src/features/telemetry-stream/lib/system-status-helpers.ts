@@ -8,13 +8,7 @@ import {
 } from '@repo/shared-schemas'
 
 export type ArchitectureNodeId =
-  | 'edge-proxy'
-  | 'nestjs-api'
-  | 'persistence'
-  | 'telemetry-tcp'
-  | 'redis-cache'
-  | 's3-storage'
-  | 'telegram-auth'
+  'edge-proxy' | 'nestjs-api' | 'persistence' | 'telemetry-tcp' | 'redis-cache' | 's3-storage' | 'telegram-auth'
 
 export interface ArchitectureNodeDescriptor {
   id: ArchitectureNodeId

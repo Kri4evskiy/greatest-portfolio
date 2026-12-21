@@ -47,8 +47,8 @@
   color-scheme: light;
 }
 
-:root.dark,
-.dark {
+.dark,
+:root.dark {
   --background: 24 10% 8%;
   --foreground: 40 15% 95%;
   --surface-subtle: 24 9% 10%;
@@ -91,8 +91,8 @@
 }
 
 /* Optional Multi-Theme / Tenant Presets (activatable via html[data-palette="..."]) */
-:root:not(.dark)[data-palette="graphite"],
-[data-palette="graphite"]:not(.dark) {
+[data-palette="graphite"]:not(.dark),
+:root:not(.dark)[data-palette="graphite"] {
   --background: 220 22% 98%;
   --foreground: 222 28% 11%;
   --surface-subtle: 220 18% 95%;
@@ -116,8 +116,8 @@
   --code-border: 220 14% 86%;
 }
 
-:root.dark[data-palette="graphite"],
-.dark[data-palette="graphite"] {
+.dark[data-palette="graphite"],
+:root.dark[data-palette="graphite"] {
   --background: 222 28% 7.5%;
   --foreground: 214 25% 95%;
   --surface-subtle: 222 24% 10%;
@@ -141,8 +141,8 @@
   --code-border: 220 16% 18%;
 }
 
-:root:not(.dark)[data-palette="sepia"],
-[data-palette="sepia"]:not(.dark) {
+[data-palette="sepia"]:not(.dark),
+:root:not(.dark)[data-palette="sepia"] {
   --background: 38 44% 95.5%;
   --foreground: 26 24% 14%;
   --surface-subtle: 37 36% 92%;
@@ -166,8 +166,8 @@
   --code-border: 34 22% 83%;
 }
 
-:root.dark[data-palette="sepia"],
-.dark[data-palette="sepia"] {
+.dark[data-palette="sepia"],
+:root.dark[data-palette="sepia"] {
   --background: 28 22% 9%;
   --foreground: 38 32% 92%;
   --surface-subtle: 28 18% 11.5%;
