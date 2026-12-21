@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { SUPPORTED_LOCALES } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import { getArticleByPathSegments } from '@/entities/knowledge-content'

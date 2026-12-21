@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { SUPPORTED_LOCALES } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import { loadLocaleMessages, loadMessageDomain, MESSAGE_DOMAINS } from '../load-messages'

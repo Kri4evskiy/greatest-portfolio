@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { DEFAULT_DEV_JWT_SECRET, KB_ACCESS_COOKIE_NAME, KnowledgeSearchPayloadSchema } from '@repo/shared-schemas'
 import { NextRequest } from 'next/server'
 import { describe, expect, it } from 'vitest'

@@ -1,8 +1,10 @@
+// @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const WEB_SRC_ROOT = join(process.cwd(), 'src')
+const WEB_SRC_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)))
 
 /**
  * Explicit allowlist of low-level WAI-ARIA combobox/listbox primitives inside CommandPalette

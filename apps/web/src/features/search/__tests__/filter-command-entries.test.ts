@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { KnowledgeSearchPayloadSchema } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import type { KnowledgeSearchItem } from '@/entities/knowledge-content'

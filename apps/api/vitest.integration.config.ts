@@ -1,3 +1,3 @@
-import { createApiVitestConfig } from './vitest.base'
+import { createApiVitestConfig } from './vitest.base.ts'
 
 export default createApiVitestConfig(['test/**/*.integration-spec.ts'])

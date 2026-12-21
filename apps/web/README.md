@@ -22,7 +22,7 @@ apps/web/
 │   └── specs/                            # Спеки сценариев (rbac-and-observability.spec.ts)
 ├── messages/                             # Доменные словари UI-переводов next-intl ({en,ru,uk}/*.json + локальный AGENTS.md роутер)
 ├── playwright.config.ts                  # Конфигурация Playwright + multi-service WebServer
-├── vitest.config.ts                      # Конфигурация Vitest + jsdom + tsconfig paths
+├── vitest.config.mts                     # Конфигурация Vitest + jsdom + tsconfig paths
 ├── vitest.setup.ts                       # @testing-library/jest-dom + afterEach(cleanup)
 └── src/
     ├── proxy.ts                          # Next.js 16 Edge Proxy: Web Crypto JWT + next-intl роутинг (исключает /monitoring, /ingest)

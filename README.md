@@ -191,7 +191,7 @@ pnpm run build && pnpm run test:e2e
 ```
 
 > [!TIP]
-> **IDE Testing Explorer:** [vitest.config.ts](./vitest.config.ts) indexes `packages/*` and `apps/*`, while [`.vscode/settings.json`](./.vscode/settings.json) binds Playwright to [`apps/web/playwright.config.ts`](./apps/web/playwright.config.ts) so all `Vitest` and `Playwright` tests appear natively inside the IDE Testing sidebar.
+> **IDE Testing Explorer:** [vitest.config.mts](./vitest.config.mts) indexes `packages/*` and `apps/*`, while [`.vscode/settings.json`](./.vscode/settings.json) binds Playwright to [`apps/web/playwright.config.ts`](./apps/web/playwright.config.ts) so all `Vitest` and `Playwright` tests appear natively inside the IDE Testing sidebar.
 
 </details>
 
@@ -260,7 +260,7 @@ greatest-portfolio/
 ├── pnpm-workspace.yaml         # Monorepo package boundaries and allowBuilds security list
 ├── tsconfig.base.json          # Root strict TypeScript configuration
 ├── turbo.json                  # Turborepo task pipeline and caching rules
-└── vitest.config.ts            # Root Vitest workspace projects config (for IDE Testing Explorer & root CLI runs)
+└── vitest.config.mts           # Root Vitest workspace projects config (for IDE Testing Explorer & root CLI runs)
 ```
 
 ## 🧭 Architecture Documentation Navigation

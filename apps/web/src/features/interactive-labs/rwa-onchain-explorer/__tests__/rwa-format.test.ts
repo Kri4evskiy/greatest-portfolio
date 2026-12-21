@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { RwaDataPoint } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import { computeSmaSeries, formatUsdCompact, formatUsdPrice } from '../lib/rwa-format'

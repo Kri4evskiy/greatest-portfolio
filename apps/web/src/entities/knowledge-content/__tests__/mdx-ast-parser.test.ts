@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { Element, ElementContent, Root as HastRoot, RootContent } from 'hast'
 import { describe, expect, it } from 'vitest'
 import { parseRawMdx } from '../lib/mdx-ast-parser'

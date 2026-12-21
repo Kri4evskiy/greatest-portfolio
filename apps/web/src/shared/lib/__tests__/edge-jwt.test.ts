@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { DEFAULT_DEV_JWT_SECRET } from '@repo/shared-schemas'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { verifyEdgeJwtHs256 } from '../edge-jwt'
