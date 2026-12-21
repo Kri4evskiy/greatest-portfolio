@@ -14,6 +14,7 @@ import { GitHubOAuthService } from '../github-oauth.service.js'
 async function createGitHubOAuthHarness() {
   const prisma = new PrismaService()
   const captureForUser = vi.fn()
+  const captureAnonymous = vi.fn()
   const sendNotification = vi.fn().mockResolvedValue(true)
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -28,7 +29,7 @@ async function createGitHubOAuthHarness() {
       GitHubOAuthService,
       { provide: PrismaService, useValue: prisma },
       { provide: TelemetryService, useValue: { publishEvent: vi.fn(async () => undefined) } },
-      { provide: PostHogService, useValue: { captureForUser } },
+      { provide: PostHogService, useValue: { captureForUser, captureAnonymous } },
       { provide: TelegramNotifierService, useValue: { sendNotification } },
       {
         provide: MailService,
@@ -44,6 +45,7 @@ async function createGitHubOAuthHarness() {
     githubOAuth: moduleRef.get(GitHubOAuthService),
     prisma,
     captureForUser,
+    captureAnonymous,
     sendNotification,
   }
 }
@@ -78,7 +80,7 @@ describe('GitHubOAuthService (PKCE S256, Primary Verified Email & Safe Account L
   })
 
   it('rejects GitHub HTTP 200 error payload on token exchange and handles access_denied', async () => {
-    const { githubOAuth } = await createGitHubOAuthHarness()
+    const { githubOAuth, captureAnonymous } = await createGitHubOAuthHarness()
 
     const start1 = await githubOAuth.startAuthorization('en', '/knowledge-base')
     const cancelled = await githubOAuth.handleCallback({
@@ -89,6 +91,10 @@ describe('GitHubOAuthService (PKCE S256, Primary Verified Email & Safe Account L
       userAgent: 'Vitest',
     })
     expect(cancelled).toMatchObject({ ok: false, errorCode: 'oauth_cancelled' })
+    expect(captureAnonymous).toHaveBeenLastCalledWith(SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+      method: 'github',
+      reason: 'oauth_cancelled',
+    })
 
     const start2 = await githubOAuth.startAuthorization('en', '/knowledge-base')
     vi.stubGlobal(
@@ -107,6 +113,10 @@ describe('GitHubOAuthService (PKCE S256, Primary Verified Email & Safe Account L
       userAgent: 'Vitest',
     })
     expect(tokenFailed).toMatchObject({ ok: false, errorCode: 'oauth_failed' })
+    expect(captureAnonymous).toHaveBeenLastCalledWith(SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+      method: 'github',
+      reason: 'oauth_failed',
+    })
   })
 
   it('rejects GitHub accounts without a primary verified email', async () => {

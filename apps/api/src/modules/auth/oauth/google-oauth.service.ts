@@ -185,6 +185,7 @@ export class GoogleOAuthService {
       }
     } catch (error: unknown) {
       const errorCode: OAuthErrorCode = error instanceof OAuthFlowError ? error.code : 'oauth_failed'
+      this.authService.recordSocialLoginFailure(OAUTH_PROVIDERS.google, errorCode)
       if (!(error instanceof OAuthFlowError)) {
         const message = error instanceof Error ? error.message : String(error)
         this.logger.warn(`Google OAuth callback failed: ${message}`)

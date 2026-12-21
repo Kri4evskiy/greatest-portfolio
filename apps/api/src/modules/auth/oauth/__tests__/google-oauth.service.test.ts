@@ -20,6 +20,7 @@ function createFakeIdToken(claims: Record<string, unknown>): string {
 async function createGoogleOAuthHarness() {
   const prisma = new PrismaService()
   const captureForUser = vi.fn()
+  const captureAnonymous = vi.fn()
   const sendNotification = vi.fn().mockResolvedValue(true)
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -34,7 +35,7 @@ async function createGoogleOAuthHarness() {
       GoogleOAuthService,
       { provide: PrismaService, useValue: prisma },
       { provide: TelemetryService, useValue: { publishEvent: vi.fn(async () => undefined) } },
-      { provide: PostHogService, useValue: { captureForUser } },
+      { provide: PostHogService, useValue: { captureForUser, captureAnonymous } },
       { provide: TelegramNotifierService, useValue: { sendNotification } },
       {
         provide: MailService,
@@ -50,6 +51,7 @@ async function createGoogleOAuthHarness() {
     googleOAuth: moduleRef.get(GoogleOAuthService),
     prisma,
     captureForUser,
+    captureAnonymous,
     sendNotification,
   }
 }
@@ -86,7 +88,7 @@ describe('GoogleOAuthService (PKCE S256, CSRF/Replay Protection & Safe Account L
   })
 
   it('rejects missing or mismatched CSRF state cookie and blocks state replay', async () => {
-    const { googleOAuth } = await createGoogleOAuthHarness()
+    const { googleOAuth, captureAnonymous } = await createGoogleOAuthHarness()
     const { stateNonce } = await googleOAuth.startAuthorization('en', '/knowledge-base')
 
     const mismatch = await googleOAuth.handleCallback({
@@ -97,6 +99,10 @@ describe('GoogleOAuthService (PKCE S256, CSRF/Replay Protection & Safe Account L
       userAgent: 'Vitest',
     })
     expect(mismatch).toMatchObject({ ok: false, errorCode: 'oauth_failed' })
+    expect(captureAnonymous).toHaveBeenLastCalledWith(SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+      method: 'google',
+      reason: 'oauth_failed',
+    })
 
     const cancelled = await googleOAuth.handleCallback({
       code: undefined,
@@ -106,6 +112,10 @@ describe('GoogleOAuthService (PKCE S256, CSRF/Replay Protection & Safe Account L
       userAgent: 'Vitest',
     })
     expect(cancelled).toMatchObject({ ok: false, errorCode: 'oauth_cancelled' })
+    expect(captureAnonymous).toHaveBeenLastCalledWith(SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+      method: 'google',
+      reason: 'oauth_cancelled',
+    })
 
     // State was burned by cancellation; replaying it must fail
     const replayed = await googleOAuth.handleCallback({

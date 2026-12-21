@@ -21,6 +21,7 @@ import {
   KB_REFRESH_COOKIE_NAME,
   KB_REFRESH_COOKIE_PATH,
   type LoginInput,
+  type OAuthErrorCode,
   type OnboardingSyncInput,
   type RegisterInput,
   type ResendVerificationInput,
@@ -629,18 +630,27 @@ export class AuthService {
     if (!user) {
       const dummyHash = await getDummyPasswordHash()
       await verifyPassword(input.password, dummyHash)
-      this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.userLoginFailed, { reason: 'invalid_credentials' })
+      this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+        method: 'password',
+        reason: 'invalid_credentials',
+      })
       throw new UnauthorizedException('Invalid email or password')
     }
 
     const passwordMatches = await verifyPassword(input.password, user.passwordHash)
     if (!passwordMatches) {
-      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userLoginFailed, { reason: 'invalid_credentials' })
+      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+        method: 'password',
+        reason: 'invalid_credentials',
+      })
       throw new UnauthorizedException('Invalid email or password')
     }
 
     if (!user.emailVerifiedAt) {
-      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userLoginFailed, { reason: 'email_not_verified' })
+      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+        method: 'password',
+        reason: 'email_not_verified',
+      })
       throw new ForbiddenException({
         message: 'Please verify your email address before signing in.',
         code: 'EMAIL_NOT_VERIFIED',
@@ -673,6 +683,7 @@ export class AuthService {
 
     this.posthog?.captureForUser(freshUser.id, SERVER_ANALYTICS_EVENTS.userLoginSucceeded, {
       role: freshUser.role,
+      method: 'password',
     })
 
     if (freshUser.role === ROLES.ADMIN) {
@@ -740,6 +751,17 @@ export class AuthService {
     }
 
     return issued
+  }
+
+  /**
+   * Records an anonymous OAuth drop-off / failure event (`$process_person_profile: false`, 0 PII)
+   * so PostHog auth funnels reveal why visitors abandoned or failed Google/GitHub sign-in.
+   */
+  recordSocialLoginFailure(provider: 'google' | 'github', reason: OAuthErrorCode): void {
+    this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.userLoginFailed, {
+      method: provider,
+      reason,
+    })
   }
 
   /**

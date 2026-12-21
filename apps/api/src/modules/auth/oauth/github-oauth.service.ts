@@ -226,6 +226,7 @@ export class GitHubOAuthService {
       }
     } catch (error: unknown) {
       const errorCode: OAuthErrorCode = error instanceof OAuthFlowError ? error.code : 'oauth_failed'
+      this.authService.recordSocialLoginFailure(OAUTH_PROVIDERS.github, errorCode)
       if (!(error instanceof OAuthFlowError)) {
         const message = error instanceof Error ? error.message : String(error)
         this.logger.warn(`GitHub OAuth callback failed: ${message}`)
