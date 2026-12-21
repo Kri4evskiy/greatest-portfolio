@@ -7,7 +7,7 @@
     "tierLiveBackend": "Live Backend",
     "statusPreview": "Shell Ready",
     "statusLive": "Live",
-    "relatedArticlesCount": "{count} linked notes",
+    "relatedArticlesCount": "{count, plural, one {# linked note} other {# linked notes}}",
     "standaloneLabLabel": "Standalone lab",
     "openLabCta": "Open workspace",
     "backToAllLabs": "All Labs",

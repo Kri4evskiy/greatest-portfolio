@@ -133,7 +133,7 @@ export function CvViewTabs({ cvMeta, structuredSlot }: CvViewTabsProps) {
           {/* Embedded PDF Frame */}
           <div className="overflow-hidden rounded-xl border border-border/80 bg-surface-subtle/50 shadow-xs">
             <object
-              data={`${cvMeta.publicUrl}#view=FitH`}
+              data={`${cvMeta.publicUrl}#navpanes=0&view=FitH`}
               type="application/pdf"
               aria-label="Stanislav Krychevskyi CV PDF"
               className="h-[72dvh] min-h-130 w-full md:h-[84dvh] md:min-h-190"

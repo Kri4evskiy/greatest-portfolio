@@ -119,6 +119,7 @@ export function ReactCompilerLab() {
                 }
               }}
               aria-label={t('modeLabel')}
+              className="max-w-full flex-wrap"
             >
               <ToggleGroupItem value="compiler" className="font-mono">
                 {t('modeCompiler')}

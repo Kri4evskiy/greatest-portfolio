@@ -68,7 +68,7 @@ export const AUTHOR_PROFILE = {
   spokenLanguages: {
     en: 'English — Upper-Intermediate (B2) • Ukrainian — Native',
     uk: 'English — Upper-Intermediate (B2) • Українська — Рідна',
-    ru: 'English — Upper-Intermediate (B2) • Українська — Родной',
+    ru: 'English — Upper-Intermediate (B2) • Украинский — Родной',
   } satisfies LocalizedText,
 } as const
 

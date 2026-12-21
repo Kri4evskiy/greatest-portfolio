@@ -7,7 +7,7 @@
     "tierLiveBackend": "Live Backend",
     "statusPreview": "Каркас готов",
     "statusLive": "Live",
-    "relatedArticlesCount": "{count} связ. статей",
+    "relatedArticlesCount": "{count, plural, one {# связ. статья} few {# связ. статьи} other {# связ. статей}}",
     "standaloneLabLabel": "Автономный стенд",
     "openLabCta": "Открыть стенд",
     "backToAllLabs": "Все лаборатории",

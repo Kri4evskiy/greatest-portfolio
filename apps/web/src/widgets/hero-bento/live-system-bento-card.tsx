@@ -147,7 +147,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
     <div
       ref={cardRef}
       onPointerMove={handlePointerMove}
-      className="group/bento relative overflow-hidden rounded-2xl border border-border/80 bg-surface-subtle/65 p-5 shadow-2xs"
+      className="group/bento relative overflow-hidden rounded-2xl border border-border/80 bg-surface-subtle/65 p-4 shadow-2xs sm:p-4.5"
     >
       {/* Subtle zero-rerender spotlight glow (dark & light friendly, disabled under reduced-motion) */}
       <div
@@ -159,9 +159,9 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
         }}
       />
 
-      <div className="relative space-y-4">
+      <div className="relative space-y-3">
         {/* 1. Live System Heartbeat Bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
           <Button
             type="button"
             variant="ghost"
@@ -196,7 +196,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
         </div>
 
         {/* 2. Platform Access Doors & Auth Funnel CTA */}
-        <div className="space-y-2.5 border-b border-border/60 pb-4">
+        <div className="space-y-2 border-b border-border/60 pb-3">
           <div className="flex items-center justify-between gap-2">
             <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               {t('platformHeading')}
@@ -211,7 +211,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
           <div className="divide-y divide-border/45">
             <HairlineRowButton
               onClick={() => openProtectedTarget(`${APP_ROUTES.knowledgeBase}/this-project`, 'bento_door_this_project')}
-              className="group flex items-center justify-between gap-3 py-2"
+              className="group flex items-center justify-between gap-3 py-1.5"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -227,7 +227,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
 
             <HairlineRowButton
               onClick={() => openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_door_kb')}
-              className="group flex items-center justify-between gap-3 py-2"
+              className="group flex items-center justify-between gap-3 py-1.5"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -243,7 +243,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
 
             <HairlineRowButton
               onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_door_status')}
-              className="group flex items-center justify-between gap-3 py-2"
+              className="group flex items-center justify-between gap-3 py-1.5"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -259,7 +259,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
 
             <HairlineRowButton
               onClick={() => openProtectedTarget(APP_ROUTES.lab, 'bento_door_lab')}
-              className="group flex items-center justify-between gap-3 py-2"
+              className="group flex items-center justify-between gap-3 py-1.5"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
@@ -303,7 +303,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
         </div>
 
         {/* 3. Trending Notes (Redis ZSET with Zero-CLS SSR Fallback) */}
-        <div className="space-y-1.5 border-b border-border/60 pb-3.5">
+        <div className="space-y-1.5 border-b border-border/60 pb-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               <Flame className="h-3 w-3 text-brand-accent" />
@@ -314,14 +314,14 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
             </span>
           </div>
 
-          <div className="min-h-[5.75rem] divide-y divide-border/45">
+          <div className="min-h-[4.75rem] divide-y divide-border/45">
             {resolvedTrending.items.map((item) => {
               const href = buildKnowledgeBasePath(item.routePath)
               return (
                 <HairlineRowButton
                   key={item.slug}
                   onClick={() => openProtectedTarget(href, 'bento_trending_note')}
-                  className="group flex items-center justify-between gap-2 py-1.5 text-xs hover:text-brand-accent"
+                  className="group flex items-center justify-between gap-2 py-1 text-xs hover:text-brand-accent"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground/70" /> : null}
@@ -338,7 +338,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
         </div>
 
         {/* 4. Expanded Action-First Guided Exploration Progress */}
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
             <span className="text-muted-foreground">
               {exploredCount >= totalMilestones

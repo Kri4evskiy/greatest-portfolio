@@ -214,7 +214,7 @@ function ControlledFlowWorkspace({
         </Button>
       </div>
 
-      <div className="h-[28rem] w-full">
+      <div className="h-[22rem] w-full sm:h-[28rem]">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -226,10 +226,11 @@ function ControlledFlowWorkspace({
           onPaneClick={() => onSelectNode(null)}
           isValidConnection={isValidConnection}
           fitView
+          fitViewOptions={{ padding: 0.28 }}
         >
           <Background gap={18} size={1} />
           <Controls />
-          <MiniMap pannable zoomable />
+          <MiniMap pannable zoomable className="hidden! md:block!" style={{ width: 136, height: 82 }} />
         </ReactFlow>
       </div>
     </>
@@ -287,7 +288,7 @@ function UncontrolledFlowInner({
         </Button>
       </div>
 
-      <div className="h-[28rem] w-full">
+      <div className="h-[22rem] w-full sm:h-[28rem]">
         <ReactFlow
           defaultNodes={initial.nodes}
           defaultEdges={initial.edges}
@@ -301,10 +302,11 @@ function UncontrolledFlowInner({
             return !cyclic
           }}
           fitView
+          fitViewOptions={{ padding: 0.28 }}
         >
           <Background gap={18} size={1} />
           <Controls />
-          <MiniMap pannable zoomable />
+          <MiniMap pannable zoomable className="hidden! md:block!" style={{ width: 136, height: 82 }} />
         </ReactFlow>
       </div>
     </>

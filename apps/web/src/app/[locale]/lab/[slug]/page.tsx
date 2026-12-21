@@ -111,7 +111,7 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
 
       {/* Main Split Layout: Full-Canvas Workspace + Optional Linked Knowledge Base Rail */}
       <div className={hasSidebar ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start' : 'space-y-6'}>
-        <section className="space-y-4">
+        <section className="min-w-0 space-y-4">
           <header className="space-y-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {pickLabCopy(lab.title, resolvedLocale)}
