@@ -193,8 +193,12 @@ describe('Live PostgreSQL + Redis Integration (AppModule + Prisma 7 + ioredis + 
     const trending = TrendingArticlesResponseSchema.parse(trendingRes.body)
     expect(trending.source).toBe('redis-zset')
 
-    // 5. Missing UUID cursor returns 400 Bad Request (explicit P2025 handling)
-    await request(httpServer).get('/api/telemetry/events?cursor=00000000-0000-4000-8000-000000000099').expect(400)
+    // 5. Protected telemetry events require auth (403 for GUEST), and missing UUID cursor returns 400 Bad Request (explicit P2025 handling)
+    await request(httpServer).get('/api/telemetry/events?cursor=00000000-0000-4000-8000-000000000099').expect(403)
+    await request(httpServer)
+      .get('/api/telemetry/events?cursor=00000000-0000-4000-8000-000000000099')
+      .set('Cookie', initialAccessCookie)
+      .expect(400)
 
     // 6. Rolling refresh + Reuse Detection + logout-all revocation watermark
     const refreshRes = await request(httpServer)
