@@ -14,6 +14,7 @@
     "bento": {
       "statusOnline": "API · Redis · SSE Онлайн",
       "statusFallback": "API · In-Memory · SSE",
+      "statusChecking": "API · Подключение...",
       "statusOffline": "SSG-оболочка · Offline-First",
       "inspectStatus": "Инспектор",
       "platformHeading": "Инженерная платформа",

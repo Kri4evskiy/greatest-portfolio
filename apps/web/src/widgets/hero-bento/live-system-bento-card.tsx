@@ -42,7 +42,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
   const router = useRouter()
   const { openCommandPalette, openAuthModal } = useUIActions()
   const { data: profile } = useVisitorProfile()
-  const { data: capabilities, isError: isCapabilitiesError } = useSystemCapabilities()
+  const { data: capabilities, isPending: isCapabilitiesPending, isError: isCapabilitiesError } = useSystemCapabilities()
   const { data: trendingResponse } = useTrendingArticles(3)
 
   const explored = useExploredMilestones()
@@ -69,7 +69,14 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
 
   const isRedisLive = capabilities?.integrations.redisCache === true || capabilities?.rateLimiter === 'redis'
   const isApiOnline = Boolean(capabilities) && !isCapabilitiesError
-  const statusText = isApiOnline ? (isRedisLive ? t('statusOnline') : t('statusFallback')) : t('statusOffline')
+  const isApiChecking = isCapabilitiesPending && !capabilities && !isCapabilitiesError
+  const statusText = isApiOnline
+    ? isRedisLive
+      ? t('statusOnline')
+      : t('statusFallback')
+    : isApiChecking
+      ? t('statusChecking')
+      : t('statusOffline')
 
   const openProtectedTarget = (href: string, source: AuthModalOpenSource) => {
     if (isUnlocked) {

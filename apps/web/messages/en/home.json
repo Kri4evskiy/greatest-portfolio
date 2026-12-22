@@ -14,6 +14,7 @@
     "bento": {
       "statusOnline": "API · Redis · SSE Live",
       "statusFallback": "API · In-Memory · SSE",
+      "statusChecking": "API · Connecting...",
       "statusOffline": "Static SSG Shell · Offline-First",
       "inspectStatus": "Inspect",
       "platformHeading": "Engineering Workspace",
