@@ -7,7 +7,7 @@ import { verifyEdgeJwtHs256 } from './shared/lib/edge-jwt'
 
 const handleI18nRouting = createMiddleware(routing)
 
-const LOCALE_PREFIX_MATCH_REGEX = /^\/(en|ua|ru)(?=\/|$)/
+const LOCALE_PREFIX_MATCH_REGEX = /^\/(en|ua|uk|ru)(?=\/|$)/i
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
@@ -20,7 +20,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const isValid = await verifyEdgeJwtHs256(token)
 
     if (!isValid) {
-      const matchedLocale = pathname.match(LOCALE_PREFIX_MATCH_REGEX)?.[1]
+      const rawLocale = pathname.match(LOCALE_PREFIX_MATCH_REGEX)?.[1]?.toLowerCase()
+      const matchedLocale = rawLocale === 'uk' ? 'ua' : rawLocale
       const homePath = matchedLocale && matchedLocale !== routing.defaultLocale ? `/${matchedLocale}` : '/'
       const redirectUrl = new URL(homePath, request.url)
       const hasRefreshMarker = request.cookies.get(KB_HAS_REFRESH_COOKIE_NAME)?.value === KB_HAS_REFRESH_COOKIE_VALUE
@@ -49,6 +50,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 // so future Knowledge Base slugs containing dots (e.g. `next.js-16`) never bypass Edge Auth.
 export const config = {
   matcher: [
-    '/((?!api|monitoring|sentry-tunnel|ingest|search-index|icon|apple-icon|_next|_vercel|.*opengraph-image.*|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
+    '/((?!api|monitoring|sentry-tunnel|ingest|search-index|icon|apple-icon|_next|_vercel|(?:(?:en|ua|uk|ru)/)?opengraph-image(?=$|[-/])|.*\\.(?:ico|png|jpg|jpeg|gif|svg|webp|avif|pdf|css|js|mjs|map|woff|woff2|ttf|otf|txt|xml|json|webmanifest)$).*)',
   ],
 }

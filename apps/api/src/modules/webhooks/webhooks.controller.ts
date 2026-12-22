@@ -43,7 +43,7 @@ export class WebhooksController {
       throw new UnauthorizedException('Sentry webhook timestamp outside allowed replay window')
     }
 
-    await this.webhooksService.handleSentryWebhook(payload, resource, requestId ?? sentryHookId)
+    await this.webhooksService.handleSentryWebhook(payload, resource, requestId ?? sentryHookId, req.rawBody)
     return { received: true }
   }
 
@@ -51,6 +51,7 @@ export class WebhooksController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   async handlePosthog(
+    @Req() req: RequestWithSession,
     @Headers('x-posthog-webhook-secret') secretHeader: string | undefined,
     @Headers('x-posthog-timestamp') posthogTimestamp: string | undefined,
     @Headers('x-posthog-delivery-id') deliveryId: string | undefined,
@@ -65,7 +66,7 @@ export class WebhooksController {
       throw new UnauthorizedException('PostHog webhook timestamp outside allowed replay window')
     }
 
-    await this.webhooksService.handlePosthogWebhook(payload, deliveryId)
+    await this.webhooksService.handlePosthogWebhook(payload, deliveryId, req.rawBody)
     return { received: true }
   }
 }

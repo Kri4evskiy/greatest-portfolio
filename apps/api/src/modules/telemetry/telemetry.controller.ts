@@ -60,11 +60,15 @@ export class TelemetryController {
   }
 
   @Get('stats')
+  @UseGuards(JwtRolesGuard)
+  @Roles(ROLES.USER, ROLES.ADMIN)
   async getStats() {
     return this.telemetryService.getMicroserviceStats()
   }
 
   @Get('events')
+  @UseGuards(JwtRolesGuard)
+  @Roles(ROLES.USER, ROLES.ADMIN)
   async getEvents(@Query(SystemEventsQueryPipe) query: SystemEventsQuery): Promise<PaginatedSystemEventsResponse> {
     return this.telemetryService.getSystemEvents(query)
   }

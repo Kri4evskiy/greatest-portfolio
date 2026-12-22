@@ -128,5 +128,16 @@ describe('WebhooksService (HMAC-SHA256 Sentry & constant-time PostHog webhook ve
 
     await expect(service.handleSentryWebhook({ action: 'created' }, 'issue', 'deliv-1')).resolves.toBeUndefined()
     expect(sendNotification).toHaveBeenCalledTimes(1)
+
+    // Replayed identical payload without deliveryId header is still deduplicated via deterministic SHA-256 body hash
+    const rawReplayBody = Buffer.from(JSON.stringify({ action: 'replayed' }), 'utf8')
+    setIfNotExists.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    await expect(
+      service.handleSentryWebhook({ action: 'replayed' }, 'issue', undefined, rawReplayBody),
+    ).resolves.toBeUndefined()
+    await expect(
+      service.handleSentryWebhook({ action: 'replayed' }, 'issue', undefined, rawReplayBody),
+    ).resolves.toBeUndefined()
+    expect(sendNotification).toHaveBeenCalledTimes(2)
   })
 })

@@ -94,6 +94,8 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
       .post('/api/knowledge/adr-full-stack-catalog/view')
       .send({ category: 'typescript' })
       .expect(403)
+    await request(httpServer).get('/api/telemetry/events').expect(403)
+    await request(httpServer).get('/api/telemetry/stats').expect(403)
     await request(httpServer).get('/api/telemetry/admin-diagnostics').expect(403)
     await request(httpServer).get('/api/admin/finops/redis').expect(403)
 
@@ -234,15 +236,23 @@ describe('Backend HTTP E2E (AppModule + Auth v2 + Pipes + Guards + CSRF + HttpOn
 
     await request(httpServer).get('/api/knowledge/metrics/paginated?limit=5&offset=501').expect(400)
 
-    // 9. ZodValidationPipe rejects ?cursor=null with 400 + requestId, while valid query includes USER_AUTHENTICATED event
-    const invalidCursorRes = await request(httpServer).get('/api/telemetry/events?cursor=null').expect(400)
+    // 9. Authenticated USER can read telemetry stats/events; ZodValidationPipe rejects ?cursor=null with 400 + requestId
+    await request(httpServer).get('/api/telemetry/stats').set('Cookie', cookiePair).expect(200)
+
+    const invalidCursorRes = await request(httpServer)
+      .get('/api/telemetry/events?cursor=null')
+      .set('Cookie', cookiePair)
+      .expect(400)
     expect(invalidCursorRes.body).toMatchObject({
       statusCode: 400,
       message: 'Validation failed',
     })
     expect(invalidCursorRes.body.requestId).toBeTruthy()
 
-    const eventsRes = await request(httpServer).get('/api/telemetry/events?limit=5').expect(200)
+    const eventsRes = await request(httpServer)
+      .get('/api/telemetry/events?limit=5')
+      .set('Cookie', cookiePair)
+      .expect(200)
     const eventsPage = PaginatedSystemEventsResponseSchema.parse(eventsRes.body)
     expect(eventsPage.items.some((ev) => ev.type === 'USER_AUTHENTICATED')).toBe(true)
 

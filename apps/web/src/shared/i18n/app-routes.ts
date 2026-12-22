@@ -70,9 +70,20 @@ export function isAuthRedirectTarget(value: string | null | undefined): boolean 
   return value === AUTH_REDIRECT_TARGETS.access || value === AUTH_REDIRECT_TARGETS.knowledgeBase
 }
 
-export function isProtectedRoutePath(pathname: string): boolean {
+function normalizePathnameForProtection(pathname: string): string {
   const pathnameOnly = pathname.split(/[?#]/)[0] ?? pathname
-  const normalized = stripLocalePrefix(pathnameOnly).replace(/\/+$/, '') || '/'
+  let decoded = pathnameOnly
+  try {
+    decoded = decodeURIComponent(pathnameOnly)
+  } catch {
+    // Preserve raw pathname if percent-encoding is malformed
+  }
+  const collapsedLower = decoded.replace(/\/+/g, '/').toLowerCase()
+  return stripLocalePrefix(collapsedLower).replace(/\/+$/, '') || '/'
+}
+
+export function isProtectedRoutePath(pathname: string): boolean {
+  const normalized = normalizePathnameForProtection(pathname)
   return PROTECTED_ROUTE_PREFIXES.some((prefix) => isRouteActive(normalized, prefix, true))
 }
 

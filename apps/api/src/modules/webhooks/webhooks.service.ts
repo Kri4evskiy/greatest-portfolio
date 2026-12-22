@@ -82,6 +82,11 @@ export class WebhooksService {
     return Math.abs(nowMs - parsedMs) <= WEBHOOK_REPLAY_WINDOW_MS
   }
 
+  private computeBodyFallbackDeliveryId(payload: Record<string, unknown>, rawBody?: Buffer): string {
+    const digestInput = rawBody && rawBody.length > 0 ? rawBody : JSON.stringify(payload)
+    return `body:${createHash('sha256').update(digestInput).digest('hex').slice(0, 32)}`
+  }
+
   private async claimWebhookDelivery(provider: 'sentry' | 'posthog', deliveryId: string | undefined): Promise<boolean> {
     const cleanId = deliveryId?.trim().slice(0, 128)
     if (!cleanId) {
@@ -140,15 +145,21 @@ export class WebhooksService {
     return timingSafeEqual(candidateHash, expectedHash)
   }
 
-  async handleSentryWebhook(payload: unknown, resourceHeader?: string, deliveryId?: string): Promise<void> {
+  async handleSentryWebhook(
+    payload: unknown,
+    resourceHeader?: string,
+    deliveryId?: string,
+    rawBody?: Buffer,
+  ): Promise<void> {
     const parsed = WebhookRecordSchema.safeParse(payload)
     if (!parsed.success) {
       throw new BadRequestException('Invalid Sentry webhook payload')
     }
 
-    const claimed = await this.claimWebhookDelivery('sentry', deliveryId)
+    const resolvedDeliveryId = deliveryId?.trim() || this.computeBodyFallbackDeliveryId(parsed.data, rawBody)
+    const claimed = await this.claimWebhookDelivery('sentry', resolvedDeliveryId)
     if (!claimed) {
-      this.logger.debug(`Duplicate Sentry webhook delivery ignored: ${sanitizeLogValue(deliveryId ?? '', 64)}`)
+      this.logger.debug(`Duplicate Sentry webhook delivery ignored: ${sanitizeLogValue(resolvedDeliveryId, 64)}`)
       return
     }
 
@@ -209,7 +220,7 @@ export class WebhooksService {
       })
   }
 
-  async handlePosthogWebhook(payload: unknown, deliveryId?: string): Promise<void> {
+  async handlePosthogWebhook(payload: unknown, deliveryId?: string, rawBody?: Buffer): Promise<void> {
     const parsed = WebhookRecordSchema.safeParse(payload)
     if (!parsed.success) {
       throw new BadRequestException('Invalid PostHog webhook payload')
@@ -217,10 +228,14 @@ export class WebhooksService {
 
     const root = parsed.data
     const eventObj = asRecord(root.event)
-    const resolvedDeliveryId = deliveryId ?? asNonEmptyString(root.uuid) ?? asNonEmptyString(eventObj?.uuid)
+    const resolvedDeliveryId =
+      deliveryId?.trim() ||
+      asNonEmptyString(root.uuid) ||
+      asNonEmptyString(eventObj?.uuid) ||
+      this.computeBodyFallbackDeliveryId(root, rawBody)
     const claimed = await this.claimWebhookDelivery('posthog', resolvedDeliveryId)
     if (!claimed) {
-      this.logger.debug(`Duplicate PostHog webhook delivery ignored: ${sanitizeLogValue(resolvedDeliveryId ?? '', 64)}`)
+      this.logger.debug(`Duplicate PostHog webhook delivery ignored: ${sanitizeLogValue(resolvedDeliveryId, 64)}`)
       return
     }
 
