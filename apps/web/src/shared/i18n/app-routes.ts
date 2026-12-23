@@ -87,6 +87,15 @@ export function isProtectedRoutePath(pathname: string): boolean {
   return PROTECTED_ROUTE_PREFIXES.some((prefix) => isRouteActive(normalized, prefix, true))
 }
 
+export function buildLocalizedPath(path: string, locale: string): string {
+  const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  if (normalizedPath === '/') {
+    return localePrefix || '/'
+  }
+  return `${localePrefix}${normalizedPath}`
+}
+
 /**
  * Open-Redirect & i18n-prefix guard for post-auth redirects.
  * Allows strictly internal paths under `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base*`, `/system-status*`, or `/lab*`)

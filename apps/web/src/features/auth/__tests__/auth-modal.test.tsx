@@ -293,4 +293,21 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     expect(oauthAlert).toHaveAttribute('role', 'alert')
     expect(oauthAlert.textContent).toContain('cancelled')
   })
+
+  it('carries typed email across Sign In -> Forgot Password -> Back to Sign In and strips auth query params on close', () => {
+    searchParamsRef.current = new URLSearchParams('unlock=access&redirect=%2Fknowledge-base&utm_source=github')
+
+    renderWithProviders(<AuthModal />)
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'architect@example.com' } })
+    fireEvent.click(screen.getByText('Forgot password?'))
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('architect@example.com')
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'updated@example.com' } })
+    fireEvent.click(screen.getByText('Back to Sign In'))
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('updated@example.com')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(replaceMock).toHaveBeenCalledWith('/?utm_source=github', { scroll: false })
+  })
 })

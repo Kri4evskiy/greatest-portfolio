@@ -4,6 +4,7 @@ import {
   APP_ROUTES,
   AUTH_REDIRECT_TARGETS,
   buildKnowledgeBasePath,
+  buildLocalizedPath,
   isAuthRedirectTarget,
   isProtectedRoutePath,
   isRouteActive,
@@ -48,6 +49,16 @@ describe('normalizeAuthRedirectPath (Open Redirect & i18n prefix guard)', () => 
 })
 
 describe('route helpers', () => {
+  it('builds localized paths matching next-intl as-needed routing prefixes', () => {
+    expect(buildLocalizedPath('/', 'en')).toBe('/')
+    expect(buildLocalizedPath('/', 'ru')).toBe('/ru')
+    expect(buildLocalizedPath('/', 'uk')).toBe('/ua')
+    expect(buildLocalizedPath('/knowledge-base', 'en')).toBe('/knowledge-base')
+    expect(buildLocalizedPath('/knowledge-base', 'ru')).toBe('/ru/knowledge-base')
+    expect(buildLocalizedPath('/knowledge-base', 'uk')).toBe('/ua/knowledge-base')
+    expect(buildLocalizedPath('lab/redis', 'ru')).toBe('/ru/lab/redis')
+  })
+
   it('builds normalized knowledge-base subpaths', () => {
     expect(buildKnowledgeBasePath()).toBe('/knowledge-base')
     expect(buildKnowledgeBasePath('///react/compiler')).toBe('/knowledge-base/react/compiler')

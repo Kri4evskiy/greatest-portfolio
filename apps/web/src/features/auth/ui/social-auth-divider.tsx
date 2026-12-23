@@ -3,14 +3,11 @@
 import { OAUTH_PROVIDERS, type OAuthProviders } from '@repo/shared-schemas'
 import { Button } from '@repo/ui'
 import { useTranslations } from 'next-intl'
-import type { ReactNode } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { GithubIcon, GoogleIcon, TelegramIcon } from '@/shared/ui/brand-icons'
 import { buildOAuthStartHref, parseOAuthErrorCode } from '../lib/oauth-helpers'
 
 export interface SocialAuthDividerProps {
-  /** Extension slot reserved for custom Social OAuth buttons (overrides the built-in provider row). */
-  readonly socialAuthSlot?: ReactNode
   /** Live provider flags from `GET /api/capabilities` (`oauthProviders`). */
   readonly oauthProviders?: OAuthProviders | undefined
   /** Safe internal path (e.g. `/knowledge-base`) the backend redirects to after a successful OAuth sign-in. */
@@ -23,13 +20,7 @@ export interface SocialAuthDividerProps {
 const DISABLED_BUTTON_CLASS = 'h-9 cursor-not-allowed gap-1.5 text-xs opacity-60'
 const ENABLED_BUTTON_CLASS = 'h-9 gap-1.5 text-xs'
 
-export function SocialAuthDivider({
-  socialAuthSlot,
-  oauthProviders,
-  redirectPath,
-  locale,
-  authError,
-}: SocialAuthDividerProps) {
+export function SocialAuthDivider({ oauthProviders, redirectPath, locale, authError }: SocialAuthDividerProps) {
   const t = useTranslations('AuthModal')
   const googleEnabled = oauthProviders?.google === true
   const githubEnabled = oauthProviders?.github === true
@@ -55,61 +46,22 @@ export function SocialAuthDivider({
         <span aria-hidden="true" className="w-full border-t border-border/70" />
       </div>
 
-      {socialAuthSlot ?? (
-        <div className="grid grid-cols-3 gap-2">
-          {googleEnabled ? (
-            <Button variant="outline" size="sm" asChild className={ENABLED_BUTTON_CLASS}>
-              {/* Full document navigation: the backend 302s to Google and back, setting HttpOnly cookies. */}
-              <a
-                href={buildOAuthStartHref(OAUTH_PROVIDERS.google, redirectPath, locale)}
-                aria-label={t('googleSignIn')}
-                data-testid="auth-oauth-google"
-                rel="nofollow"
-                onClick={() => trackEvent(CLIENT_ANALYTICS_EVENTS.authLoginSubmitted, { mode: OAUTH_PROVIDERS.google })}
-              >
-                <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
-                <span>Google</span>
-              </a>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled
-              aria-disabled="true"
-              className={DISABLED_BUTTON_CLASS}
+      <div className="grid grid-cols-3 gap-2">
+        {googleEnabled ? (
+          <Button variant="outline" size="sm" asChild className={ENABLED_BUTTON_CLASS}>
+            {/* Full document navigation: the backend 302s to Google and back, setting HttpOnly cookies. */}
+            <a
+              href={buildOAuthStartHref(OAUTH_PROVIDERS.google, redirectPath, locale)}
+              aria-label={t('googleSignIn')}
+              data-testid="auth-oauth-google"
+              rel="nofollow"
+              onClick={() => trackEvent(CLIENT_ANALYTICS_EVENTS.authLoginSubmitted, { mode: OAUTH_PROVIDERS.google })}
             >
               <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
               <span>Google</span>
-            </Button>
-          )}
-          {githubEnabled ? (
-            <Button variant="outline" size="sm" asChild className={ENABLED_BUTTON_CLASS}>
-              <a
-                href={buildOAuthStartHref(OAUTH_PROVIDERS.github, redirectPath, locale)}
-                aria-label={t('githubSignIn')}
-                data-testid="auth-oauth-github"
-                rel="nofollow"
-                onClick={() => trackEvent(CLIENT_ANALYTICS_EVENTS.authLoginSubmitted, { mode: OAUTH_PROVIDERS.github })}
-              >
-                <GithubIcon className="h-3.5 w-3.5 shrink-0" />
-                <span>GitHub</span>
-              </a>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled
-              aria-disabled="true"
-              className={DISABLED_BUTTON_CLASS}
-            >
-              <GithubIcon className="h-3.5 w-3.5 shrink-0" />
-              <span>GitHub</span>
-            </Button>
-          )}
+            </a>
+          </Button>
+        ) : (
           <Button
             type="button"
             variant="outline"
@@ -118,11 +70,48 @@ export function SocialAuthDivider({
             aria-disabled="true"
             className={DISABLED_BUTTON_CLASS}
           >
-            <TelegramIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>Telegram</span>
+            <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Google</span>
           </Button>
-        </div>
-      )}
+        )}
+        {githubEnabled ? (
+          <Button variant="outline" size="sm" asChild className={ENABLED_BUTTON_CLASS}>
+            <a
+              href={buildOAuthStartHref(OAUTH_PROVIDERS.github, redirectPath, locale)}
+              aria-label={t('githubSignIn')}
+              data-testid="auth-oauth-github"
+              rel="nofollow"
+              onClick={() => trackEvent(CLIENT_ANALYTICS_EVENTS.authLoginSubmitted, { mode: OAUTH_PROVIDERS.github })}
+            >
+              <GithubIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>GitHub</span>
+            </a>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled
+            aria-disabled="true"
+            className={DISABLED_BUTTON_CLASS}
+          >
+            <GithubIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>GitHub</span>
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled
+          aria-disabled="true"
+          className={DISABLED_BUTTON_CLASS}
+        >
+          <TelegramIcon className="h-3.5 w-3.5 shrink-0" />
+          <span>Telegram</span>
+        </Button>
+      </div>
     </div>
   )
 }

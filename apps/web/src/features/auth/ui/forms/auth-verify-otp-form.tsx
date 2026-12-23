@@ -10,7 +10,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { useResendVerificationMutation, useVerifyEmailMutation } from '../../queries/use-visitor-profile'
 
-const RESEND_COOLDOWN_SECONDS = 60
+export const OTP_RESEND_COOLDOWN_SECONDS = 60
 
 interface VerifyOtpFormValues {
   code: string
@@ -43,15 +43,17 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
     defaultValues: { code: '' },
   })
 
+  const isCoolingDown = resendCooldown > 0
+
   useEffect(() => {
-    if (resendCooldown <= 0) {
+    if (!isCoolingDown) {
       return undefined
     }
     const timer = window.setInterval(() => {
       setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [resendCooldown])
+  }, [isCoolingDown])
 
   const handleSubmit = async (values: VerifyOtpFormValues) => {
     if (inFlightRef.current || !email) return
@@ -73,7 +75,7 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
     resendMutation.reset()
     try {
       await resendMutation.mutateAsync({ email, locale })
-      setResendCooldown(RESEND_COOLDOWN_SECONDS)
+      setResendCooldown(OTP_RESEND_COOLDOWN_SECONDS)
     } catch {
       // Displayed via resendMutation.error
     }

@@ -16,13 +16,13 @@ import {
 import { ArrowLeft } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import {
   APP_ROUTES,
   AUTH_REDIRECT_QUERY_PARAMS,
-  isAuthRedirectTarget,
+  buildLocalizedPath,
   normalizeAuthRedirectPath,
 } from '@/shared/i18n/app-routes'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
@@ -33,22 +33,16 @@ import {
   useUIActions,
 } from '@/shared/store/use-ui-store'
 import { subscribeAuthSessionChange } from './lib/auth-cross-tab-sync'
+import { buildCleanedAuthUrl } from './lib/auth-query-params'
 import { AuthForgotForm } from './ui/forms/auth-forgot-form'
 import { AuthSignInForm } from './ui/forms/auth-signin-form'
 import { AuthSignUpForm } from './ui/forms/auth-signup-form'
-import { AuthVerifyOtpForm } from './ui/forms/auth-verify-otp-form'
+import { AuthVerifyOtpForm, OTP_RESEND_COOLDOWN_SECONDS } from './ui/forms/auth-verify-otp-form'
 import { SocialAuthDivider } from './ui/social-auth-divider'
 
 type AuthModalView = 'signin' | 'signup' | 'verify' | 'forgot'
 
-const RESEND_COOLDOWN_SECONDS = 60
-
-export interface AuthModalProps {
-  /** Extension slot reserved for capability-gated Social OAuth buttons (Google / GitHub / Telegram). */
-  socialAuthSlot?: ReactNode
-}
-
-export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
+export function AuthModal() {
   const t = useTranslations('AuthModal')
   const rawLocale = useLocale()
   const locale: SupportedLocale = SupportedLocaleEnum.safeParse(rawLocale).data ?? 'en'
@@ -59,32 +53,54 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
   const isOpen = useIsAuthModalOpen()
   const initialTab = useAuthModalInitialTab()
   const pendingRedirectPath = usePendingRedirectPath()
-  const { openAuthModal, closeAuthModal } = useUIActions()
+  const { closeAuthModal } = useUIActions()
   const { isUnlocked } = useCachedAuth()
   const { data: capabilities } = useSystemCapabilities()
 
-  // Set strictly by BroadcastChannel / storage events from OTHER tabs (never fires in the origin tab)
-  const crossTabAuthSignalRef = useRef(false)
-  // Ref instead of state: carries typed email across Sign In / Sign Up / Forgot views with zero parent re-renders
+  // Mutable ref tracks live email keystrokes with zero parent re-renders;
+  // `carriedEmail` state is synced strictly inside view-switch handlers so JSX never reads `ref.current`.
   const sharedEmailRef = useRef('')
-
+  const [carriedEmail, setCarriedEmail] = useState('')
   const [view, setView] = useState<AuthModalView>(initialTab)
   const [pendingEmail, setPendingEmail] = useState('')
   const [verifyInitialCooldown, setVerifyInitialCooldown] = useState(0)
+  // Set strictly by BroadcastChannel events from OTHER tabs (never fires in the origin tab).
+  const [crossTabAuthenticated, setCrossTabAuthenticated] = useState(false)
+
+  // Synchronize active view when the modal opens or initialTab changes without an extra post-paint effect.
+  const [prevOpenState, setPrevOpenState] = useState({ isOpen, initialTab })
+  if (prevOpenState.isOpen !== isOpen || prevOpenState.initialTab !== initialTab) {
+    setPrevOpenState({ isOpen, initialTab })
+    if (isOpen) {
+      setView(initialTab)
+    }
+    if (prevOpenState.isOpen !== isOpen) {
+      setCrossTabAuthenticated(false)
+    }
+  }
 
   const showLocalDevDemoBox = capabilities?.mode === 'development' || capabilities?.mode === 'demo'
 
-  const handleEmailChange = useCallback((email: string) => {
-    sharedEmailRef.current = email
+  const clearUnlockSearchParams = useCallback(() => {
+    const cleanedUrl = buildCleanedAuthUrl(pathname, searchParams)
+    if (cleanedUrl) {
+      router.replace(cleanedUrl, { scroll: false })
+    }
+  }, [pathname, router, searchParams])
+
+  const resetLocalModalState = useCallback(() => {
+    sharedEmailRef.current = ''
+    setCarriedEmail('')
+    setPendingEmail('')
+    setVerifyInitialCooldown(0)
+    setCrossTabAuthenticated(false)
   }, [])
 
-  // Sync active tab when the modal opens with an explicit initial tab
-  useEffect(() => {
-    if (isOpen) {
-      crossTabAuthSignalRef.current = false
-      setView(initialTab)
-    }
-  }, [initialTab, isOpen])
+  const handleCloseModal = useCallback(() => {
+    resetLocalModalState()
+    closeAuthModal()
+    clearUnlockSearchParams()
+  }, [clearUnlockSearchParams, closeAuthModal, resetLocalModalState])
 
   // Listen strictly for auth sync broadcasts originating from OTHER tabs (e.g. Magic Link or OAuth popup)
   useEffect(() => {
@@ -93,101 +109,85 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
     }
     return subscribeAuthSessionChange((reason) => {
       if (reason !== 'logout') {
-        crossTabAuthSignalRef.current = true
+        setCrossTabAuthenticated(true)
       }
     })
   }, [isOpen])
 
-  const clearUnlockSearchParams = useCallback(() => {
-    const hasUnlockParam = isAuthRedirectTarget(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.unlock))
-    const hasRefreshParam = isAuthRedirectTarget(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.refresh))
-    const hasAuthErrorParam = searchParams.has(AUTH_REDIRECT_QUERY_PARAMS.authError)
-    if (!hasUnlockParam && !hasRefreshParam && !hasAuthErrorParam) {
-      return
-    }
-    const nextParams = new URLSearchParams(searchParams.toString())
-    nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.authError)
-    nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.unlock)
-    nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.refresh)
-    nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.redirect)
-    const queryString = nextParams.toString()
-    router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
-  }, [pathname, router, searchParams])
-
-  const handleCloseModal = useCallback(() => {
-    sharedEmailRef.current = ''
-    setPendingEmail('')
-    setVerifyInitialCooldown(0)
-    closeAuthModal()
-    clearUnlockSearchParams()
-  }, [clearUnlockSearchParams, closeAuthModal])
-
   // Cross-tab auto-close: close automatically only after another tab authenticated and synced QueryCache.
   // Never fires during local Sign In / Verify OTP / OAuth submissions in this tab.
   useEffect(() => {
-    if (!isOpen || !isUnlocked || !crossTabAuthSignalRef.current) {
+    if (!isOpen || !isUnlocked || !crossTabAuthenticated) {
       return
     }
-    crossTabAuthSignalRef.current = false
     handleCloseModal()
-  }, [handleCloseModal, isOpen, isUnlocked])
+  }, [crossTabAuthenticated, handleCloseModal, isOpen, isUnlocked])
 
-  const completeAuthRedirect = useCallback(() => {
+  const handleEmailChange = (email: string) => {
+    sharedEmailRef.current = email
+  }
+
+  const completeAuthRedirect = () => {
     const stayOnSystemStatus = pendingRedirectPath === APP_ROUTES.systemStatus && pathname === APP_ROUTES.systemStatus
     const redirectTarget = stayOnSystemStatus ? null : normalizeAuthRedirectPath(pendingRedirectPath)
 
-    crossTabAuthSignalRef.current = false
-    sharedEmailRef.current = ''
-    setPendingEmail('')
-    setVerifyInitialCooldown(0)
+    resetLocalModalState()
     closeAuthModal()
 
     if (redirectTarget) {
-      const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
       // Full document navigation guarantees the browser sends the fresh HttpOnly cookie
       // straight to Edge Proxy, bypassing any stale client Router Cache 307 redirect.
-      window.location.assign(`${localePrefix}${redirectTarget}`)
+      window.location.assign(buildLocalizedPath(redirectTarget, locale))
       return
     }
 
     clearUnlockSearchParams()
     router.refresh()
-  }, [clearUnlockSearchParams, closeAuthModal, locale, pathname, pendingRedirectPath, router])
+  }
 
-  const openVerificationView = useCallback((normalizedEmail: string, initialCooldown: number) => {
+  const openVerificationView = (normalizedEmail: string, initialCooldown: number) => {
     sharedEmailRef.current = normalizedEmail
+    setCarriedEmail(normalizedEmail)
     setPendingEmail(normalizedEmail)
     setVerifyInitialCooldown(initialCooldown)
     setView('verify')
-  }, [])
+  }
 
-  const handleSwitchToForgot = useCallback((email: string) => {
+  const handlePrimaryTabChange = (nextValue: string) => {
+    setCarriedEmail(sharedEmailRef.current)
+    setView(nextValue as 'signin' | 'signup')
+  }
+
+  const handleSwitchToForgot = (email: string) => {
     sharedEmailRef.current = email
+    setCarriedEmail(email)
     setView('forgot')
-  }, [])
+  }
 
-  const handleRequireVerification = useCallback(
-    (email: string) => {
-      openVerificationView(email, 0)
-    },
-    [openVerificationView],
-  )
+  const handleRequireVerification = (email: string) => {
+    openVerificationView(email, 0)
+  }
 
-  const handleRegistered = useCallback(
-    (email: string) => {
-      openVerificationView(email, RESEND_COOLDOWN_SECONDS)
-    },
-    [openVerificationView],
-  )
+  const handleRegistered = (email: string) => {
+    openVerificationView(email, OTP_RESEND_COOLDOWN_SECONDS)
+  }
 
-  const handleBackToSignIn = useCallback(() => {
+  const handleBackToSignIn = () => {
+    setCarriedEmail(sharedEmailRef.current)
     setView('signin')
-  }, [])
+  }
 
   const isPrimaryView = view === 'signin' || view === 'signup'
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => (open ? openAuthModal() : handleCloseModal())}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) {
+          handleCloseModal()
+        }
+      }}
+    >
       <DialogContent
         data-testid="auth-dialog"
         data-ph-no-capture="true"
@@ -230,7 +230,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
 
         {/* Radix Tabs Mode Switch: Sign In | Sign Up */}
         {isPrimaryView ? (
-          <Tabs value={view} onValueChange={(nextValue) => setView(nextValue as 'signin' | 'signup')}>
+          <Tabs value={view} onValueChange={handlePrimaryTabChange}>
             <TabsList aria-label={t('modeSwitchAria')} className="grid w-full grid-cols-2">
               <TabsTrigger value="signin" data-testid="auth-tab-signin">
                 {t('tabs.signIn')}
@@ -242,7 +242,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
 
             <TabsContent value="signin" className="mt-4">
               <AuthSignInForm
-                initialEmail={sharedEmailRef.current}
+                initialEmail={carriedEmail}
                 showLocalDevDemoBox={showLocalDevDemoBox}
                 onEmailChange={handleEmailChange}
                 onSwitchToForgot={handleSwitchToForgot}
@@ -253,7 +253,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
 
             <TabsContent value="signup" className="mt-4">
               <AuthSignUpForm
-                initialEmail={sharedEmailRef.current}
+                initialEmail={carriedEmail}
                 locale={locale}
                 onEmailChange={handleEmailChange}
                 onRegistered={handleRegistered}
@@ -273,7 +273,7 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
 
         {view === 'forgot' ? (
           <AuthForgotForm
-            initialEmail={sharedEmailRef.current}
+            initialEmail={carriedEmail}
             locale={locale}
             onEmailChange={handleEmailChange}
             onBackToSignIn={handleBackToSignIn}
@@ -282,7 +282,6 @@ export function AuthModal({ socialAuthSlot }: AuthModalProps = {}) {
 
         {isPrimaryView ? (
           <SocialAuthDivider
-            socialAuthSlot={socialAuthSlot}
             oauthProviders={capabilities?.oauthProviders}
             redirectPath={pendingRedirectPath ? normalizeAuthRedirectPath(pendingRedirectPath) : undefined}
             locale={locale}

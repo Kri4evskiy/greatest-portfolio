@@ -1,7 +1,7 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { createNormalizedEmailSchema, createSignInPasswordSchema, LoginSchema } from '@repo/shared-schemas'
+import { createNormalizedEmailSchema, createSignInPasswordSchema } from '@repo/shared-schemas'
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input, PasswordInput } from '@repo/ui'
 import { Loader2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -73,13 +73,11 @@ export function AuthSignInForm({
 
     try {
       const onboarding = buildOnboardingSyncPayload(explorationStore.getState().progress, 'web')
-      await loginMutation.mutateAsync(
-        LoginSchema.parse({
-          email: values.email,
-          password: values.password,
-          ...(onboarding ? { onboarding } : {}),
-        }),
-      )
+      await loginMutation.mutateAsync({
+        email: values.email,
+        password: values.password,
+        ...(onboarding ? { onboarding } : {}),
+      })
       onAuthenticated()
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 403 && error.code === 'EMAIL_NOT_VERIFIED') {

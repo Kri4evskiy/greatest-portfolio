@@ -6,12 +6,18 @@ import { useSearchParams } from 'next/navigation'
 import { useLocale } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget, normalizeAuthRedirectPath } from '@/shared/i18n/app-routes'
+import {
+  AUTH_REDIRECT_QUERY_PARAMS,
+  buildLocalizedPath,
+  isAuthRedirectTarget,
+  normalizeAuthRedirectPath,
+} from '@/shared/i18n/app-routes'
 import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import { AUTH_MODAL_SOURCES, CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
 import { useIsAuthModalOpen, useUIActions } from '@/shared/store/use-ui-store'
 import { broadcastAuthSessionChange } from './lib/auth-cross-tab-sync'
+import { buildCleanedAuthUrl } from './lib/auth-query-params'
 import { parseOAuthErrorCode } from './lib/oauth-helpers'
 import { VISITOR_PROFILE_QUERY_KEY } from './queries/use-visitor-profile'
 
@@ -57,8 +63,7 @@ export function AuthModalLoader() {
     }
 
     const safeRedirect = normalizeAuthRedirectPath(redirectParam)
-    const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
-    const localizedRedirect = safeRedirect === '/' ? localePrefix || '/' : `${localePrefix}${safeRedirect}`
+    const localizedRedirect = buildLocalizedPath(safeRedirect, locale)
     let cancelled = false
 
     // Re-attaching on React 19 StrictMode double-invoke shares the exact same in-flight promise.
@@ -99,14 +104,25 @@ export function AuthModalLoader() {
     const redirectParam = searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.redirect)
     const querySignature = `${unlockParam ?? ''}:${redirectParam ?? ''}`
 
-    // OAuth callback failure (`/?authError=<code>`): surface valid OAuth errors inside AuthModal.
+    // OAuth callback failure (`/?authError=<code>`): surface valid OAuth errors inside AuthModal,
+    // or scrub stale error query params if the visitor is already authenticated on arrival.
     const authErrorCode = parseOAuthErrorCode(searchParams.get(AUTH_REDIRECT_QUERY_PARAMS.authError))
-    if (authErrorCode && !isUnlocked) {
-      if (handledUnlockQueryRef.current !== authErrorCode) {
-        handledUnlockQueryRef.current = authErrorCode
-        openAuthModal(null, 'signin')
-        trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.oauthError })
+    if (authErrorCode) {
+      if (handledUnlockQueryRef.current === authErrorCode) {
+        return
       }
+      handledUnlockQueryRef.current = authErrorCode
+
+      if (isUnlocked) {
+        const cleanedUrl = buildCleanedAuthUrl(pathname, searchParams)
+        if (cleanedUrl) {
+          router.replace(cleanedUrl, { scroll: false })
+        }
+        return
+      }
+
+      openAuthModal(null, 'signin')
+      trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: AUTH_MODAL_SOURCES.oauthError })
       return
     }
 
@@ -119,11 +135,10 @@ export function AuthModalLoader() {
       // Never open AuthModal if the user is already authenticated on arrival (e.g. verified in another tab)
       if (isUnlocked) {
         closeAuthModal()
-        const nextParams = new URLSearchParams(searchParams.toString())
-        nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.unlock)
-        nextParams.delete(AUTH_REDIRECT_QUERY_PARAMS.redirect)
-        const queryString = nextParams.toString()
-        router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
+        const cleanedUrl = buildCleanedAuthUrl(pathname, searchParams)
+        if (cleanedUrl) {
+          router.replace(cleanedUrl, { scroll: false })
+        }
         return
       }
 
