@@ -310,4 +310,28 @@ describe('AuthModal (Minimalist Sign In / Sign Up, Privacy Notice, Verify OTP & 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(replaceMock).toHaveBeenCalledWith('/?utm_source=github', { scroll: false })
   })
+
+  it('prevents accidental outside-click dismissal during OTP verification while still allowing explicit Close', async () => {
+    renderWithProviders(<AuthModal />)
+
+    // Transition into the verify view via 403 EMAIL_NOT_VERIFIED
+    loginMutateAsyncMock.mockRejectedValueOnce(new ApiClientError('Verify first', 403, 'req-otp', 'EMAIL_NOT_VERIFIED'))
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'otp-user@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Secret123!' } })
+    fireEvent.click(screen.getByTestId('auth-signin-submit'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-verify-otp-input')).toBeTruthy()
+    })
+
+    // Clicking outside the dialog (e.g. refocusing the browser after copying the email code) must keep it open
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+    expect(uiStore.getState().isAuthModalOpen).toBe(true)
+    expect(screen.getByTestId('auth-verify-otp-input')).toBeTruthy()
+
+    // Explicit Close button still dismisses the modal cleanly
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(uiStore.getState().isAuthModalOpen).toBe(false)
+  })
 })

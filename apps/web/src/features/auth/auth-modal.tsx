@@ -192,7 +192,12 @@ export function AuthModal() {
         data-testid="auth-dialog"
         data-ph-no-capture="true"
         closeLabel={t('closeDialog')}
-        className="max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto scrollbar-gutter-stable p-5 sm:max-w-[440px] sm:p-6"
+        onInteractOutside={(event) => {
+          if (view === 'verify') {
+            event.preventDefault()
+          }
+        }}
+        className="max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto scrollbar-gutter-stable p-5 sm:max-w-110 sm:p-6"
       >
         <DialogHeader className="items-center space-y-1 px-6 text-center">
           {!isPrimaryView ? (
