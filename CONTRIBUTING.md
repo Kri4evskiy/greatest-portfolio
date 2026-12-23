@@ -84,7 +84,7 @@ pnpm --filter @repo/api test:e2e
 pnpm run build
 pnpm --filter @repo/web test:e2e
 
-# Prune old local Turborepo cache archives (pass -- --all for a full reset)
+# Prune old local Turborepo cache + test/report artifacts (`-- --next` clears .next; `-- --all` full reset)
 pnpm run clean-cache
 ```
 
