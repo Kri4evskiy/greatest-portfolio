@@ -20,6 +20,12 @@ interface ResetPasswordValues {
   confirmPassword: string
 }
 
+type ResetPasswordStep =
+  | { readonly status: 'checking' }
+  | { readonly status: 'invalid' }
+  | { readonly status: 'ready'; readonly token: string }
+  | { readonly status: 'completed' }
+
 interface ResetPasswordFieldsProps {
   readonly control: Control<ResetPasswordValues>
   readonly register: UseFormRegister<ResetPasswordValues>
@@ -108,10 +114,9 @@ export function ResetPasswordClient() {
   const { openAuthModal } = useUIActions()
   const resetMutation = useResetPasswordMutation()
 
-  const [token, setToken] = useState<string | null>(null)
-  const [tokenChecked, setTokenChecked] = useState(false)
-  const [completed, setCompleted] = useState(false)
+  const [step, setStep] = useState<ResetPasswordStep>({ status: 'checking' })
   const capturedRef = useRef(false)
+  const inFlightRef = useRef(false)
 
   useEffect(() => {
     if (capturedRef.current) {
@@ -121,12 +126,11 @@ export function ResetPasswordClient() {
     const rawToken = searchParams.get('token')?.trim() ?? ''
 
     // Immediately scrub sensitive reset token from browser URL & Referer history
-    if (typeof window !== 'undefined' && window.location.search) {
+    if (window.location.search) {
       window.history.replaceState({}, '', window.location.pathname)
     }
 
-    setToken(rawToken.length >= 16 ? rawToken : null)
-    setTokenChecked(true)
+    setStep(rawToken.length >= 16 ? { status: 'ready', token: rawToken } : { status: 'invalid' })
   }, [searchParams])
 
   const schema = useMemo(
@@ -161,15 +165,18 @@ export function ResetPasswordClient() {
   )
 
   const onSubmit = async (values: ResetPasswordValues) => {
-    if (!token || resetMutation.isPending) {
+    if (step.status !== 'ready' || inFlightRef.current || resetMutation.isPending) {
       return
     }
+    inFlightRef.current = true
     resetMutation.reset()
     try {
-      await resetMutation.mutateAsync({ token, newPassword: values.newPassword })
-      setCompleted(true)
+      await resetMutation.mutateAsync({ token: step.token, newPassword: values.newPassword })
+      setStep({ status: 'completed' })
     } catch {
       // Displayed via resetMutation.error
+    } finally {
+      inFlightRef.current = false
     }
   }
 
@@ -179,11 +186,11 @@ export function ResetPasswordClient() {
       className="mx-auto flex min-h-[65vh] max-w-md flex-col items-center justify-center px-4 py-16"
     >
       <div className="w-full rounded-2xl border border-border/70 bg-card p-6 shadow-xs sm:p-8">
-        {!tokenChecked ? (
+        {step.status === 'checking' ? (
           <div className="flex justify-center py-6">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
           </div>
-        ) : completed ? (
+        ) : step.status === 'completed' ? (
           <div className="space-y-4 text-center">
             <CheckCircle2 className="mx-auto h-7 w-7 text-success" />
             <div className="space-y-1.5">
@@ -201,7 +208,7 @@ export function ResetPasswordClient() {
               {t('signInNow')}
             </Button>
           </div>
-        ) : !token ? (
+        ) : step.status === 'invalid' ? (
           <div className="space-y-4 text-center">
             <AlertCircle className="mx-auto h-7 w-7 text-destructive" />
             <div className="space-y-1.5">

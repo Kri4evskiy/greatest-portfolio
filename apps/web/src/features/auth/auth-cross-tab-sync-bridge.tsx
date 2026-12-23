@@ -15,7 +15,7 @@ const VISIBILITY_WAKE_REFRESH_THRESHOLD_MS = 10 * 60 * 1000
 
 /**
  * Mounted once at the root layout level (inside QueryProvider) so the entire browser tab:
- * 1. Opens exactly ONE `BroadcastChannel('workfolio_auth_sync')` socket for cross-tab login/logout sync.
+ * 1. Maintains the root-level `BroadcastChannel('workfolio_auth_sync')` listener for cross-tab login/logout sync.
  * 2. Proactively refreshes the short-lived 15m access cookie before expiry (timer + tab-wake check).
  */
 export function AuthCrossTabSyncBridge() {
@@ -40,13 +40,17 @@ export function AuthCrossTabSyncBridge() {
       return
     }
 
+    let cancelled = false
     lastActivityRefreshAtRef.current = Date.now()
 
     const runProactiveRefresh = async (): Promise<void> => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden') {
         return
       }
       const refreshed = await refreshSessionSingleFlight()
+      if (cancelled) {
+        return
+      }
       lastActivityRefreshAtRef.current = Date.now()
       if (refreshed) {
         broadcastAuthSessionChange()
@@ -71,6 +75,7 @@ export function AuthCrossTabSyncBridge() {
     document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
+      cancelled = true
       window.clearInterval(intervalId)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
