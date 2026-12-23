@@ -178,7 +178,8 @@ pnpm run setup
 pnpm run dev:pnpm
 pnpm run build:pnpm
 pnpm run typecheck:pnpm
-pnpm run clean-cache # prunes .turbo/cache + removes coverage/playwright/tsbuildinfo (--next, --all, --keep=N)
+pnpm run clean-cache      # prunes .turbo/cache + removes coverage/playwright/tsbuildinfo (--all, --keep=N)
+pnpm run clean-cache:next # same as clean-cache + clears apps/*/.next caches
 
 # Code Coverage via V8 (per-package or unified report -> coverage/index.html) + Vitest UI (:5124)
 pnpm run test:coverage

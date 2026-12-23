@@ -84,8 +84,9 @@ pnpm --filter @repo/api test:e2e
 pnpm run build
 pnpm --filter @repo/web test:e2e
 
-# Prune old local Turborepo cache + test/report artifacts (`-- --next` clears .next; `-- --all` full reset)
+# Prune old local Turborepo cache + test/report artifacts (`clean-cache:next` also clears .next; `-- --all` full reset)
 pnpm run clean-cache
+# pnpm run clean-cache:next
 ```
 
 ---

@@ -254,7 +254,9 @@ function main() {
 
   console.log(`[clean-cache] Total freed: ${formatSize(totalFreed)}.`)
   if (!includeNext) {
-    console.log('[clean-cache] Tip: pass `-- --next` to also clear .next caches, or `-- --all` for a full reset.')
+    console.log(
+      '[clean-cache] Tip: run `pnpm run clean-cache:next` to also clear .next caches, or `-- --all` for a full reset.',
+    )
   }
 }
 
