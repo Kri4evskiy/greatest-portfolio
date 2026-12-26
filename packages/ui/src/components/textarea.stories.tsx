@@ -42,6 +42,19 @@ export const Valid: Story = {
   },
 }
 
+export const Composer: Story = {
+  render: () => (
+    <div className="max-w-md rounded-2xl border border-border/80 bg-background px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-ring/25">
+      <Textarea
+        placeholder="Ask about architecture, stack, or experience..."
+        variant="composer"
+        rows={2}
+        className="resize-none"
+      />
+    </div>
+  ),
+}
+
 export const Disabled: Story = {
   args: {
     defaultValue: 'Read-only prompt preview',

@@ -50,6 +50,10 @@
         "title": "Redis Cache & Limiter",
         "desc": "Розподілений Rate Limiting та Cache-Aside (відкат на In-Memory без REDIS_URL)."
       },
+      "ai-assistant": {
+        "title": "AI-асистент Gateway",
+        "desc": "Провайдер-незалежний SSE-шлюз (Groq / OpenRouter / Cloudflare / NIM) із локальним офлайн-fallback."
+      },
       "s3-storage": {
         "title": "S3 / R2 Object Storage",
         "desc": "Бакет Cloudflare R2 / MinIO для MDX та PDF-резюме (відкат на локальну ФС)."

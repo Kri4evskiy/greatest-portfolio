@@ -50,6 +50,10 @@
         "title": "Redis Cache & Limiter",
         "desc": "Distributed rate limiting and cache-aside layer (falls back to In-Memory)."
       },
+      "ai-assistant": {
+        "title": "AI Assistant Gateway",
+        "desc": "Provider-agnostic SSE gateway (Groq / OpenRouter / Cloudflare / NIM) with local offline fallback."
+      },
       "s3-storage": {
         "title": "S3 / R2 Object Storage",
         "desc": "Cloudflare R2 / MinIO bucket for MDX bodies and PDF resumes (falls back to local FS)."

@@ -33,9 +33,14 @@ import {
   AI_PROVIDER_CIRCUIT_COOLDOWN_MS,
   AI_STREAM_CHUNK_BATCH_SIZE,
   AUTO_PROVIDER_MODEL_HINT,
+  buildCloudflareAiChatCompletionsUrl,
+  CLOUDFLARE_AI_UNCONFIGURED_URL,
   CURATED_STARTER_MODEL_ID,
   GROQ_CHAT_COMPLETIONS_URL,
   LOCAL_FALLBACK_MODEL_ID,
+  NVIDIA_NIM_CHAT_COMPLETIONS_URL,
+  OPENROUTER_APP_TITLE,
+  OPENROUTER_CHAT_COMPLETIONS_URL,
 } from '../ai.constants.js'
 import { chunkTextForSse } from '../ai-text.util.js'
 import { AiCacheService, awaitWithAbort, type CachedAiPayload } from './ai-cache.service.js'
@@ -108,6 +113,54 @@ function buildDefaultCapabilitiesSummary(): string {
   return `mode=${appConfig.isDemoMode ? 'demo' : appConfig.nodeEnv}, redis=${Boolean(appConfig.redisUrl)}, aiProviders=${modeLabel}`
 }
 
+function createDefaultAdapters(): Map<AiConcreteProviderId, AiProviderAdapter> {
+  const adapters = new Map<AiConcreteProviderId, AiProviderAdapter>()
+  adapters.set(
+    AI_CONCRETE_PROVIDERS.groq,
+    new OpenAiCompatibleAdapter({
+      id: AI_CONCRETE_PROVIDERS.groq,
+      endpointUrl: GROQ_CHAT_COMPLETIONS_URL,
+      apiKey: appConfig.ai.groqApiKey,
+      model: appConfig.ai.groqModel,
+    }),
+  )
+  adapters.set(
+    AI_CONCRETE_PROVIDERS.openrouter,
+    new OpenAiCompatibleAdapter({
+      id: AI_CONCRETE_PROVIDERS.openrouter,
+      endpointUrl: OPENROUTER_CHAT_COMPLETIONS_URL,
+      apiKey: appConfig.ai.openRouterApiKey,
+      model: appConfig.ai.openRouterModel,
+      extraHeaders: {
+        'HTTP-Referer': appConfig.publicWebOrigin,
+        'X-Title': OPENROUTER_APP_TITLE,
+      },
+    }),
+  )
+  adapters.set(
+    AI_CONCRETE_PROVIDERS.cloudflare,
+    new OpenAiCompatibleAdapter({
+      id: AI_CONCRETE_PROVIDERS.cloudflare,
+      endpointUrl: appConfig.ai.cloudflareAccountId
+        ? buildCloudflareAiChatCompletionsUrl(appConfig.ai.cloudflareAccountId)
+        : CLOUDFLARE_AI_UNCONFIGURED_URL,
+      apiKey: appConfig.ai.cloudflareAccountId ? appConfig.ai.cloudflareAiToken : undefined,
+      model: appConfig.ai.cloudflareAiModel,
+    }),
+  )
+  adapters.set(
+    AI_CONCRETE_PROVIDERS['nvidia-nim'],
+    new OpenAiCompatibleAdapter({
+      id: AI_CONCRETE_PROVIDERS['nvidia-nim'],
+      endpointUrl: NVIDIA_NIM_CHAT_COMPLETIONS_URL,
+      apiKey: appConfig.ai.nvidiaNimApiKey,
+      model: appConfig.ai.nvidiaNimModel,
+    }),
+  )
+  adapters.set(AI_CONCRETE_PROVIDERS['local-fallback'], new LocalFallbackAdapter())
+  return adapters
+}
+
 /**
  * Orchestrates the read-only AI Assistant pipeline:
  * per-provider limits -> Turnstile -> Tier 0 Curated -> Tier 1 Cache -> 6-key Lua Quota
@@ -127,20 +180,8 @@ export class AiGatewayService implements OnModuleDestroy {
     @Inject(TurnstileService) private readonly turnstileService: TurnstileService,
     @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
   ) {
-    const adapters = new Map<AiConcreteProviderId, AiProviderAdapter>()
-    adapters.set(
-      AI_CONCRETE_PROVIDERS.groq,
-      new OpenAiCompatibleAdapter({
-        id: AI_CONCRETE_PROVIDERS.groq,
-        endpointUrl: GROQ_CHAT_COMPLETIONS_URL,
-        apiKey: appConfig.ai.groqApiKey,
-        model: appConfig.ai.groqModel,
-      }),
-    )
-    adapters.set(AI_CONCRETE_PROVIDERS['local-fallback'], new LocalFallbackAdapter())
-
     this.options = {
-      adapters,
+      adapters: createDefaultAdapters(),
       capabilitiesSummary: buildDefaultCapabilitiesSummary(),
     }
   }
@@ -211,9 +252,9 @@ export class AiGatewayService implements OnModuleDestroy {
     this.circuitOpenUntil.set(id, this.now() + cooldown)
   }
 
-  private hasAnyLiveProvider(): boolean {
+  private hasAvailableLiveProvider(): boolean {
     for (const [id, adapter] of this.options.adapters) {
-      if (id !== AI_CONCRETE_PROVIDERS['local-fallback'] && adapter.isConfigured()) {
+      if (id !== AI_CONCRETE_PROVIDERS['local-fallback'] && adapter.isConfigured() && !this.isCircuitOpen(id)) {
         return true
       }
     }
@@ -223,7 +264,7 @@ export class AiGatewayService implements OnModuleDestroy {
   /** Builds the public capability, provider limit, and quota snapshot returned by `GET /api/ai/config`. */
   async getPublicConfig(actor: AiQuotaActor, role: Role): Promise<AiPublicConfigResponse> {
     const quota = await this.quotaService.getQuotaStatus(actor)
-    const liveAvailable = this.hasAnyLiveProvider() && !quota.globalDegraded
+    const liveAvailable = this.hasAvailableLiveProvider() && !quota.globalDegraded
 
     const providers: AiProviderOption[] = [
       {
@@ -239,18 +280,23 @@ export class AiGatewayService implements OnModuleDestroy {
       },
     ]
 
-    const groqAdapter = this.options.adapters.get(AI_CONCRETE_PROVIDERS.groq)
-    if (groqAdapter) {
+    for (const providerId of AI_PREFERRED_CLOUD_PROVIDER_ORDER) {
+      const adapter = this.options.adapters.get(providerId)
+      if (!adapter) {
+        continue
+      }
+      const profile = AI_PROVIDER_PROFILES[providerId]
       providers.push({
-        id: AI_PROVIDERS.groq,
-        label: AI_PROVIDER_PROFILES.groq.label,
-        available: groqAdapter.isConfigured() && !quota.globalDegraded,
+        id: providerId,
+        label: profile.label,
+        available: adapter.isConfigured() && !quota.globalDegraded && !this.isCircuitOpen(providerId),
         isDefault: false,
-        maxInputChars: AI_PROVIDER_PROFILES.groq.maxInputChars,
-        maxOutputTokens: AI_PROVIDER_PROFILES.groq.maxOutputTokens,
-        speedTier: AI_PROVIDER_PROFILES.groq.speedTier,
-        modelHint: groqAdapter.model,
-        descriptionKey: AI_PROVIDER_PROFILES.groq.descriptionKey,
+        maxInputChars: profile.maxInputChars,
+        maxOutputTokens: profile.maxOutputTokens,
+        speedTier: profile.speedTier,
+        modelHint: adapter.model,
+        descriptionKey: profile.descriptionKey,
+        ...(profile.privacyNoteKey ? { privacyNoteKey: profile.privacyNoteKey } : {}),
       })
     }
 
@@ -313,6 +359,9 @@ export class AiGatewayService implements OnModuleDestroy {
     const explicit = this.options.adapters.get(requested)
     if (!explicit?.isConfigured()) {
       return []
+    }
+    if (this.isCircuitOpen(requested)) {
+      return [localAdapter]
     }
     return [explicit, localAdapter]
   }
@@ -450,7 +499,11 @@ export class AiGatewayService implements OnModuleDestroy {
     const isSingleTurn = body.history.length === 0
     const cacheKey = isSingleTurn ? this.cacheService.buildCacheKey(body.locale, body.provider, body.message) : null
     const cached = cacheKey ? await this.cacheService.getCachedResponse(cacheKey) : null
-    const hasLiveCandidates = !isLocalOnly && this.hasAnyLiveProvider()
+    const hasLiveCandidates = isLocalOnly
+      ? false
+      : body.provider === AI_PROVIDERS.auto
+        ? this.hasAvailableLiveProvider()
+        : Boolean(this.options.adapters.get(body.provider)?.isConfigured() && !this.isCircuitOpen(body.provider))
     const consumeGlobal = !cached && hasLiveCandidates
 
     // 6. Atomic 6-key Lua Quota check
@@ -650,6 +703,20 @@ export class AiGatewayService implements OnModuleDestroy {
           if (emittedFromAdapter) {
             streamCompleted = true
             break
+          }
+
+          if (!isLastCandidate) {
+            this.tripCircuit(adapter.id)
+            const nextAdapter = candidates[i + 1]
+            this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatProviderFailover, {
+              fromProvider: adapter.id,
+              toProvider: nextAdapter?.id ?? AI_CONCRETE_PROVIDERS['local-fallback'],
+              locale: body.locale,
+              reason: AI_ERROR_CODE.PROVIDER_UNAVAILABLE,
+            })
+            this.logger.warn(
+              `AI provider "${adapter.id}" completed with empty visible output; failing over to "${nextAdapter?.id ?? 'none'}".`,
+            )
           }
         } catch (error: unknown) {
           if (requestController.signal.aborted && !hardTimedOut) {

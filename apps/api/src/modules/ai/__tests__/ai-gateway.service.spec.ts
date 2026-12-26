@@ -1,10 +1,11 @@
+import { HttpStatus } from '@nestjs/common'
 import { type AiStreamEvent, ROLES } from '@repo/shared-schemas'
 import { describe, expect, it, vi } from 'vitest'
 import { type AiProviderAdapter, AiProviderError } from '../adapters/ai-provider.interface.js'
 import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
 import { AiCacheService } from '../services/ai-cache.service.js'
 import { AiContextBuilderService } from '../services/ai-context-builder.service.js'
-import { AiGatewayService } from '../services/ai-gateway.service.js'
+import { AiGatewayHttpException, AiGatewayService } from '../services/ai-gateway.service.js'
 import { AiQuotaService } from '../services/ai-quota.service.js'
 import { TurnstileService } from '../services/turnstile.service.js'
 
@@ -143,5 +144,252 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
       remainingToday: 1,
     })
     expect(liveCalls).toBe(1)
+  })
+
+  it('fails over across Wave 1 -> Wave 2 (empty visible output) -> Wave 3, exposes privacyNoteKey, and reopens circuits after 60s', async () => {
+    let currentTime = 1_000_000
+    let groqCalls = 0
+    let openRouterCalls = 0
+    let cloudflareCalls = 0
+
+    const failingGroq: AiProviderAdapter = {
+      id: 'groq',
+      model: 'qwen/qwen3.8-27b',
+      isConfigured: () => true,
+      stream() {
+        return {
+          [Symbol.asyncIterator]() {
+            return {
+              async next() {
+                groqCalls += 1
+                throw new AiProviderError('HTTP 429', 'PROVIDER_UNAVAILABLE', true, 429)
+              },
+            }
+          },
+        }
+      },
+    }
+
+    const emptyOpenRouter: AiProviderAdapter = {
+      id: 'openrouter',
+      model: 'openrouter/free',
+      isConfigured: () => true,
+      async *stream() {
+        openRouterCalls += 1
+        // Simulate reasoning model exhausting tokens inside <think> with no visible text
+        yield { text: '' }
+      },
+    }
+
+    const workingCloudflare: AiProviderAdapter = {
+      id: 'cloudflare',
+      model: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+      isConfigured: () => true,
+      async *stream() {
+        cloudflareCalls += 1
+        yield { text: 'Edge response' }
+      },
+    }
+
+    const unconfiguredNvidia: AiProviderAdapter = {
+      id: 'nvidia-nim',
+      model: 'meta/llama-3.3-70b-instruct',
+      isConfigured: () => false,
+      async *stream() {
+        yield { text: 'unused' }
+      },
+    }
+
+    const gateway = AiGatewayService.createForTesting({
+      quotaService: AiQuotaService.createForTesting({ globalDailyLimit: 180 }),
+      cacheService: AiCacheService.createForTesting(),
+      contextBuilder: new AiContextBuilderService(),
+      turnstileService: TurnstileService.createForTesting({ secretKey: undefined }),
+      nowMs: () => currentTime,
+      circuitCooldownMs: 60_000,
+      adapters: new Map([
+        ['groq', failingGroq],
+        ['openrouter', emptyOpenRouter],
+        ['cloudflare', workingCloudflare],
+        ['nvidia-nim', unconfiguredNvidia],
+        ['local-fallback', new LocalFallbackAdapter()],
+      ]),
+    })
+
+    const events1: AiStreamEvent[] = []
+    await gateway.handleChatStream({
+      requestId: 'mw-1',
+      body: { message: 'Explain multi-wave failover', locale: 'en', provider: 'auto', history: [] },
+      actor: { role: ROLES.GUEST, ipHash: 'ip-mw-1', cookieIdHash: 'cid-mw-1' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: (ev) => events1.push(ev),
+    })
+
+    expect(groqCalls).toBe(1)
+    expect(openRouterCalls).toBe(1)
+    expect(cloudflareCalls).toBe(1)
+    expect(events1[0]).toMatchObject({ type: 'meta', provider: 'cloudflare', source: 'live', degraded: false })
+    expect(events1.at(-1)).toMatchObject({ type: 'done', provider: 'cloudflare', source: 'live', degraded: false })
+
+    const configWhileOpen = await gateway.getPublicConfig(
+      { role: ROLES.GUEST, ipHash: 'ip-mw-1', cookieIdHash: 'cid-mw-1' },
+      ROLES.GUEST,
+    )
+    expect(configWhileOpen.providers.map((p) => p.id)).toEqual([
+      'auto',
+      'groq',
+      'openrouter',
+      'cloudflare',
+      'nvidia-nim',
+      'local-fallback',
+    ])
+    expect(configWhileOpen.providers.find((p) => p.id === 'groq')?.available).toBe(false)
+    expect(configWhileOpen.providers.find((p) => p.id === 'openrouter')?.available).toBe(false)
+    expect(configWhileOpen.providers.find((p) => p.id === 'cloudflare')?.available).toBe(true)
+    expect(configWhileOpen.providers.find((p) => p.id === 'cloudflare')?.privacyNoteKey).toBe(
+      'providers.cloudflare.privacyNote',
+    )
+    expect(configWhileOpen.providers.find((p) => p.id === 'nvidia-nim')?.available).toBe(false)
+    expect(configWhileOpen.providers.find((p) => p.id === 'nvidia-nim')?.privacyNoteKey).toBe(
+      'providers.nvidiaNim.privacyNote',
+    )
+
+    // Advance past 60s circuit cooldown -> groq and openrouter become available again
+    currentTime += 60_000
+    const configAfterCooldown = await gateway.getPublicConfig(
+      { role: ROLES.GUEST, ipHash: 'ip-mw-2', cookieIdHash: 'cid-mw-2' },
+      ROLES.GUEST,
+    )
+    expect(configAfterCooldown.providers.find((p) => p.id === 'groq')?.available).toBe(true)
+    expect(configAfterCooldown.providers.find((p) => p.id === 'openrouter')?.available).toBe(true)
+    expect(configAfterCooldown.providers.find((p) => p.id === 'nvidia-nim')?.available).toBe(false)
+  })
+
+  it('isolates explicit provider privacy fallback strictly to local-fallback and enforces per-provider limits', async () => {
+    let openRouterCalls = 0
+    const failingCloudflare: AiProviderAdapter = {
+      id: 'cloudflare',
+      model: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+      isConfigured: () => true,
+      stream() {
+        return {
+          [Symbol.asyncIterator]() {
+            return {
+              async next() {
+                throw new AiProviderError('HTTP 503', 'PROVIDER_UNAVAILABLE', true, 503)
+              },
+            }
+          },
+        }
+      },
+    }
+    const openRouterAdapter: AiProviderAdapter = {
+      id: 'openrouter',
+      model: 'openrouter/free',
+      isConfigured: () => true,
+      async *stream() {
+        openRouterCalls += 1
+        yield { text: 'OpenRouter reply' }
+      },
+    }
+    const unconfiguredNvidia: AiProviderAdapter = {
+      id: 'nvidia-nim',
+      model: 'meta/llama-3.3-70b-instruct',
+      isConfigured: () => false,
+      async *stream() {
+        yield { text: 'unused' }
+      },
+    }
+
+    const gateway = AiGatewayService.createForTesting({
+      quotaService: AiQuotaService.createForTesting({ globalDailyLimit: 180 }),
+      cacheService: AiCacheService.createForTesting(),
+      contextBuilder: new AiContextBuilderService(),
+      turnstileService: TurnstileService.createForTesting({ secretKey: undefined }),
+      adapters: new Map([
+        ['openrouter', openRouterAdapter],
+        ['cloudflare', failingCloudflare],
+        ['nvidia-nim', unconfiguredNvidia],
+        ['local-fallback', new LocalFallbackAdapter()],
+      ]),
+    })
+
+    const cfEvents: AiStreamEvent[] = []
+    await gateway.handleChatStream({
+      requestId: 'cf-iso-1',
+      body: { message: 'x'.repeat(500), locale: 'en', provider: 'cloudflare', history: [] },
+      actor: { role: ROLES.GUEST, ipHash: 'ip-iso-1', cookieIdHash: 'cid-iso-1' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: (ev) => cfEvents.push(ev),
+    })
+    expect(openRouterCalls).toBe(0)
+    expect(cfEvents[0]).toMatchObject({ type: 'meta', provider: 'local-fallback', degraded: true })
+
+    // Second explicit cloudflare call while circuit is open skips upstream and stays on local-fallback
+    const cfEvents2: AiStreamEvent[] = []
+    await gateway.handleChatStream({
+      requestId: 'cf-iso-2',
+      body: { message: 'Still private request', locale: 'en', provider: 'cloudflare', history: [] },
+      actor: { role: ROLES.GUEST, ipHash: 'ip-iso-2', cookieIdHash: 'cid-iso-2' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: (ev) => cfEvents2.push(ev),
+    })
+    expect(openRouterCalls).toBe(0)
+    expect(cfEvents2[0]).toMatchObject({ type: 'meta', provider: 'local-fallback', degraded: true })
+
+    // OpenRouter allows 600 chars, rejects 601 chars
+    const orEvents: AiStreamEvent[] = []
+    await gateway.handleChatStream({
+      requestId: 'or-ok',
+      body: { message: 'x'.repeat(600), locale: 'en', provider: 'openrouter', history: [] },
+      actor: { role: ROLES.GUEST, ipHash: 'ip-or-1', cookieIdHash: 'cid-or-1' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: (ev) => orEvents.push(ev),
+    })
+    expect(openRouterCalls).toBe(1)
+    expect(orEvents[0]).toMatchObject({ type: 'meta', provider: 'openrouter', source: 'live' })
+
+    await expect(
+      gateway.handleChatStream({
+        requestId: 'or-too-long',
+        body: { message: 'x'.repeat(601), locale: 'en', provider: 'openrouter', history: [] },
+        actor: { role: ROLES.GUEST, ipHash: 'ip-or-2', cookieIdHash: 'cid-or-2' },
+        signal: new AbortController().signal,
+        onPrepareHeaders: vi.fn(),
+        onEvent: vi.fn(),
+      }),
+    ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST, code: 'MESSAGE_TOO_LONG_FOR_PROVIDER' })
+
+    await expect(
+      gateway.handleChatStream({
+        requestId: 'cf-too-long',
+        body: { message: 'x'.repeat(501), locale: 'en', provider: 'cloudflare', history: [] },
+        actor: { role: ROLES.GUEST, ipHash: 'ip-cf-long', cookieIdHash: 'cid-cf-long' },
+        signal: new AbortController().signal,
+        onPrepareHeaders: vi.fn(),
+        onEvent: vi.fn(),
+      }),
+    ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST, code: 'MESSAGE_TOO_LONG_FOR_PROVIDER' })
+
+    // Unconfigured NVIDIA NIM throws 503 PROVIDER_UNAVAILABLE
+    await expect(
+      gateway.handleChatStream({
+        requestId: 'nv-off',
+        body: { message: 'Explain the stack', locale: 'en', provider: 'nvidia-nim', history: [] },
+        actor: { role: ROLES.GUEST, ipHash: 'ip-nv', cookieIdHash: 'cid-nv' },
+        signal: new AbortController().signal,
+        onPrepareHeaders: vi.fn(),
+        onEvent: vi.fn(),
+      }),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AiGatewayHttpException &&
+        err.getStatus() === HttpStatus.SERVICE_UNAVAILABLE &&
+        err.code === 'PROVIDER_UNAVAILABLE',
+    )
   })
 })

@@ -11,15 +11,22 @@ export const SelectGroup = SelectPrimitive.Group
 export const SelectValue = SelectPrimitive.Value
 
 const selectTriggerVariants = cva(
-  'flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-background text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+  'flex items-center justify-between gap-2 whitespace-nowrap rounded-md transition-colors placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
   {
     variants: {
+      variant: {
+        default: 'w-full border border-input bg-background text-foreground shadow-2xs focus:ring-2 focus:ring-ring/40',
+        ghost:
+          'w-auto border border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent/70 hover:text-foreground focus:ring-1 focus:ring-ring/40',
+      },
       size: {
+        xs: 'h-7 px-2 text-[11px]',
         sm: 'h-8 px-2.5 text-xs',
         default: 'h-9 px-3 text-sm',
       },
     },
     defaultVariants: {
+      variant: 'default',
       size: 'default',
     },
   },
@@ -30,8 +37,8 @@ export interface SelectTriggerProps
     VariantProps<typeof selectTriggerVariants> {}
 
 export const SelectTrigger = React.forwardRef<React.ComponentRef<typeof SelectPrimitive.Trigger>, SelectTriggerProps>(
-  ({ className, size, children, ...props }, ref) => (
-    <SelectPrimitive.Trigger ref={ref} className={cn(selectTriggerVariants({ size }), className)} {...props}>
+  ({ className, variant, size, children, ...props }, ref) => (
+    <SelectPrimitive.Trigger ref={ref} className={cn(selectTriggerVariants({ variant, size }), className)} {...props}>
       {children}
       <SelectPrimitive.Icon asChild>
         <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-80" />

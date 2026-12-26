@@ -100,6 +100,17 @@ describe('AI Gateway HTTP E2E (/api/ai/config & /api/ai/chat)', () => {
     expect(config.mode).toBe('local-fallback')
     expect(config.quota.role).toBe('GUEST')
     expect(config.quota.remainingToday).toBe(3)
+    expect(config.providers.map((p) => p.id)).toEqual([
+      'auto',
+      'groq',
+      'openrouter',
+      'cloudflare',
+      'nvidia-nim',
+      'local-fallback',
+    ])
+    expect(config.providers.find((p) => p.id === 'nvidia-nim')?.available).toBe(false)
+    expect(config.providers.find((p) => p.id === 'cloudflare')?.privacyNoteKey).toBe('providers.cloudflare.privacyNote')
+    expect(config.providers.find((p) => p.id === 'nvidia-nim')?.privacyNoteKey).toBe('providers.nvidiaNim.privacyNote')
 
     // 2. CSRF protections (415 non-JSON, 403 disallowed Origin)
     await request(server).post('/api/ai/chat').set('Content-Type', 'text/plain').send('hello').expect(415)
@@ -118,6 +129,24 @@ describe('AI Gateway HTTP E2E (/api/ai/config & /api/ai/chat)', () => {
       .send({ message: 'x'.repeat(451), provider: 'groq' })
       .expect(400)
     expect(tooLongRes.body.code).toBe('MESSAGE_TOO_LONG_FOR_PROVIDER')
+
+    const orTooLongRes = await request(server)
+      .post('/api/ai/chat')
+      .send({ message: 'x'.repeat(601), provider: 'openrouter' })
+      .expect(400)
+    expect(orTooLongRes.body.code).toBe('MESSAGE_TOO_LONG_FOR_PROVIDER')
+
+    const cfTooLongRes = await request(server)
+      .post('/api/ai/chat')
+      .send({ message: 'x'.repeat(501), provider: 'cloudflare' })
+      .expect(400)
+    expect(cfTooLongRes.body.code).toBe('MESSAGE_TOO_LONG_FOR_PROVIDER')
+
+    const nvUnavailableRes = await request(server)
+      .post('/api/ai/chat')
+      .send({ message: 'Hello NVIDIA NIM', provider: 'nvidia-nim' })
+      .expect(503)
+    expect(nvUnavailableRes.body.code).toBe('PROVIDER_UNAVAILABLE')
 
     // 4. Stale expired access cookie + kb_has_refresh=1 returns 401 ACCESS_TOKEN_EXPIRED
     const expiredRes = await request(server)

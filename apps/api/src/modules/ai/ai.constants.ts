@@ -83,8 +83,19 @@ export const AI_PUBLIC_ROUTES = {
 } as const
 
 export const GROQ_CHAT_COMPLETIONS_URL = 'https://api.groq.com/openai/v1/chat/completions'
-export const LOCAL_FALLBACK_MODEL_ID = 'local-deterministic-v1'
-export const CURATED_STARTER_MODEL_ID = 'curated-starter-v1'
+export const OPENROUTER_CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions'
+export const OPENROUTER_APP_TITLE = 'Workfolio AI Assistant'
+export const CLOUDFLARE_AI_API_BASE_URL = 'https://api.cloudflare.com/client/v4/accounts'
+export const CLOUDFLARE_AI_CHAT_COMPLETIONS_SUFFIX = '/ai/v1/chat/completions'
+export const CLOUDFLARE_AI_UNCONFIGURED_URL = `${CLOUDFLARE_AI_API_BASE_URL}/unconfigured${CLOUDFLARE_AI_CHAT_COMPLETIONS_SUFFIX}`
+export const NVIDIA_NIM_CHAT_COMPLETIONS_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
+
+export function buildCloudflareAiChatCompletionsUrl(accountId: string): string {
+  return `${CLOUDFLARE_AI_API_BASE_URL}/${encodeURIComponent(accountId)}${CLOUDFLARE_AI_CHAT_COMPLETIONS_SUFFIX}`
+}
+
+export const LOCAL_FALLBACK_MODEL_ID = 'local-deterministic'
+export const CURATED_STARTER_MODEL_ID = 'curated-starter'
 export const AUTO_PROVIDER_MODEL_HINT = 'smart-fallback'
 
 export const AI_PREFERRED_CLOUD_PROVIDER_ORDER: readonly AiConcreteProviderId[] = [

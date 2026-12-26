@@ -59,7 +59,7 @@ export const REDIS_KEYS = {
   aiQuotaGlobalAlertSent: (dateKey: string): string => `ai:quota:global:alert:${dateKey}`,
   aiTurnstileUsed: (tokenHash: string): string => `ai:turnstile:used:${tokenHash}`,
   aiResponseCache: (locale: string, provider: string, questionHash: string): string =>
-    `ai:cache:v1:${locale}:${provider}:${questionHash}`,
+    `ai:cache:${locale}:${provider}:${questionHash}`,
 
   dbHousekeepingLock: 'db:housekeeping:lock',
 } as const

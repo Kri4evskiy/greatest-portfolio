@@ -67,6 +67,23 @@ export const CompactSmall: Story = {
   ),
 }
 
+export const GhostInline: Story = {
+  render: () => (
+    <div className="max-w-xs rounded-xl border border-border/80 bg-background p-2">
+      <Select defaultValue="auto">
+        <SelectTrigger variant="ghost" size="xs" aria-label="Model selector">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent side="top" align="start">
+          <SelectItem value="auto">Auto (Smart Fallback)</SelectItem>
+          <SelectItem value="groq">Groq · Fast LPU</SelectItem>
+          <SelectItem value="openrouter">OpenRouter · Free Pool</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  ),
+}
+
 export const Disabled: Story = {
   render: () => (
     <div className="max-w-xs">

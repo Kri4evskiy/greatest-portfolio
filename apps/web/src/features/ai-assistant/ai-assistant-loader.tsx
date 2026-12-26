@@ -86,8 +86,14 @@ export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
           aria-label={isOpen ? t('closeAria') : t('openAria')}
           data-testid="ai-assistant-fab"
           onClick={handleToggle}
-          className="h-11 rounded-full px-4 shadow-lg"
+          className="relative h-11 rounded-full px-4 shadow-lg"
         >
+          {!isOpen ? (
+            <span className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-3 w-3" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-success opacity-75" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-success ring-2 ring-background" />
+            </span>
+          ) : null}
           {isOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
           <span className="text-xs font-semibold">{t('label')}</span>
         </Button>

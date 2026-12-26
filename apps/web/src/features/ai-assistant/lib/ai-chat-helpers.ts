@@ -16,7 +16,7 @@ export const DEFAULT_BURST_RETRY_SECONDS = 60
 
 export const FALLBACK_MODEL_HINTS = {
   auto: 'smart-fallback',
-  localFallback: 'local-deterministic-v1',
+  localFallback: 'local-deterministic',
 } as const
 
 export interface AiErrorTranslationSpec {

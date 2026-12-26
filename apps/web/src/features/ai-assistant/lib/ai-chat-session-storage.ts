@@ -11,8 +11,8 @@ import {
 } from '@repo/shared-schemas'
 import { z } from 'zod'
 
-export const AI_CHAT_SESSION_STORAGE_KEY = 'workfolio:ai:chat:v1'
-export const AI_TOOLTIP_SEEN_STORAGE_KEY = 'workfolio:ai:tooltip-seen:v1'
+export const AI_CHAT_SESSION_STORAGE_KEY = 'workfolio:ai:chat'
+export const AI_TOOLTIP_SEEN_STORAGE_KEY = 'workfolio:ai:tooltip-seen'
 
 export const StoredAiMessageSchema = z.object({
   id: z.string().min(1),

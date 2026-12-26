@@ -14,7 +14,19 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@repo/ui'
-import { Bot, Cpu, Database, HardDrive, Lock, Network, RefreshCw, Server, ShieldCheck, Zap } from 'lucide-react'
+import {
+  Bot,
+  Cpu,
+  Database,
+  HardDrive,
+  Lock,
+  Network,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { type ArchitectureNodeId, buildArchitectureNodes, formatSystemTimestamp } from '../lib/system-status-helpers'
@@ -26,6 +38,7 @@ const NODE_ICONS: Record<ArchitectureNodeId, typeof Server> = {
   persistence: Database,
   'telemetry-tcp': Network,
   'redis-cache': Zap,
+  'ai-assistant': Sparkles,
   's3-storage': HardDrive,
   'telegram-auth': Bot,
 }
@@ -96,7 +109,7 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
       <CardContent className="space-y-4">
         {isLoading ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 7 }, (_, idx) => (
+            {Array.from({ length: 8 }, (_, idx) => (
               <div key={`node-skeleton-${String(idx)}`} className="space-y-2.5 rounded-lg border border-border/70 p-4">
                 <Skeleton className="h-4 w-28" />
                 <Skeleton className="h-3.5 w-full" />

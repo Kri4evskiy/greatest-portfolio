@@ -35,11 +35,11 @@ describe('streamAiChat (SSE Parsing, 401 Silent Refresh & Structured Errors)', (
     server.use(
       http.post('http://localhost:3000/api/ai/chat', () =>
         createChunkedSseResponse([
-          'data: {"type":"meta","requestId":"r1","provider":"local-fallback","model":"local-deterministic-v1",',
+          'data: {"type":"meta","requestId":"r1","provider":"local-fallback","model":"local-deterministic",',
           '"source":"curated","cached":true,"degraded":false,"citations":["/architecture"],"remainingToday":3,"dailyLimit":3}\n\n',
           'data: {"type":"delta","text":"Hello "}\n\n',
           'data: {"type":"delta","text":"world"}\n\n',
-          'data: {"type":"done","provider":"local-fallback","model":"local-deterministic-v1","source":"curated","cached":true,"degraded":false,"citations":["/architecture"],"latencyMs":5,"remainingToday":3,"dailyLimit":3}\n\n',
+          'data: {"type":"done","provider":"local-fallback","model":"local-deterministic","source":"curated","cached":true,"degraded":false,"citations":["/architecture"],"latencyMs":5,"remainingToday":3,"dailyLimit":3}\n\n',
         ]),
       ),
     )
@@ -62,7 +62,7 @@ describe('streamAiChat (SSE Parsing, 401 Silent Refresh & Structured Errors)', (
           return HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
         }
         return createChunkedSseResponse([
-          'data: {"type":"done","provider":"local-fallback","model":"local-deterministic-v1","source":"cache","cached":true,"degraded":false,"citations":[],"latencyMs":2,"remainingToday":7,"dailyLimit":10}\n\n',
+          'data: {"type":"done","provider":"local-fallback","model":"local-deterministic","source":"cache","cached":true,"degraded":false,"citations":[],"latencyMs":2,"remainingToday":7,"dailyLimit":10}\n\n',
         ])
       }),
     )

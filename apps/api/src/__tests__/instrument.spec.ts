@@ -196,4 +196,30 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
       provider: 'groq',
     })
   })
+
+  it('redacts bare AI provider key prefixes (sk-or-v1-, gsk_, nvapi-) without Bearer in messages, exceptions, and breadcrumbs', () => {
+    const event: ErrorEvent = {
+      type: undefined,
+      message: 'Upstream error with sk-or-v1-abc1234567890def',
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value: 'Rejected key gsk_1234567890abcdef and nvapi-xyz9876543210abc',
+          },
+        ],
+      },
+      breadcrumbs: [
+        {
+          message: 'Retried request carrying sk-or-v1-9999888877776666',
+        },
+      ],
+    }
+
+    const sanitized = sanitizeSentryEvent(event)
+
+    expect(sanitized.message).toBe('Upstream error with [Filtered]')
+    expect(sanitized.exception?.values?.[0]?.value).toBe('Rejected key [Filtered] and [Filtered]')
+    expect(sanitized.breadcrumbs?.[0]?.message).toBe('Retried request carrying [Filtered]')
+  })
 })

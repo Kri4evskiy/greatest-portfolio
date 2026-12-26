@@ -1,10 +1,11 @@
 'use client'
 
-import { AI_CHAT_LIMITS } from '@repo/shared-schemas'
+import { AI_CHAT_LIMITS, type AiProviderId, type AiProviderOption, type SupportedLocale } from '@repo/shared-schemas'
 import { Button, Textarea } from '@repo/ui'
-import { SendHorizontal, Square } from 'lucide-react'
+import { ArrowUp, Square } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { KeyboardEvent, RefObject } from 'react'
+import { AiModelSelector } from './ai-model-selector'
 import { AiTurnstileBridge, type AiTurnstileBridgeHandle } from './ai-turnstile-bridge'
 
 interface AiChatComposerProps {
@@ -16,6 +17,10 @@ interface AiChatComposerProps {
   shouldMountTurnstile: boolean
   turnstileSiteKey: string | undefined
   turnstileRef: RefObject<AiTurnstileBridgeHandle | null>
+  providers: readonly AiProviderOption[]
+  selectedProvider: AiProviderId
+  locale: SupportedLocale
+  onSelectProvider: (provider: AiProviderId) => void
   onDraftChange: (value: string) => void
   onSubmit: () => void
   onStop: () => void
@@ -30,6 +35,10 @@ export function AiChatComposer({
   shouldMountTurnstile,
   turnstileSiteKey,
   turnstileRef,
+  providers,
+  selectedProvider,
+  locale,
+  onSelectProvider,
   onDraftChange,
   onSubmit,
   onStop,
@@ -44,62 +53,85 @@ export function AiChatComposer({
   }
 
   return (
-    <div className="space-y-2 border-t border-border/70 bg-card px-4 pt-3 pb-3">
+    <div className="bg-card px-3 pt-2 pb-3">
       {shouldMountTurnstile && turnstileSiteKey ? (
         <AiTurnstileBridge ref={turnstileRef} siteKey={turnstileSiteKey} />
       ) : null}
 
-      <div className="flex items-end gap-2">
-        <Textarea
-          value={draft}
-          onChange={(event) => onDraftChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={t('sheet.inputPlaceholder')}
-          aria-label={t('sheet.inputAria')}
-          aria-invalid={isOverLimit || undefined}
-          data-ph-no-capture="true"
-          data-testid="ai-chat-input"
-          rows={2}
-          disabled={isStreaming || isVerifyingTurnstile}
-          className="min-h-[54px] max-h-[120px] resize-none"
-        />
+      <div
+        className={`rounded-2xl border bg-background transition-colors focus-within:ring-2 ${
+          isOverLimit
+            ? 'border-destructive focus-within:border-destructive focus-within:ring-destructive/20'
+            : 'border-border/80 focus-within:border-ring/70 focus-within:ring-ring/25'
+        }`}
+      >
+        <div className="px-3.5 pt-2.5 pb-1">
+          <Textarea
+            variant="composer"
+            value={draft}
+            onChange={(event) => onDraftChange(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={t('sheet.inputPlaceholder')}
+            aria-label={t('sheet.inputAria')}
+            aria-invalid={isOverLimit || undefined}
+            data-ph-no-capture="true"
+            data-testid="ai-chat-input"
+            rows={2}
+            disabled={isStreaming || isVerifyingTurnstile}
+            className="max-h-[120px] resize-none text-sm leading-relaxed"
+          />
+        </div>
 
-        {isStreaming ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={t('sheet.stopAria')}
-            data-testid="ai-stop-button"
-            onClick={onStop}
-            className="shrink-0"
-          >
-            <Square className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="accent"
-            size="icon"
-            aria-label={t('sheet.sendAria')}
-            data-testid="ai-send-button"
-            disabled={draft.trim().length < AI_CHAT_LIMITS.minMessageLength || isOverLimit || isVerifyingTurnstile}
-            onClick={onSubmit}
-            className="shrink-0"
-          >
-            <SendHorizontal className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        )}
-      </div>
+        <div className="flex items-center justify-between gap-2 px-2 pb-2 pt-1">
+          <AiModelSelector
+            providers={providers}
+            selectedProvider={selectedProvider}
+            locale={locale}
+            disabled={isStreaming}
+            onChange={onSelectProvider}
+          />
 
-      <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-        <span className="truncate">{isVerifyingTurnstile ? t('turnstile.verifying') : t('sheet.privacyHint')}</span>
-        <span
-          data-testid="ai-char-counter"
-          className={`shrink-0 font-mono ${isOverLimit ? 'font-semibold text-destructive' : ''}`}
-        >
-          {t('sheet.charCounter', { count: draft.length, max: maxInputChars })}
-        </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {isVerifyingTurnstile ? (
+              <span className="truncate text-[10px] text-muted-foreground">{t('turnstile.verifying')}</span>
+            ) : null}
+            <span
+              data-testid="ai-char-counter"
+              className={`font-mono text-[10px] tabular-nums ${
+                isOverLimit ? 'font-semibold text-destructive' : 'text-muted-foreground/80'
+              }`}
+            >
+              {t('sheet.charCounter', { count: draft.length, max: maxInputChars })}
+            </span>
+
+            {isStreaming ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-xs"
+                aria-label={t('sheet.stopAria')}
+                data-testid="ai-stop-button"
+                onClick={onStop}
+                className="h-7 w-7 shrink-0 rounded-full"
+              >
+                <Square className="h-3 w-3" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="accent"
+                size="icon-xs"
+                aria-label={t('sheet.sendAria')}
+                data-testid="ai-send-button"
+                disabled={draft.trim().length < AI_CHAT_LIMITS.minMessageLength || isOverLimit || isVerifyingTurnstile}
+                onClick={onSubmit}
+                className="h-7 w-7 shrink-0 rounded-full"
+              >
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

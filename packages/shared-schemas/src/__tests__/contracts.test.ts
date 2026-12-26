@@ -501,7 +501,7 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
         type: 'meta',
         requestId: 'req-1',
         provider: 'local-fallback',
-        model: 'local-deterministic-v1',
+        model: 'local-deterministic',
         source: 'curated',
         cached: true,
         degraded: false,

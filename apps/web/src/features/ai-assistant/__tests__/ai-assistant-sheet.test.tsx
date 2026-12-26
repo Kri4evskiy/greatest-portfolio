@@ -67,6 +67,41 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         descriptionKey: AI_PROVIDER_PROFILES.groq.descriptionKey,
       },
       {
+        id: 'openrouter' as const,
+        label: AI_PROVIDER_PROFILES.openrouter.label,
+        available: true,
+        isDefault: false,
+        maxInputChars: 600,
+        maxOutputTokens: 950,
+        speedTier: 'balanced' as const,
+        modelHint: 'openrouter/free',
+        descriptionKey: AI_PROVIDER_PROFILES.openrouter.descriptionKey,
+      },
+      {
+        id: 'cloudflare' as const,
+        label: AI_PROVIDER_PROFILES.cloudflare.label,
+        available: true,
+        isDefault: false,
+        maxInputChars: 500,
+        maxOutputTokens: 800,
+        speedTier: 'fast' as const,
+        modelHint: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+        descriptionKey: AI_PROVIDER_PROFILES.cloudflare.descriptionKey,
+        privacyNoteKey: AI_PROVIDER_PROFILES.cloudflare.privacyNoteKey,
+      },
+      {
+        id: 'nvidia-nim' as const,
+        label: AI_PROVIDER_PROFILES['nvidia-nim'].label,
+        available: false,
+        isDefault: false,
+        maxInputChars: 700,
+        maxOutputTokens: 1100,
+        speedTier: 'deep' as const,
+        modelHint: 'meta/llama-3.3-70b-instruct',
+        descriptionKey: AI_PROVIDER_PROFILES['nvidia-nim'].descriptionKey,
+        privacyNoteKey: AI_PROVIDER_PROFILES['nvidia-nim'].privacyNoteKey,
+      },
+      {
         id: 'local-fallback' as const,
         label: AI_PROVIDER_PROFILES['local-fallback'].label,
         available: true,
@@ -74,7 +109,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         maxInputChars: 500,
         maxOutputTokens: 750,
         speedTier: 'instant' as const,
-        modelHint: 'local-deterministic-v1',
+        modelHint: 'local-deterministic',
         descriptionKey: AI_PROVIDER_PROFILES['local-fallback'].descriptionKey,
       },
     ],
@@ -136,7 +171,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
             type: 'meta',
             requestId: 'req-cur-1',
             provider: 'local-fallback',
-            model: 'curated-starter-v1',
+            model: 'curated-starter',
             source: 'curated',
             cached: true,
             degraded: false,
@@ -148,7 +183,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
           {
             type: 'done',
             provider: 'local-fallback',
-            model: 'curated-starter-v1',
+            model: 'curated-starter',
             source: 'curated',
             cached: true,
             degraded: false,
@@ -207,5 +242,46 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(screen.getByTestId('ai-upsell-signin'))
     expect(uiStore.getState().isAuthModalOpen).toBe(true)
     expect(uiStore.getState().pendingRedirectPath).toBeNull()
+  })
+
+  it('shows Cloudflare 500-char limit and privacy note, OpenRouter 600-char limit, and falls back from unavailable nvidia-nim to auto', async () => {
+    window.sessionStorage.setItem(
+      AI_CHAT_SESSION_STORAGE_KEY,
+      JSON.stringify({ messages: [], draft: 'Hello', provider: 'cloudflare' }),
+    )
+    server.use(http.get('http://localhost:3000/api/ai/config', () => HttpResponse.json(buildConfigResponse())))
+
+    const first = renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/500')
+    })
+    fireEvent.click(screen.getByTestId('ai-provider-info-trigger'))
+    expect(await screen.findByTestId('ai-provider-info-popover')).toHaveTextContent(
+      'Cloudflare Workers AI states prompts are not used for model training.',
+    )
+    first.unmount()
+
+    window.sessionStorage.setItem(
+      AI_CHAT_SESSION_STORAGE_KEY,
+      JSON.stringify({ messages: [], draft: 'Hello', provider: 'openrouter' }),
+    )
+    const second = renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/600')
+    })
+    second.unmount()
+
+    window.sessionStorage.setItem(
+      AI_CHAT_SESSION_STORAGE_KEY,
+      JSON.stringify({ messages: [], draft: 'Hello', provider: 'nvidia-nim' }),
+    )
+    renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-provider-select')).toHaveTextContent('Auto (Smart Fallback)')
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/500')
+    })
   })
 })

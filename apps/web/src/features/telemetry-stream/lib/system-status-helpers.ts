@@ -8,7 +8,14 @@ import {
 } from '@repo/shared-schemas'
 
 export type ArchitectureNodeId =
-  'edge-proxy' | 'nestjs-api' | 'persistence' | 'telemetry-tcp' | 'redis-cache' | 's3-storage' | 'telegram-auth'
+  | 'edge-proxy'
+  | 'nestjs-api'
+  | 'persistence'
+  | 'telemetry-tcp'
+  | 'redis-cache'
+  | 'ai-assistant'
+  | 's3-storage'
+  | 'telegram-auth'
 
 export interface ArchitectureNodeDescriptor {
   id: ArchitectureNodeId
@@ -72,6 +79,14 @@ export function buildArchitectureNodes(
       badgeVariant: capabilities.integrations.redisCache ? 'success' : 'outline',
       statusKind: capabilities.integrations.redisCache ? 'online' : 'gated',
       metaValue: capabilities.integrations.redisCache ? 'REDIS_URL' : 'In-Memory Throttler',
+    },
+    {
+      id: 'ai-assistant',
+      active: capabilities.integrations.aiAssistant,
+      capabilityGated: !capabilities.integrations.aiAssistant,
+      badgeVariant: capabilities.integrations.aiAssistant ? 'success' : 'outline',
+      statusKind: capabilities.integrations.aiAssistant ? 'online' : 'gated',
+      metaValue: capabilities.integrations.aiAssistant ? 'Multi-Provider LLM' : 'Local Fallback',
     },
     {
       id: 's3-storage',

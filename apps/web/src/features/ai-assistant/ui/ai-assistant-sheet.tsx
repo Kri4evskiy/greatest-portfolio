@@ -9,7 +9,6 @@ import { useAiChatController } from '../hooks/use-ai-chat-controller'
 import { useSheetEscapeClose } from '../hooks/use-sheet-escape-close'
 import { AiChatComposer } from './ai-chat-composer'
 import { AiMessageList } from './ai-message-list'
-import { AiModelSelector } from './ai-model-selector'
 import { AiQuotaUpsellCard } from './ai-quota-upsell-card'
 import { AiStarterChips } from './ai-starter-chips'
 
@@ -52,24 +51,21 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
         data-testid="ai-assistant-sheet"
         className="fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-20 sm:h-[580px] sm:max-h-[calc(100dvh-6.5rem)] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl sm:border sm:pb-0"
       >
-        <div className="flex items-start justify-between gap-2 border-b border-border/70 px-4 py-3">
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold tracking-tight text-foreground">{t('sheet.title')}</h2>
-              {chat.quota ? (
-                <Badge
-                  variant={chat.quota.remainingToday === 0 ? 'warning' : 'secondary'}
-                  size="sm"
-                  data-testid="ai-quota-badge"
-                  className="font-mono text-[10px]"
-                >
-                  {t('sheet.quotaBadge', { remaining: chat.quota.remainingToday, limit: chat.quota.dailyLimit })}
-                </Badge>
-              ) : chat.isConfigPending ? (
-                <Skeleton className="h-4 w-16 rounded-sm" />
-              ) : null}
-            </div>
-            <p className="truncate text-[11px] text-muted-foreground">{t('sheet.subtitle')}</p>
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">{t('sheet.title')}</h2>
+            {chat.quota ? (
+              <Badge
+                variant={chat.quota.remainingToday === 0 ? 'warning' : 'secondary'}
+                size="sm"
+                data-testid="ai-quota-badge"
+                className="font-mono text-[10px]"
+              >
+                {t('sheet.quotaBadge', { remaining: chat.quota.remainingToday, limit: chat.quota.dailyLimit })}
+              </Badge>
+            ) : chat.isConfigPending ? (
+              <Skeleton className="h-4 w-16 rounded-sm" />
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
@@ -99,24 +95,15 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-surface-subtle/40 px-4 py-2">
-          <AiModelSelector
-            providers={chat.providers}
-            selectedProvider={chat.selectedProvider}
-            locale={locale}
-            disabled={chat.isStreaming}
-            onChange={chat.setSelectedProvider}
-          />
-          <span className="hidden text-[10px] text-muted-foreground sm:inline">{t('sheet.quotaGuestHint')}</span>
-        </div>
-
         {chat.isLocalFallbackMode ? (
-          <div className="border-b border-warning/30 bg-warning/10 px-4 py-1.5 text-[11px] text-warning">
-            {t('sheet.degradedBanner')}
+          <div className="flex items-center gap-2 border-b border-border/50 bg-surface-subtle/60 px-4 py-1.5 text-[11px] text-muted-foreground">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            <span>{t('sheet.degradedBanner')}</span>
           </div>
         ) : chat.isConfigError ? (
-          <div className="border-b border-warning/30 bg-warning/10 px-4 py-1.5 text-[11px] text-warning">
-            {t('errors.configFailed')}
+          <div className="flex items-center gap-2 border-b border-border/50 bg-surface-subtle/60 px-4 py-1.5 text-[11px] text-muted-foreground">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            <span>{t('errors.configFailed')}</span>
           </div>
         ) : null}
 
@@ -160,6 +147,10 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
           shouldMountTurnstile={chat.shouldMountTurnstile}
           turnstileSiteKey={chat.turnstileSiteKey}
           turnstileRef={chat.turnstileRef}
+          providers={chat.providers}
+          selectedProvider={chat.selectedProvider}
+          locale={locale}
+          onSelectProvider={chat.setSelectedProvider}
           onDraftChange={chat.setDraft}
           onSubmit={() => void chat.submitPrompt(chat.draft)}
           onStop={chat.stopStream}
