@@ -68,7 +68,7 @@ function NestedTreeDemo() {
         </div>
 
         <CollapsibleContent>
-          <div className="ml-[11px] space-y-0.5 border-l border-border/70 pl-2.5 pt-0.5">
+          <div className="ml-2.75 space-y-0.5 border-l border-border/70 pl-2.5 pt-0.5">
             <Collapsible open={subOpen} onOpenChange={setSubOpen} className="space-y-0.5">
               <div className="flex items-center justify-between gap-1 rounded-md py-0.5 pr-1.5 hover:bg-muted/50">
                 <CollapsibleTrigger asChild>
@@ -95,7 +95,7 @@ function NestedTreeDemo() {
               <CollapsibleContent>
                 <div className="ml-2.75 space-y-0.5 border-l border-border/70 pl-2.5 pt-0.5 text-xs text-muted-foreground">
                   <div className="rounded-md px-2 py-1 text-primary font-medium bg-primary/10">Tailwind v4 Tokens</div>
-                  <div className="rounded-md px-2 py-1 hover:bg-muted/60 hover:text-foreground">Storybook 10</div>
+                  <div className="rounded-md px-2 py-1 hover:bg-muted/60 hover:text-foreground">Storybook 11</div>
                 </div>
               </CollapsibleContent>
             </Collapsible>

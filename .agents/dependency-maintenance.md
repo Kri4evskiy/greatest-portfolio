@@ -14,7 +14,7 @@ Registry of temporary patches, security overrides, upstream workarounds, and def
 
 ### 1. `@nestjs/throttler` CJS/ESM Dual-Package Workarounds (`apps/api`)
 
-- **Added:** `2026-11-28` (updated `2026-12-07`) | **Last Reviewed:** `2026-12-13` (`@nestjs/throttler@6.8.0` is still CommonJS — no `"type": "module"`, no ESM `exports`)
+- **Added:** `2026-11-28` (updated `2026-12-07`) | **Last Reviewed:** `2026-12-26` (`@nestjs/throttler@6.8.0` is still latest & CommonJS — no `"type": "module"`, no ESM `exports`)
 - **Locations:**
   1. `apps/api/src/app.module.ts` (`throttlerParamTypes`, `throttlerReflectorToken`, conditional `Reflector` bridge provider)
   2. `apps/api/src/common/filters/sentry-exception.filter.ts` (`HttpExceptionLike` + `isHttpExceptionLike()`)
@@ -36,15 +36,6 @@ Registry of temporary patches, security overrides, upstream workarounds, and def
 - **Location:** `apps/web/src/shared/providers/theme-provider.tsx` (commented `console.error` override referencing issue `#385`).
 - **Why:** React 19 `dev` warns `Encountered a script tag while rendering React component` on `NextThemesProvider`'s inline FOUC `<script>`.
 - **How to Verify & Remove:** Check upstream issue + installed `next-themes` version; run `pnpm --filter @repo/web dev` and verify zero `Encountered a script tag` warnings on `/`; then delete the commented block in `theme-provider.tsx`.
-
----
-
-### 3. Storybook 11 + TypeScript 7 Side-by-Side `typescript6` (`packages/ui`)
-
-- **Added:** `2026-12-13` | **Last Reviewed:** `2026-12-13`
-- **Location:** `packages/ui/package.json` (`"@typescript/native": "npm:typescript@^7.0.2"` + `"typescript": "npm:@typescript/typescript6@^6.0.2"`).
-- **Why:** TypeScript 7 (Go native compiler) does not expose the JS Compiler API that Storybook 11 docgen needs for Controls/Docs args tables. Side-by-side TS6 supplies docgen while monorepo `tsc` stays on TS7.
-- **How to Verify & Remove:** Check `https://storybook.js.org/docs/configure/integration/typescript#typescript-7`. Temporarily restore `"typescript": "^7.0.2"` in `packages/ui/package.json`, run `pnpm install`, `pnpm --filter @repo/ui typecheck`, `pnpm --filter @repo/ui build-storybook`, and verify Controls/Docs prop tables render without TS7 warnings.
 
 ---
 
@@ -75,4 +66,5 @@ Registry of temporary patches, security overrides, upstream workarounds, and def
 
 ## Retired Workarounds
 
+- `2026-12-26` — **Storybook 11 + TypeScript 7 Side-by-Side `typescript6` (`packages/ui`)**: removed `@typescript/native` + `@typescript/typescript6` alias from `packages/ui/package.json` after upgrading Storybook to `11.1.0` (native TS `7.1.2` React docgen API verified cleanly across all 18 UI components in `storybook-static/services/core/docgen`, `pnpm --filter @repo/ui typecheck` & `build-storybook` clean).
 - `2026-12-13` — **`ws` Security Overrides (`CVE-2026-140009` / `GHSA-37g9-w4hg-h9qr`)**: removed from `pnpm-workspace.yaml` after upgrading to `storybook@11.0.5` and `@next/bundle-analyzer@16.5.1` (`pnpm audit --prod --audit-level=high` clean).

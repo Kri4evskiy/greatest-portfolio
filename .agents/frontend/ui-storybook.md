@@ -25,7 +25,7 @@ Design system standards for `@repo/ui` (`packages/ui`) and visual rules for `app
 ## 3. Storybook 11 & 2D Appearance (`Mode x Palette`)
 
 - **100% Story Coverage:** Every component in `packages/ui/src/components/*` must have a colocated `*.stories.tsx` tested across 4 presets (`Warm Paper / Dark / Graphite / Sepia`). Form recipes live in `packages/ui/src/patterns/form-composition.stories.tsx` without leaking `react-hook-form` into `@repo/ui` production deps.
-- **TS7 + Storybook 11 Docgen:** `packages/ui/package.json` uses side-by-side TS6 docgen workaround — see [.agents/dependency-maintenance.md](../dependency-maintenance.md).
+- **TS7.1 + Storybook 11.1 Docgen:** Uses native `typescript@^7.1.2` compiler API directly (no TS6 side-by-side workaround; `packages/ui/.storybook/storybook.lock` committed).
 - **2D Theme (`Zero-FOUC`):**
   - Axis 1 (Mode): `next-themes` (`attribute="class"`, `storageKey="workfolio-theme"`) in `apps/web/src/shared/providers/theme-provider.tsx`.
   - Axis 2 (Palette): `html[data-palette]` (`default` | `graphite` | `sepia`) initialized before hydration via `<Script id="palette-init" strategy="beforeInteractive">` (`PALETTE_INIT_SCRIPT` in `apps/web/src/shared/lib/palette.ts`) and synced post-mount via `uiStore.getState().actions.syncPaletteFromStorage()`.
