@@ -24,6 +24,10 @@
 
 > **Почему сейчас:** ядро `/[locale]/lab` (5 живых стендов) и UI-кит `18/18` завершены в `Baseline v1.1.0` — теперь можно закрыть всю тестовую пирамиду, Self-Verifying Docs и системные фичи за один проход без двойной работы.
 
+- [ ] **Provider-Agnostic Free-Tier Workfolio AI Assistant (`$0/мес`, полная спека в `.agents/architecture/ai-assistant-spec.md` — Approved v3):**
+  - **Архитектура:** zero-dependency `AiProviderAdapter` Strategy Pattern + `OpenAiCompatibleAdapter` (`Native fetch` Node 24) поверх поэтапно подключаемых бесплатных провайдеров (**Wave 0** `LocalDeterministicAdapter`, **Wave 1** `Groq`, **Wave 2** `OpenRouter :free`, **Wave 3** `Cloudflare Workers AI`, **Wave 4** курируемый `NVIDIA NIM`) с гибкими per-provider профилями (`maxInputChars: 450–700`, `maxOutputTokens: 600–1,100` под BPE-кириллицу), `(i)` Info Popover и переносом `AUTHOR_PROFILE` в `@repo/shared-schemas` (SSoT + KV-Prefix Caching `< 1,800` токенов).
+  - **Безопасность & Квоты (OWASP LLM Top 10):** capability-gated **Cloudflare Turnstile** (`hostname`/`action: 'ai_chat'`/`idempotency_key` + Redis replay-shield), анти-VPN `HttpOnly` HMAC кука `kb_ai_guest_id` (`Path=/api/ai`, `24h`, 0 PII), единый 6-ключевой атомарный Redis Lua (`3/min`, `GUEST 3/day` ➔ мягкий upsell в `AuthModal` за **`+7` = max `10/day USER`**, IP umbrella `25/day`, Global Circuit Breaker `180/day` + Telegram `#alerts` на `144`), Tier 0 Curated Starters (`0` токенов / `0` квоты) + Tier 1 Cache (`24h ± 10%`) + Single-Flight, Unicode Tag smuggling sanitizer и XSS-безопасный `AiSafeMarkdown`.
+  - **Обучающие статьи MDX (EN/RU/UK):** (1) `this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security.{en,ru,uk}.mdx` (полный blueprint реализации + 4 причины выбора `Native fetch` вместо `@nestjs/ai` здесь) с перекрёстной ссылкой на (2) `nestjs/ai-mcp/nestjs-ai-enterprise-blueprint.{en,ru,uk}.mdx` (когда, с чем и в каких 4 enterprise-кейсах брать официальный `@nestjs/ai` + `ai` v7).
 - [ ] **Расширение тестовой пирамиды (`250+` высокоценных тестов, без «воды») + Self-Verifying Docs-as-Code:**
   - **Build-Time AST Doc Verifier & `::code-ref` Directive (`mdx-ast-parser.ts`):**
     - Расширить `apps/web/src/entities/knowledge-content/lib/mdx-ast-parser.ts` серверной директивой `::code-ref{file="..." symbol="..."}` (`0 KB` клиентского JS — подтягивает актуальный фрагмент исходника на RSC/build-time с подсветкой `Shiki` и ссылкой на файл/строку).
@@ -132,7 +136,7 @@
 - [ ] **Cross-Domain API Deployment (`NEXT_PUBLIC_API_URL`):** при выносе `apps/api` на отдельный домен добавить `NEXT_PUBLIC_API_URL` в `.env`, `.env.example`, `turbo.json`, пробросить `baseURL` в `apiClient` и `EventSource`, и добавить домен в CSP `connect-src`.
 - [ ] **Article-Level OpenGraph Previews (`/knowledge-base/[...slug]/opengraph-image.tsx`):** опциональный генератор превью второго уровня из `title`, `category` и `#tags`.
 - [ ] **Опционально — завершить `sameAs` Entity Graph:** добавить боевой URL в About репозитория GitHub и шапку PDF-резюме (`public/cv/*.pdf`) (в LinkedIn `Featured` + `Contact Info` уже добавлен).
-- [ ] _(Отложено / `deferred`)_ **Живой агент `@nestjs/ai`:** не нужен, пока поиск закрывает `Cmd+K` и Read-Only MCP за `$0/мес`; при возврате — строго за `@UseGuards(JwtRolesGuard)` с `maxOutputTokens`.
+- [ ] _(Отложено / `deferred` для публичного виджета; запланирован blueprint в `nestjs/ai-mcp/nestjs-ai-enterprise-blueprint.{en,ru,uk}.mdx`)_ **Живой агент на `@nestjs/ai`:** для публичного Read-Only виджета выбран zero-dep `Native fetch + Strategy Pattern` (см. `.agents/architecture/ai-assistant-spec.md`), а `@nestjs/ai` + `ai` v7 + `generateObject` оставлен для будущих агентских/structured-output задач (в частности, **Automated Tech & AI News Hub** в разделе 4).
 
 ### 3. Дополнительные идеи для Engineering Lab (Optional Lab Extensions)
 

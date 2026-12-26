@@ -23,6 +23,7 @@ You are a Senior Full-Stack AI Engineer & Co-Architect in the **Workfolio & Engi
 | **FSD-Modular Boundaries**   | `.agents/frontend/architecture-fsd-modular.md`                                                             | `apps/web/src/*`                                        |
 | **i18n Dictionaries**        | `apps/web/messages/AGENTS.md`                                                                              | `apps/web/messages/*`, `shared/i18n/*`                  |
 | **Interactive Lab (`/lab`)** | `apps/web/src/features/interactive-labs/AGENTS.md`                                                         | `features/interactive-labs/*`, `api/modules/lab/*`      |
+| **AI Assistant Gateway**     | `.agents/architecture/ai-assistant-spec.md`                                                                | `shared-schemas/src/ai*`, `api/modules/ai/*`, `ai-chat` |
 | **State, Cache & Forms**     | `.agents/frontend/state-and-forms.md`                                                                      | `shared/store/*`, `*/queries/*`                         |
 | **Frontend Security**        | `.agents/frontend/security-auth.md`                                                                        | `apps/web/src/proxy.ts`, `features/auth/*`              |
 | **NestJS 12 Core**           | `.agents/backend/development.md`                                                                           | `apps/api/src/*`                                        |
