@@ -32,6 +32,7 @@ const WebEnvSchema = z.object({
   NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
   NEXT_PUBLIC_SENTRY_DSN: z.string().trim().optional(),
   NEXT_PUBLIC_SENTRY_ENABLE_IN_DEV: z.enum(['true', 'false']).optional().default('false'),
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().trim().optional(),
 })
 
 export function parseSafeHttpOrigin(raw?: string | null): string | null {
@@ -83,4 +84,13 @@ export function resolvePublicSiteUrl(env: NodeJS.ProcessEnv = process.env): stri
   }
 
   return DEFAULT_SITE_URL
+}
+
+/**
+ * Returns the public Cloudflare Turnstile site key when configured (uses literal
+ * `process.env.NEXT_PUBLIC_*` access so Next.js inlines it cleanly at build time).
+ */
+export function resolveTurnstileSiteKey(): string | undefined {
+  const value = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
+  return value && value.length > 0 ? value : undefined
 }

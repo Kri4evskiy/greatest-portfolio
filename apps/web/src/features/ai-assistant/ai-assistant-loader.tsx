@@ -1,0 +1,97 @@
+'use client'
+
+import { ROLES, type SupportedLocale } from '@repo/shared-schemas'
+import { Button } from '@repo/ui'
+import { Sparkles, X } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { useTranslations } from 'next-intl'
+import { useEffect, useState } from 'react'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
+import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { hasSeenAiIntroTooltip, markAiIntroTooltipSeen } from './lib/ai-chat-session-storage'
+
+const LazyAiAssistantSheet = dynamic(
+  () => import('./ui/ai-assistant-sheet').then((module) => module.AiAssistantSheet),
+  { ssr: false },
+)
+
+/**
+ * Lightweight floating trigger mounted in the root locale layout.
+ * Keeps `AiAssistantSheet` (`0 KB` initial bundle) unloaded until the first click.
+ */
+export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
+  const t = useTranslations('AiAssistant.fab')
+  const { profile } = useCachedAuth()
+  const [isOpen, setIsOpen] = useState(false)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [showTooltip, setShowTooltip] = useState(false)
+
+  useEffect(() => {
+    if (!hasSeenAiIntroTooltip()) {
+      setShowTooltip(true)
+    }
+  }, [])
+
+  const handleDismissTooltip = () => {
+    setShowTooltip(false)
+    markAiIntroTooltipSeen()
+  }
+
+  const handleToggle = () => {
+    const nextOpen = !isOpen
+    setIsOpen(nextOpen)
+    if (nextOpen) {
+      setHasLoaded(true)
+      if (showTooltip) {
+        handleDismissTooltip()
+      }
+      trackEvent(CLIENT_ANALYTICS_EVENTS.aiAssistantOpened, {
+        locale,
+        role: profile?.role ?? ROLES.GUEST,
+      })
+    }
+  }
+
+  return (
+    <>
+      {hasLoaded ? <LazyAiAssistantSheet locale={locale} isOpen={isOpen} onClose={() => setIsOpen(false)} /> : null}
+
+      <div
+        className={`fixed bottom-4 right-4 z-40 items-center gap-2 sm:bottom-6 sm:right-6 ${isOpen ? 'hidden sm:flex' : 'flex'}`}
+      >
+        {showTooltip && !isOpen ? (
+          <div
+            data-testid="ai-fab-tooltip"
+            className="hidden items-center gap-1.5 rounded-full border border-border bg-card py-1 pl-3 pr-1.5 text-[11px] font-medium text-foreground shadow-md md:flex"
+          >
+            <span>{t('tooltipText')}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('dismissTooltipAria')}
+              onClick={handleDismissTooltip}
+              className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+
+        <Button
+          type="button"
+          variant="accent"
+          size="default"
+          aria-expanded={isOpen}
+          aria-label={isOpen ? t('closeAria') : t('openAria')}
+          data-testid="ai-assistant-fab"
+          onClick={handleToggle}
+          className="h-11 rounded-full px-4 shadow-lg"
+        >
+          {isOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+          <span className="text-xs font-semibold">{t('label')}</span>
+        </Button>
+      </div>
+    </>
+  )
+}

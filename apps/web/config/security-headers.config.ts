@@ -1,5 +1,7 @@
 import { parseSafeHttpOrigin } from './utils/url-origin.util'
 
+const CLOUDFLARE_TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com'
+
 export interface SecurityHeaderEntry {
   key: string
   value: string
@@ -20,6 +22,11 @@ export interface ContentSecurityPolicyOptions {
    * so Chromium does not upgrade `http://localhost:3000` fetches to `https://` and fail with `ERR_SSL_PROTOCOL_ERROR`).
    */
   enforceHttpsTransport?: boolean
+  /**
+   * Capability-gates Cloudflare Turnstile origin (`https://challenges.cloudflare.com`)
+   * in `script-src` and `frame-src` strictly when a Turnstile site key is configured.
+   */
+  turnstileSiteKey?: string | undefined
 }
 
 function resolveEnforceHttpsTransport(isProduction: boolean, override?: boolean): boolean {
@@ -47,8 +54,10 @@ export function buildContentSecurityPolicy(
   publicApiUrl = '',
   options: ContentSecurityPolicyOptions = {},
 ): string {
-  const { allowSameOriginFraming = false, enforceHttpsTransport } = options
+  const { allowSameOriginFraming = false, enforceHttpsTransport, turnstileSiteKey } = options
   const shouldUpgradeHttps = resolveEnforceHttpsTransport(isProduction, enforceHttpsTransport)
+  const turnstileEnabled = (turnstileSiteKey ?? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '').trim().length > 0
+  const turnstileOriginSuffix = turnstileEnabled ? ` ${CLOUDFLARE_TURNSTILE_ORIGIN}` : ''
   const allowedConnectOrigins = new Set<string>()
   const safeApiOrigin = parseSafeHttpOrigin(publicApiUrl)
   if (safeApiOrigin) {
@@ -69,7 +78,10 @@ export function buildContentSecurityPolicy(
   // In production, 'unsafe-eval' MUST NOT be enabled — our MDX pipeline compiles to HAST
   // without dynamic eval/new Function, closing XSS eval gadgets.
   // In development, 'unsafe-eval' is required for Next.js Fast Refresh / HMR.
-  const scriptSrc = isProduction ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'"
+  const scriptSrc = isProduction
+    ? `'self' 'unsafe-inline'${turnstileOriginSuffix}`
+    : `'self' 'unsafe-inline' 'unsafe-eval'${turnstileOriginSuffix}`
+  const frameSrc = `'self'${turnstileOriginSuffix}`
   const frameAncestors = allowSameOriginFraming ? "'self'" : "'none'"
 
   const directives: string[] = [
@@ -94,8 +106,8 @@ export function buildContentSecurityPolicy(
     // Network Connections: REST API, SSE telemetry stream, and cloud observability (Sentry / PostHog)
     `connect-src ${connectSrc}`,
 
-    // Embedded subframes: Restricted strictly to same-origin ('self'); only /cv/:path+ permits framing via frame-ancestors
-    "frame-src 'self'",
+    // Embedded subframes: Restricted strictly to same-origin ('self') plus Cloudflare Turnstile when capability-gated
+    `frame-src ${frameSrc}`,
 
     // Clickjacking Defense: Block all framing globally ('none'); allow 'self' only on static /cv/:path+ PDF assets
     `frame-ancestors ${frameAncestors}`,

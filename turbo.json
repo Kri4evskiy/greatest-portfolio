@@ -16,7 +16,8 @@
         "SENTRY_PROJECT",
         "NEXT_PUBLIC_POSTHOG_KEY",
         "NEXT_PUBLIC_POSTHOG_HOST",
-        "NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV"
+        "NEXT_PUBLIC_POSTHOG_ENABLE_IN_DEV",
+        "NEXT_PUBLIC_TURNSTILE_SITE_KEY"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**", "src/generated/**", "storybook-static/**"],

@@ -1,0 +1,127 @@
+{
+  "AiAssistant": {
+    "fab": {
+      "label": "Спросить AI",
+      "openAria": "Открыть Workfolio AI-ассистент",
+      "closeAria": "Закрыть Workfolio AI-ассистент",
+      "tooltipText": "Спросите про стек, 18 ADR или $0-облако",
+      "dismissTooltipAria": "Скрыть подсказку"
+    },
+    "sheet": {
+      "title": "Workfolio AI",
+      "subtitle": "Read-only консьерж по публичному CV и ADR",
+      "closeAria": "Закрыть AI-ассистент",
+      "clearAria": "Очистить диалог",
+      "quotaBadge": "{remaining} / {limit} сегодня",
+      "quotaGuestHint": "Готовые вопросы стоят 0 квоты",
+      "degradedBanner": "Облачный пул занят или не настроен — отвечает Local Offline Fallback.",
+      "emptyHeading": "Спросите об архитектуре или опыте Станислава",
+      "emptyDescription": "Ответы строго read-only и опираются на публичное CV, 18 ADR и текущие возможности системы.",
+      "inputPlaceholder": "Спросите про архитектуру, Redis Lua, Next.js 16 или CV...",
+      "inputAria": "Сообщение для Workfolio AI-ассистента",
+      "sendAria": "Отправить сообщение",
+      "stopAria": "Остановить генерацию",
+      "copyAria": "Копировать ответ",
+      "copiedLabel": "Скопировано",
+      "charCounter": "{count}/{max}",
+      "keyboardHint": "Enter — отправить · Shift+Enter — новая строка",
+      "privacyHint": "Публичный read-only Q&A. Текст запросов не отправляется в PostHog и Sentry.",
+      "streamingStatus": "Формируется ответ...",
+      "userRoleLabel": "Вы",
+      "assistantRoleLabel": "Workfolio AI"
+    },
+    "sources": {
+      "curated": "Готовый · 0 ток",
+      "cache": "Из кэша",
+      "live": "Live",
+      "localFallback": "Офлайн fallback"
+    },
+    "starters": {
+      "heading": "Быстрые вопросы",
+      "zeroQuotaBadge": "0 квоты",
+      "stack_overview": {
+        "label": "Стек и 18 ADR",
+        "prompt": "Кратко опиши технологический стек Workfolio и 18 ADR."
+      },
+      "zero_dollar_cloud": {
+        "label": "Облако за $0/мес",
+        "prompt": "Как этот Workfolio работает на облачной инфраструктуре за $0/мес без привязанных карт?"
+      },
+      "commercial_experience": {
+        "label": "Коммерческий опыт",
+        "prompt": "Суммируй коммерческий опыт Станислава по ключевым компаниям и метрикам."
+      },
+      "security_architecture": {
+        "label": "Безопасность и Anti-VPN",
+        "prompt": "Объясни архитектуру безопасности, авторизацию и anti-abuse защиту AI-шлюза."
+      }
+    },
+    "providers": {
+      "selectorLabel": "Модель",
+      "selectorAria": "Выбрать AI-провайдера",
+      "infoAria": "Показать лимиты и детали провайдера",
+      "infoTitle": "Лимиты и профиль провайдера",
+      "maxInputLabel": "Макс. ввод",
+      "maxInputValue": "{count} симв.",
+      "maxOutputLabel": "Макс. ответ",
+      "maxOutputValue": "{count} токенов",
+      "speedLabel": "Скорость",
+      "modelLabel": "Модель",
+      "unavailableBadge": "Офлайн",
+      "degradedBadge": "Fallback",
+      "speedTiers": {
+        "instant": "Мгновенно",
+        "fast": "Быстрый",
+        "balanced": "Сбалансир.",
+        "deep": "Глубокий"
+      },
+      "auto": {
+        "description": "Автопереключение между доступными free-tier провайдерами и готовые ответы с 0 квоты."
+      },
+      "groq": {
+        "description": "Сверхбыстрый LPU-инференс для лаконичных ответов (жёсткий лимит ввода 450 символов)."
+      },
+      "openrouter": {
+        "description": "Общий пул бесплатных моделей с увеличенным лимитом ввода и ответа."
+      },
+      "cloudflare": {
+        "description": "Edge AI внутри бесплатного лимита Cloudflare 10 000 Neurons/день.",
+        "privacyNote": "По политике Cloudflare Workers AI запросы не используются для обучения моделей."
+      },
+      "nvidiaNim": {
+        "description": "Крупные chat-модели для глубоких технических разборов (до 700 символов на ввод).",
+        "privacyNote": "Бесплатный тариф разработчика предназначен для некоммерческой оценки."
+      },
+      "localFallback": {
+        "description": "Детерминированный локальный движок на $0 и 0мс без внешних запросов."
+      }
+    },
+    "upsell": {
+      "title": "Дневной лимит гостя исчерпан",
+      "description": "Вы использовали все 3 бесплатных гостевых запроса за сегодня. Войдите, чтобы получить ещё +{bonus} запросов (всего 10/день) — переписка сохранится.",
+      "signIn": "Войти (+{bonus})",
+      "signUp": "Создать аккаунт"
+    },
+    "turnstile": {
+      "verifying": "Проверка сессии браузера...",
+      "failed": "Проверка браузера не пройдена. Попробуйте ещё раз.",
+      "unavailable": "Виджет проверки ещё загружается. Повторите через секунду."
+    },
+    "errors": {
+      "configFailed": "Не удалось загрузить статус AI. Локальный fallback остаётся доступным.",
+      "tooLongForProvider": "Сообщение превышает лимит {max} символов для выбранного провайдера.",
+      "burstExceeded": "Слишком много запросов подряд. Повторите через {seconds} сек.",
+      "userDailyLimit": "Дневной лимит AI исчерпан ({limit}/день). Попробуйте завтра по UTC.",
+      "ipUmbrellaLimit": "Слишком много AI-запросов с этой сети за сегодня. Попробуйте завтра по UTC.",
+      "turnstileRequired": "Для гостевого запроса нужна проверка браузера. Попробуйте снова.",
+      "turnstileFailed": "Проверка браузера не удалась. Повторите через момент.",
+      "providerUnavailable": "Выбранный провайдер сейчас недоступен. Попробуйте Auto или Local Offline.",
+      "upstreamTimeout": "Провайдер AI не успел ответить вовремя. Повторите запрос.",
+      "generic": "Не удалось сформировать ответ. Попробуйте ещё раз.",
+      "retryAction": "Повторить"
+    },
+    "citations": {
+      "label": "Источники"
+    }
+  }
+}

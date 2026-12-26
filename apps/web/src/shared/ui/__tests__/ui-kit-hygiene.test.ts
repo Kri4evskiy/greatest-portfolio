@@ -10,7 +10,7 @@ const WEB_SRC_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url))
  * Explicit allowlist of low-level WAI-ARIA combobox/listbox primitives inside CommandPalette
  * that intentionally render semantic `<input role="combobox">` and `<button role="option">`.
  * Any other UI control in `apps/web/src` MUST use `@repo/ui` primitives (`Button`,
- * `HairlineRowButton`, `CardButton`, `Select`, `Input`, `PasswordInput`, `SearchInput`).
+ * `HairlineRowButton`, `CardButton`, `Select`, `Input`, `PasswordInput`, `SearchInput`, `Textarea`).
  */
 const ALLOWED_RAW_BUTTON_FILES = new Set(['features/search/ui/command-palette-item.tsx'])
 const ALLOWED_RAW_INPUT_FILES = new Set(['features/search/ui/command-palette-modal.tsx'])
@@ -61,5 +61,9 @@ describe('UI Kit Hygiene Guard (apps/web/src -> @repo/ui)', () => {
 
   it('forbids native <input> tags outside documented WAI-ARIA combobox allowlist (use @repo/ui Input / PasswordInput / SearchInput)', () => {
     expect(findTagViolations(/<input\b/, ALLOWED_RAW_INPUT_FILES)).toEqual([])
+  })
+
+  it('forbids native <textarea> tags in apps/web/src (use @repo/ui Textarea)', () => {
+    expect(findTagViolations(/<textarea\b/, new Set())).toEqual([])
   })
 })

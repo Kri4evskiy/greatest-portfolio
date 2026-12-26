@@ -1,0 +1,128 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { Link } from '@/shared/i18n/navigation'
+import { isSafeRelativeRoute } from '../lib/ai-chat-helpers'
+
+const INLINE_TOKEN_REGEX = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g
+const BULLET_LINE_REGEX = /^[-*]\s+(.*)$/
+
+function renderInline(text: string, keyPrefix: string): ReactNode[] {
+  const nodes: ReactNode[] = []
+  let lastIndex = 0
+  let tokenIdx = 0
+
+  for (const match of text.matchAll(INLINE_TOKEN_REGEX)) {
+    const raw = match[0]
+    const matchIndex = match.index ?? 0
+
+    if (matchIndex > lastIndex) {
+      nodes.push(text.slice(lastIndex, matchIndex))
+    }
+
+    const tokenKey = `${keyPrefix}-${tokenIdx}`
+    tokenIdx += 1
+
+    if (raw.startsWith('**') && raw.endsWith('**') && raw.length > 4) {
+      nodes.push(
+        <strong key={tokenKey} className="font-semibold text-foreground">
+          {raw.slice(2, -2)}
+        </strong>,
+      )
+    } else if (raw.startsWith('`') && raw.endsWith('`') && raw.length > 2) {
+      nodes.push(
+        <code
+          key={tokenKey}
+          className="rounded bg-surface-subtle px-1 py-0.5 font-mono text-[11px] text-foreground border border-border/50"
+        >
+          {raw.slice(1, -1)}
+        </code>,
+      )
+    } else if (raw.startsWith('[')) {
+      const separatorIdx = raw.indexOf('](')
+      const label = separatorIdx > 1 ? raw.slice(1, separatorIdx) : ''
+      const href = separatorIdx > 1 ? raw.slice(separatorIdx + 2, -1).trim() : ''
+
+      if (label && isSafeRelativeRoute(href)) {
+        nodes.push(
+          <Link
+            key={tokenKey}
+            href={href}
+            className="font-medium text-brand-accent underline underline-offset-2 hover:opacity-85"
+          >
+            {label}
+          </Link>,
+        )
+      } else {
+        // Strictly render external, javascript:, data:, or malformed links as inert plain text.
+        nodes.push(label || raw)
+      }
+    } else {
+      nodes.push(raw)
+    }
+
+    lastIndex = matchIndex + raw.length
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex))
+  }
+
+  return nodes
+}
+
+/**
+ * XSS-safe declarative markdown renderer (OWASP LLM05 — zero `dangerouslySetInnerHTML`).
+ * Supports strictly plain text, `**bold**`, inline `` `code` ``, bullet lists, and
+ * internal relative routes matching `^\/[a-z0-9/_-]*$`.
+ */
+export function AiSafeMarkdown({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/)
+  const blocks: ReactNode[] = []
+  let listItems: string[] = []
+  let blockIndex = 0
+
+  const flushList = () => {
+    if (listItems.length === 0) {
+      return
+    }
+    const currentItems = listItems
+    listItems = []
+    const listKey = `list-${blockIndex}`
+    blockIndex += 1
+    blocks.push(
+      <ul key={listKey} className="my-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground/90">
+        {currentItems.map((itemText, idx) => (
+          <li key={`${listKey}-item-${idx.toString()}`}>{renderInline(itemText, `${listKey}-${idx.toString()}`)}</li>
+        ))}
+      </ul>,
+    )
+  }
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim()
+    if (!trimmed) {
+      flushList()
+      continue
+    }
+
+    const bulletMatch = BULLET_LINE_REGEX.exec(trimmed)
+    if (bulletMatch?.[1]) {
+      listItems.push(bulletMatch[1])
+      continue
+    }
+
+    flushList()
+    const paraKey = `p-${blockIndex}`
+    blockIndex += 1
+    blocks.push(
+      <p key={paraKey} className="text-xs leading-relaxed text-foreground/90">
+        {renderInline(trimmed, paraKey)}
+      </p>,
+    )
+  }
+
+  flushList()
+
+  return <div className="space-y-1.5 break-words">{blocks}</div>
+}

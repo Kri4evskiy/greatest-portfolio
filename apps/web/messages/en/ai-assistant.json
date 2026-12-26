@@ -1,0 +1,127 @@
+{
+  "AiAssistant": {
+    "fab": {
+      "label": "Ask AI",
+      "openAria": "Open Workfolio AI Assistant",
+      "closeAria": "Close Workfolio AI Assistant",
+      "tooltipText": "Ask about the stack, 18 ADRs, or $0 cloud math",
+      "dismissTooltipAria": "Dismiss assistant hint"
+    },
+    "sheet": {
+      "title": "Workfolio AI",
+      "subtitle": "Read-only concierge grounded in public CV & ADRs",
+      "closeAria": "Close AI Assistant",
+      "clearAria": "Clear conversation",
+      "quotaBadge": "{remaining} / {limit} today",
+      "quotaGuestHint": "Curated starters cost 0 quota",
+      "degradedBanner": "Cloud pool busy or offline — answering via Local Offline Fallback.",
+      "emptyHeading": "Ask anything about Stanislav's architecture or experience",
+      "emptyDescription": "Responses are strictly read-only and grounded in public CV data, 18 ADRs, and live system capabilities.",
+      "inputPlaceholder": "Ask about architecture, Redis Lua, Next.js 16, or CV...",
+      "inputAria": "Message to Workfolio AI Assistant",
+      "sendAria": "Send message",
+      "stopAria": "Stop streaming",
+      "copyAria": "Copy answer",
+      "copiedLabel": "Copied",
+      "charCounter": "{count}/{max}",
+      "keyboardHint": "Enter to send · Shift+Enter for new line",
+      "privacyHint": "Public read-only Q&A. Prompts are not logged to PostHog or Sentry.",
+      "streamingStatus": "Generating response...",
+      "userRoleLabel": "You",
+      "assistantRoleLabel": "Workfolio AI"
+    },
+    "sources": {
+      "curated": "Curated · 0 tok",
+      "cache": "Cached",
+      "live": "Live",
+      "localFallback": "Offline Fallback"
+    },
+    "starters": {
+      "heading": "Quick prompts",
+      "zeroQuotaBadge": "0 quota",
+      "stack_overview": {
+        "label": "Stack & 18 ADRs",
+        "prompt": "Give me a concise overview of the Workfolio tech stack and 18 ADRs."
+      },
+      "zero_dollar_cloud": {
+        "label": "$0/mo Cloud Math",
+        "prompt": "How does this Workfolio run on $0/mo cloud infrastructure without credit cards?"
+      },
+      "commercial_experience": {
+        "label": "Commercial Experience",
+        "prompt": "Summarize Stanislav's commercial experience across key companies and metrics."
+      },
+      "security_architecture": {
+        "label": "Security & Anti-VPN",
+        "prompt": "Explain the security architecture, auth stack, and AI anti-abuse protection."
+      }
+    },
+    "providers": {
+      "selectorLabel": "Model",
+      "selectorAria": "Select AI provider",
+      "infoAria": "View selected provider limits and details",
+      "infoTitle": "Provider Limits & Profile",
+      "maxInputLabel": "Max input",
+      "maxInputValue": "{count} chars",
+      "maxOutputLabel": "Max output",
+      "maxOutputValue": "{count} tokens",
+      "speedLabel": "Speed",
+      "modelLabel": "Model",
+      "unavailableBadge": "Offline",
+      "degradedBadge": "Fallback",
+      "speedTiers": {
+        "instant": "Instant",
+        "fast": "Fast",
+        "balanced": "Balanced",
+        "deep": "Deep"
+      },
+      "auto": {
+        "description": "Smart failover across configured free-tier providers with zero-quota curated starters."
+      },
+      "groq": {
+        "description": "Ultra-fast LPU inference tuned for concise answers (strict 450-char prompt ceiling)."
+      },
+      "openrouter": {
+        "description": "Shared free-model pool with slightly larger input/output budgets."
+      },
+      "cloudflare": {
+        "description": "Edge AI inference inside Cloudflare's 10,000 Neurons/day free tier.",
+        "privacyNote": "Cloudflare Workers AI states prompts are not used for model training."
+      },
+      "nvidiaNim": {
+        "description": "Larger chat models for deeper technical breakdowns (700-char prompt budget).",
+        "privacyNote": "Free developer tier intended for non-commercial evaluation."
+      },
+      "localFallback": {
+        "description": "Deterministic keyword-grounded engine running locally at $0 and 0ms latency."
+      }
+    },
+    "upsell": {
+      "title": "Guest daily limit reached",
+      "description": "You used all 3 free guest requests today. Sign in to unlock +{bonus} bonus requests (10/day total) — your conversation stays right here.",
+      "signIn": "Sign In (+{bonus})",
+      "signUp": "Create Account"
+    },
+    "turnstile": {
+      "verifying": "Verifying browser session...",
+      "failed": "Browser verification failed. Please retry.",
+      "unavailable": "Verification widget is still loading. Try again in a moment."
+    },
+    "errors": {
+      "configFailed": "Could not load live AI status. You can still use the local fallback.",
+      "tooLongForProvider": "Message exceeds the {max}-character limit for the selected provider.",
+      "burstExceeded": "Too many requests in a short window. Retry in {seconds}s.",
+      "userDailyLimit": "You reached your daily AI limit ({limit}/day). Try again tomorrow UTC.",
+      "ipUmbrellaLimit": "Too many daily AI requests from this network. Try again tomorrow UTC.",
+      "turnstileRequired": "Human verification is required for guest messages. Please retry.",
+      "turnstileFailed": "Human verification failed. Please retry in a moment.",
+      "providerUnavailable": "Selected AI provider is currently unavailable. Try Auto or Local Offline.",
+      "upstreamTimeout": "The AI provider timed out. Please retry.",
+      "generic": "Something went wrong while generating the response. Please retry.",
+      "retryAction": "Retry"
+    },
+    "citations": {
+      "label": "Sources"
+    }
+  }
+}

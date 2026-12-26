@@ -1,0 +1,211 @@
+import { AI_CHAT_LIMITS, AI_PROVIDER_PROFILES, AI_STARTER_PROMPT_IDS, AI_TURNSTILE_ACTION } from '@repo/shared-schemas'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { HttpResponse, http } from 'msw'
+import { setupServer } from 'msw/node'
+import { NextIntlClientProvider } from 'next-intl'
+import type { ReactNode } from 'react'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { uiStore } from '@/shared/store/use-ui-store'
+import enMessages from '../../../../messages/en/ai-assistant.json'
+import { AI_CHAT_SESSION_STORAGE_KEY } from '../lib/ai-chat-session-storage'
+import { AiAssistantSheet } from '../ui/ai-assistant-sheet'
+
+vi.mock('@/shared/i18n/navigation', () => ({
+  Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
+}))
+
+const server = setupServer()
+
+beforeAll(() => {
+  server.listen({ onUnhandledFrame: 'error' })
+})
+
+afterEach(() => {
+  server.resetHandlers()
+  window.sessionStorage.clear()
+  uiStore.getState().actions.closeAuthModal()
+})
+
+afterAll(() => {
+  server.close()
+})
+
+function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live' | 'local-fallback' }) {
+  const remainingToday = overrides?.remainingToday ?? 3
+  return {
+    enabled: true,
+    mode: overrides?.mode ?? 'live',
+    defaultProvider: 'auto' as const,
+    turnstileRequired: false,
+    turnstileAction: AI_TURNSTILE_ACTION,
+    providers: [
+      {
+        id: 'auto' as const,
+        label: AI_PROVIDER_PROFILES.auto.label,
+        available: true,
+        isDefault: true,
+        maxInputChars: 500,
+        maxOutputTokens: 750,
+        speedTier: 'fast' as const,
+        modelHint: 'smart-fallback',
+        descriptionKey: AI_PROVIDER_PROFILES.auto.descriptionKey,
+      },
+      {
+        id: 'groq' as const,
+        label: AI_PROVIDER_PROFILES.groq.label,
+        available: true,
+        isDefault: false,
+        maxInputChars: 450,
+        maxOutputTokens: 650,
+        speedTier: 'fast' as const,
+        modelHint: 'qwen/qwen3.8-27b',
+        descriptionKey: AI_PROVIDER_PROFILES.groq.descriptionKey,
+      },
+      {
+        id: 'local-fallback' as const,
+        label: AI_PROVIDER_PROFILES['local-fallback'].label,
+        available: true,
+        isDefault: false,
+        maxInputChars: 500,
+        maxOutputTokens: 750,
+        speedTier: 'instant' as const,
+        modelHint: 'local-deterministic-v1',
+        descriptionKey: AI_PROVIDER_PROFILES['local-fallback'].descriptionKey,
+      },
+    ],
+    starterPromptIds: [...AI_STARTER_PROMPT_IDS],
+    limits: {
+      minMessageLength: AI_CHAT_LIMITS.minMessageLength,
+      defaultMaxMessageLength: AI_CHAT_LIMITS.defaultMaxMessageLength,
+      absoluteMaxMessageLength: AI_CHAT_LIMITS.absoluteMaxMessageLength,
+      maxHistoryMessages: AI_CHAT_LIMITS.maxHistoryMessages,
+      maxHistoryItemLength: AI_CHAT_LIMITS.maxHistoryItemLength,
+      burstPerMinute: AI_CHAT_LIMITS.burstPerMinute,
+      guestDailyLimit: AI_CHAT_LIMITS.guestDailyLimit,
+      userDailyLimit: AI_CHAT_LIMITS.userDailyLimit,
+      userBonusOnLogin: AI_CHAT_LIMITS.userBonusOnLogin,
+      globalDailyLimit: AI_CHAT_LIMITS.defaultGlobalDailyLimit,
+    },
+    quota: {
+      role: 'GUEST' as const,
+      usedToday: 3 - remainingToday,
+      remainingToday,
+      dailyLimit: 3,
+      burstLimitPerMinute: 3,
+      canUpgradeForMore: true,
+      loginBonusRequests: 7,
+      globalDegraded: false,
+    },
+  }
+}
+
+function createSseResponse(events: unknown[]): Response {
+  const encoder = new TextEncoder()
+  const payload = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')
+  return new Response(encoder.encode(payload), {
+    status: 200,
+    headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+  })
+}
+
+function renderSheet() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <NextIntlClientProvider locale="en" messages={enMessages}>
+      <QueryClientProvider client={queryClient}>
+        <AiAssistantSheet locale="en" isOpen onClose={() => undefined} />
+      </QueryClientProvider>
+    </NextIntlClientProvider>,
+  )
+}
+
+describe('AiAssistantSheet (MSW Integration)', () => {
+  it('loads config, renders data-ph-no-capture textarea, opens info popover, and streams starter chip at 0 quota', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ai/config', () => HttpResponse.json(buildConfigResponse())),
+      http.post('http://localhost:3000/api/ai/chat', () =>
+        createSseResponse([
+          {
+            type: 'meta',
+            requestId: 'req-cur-1',
+            provider: 'local-fallback',
+            model: 'curated-starter-v1',
+            source: 'curated',
+            cached: true,
+            degraded: false,
+            citations: ['/architecture'],
+            remainingToday: 3,
+            dailyLimit: 3,
+          },
+          { type: 'delta', text: 'Grounded **18 ADRs** summary.' },
+          {
+            type: 'done',
+            provider: 'local-fallback',
+            model: 'curated-starter-v1',
+            source: 'curated',
+            cached: true,
+            degraded: false,
+            citations: ['/architecture'],
+            latencyMs: 3,
+            remainingToday: 3,
+            dailyLimit: 3,
+          },
+        ]),
+      ),
+    )
+
+    renderSheet()
+
+    expect(await screen.findByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
+    expect(screen.getByTestId('ai-chat-input')).toHaveAttribute('data-ph-no-capture', 'true')
+    expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/500')
+
+    // Open (i) Info Popover
+    fireEvent.click(screen.getByTestId('ai-provider-info-trigger'))
+    expect(await screen.findByTestId('ai-provider-info-popover')).toHaveTextContent('500 chars')
+
+    // Click starter chip -> streams curated SSE answer keeping 3 / 3 quota intact
+    fireEvent.click(screen.getByTestId('ai-starter-stack_overview'))
+    expect(await screen.findByText(/18 ADRs/)).toBeInTheDocument()
+    expect(screen.getByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
+  })
+
+  it('switches provider char limit to 450 when Groq is selected via session state and shows upsell on 429', async () => {
+    window.sessionStorage.setItem(
+      AI_CHAT_SESSION_STORAGE_KEY,
+      JSON.stringify({ messages: [], draft: 'Hello world', provider: 'groq' }),
+    )
+
+    server.use(
+      http.get('http://localhost:3000/api/ai/config', () =>
+        HttpResponse.json(buildConfigResponse({ remainingToday: 1 })),
+      ),
+      http.post('http://localhost:3000/api/ai/chat', () =>
+        HttpResponse.json(
+          { code: 'GUEST_DAILY_LIMIT_REACHED', message: 'Daily limit reached', quotaLimit: 3 },
+          { status: 429, headers: { 'Retry-After': '3600' } },
+        ),
+      ),
+    )
+
+    renderSheet()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('11/450')
+    })
+
+    fireEvent.click(screen.getByTestId('ai-send-button'))
+    expect(await screen.findByTestId('ai-quota-upsell-card')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('ai-upsell-signin'))
+    expect(uiStore.getState().isAuthModalOpen).toBe(true)
+    expect(uiStore.getState().pendingRedirectPath).toBeNull()
+  })
+})

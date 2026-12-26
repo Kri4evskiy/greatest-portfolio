@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { type ReactNode, Suspense } from 'react'
+import { AiAssistantLoader } from '@/features/ai-assistant/ai-assistant-loader'
 import { AuthCrossTabSyncBridge } from '@/features/auth/auth-cross-tab-sync-bridge'
 import { AuthModalLoader } from '@/features/auth/auth-modal-loader'
 import { ObservabilityIdentityBridge } from '@/features/auth/observability-identity-bridge'
@@ -112,7 +113,13 @@ export default async function LocaleRootLayout({
   }
 
   const messages = await getMessages()
-  const rootClientMessages = pickIntlMessages(messages, ['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage'])
+  const rootClientMessages = pickIntlMessages(messages, [
+    'Header',
+    'AuthModal',
+    'KnowledgeBase',
+    'ErrorPage',
+    'AiAssistant',
+  ])
 
   return (
     <html
@@ -142,6 +149,7 @@ export default async function LocaleRootLayout({
                       <AuthModalLoader />
                     </Suspense>
                     <CommandPaletteLoader locale={parsed.data} />
+                    <AiAssistantLoader locale={parsed.data} />
                     <main className="flex-1">{children}</main>
                     <WorkfolioFooter locale={parsed.data} />
                   </div>

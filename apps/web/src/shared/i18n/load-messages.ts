@@ -9,6 +9,7 @@ export const MESSAGE_DOMAINS = [
   'knowledge-base',
   'system-status',
   'lab',
+  'ai-assistant',
 ] as const
 
 export type MessageDomain = (typeof MESSAGE_DOMAINS)[number]
