@@ -18,6 +18,7 @@ export const SystemIntegrationsSchema = z.object({
   telegramBotAuth: z.boolean(),
   sentryObservability: z.boolean(),
   posthogAnalytics: z.boolean(),
+  aiAssistant: z.boolean(),
 })
 export type SystemIntegrations = z.infer<typeof SystemIntegrationsSchema>
 

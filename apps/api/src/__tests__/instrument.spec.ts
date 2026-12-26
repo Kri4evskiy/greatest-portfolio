@@ -151,4 +151,49 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
     expect(sampleApiSentryTrace({ name: 'GET /api/knowledge/metrics', parentSampled: true })).toBe(1)
     expect(sampleApiSentryTrace({ name: 'GET /api/knowledge/metrics', parentSampled: false })).toBe(0)
   })
+
+  it('scrubs AI provider keys, Turnstile secrets/tokens, and kb_ai_guest_id cookies', () => {
+    const event: ErrorEvent = {
+      type: undefined,
+      request: {
+        cookies: {
+          kb_ai_guest_id: '550e8400-e29b-41d4-a716-446655440000.deadbeef',
+        },
+        data: {
+          groqApiKey: 'gsk_secret',
+          groq_api_key: 'gsk_secret_snake',
+          openRouterApiKey: 'sk-or-secret',
+          openrouter_api_key: 'sk-or-snake',
+          cloudflareAiToken: 'cf_secret',
+          cloudflare_ai_token: 'cf_snake',
+          nvidiaNimApiKey: 'nvapi-secret',
+          nvidia_nim_api_key: 'nvapi-snake',
+          turnstileSecretKey: '0x4_secret',
+          turnstile_secret_key: '0x4_snake',
+          turnstileToken: 'cf_turnstile_response_token',
+          turnstile_token: 'cf_turnstile_response_snake',
+          provider: 'groq',
+        },
+      },
+    }
+
+    const sanitized = sanitizeSentryEvent(event)
+
+    expect(sanitized.request?.cookies).toBeUndefined()
+    expect(sanitized.request?.data).toEqual({
+      groqApiKey: '[Filtered]',
+      groq_api_key: '[Filtered]',
+      openRouterApiKey: '[Filtered]',
+      openrouter_api_key: '[Filtered]',
+      cloudflareAiToken: '[Filtered]',
+      cloudflare_ai_token: '[Filtered]',
+      nvidiaNimApiKey: '[Filtered]',
+      nvidia_nim_api_key: '[Filtered]',
+      turnstileSecretKey: '[Filtered]',
+      turnstile_secret_key: '[Filtered]',
+      turnstileToken: '[Filtered]',
+      turnstile_token: '[Filtered]',
+      provider: 'groq',
+    })
+  })
 })

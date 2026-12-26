@@ -14,6 +14,8 @@ describe('API_ENDPOINTS & resolveEndpoint', () => {
     expect(resolveEndpoint(API_ENDPOINTS.capabilities)).toBe('/api/capabilities')
     expect(resolveEndpoint(API_ENDPOINTS.knowledgeMetricsPaginated)).toBe('/api/knowledge/metrics/paginated')
     expect(resolveEndpoint(API_ENDPOINTS.telemetryEvents)).toBe('/api/telemetry/events')
+    expect(resolveEndpoint(API_ENDPOINTS.aiConfig)).toBe('/api/ai/config')
+    expect(resolveEndpoint(API_ENDPOINTS.aiChat)).toBe('/api/ai/chat')
   })
 
   it('substitutes parameterized :slug routes cleanly', () => {

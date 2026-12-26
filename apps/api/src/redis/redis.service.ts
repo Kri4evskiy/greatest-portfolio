@@ -193,6 +193,29 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Performs a single-RTT batch read (`MGET`) over namespace-prefixed keys to conserve
+   * Upstash Free Tier commands (1 command instead of N sequential `GET` round-trips).
+   * Currently used by `AiQuotaService.getQuotaStatus()` (`GET /api/ai/config`) to read
+   * guest IP, guest cookie, user, and global daily quota counters in a single call.
+   * Returns `null` when Redis is disconnected or `keys` is empty so callers gracefully
+   * fall back to bounded in-memory counters.
+   */
+  async mget(...keys: string[]): Promise<Array<string | null> | null> {
+    const client = this.getClient()
+    if (!client || keys.length === 0) {
+      return null
+    }
+
+    try {
+      const prefixed = keys.map((key) => this.prefixKey(key))
+      return await client.mget(...prefixed)
+    } catch (error: unknown) {
+      this.logThrottledError('Redis MGET failed', error)
+      return null
+    }
+  }
+
   async set(key: string, value: string, ttlSeconds?: number): Promise<boolean> {
     const client = this.getClient()
     if (!client) {

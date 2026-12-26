@@ -22,6 +22,11 @@ export const CLIENT_ANALYTICS_EVENTS = {
   languageSwitched: 'language_switched',
   themeToggled: 'theme_toggled',
   paletteChanged: 'palette_changed',
+  aiAssistantOpened: 'ai_assistant_opened',
+  aiAssistantPromptSubmitted: 'ai_assistant_prompt_submitted',
+  aiAssistantStarterClicked: 'ai_assistant_starter_clicked',
+  aiAssistantProviderSelected: 'ai_assistant_provider_selected',
+  aiAssistantQuotaUpsellShown: 'ai_assistant_quota_upsell_shown',
 } as const
 
 export type ExternalContactChannel = 'linkedin' | 'github' | 'telegram' | 'email' | 'copy_email'
@@ -33,6 +38,7 @@ export const AUTH_MODAL_SOURCES = {
   heroPrimaryCta: 'hero_primary_cta',
   homeClosingCta: 'home_closing_cta',
   footerSseStatus: 'footer_sse_status',
+  aiAssistantQuota: 'ai_assistant_quota',
 } as const
 
 export type AuthModalOpenSource =
@@ -57,6 +63,11 @@ export const SERVER_ANALYTICS_EVENTS = {
   refreshTokenReuseDetected: 'refresh_token_reuse_detected',
   articleHelpfulRecorded: 'article_helpful_recorded',
   rateLimitTriggered: 'rate_limit_triggered',
+  aiChatCompleted: 'ai_chat_completed',
+  aiChatQuotaBlocked: 'ai_chat_quota_blocked',
+  aiChatTurnstileFailed: 'ai_chat_turnstile_failed',
+  aiChatProviderFailover: 'ai_chat_provider_failover',
+  aiChatGlobalCircuitOpened: 'ai_chat_global_circuit_opened',
 } as const
 
 export const ANALYTICS_EVENTS = {
@@ -87,6 +98,16 @@ export interface ClientAnalyticsEventPayloads {
   [CLIENT_ANALYTICS_EVENTS.languageSwitched]: { from: string; to: string; pathname: string }
   [CLIENT_ANALYTICS_EVENTS.themeToggled]: { theme: string }
   [CLIENT_ANALYTICS_EVENTS.paletteChanged]: { palette: string; source?: string }
+  [CLIENT_ANALYTICS_EVENTS.aiAssistantOpened]: { locale: string; role: string }
+  [CLIENT_ANALYTICS_EVENTS.aiAssistantPromptSubmitted]: {
+    provider: string
+    locale: string
+    charCount: number
+    hasHistory: boolean
+  }
+  [CLIENT_ANALYTICS_EVENTS.aiAssistantStarterClicked]: { starterId: string; locale: string }
+  [CLIENT_ANALYTICS_EVENTS.aiAssistantProviderSelected]: { provider: string; locale: string }
+  [CLIENT_ANALYTICS_EVENTS.aiAssistantQuotaUpsellShown]: { reason: string; locale: string }
 }
 
 export type ClientAnalyticsEventName = (typeof CLIENT_ANALYTICS_EVENTS)[keyof typeof CLIENT_ANALYTICS_EVENTS]

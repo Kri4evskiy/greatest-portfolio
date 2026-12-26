@@ -1,0 +1,766 @@
+import { HttpException, HttpStatus, Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common'
+import {
+  AI_CHAT_LIMITS,
+  AI_CONCRETE_PROVIDERS,
+  AI_ERROR_CODE,
+  AI_PROVIDER_PROFILES,
+  AI_PROVIDERS,
+  AI_RESPONSE_SOURCE,
+  AI_STARTER_PROMPT_IDS,
+  AI_STREAM_EVENT_TYPE,
+  AI_TURNSTILE_ACTION,
+  type AiChatRequest,
+  type AiConcreteProviderId,
+  type AiErrorCode,
+  type AiProviderId,
+  type AiProviderOption,
+  type AiPublicConfigResponse,
+  AiPublicConfigResponseSchema,
+  type AiResponseSource,
+  type AiStreamEvent,
+  ROLES,
+  type Role,
+  SERVER_ANALYTICS_EVENTS,
+} from '@repo/shared-schemas'
+import { PostHogService } from '../../../common/observability/posthog.service.js'
+import { appConfig } from '../../../config/app.config.js'
+import { type AiProviderAdapter, AiProviderError } from '../adapters/ai-provider.interface.js'
+import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
+import { OpenAiCompatibleAdapter } from '../adapters/openai-compatible.adapter.js'
+import {
+  AI_HARD_STREAM_TIMEOUT_MS,
+  AI_PREFERRED_CLOUD_PROVIDER_ORDER,
+  AI_PROVIDER_CIRCUIT_COOLDOWN_MS,
+  AI_STREAM_CHUNK_BATCH_SIZE,
+  AUTO_PROVIDER_MODEL_HINT,
+  CURATED_STARTER_MODEL_ID,
+  GROQ_CHAT_COMPLETIONS_URL,
+  LOCAL_FALLBACK_MODEL_ID,
+} from '../ai.constants.js'
+import { chunkTextForSse } from '../ai-text.util.js'
+import { AiCacheService, awaitWithAbort, type CachedAiPayload } from './ai-cache.service.js'
+import { AiContextBuilderService } from './ai-context-builder.service.js'
+import { type AiQuotaActor, AiQuotaService } from './ai-quota.service.js'
+import { TurnstileService } from './turnstile.service.js'
+
+export interface AiStreamHandlerInput {
+  requestId: string
+  body: AiChatRequest
+  actor: AiQuotaActor
+  remoteIp?: string | undefined
+  signal: AbortSignal
+  onPrepareHeaders: () => void
+  onEvent: (event: AiStreamEvent) => void
+}
+
+export class AiGatewayHttpException extends HttpException {
+  constructor(
+    status: HttpStatus,
+    readonly code: AiErrorCode,
+    message: string,
+    readonly extra?: { retryAfterSeconds?: number | undefined; quotaLimit?: number | undefined } | undefined,
+  ) {
+    super(
+      {
+        code,
+        message,
+        ...(extra?.retryAfterSeconds !== undefined ? { retryAfterSeconds: extra.retryAfterSeconds } : {}),
+        ...(extra?.quotaLimit !== undefined ? { quotaLimit: extra.quotaLimit } : {}),
+      },
+      status,
+    )
+  }
+}
+
+interface AiGatewayServiceOptions {
+  adapters: ReadonlyMap<AiConcreteProviderId, AiProviderAdapter>
+  nowMs?: (() => number) | undefined
+  hardStreamTimeoutMs?: number | undefined
+  circuitCooldownMs?: number | undefined
+  capabilitiesSummary?: string | undefined
+}
+
+interface BufferedStreamParams {
+  input: AiStreamHandlerInput
+  startedAtMs: number
+  actor: AiQuotaActor
+  locale: string
+  provider: AiConcreteProviderId
+  model: string
+  source: AiResponseSource
+  text: string
+  citations: string[]
+  remainingToday: number
+  dailyLimit: number
+  signal?: AbortSignal | undefined
+}
+
+function buildDefaultCapabilitiesSummary(): string {
+  const activeProviders: string[] = []
+  if (appConfig.ai.groqApiKey) activeProviders.push(AI_CONCRETE_PROVIDERS.groq)
+  if (appConfig.ai.openRouterApiKey) activeProviders.push(AI_CONCRETE_PROVIDERS.openrouter)
+  if (appConfig.ai.cloudflareAccountId && appConfig.ai.cloudflareAiToken) {
+    activeProviders.push(AI_CONCRETE_PROVIDERS.cloudflare)
+  }
+  if (appConfig.ai.nvidiaNimApiKey) activeProviders.push(AI_CONCRETE_PROVIDERS['nvidia-nim'])
+  const modeLabel =
+    activeProviders.length > 0 ? activeProviders.join(', ') : `${AI_CONCRETE_PROVIDERS['local-fallback']} only`
+  return `mode=${appConfig.isDemoMode ? 'demo' : appConfig.nodeEnv}, redis=${Boolean(appConfig.redisUrl)}, aiProviders=${modeLabel}`
+}
+
+/**
+ * Orchestrates the read-only AI Assistant pipeline:
+ * per-provider limits -> Turnstile -> Tier 0 Curated -> Tier 1 Cache -> 6-key Lua Quota
+ * -> Single-Flight coalescing -> Strategy provider failover with 60s circuit breaker.
+ */
+@Injectable()
+export class AiGatewayService implements OnModuleDestroy {
+  private readonly logger = new Logger(AiGatewayService.name)
+  private readonly circuitOpenUntil = new Map<AiConcreteProviderId, number>()
+  private readonly activeControllers = new Set<AbortController>()
+  private options: AiGatewayServiceOptions
+
+  constructor(
+    @Inject(AiQuotaService) private readonly quotaService: AiQuotaService,
+    @Inject(AiCacheService) private readonly cacheService: AiCacheService,
+    @Inject(AiContextBuilderService) private readonly contextBuilder: AiContextBuilderService,
+    @Inject(TurnstileService) private readonly turnstileService: TurnstileService,
+    @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
+  ) {
+    const adapters = new Map<AiConcreteProviderId, AiProviderAdapter>()
+    adapters.set(
+      AI_CONCRETE_PROVIDERS.groq,
+      new OpenAiCompatibleAdapter({
+        id: AI_CONCRETE_PROVIDERS.groq,
+        endpointUrl: GROQ_CHAT_COMPLETIONS_URL,
+        apiKey: appConfig.ai.groqApiKey,
+        model: appConfig.ai.groqModel,
+      }),
+    )
+    adapters.set(AI_CONCRETE_PROVIDERS['local-fallback'], new LocalFallbackAdapter())
+
+    this.options = {
+      adapters,
+      capabilitiesSummary: buildDefaultCapabilitiesSummary(),
+    }
+  }
+
+  static createForTesting(deps: {
+    quotaService: AiQuotaService
+    cacheService: AiCacheService
+    contextBuilder: AiContextBuilderService
+    turnstileService: TurnstileService
+    posthog?: PostHogService | undefined
+    adapters?: ReadonlyMap<AiConcreteProviderId, AiProviderAdapter> | undefined
+    nowMs?: (() => number) | undefined
+    hardStreamTimeoutMs?: number | undefined
+    circuitCooldownMs?: number | undefined
+    capabilitiesSummary?: string | undefined
+  }): AiGatewayService {
+    const instance = new AiGatewayService(
+      deps.quotaService,
+      deps.cacheService,
+      deps.contextBuilder,
+      deps.turnstileService,
+      deps.posthog,
+    )
+    const adapters =
+      deps.adapters ??
+      new Map<AiConcreteProviderId, AiProviderAdapter>([
+        [AI_CONCRETE_PROVIDERS['local-fallback'], new LocalFallbackAdapter()],
+      ])
+    instance.options = {
+      adapters,
+      nowMs: deps.nowMs,
+      hardStreamTimeoutMs: deps.hardStreamTimeoutMs,
+      circuitCooldownMs: deps.circuitCooldownMs,
+      capabilitiesSummary: deps.capabilitiesSummary ?? 'mode=test, redis=false',
+    }
+    return instance
+  }
+
+  /** Aborts all in-flight upstream AI streams immediately on SIGTERM shutdown. */
+  onModuleDestroy(): void {
+    for (const controller of this.activeControllers) {
+      controller.abort(new Error('Service shutting down'))
+    }
+    this.activeControllers.clear()
+  }
+
+  private now(): number {
+    return (this.options.nowMs ?? Date.now)()
+  }
+
+  private isCircuitOpen(id: AiConcreteProviderId): boolean {
+    const openUntil = this.circuitOpenUntil.get(id)
+    if (openUntil === undefined) {
+      return false
+    }
+    if (openUntil <= this.now()) {
+      this.circuitOpenUntil.delete(id)
+      return false
+    }
+    return true
+  }
+
+  private tripCircuit(id: AiConcreteProviderId): void {
+    if (id === AI_CONCRETE_PROVIDERS['local-fallback']) {
+      return
+    }
+    const cooldown = this.options.circuitCooldownMs ?? AI_PROVIDER_CIRCUIT_COOLDOWN_MS
+    this.circuitOpenUntil.set(id, this.now() + cooldown)
+  }
+
+  private hasAnyLiveProvider(): boolean {
+    for (const [id, adapter] of this.options.adapters) {
+      if (id !== AI_CONCRETE_PROVIDERS['local-fallback'] && adapter.isConfigured()) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /** Builds the public capability, provider limit, and quota snapshot returned by `GET /api/ai/config`. */
+  async getPublicConfig(actor: AiQuotaActor, role: Role): Promise<AiPublicConfigResponse> {
+    const quota = await this.quotaService.getQuotaStatus(actor)
+    const liveAvailable = this.hasAnyLiveProvider() && !quota.globalDegraded
+
+    const providers: AiProviderOption[] = [
+      {
+        id: AI_PROVIDERS.auto,
+        label: AI_PROVIDER_PROFILES.auto.label,
+        available: true,
+        isDefault: true,
+        maxInputChars: AI_PROVIDER_PROFILES.auto.maxInputChars,
+        maxOutputTokens: AI_PROVIDER_PROFILES.auto.maxOutputTokens,
+        speedTier: AI_PROVIDER_PROFILES.auto.speedTier,
+        modelHint: liveAvailable ? AUTO_PROVIDER_MODEL_HINT : LOCAL_FALLBACK_MODEL_ID,
+        descriptionKey: AI_PROVIDER_PROFILES.auto.descriptionKey,
+      },
+    ]
+
+    const groqAdapter = this.options.adapters.get(AI_CONCRETE_PROVIDERS.groq)
+    if (groqAdapter) {
+      providers.push({
+        id: AI_PROVIDERS.groq,
+        label: AI_PROVIDER_PROFILES.groq.label,
+        available: groqAdapter.isConfigured() && !quota.globalDegraded,
+        isDefault: false,
+        maxInputChars: AI_PROVIDER_PROFILES.groq.maxInputChars,
+        maxOutputTokens: AI_PROVIDER_PROFILES.groq.maxOutputTokens,
+        speedTier: AI_PROVIDER_PROFILES.groq.speedTier,
+        modelHint: groqAdapter.model,
+        descriptionKey: AI_PROVIDER_PROFILES.groq.descriptionKey,
+      })
+    }
+
+    const localAdapter = this.options.adapters.get(AI_CONCRETE_PROVIDERS['local-fallback'])
+    providers.push({
+      id: AI_PROVIDERS['local-fallback'],
+      label: AI_PROVIDER_PROFILES['local-fallback'].label,
+      available: true,
+      isDefault: false,
+      maxInputChars: AI_PROVIDER_PROFILES['local-fallback'].maxInputChars,
+      maxOutputTokens: AI_PROVIDER_PROFILES['local-fallback'].maxOutputTokens,
+      speedTier: AI_PROVIDER_PROFILES['local-fallback'].speedTier,
+      modelHint: localAdapter?.model ?? LOCAL_FALLBACK_MODEL_ID,
+      descriptionKey: AI_PROVIDER_PROFILES['local-fallback'].descriptionKey,
+    })
+
+    return AiPublicConfigResponseSchema.parse({
+      enabled: true,
+      mode: liveAvailable ? AI_RESPONSE_SOURCE.live : AI_CONCRETE_PROVIDERS['local-fallback'],
+      defaultProvider: AI_PROVIDERS.auto,
+      turnstileRequired: this.turnstileService.isRequiredForRole(role),
+      turnstileAction: AI_TURNSTILE_ACTION,
+      providers,
+      starterPromptIds: [...AI_STARTER_PROMPT_IDS],
+      limits: {
+        minMessageLength: AI_CHAT_LIMITS.minMessageLength,
+        defaultMaxMessageLength: AI_CHAT_LIMITS.defaultMaxMessageLength,
+        absoluteMaxMessageLength: AI_CHAT_LIMITS.absoluteMaxMessageLength,
+        maxHistoryMessages: AI_CHAT_LIMITS.maxHistoryMessages,
+        maxHistoryItemLength: AI_CHAT_LIMITS.maxHistoryItemLength,
+        burstPerMinute: role === ROLES.ADMIN ? AI_CHAT_LIMITS.adminBurstPerMinute : AI_CHAT_LIMITS.burstPerMinute,
+        guestDailyLimit: AI_CHAT_LIMITS.guestDailyLimit,
+        userDailyLimit: AI_CHAT_LIMITS.userDailyLimit,
+        userBonusOnLogin: AI_CHAT_LIMITS.userBonusOnLogin,
+        globalDailyLimit: this.quotaService.getGlobalDailyLimit(),
+      },
+      quota,
+    })
+  }
+
+  private resolveCandidateChain(requested: AiProviderId, forceLocalFallback: boolean): AiProviderAdapter[] {
+    const localAdapter =
+      this.options.adapters.get(AI_CONCRETE_PROVIDERS['local-fallback']) ?? new LocalFallbackAdapter()
+    if (forceLocalFallback || requested === AI_PROVIDERS['local-fallback']) {
+      return [localAdapter]
+    }
+
+    if (requested === AI_PROVIDERS.auto) {
+      const chain: AiProviderAdapter[] = []
+      for (const id of AI_PREFERRED_CLOUD_PROVIDER_ORDER) {
+        const adapter = this.options.adapters.get(id)
+        if (adapter?.isConfigured() && !this.isCircuitOpen(id)) {
+          chain.push(adapter)
+        }
+      }
+      chain.push(localAdapter)
+      return chain
+    }
+
+    const explicit = this.options.adapters.get(requested)
+    if (!explicit?.isConfigured()) {
+      return []
+    }
+    return [explicit, localAdapter]
+  }
+
+  /**
+   * Streams pre-computed text (Tier 0 curated starter, Tier 1 cache hit, or single-flight coalesced reply)
+   * using the standard `meta -> delta* -> done` SSE envelope and records completion telemetry.
+   */
+  private streamBufferedResponse(params: BufferedStreamParams): void {
+    const { input, startedAtMs, actor, locale, provider, model, source, text, citations, remainingToday, dailyLimit } =
+      params
+    const abortSignal = params.signal ?? input.signal
+    input.onPrepareHeaders()
+    input.onEvent({
+      type: AI_STREAM_EVENT_TYPE.meta,
+      requestId: input.requestId,
+      provider,
+      model,
+      source,
+      cached: true,
+      degraded: false,
+      citations,
+      remainingToday,
+      dailyLimit,
+    })
+    for (const piece of chunkTextForSse(text, AI_STREAM_CHUNK_BATCH_SIZE.buffered)) {
+      if (abortSignal.aborted) {
+        return
+      }
+      input.onEvent({ type: AI_STREAM_EVENT_TYPE.delta, text: piece })
+    }
+    const latencyMs = Math.max(0, this.now() - startedAtMs)
+    input.onEvent({
+      type: AI_STREAM_EVENT_TYPE.done,
+      provider,
+      model,
+      source,
+      cached: true,
+      degraded: false,
+      citations,
+      latencyMs,
+      remainingToday,
+      dailyLimit,
+    })
+    this.captureCompletion(actor, locale, provider, source, true, false, latencyMs)
+  }
+
+  /** Executes the end-to-end chat streaming pipeline and emits structured SSE events. */
+  async handleChatStream(input: AiStreamHandlerInput): Promise<void> {
+    const startedAtMs = this.now()
+    const { body, actor } = input
+    const profile = AI_PROVIDER_PROFILES[body.provider]
+
+    // 1. Per-provider input length ceiling (pre-stream 400)
+    if (body.message.length > profile.maxInputChars) {
+      throw new AiGatewayHttpException(
+        HttpStatus.BAD_REQUEST,
+        AI_ERROR_CODE.MESSAGE_TOO_LONG_FOR_PROVIDER,
+        `Message exceeds ${profile.maxInputChars} characters allowed for "${body.provider}".`,
+      )
+    }
+
+    // 2. Explicit provider availability check (pre-stream 503)
+    const isLocalOnly = body.provider === AI_PROVIDERS['local-fallback']
+    if (body.provider !== AI_PROVIDERS.auto && !isLocalOnly) {
+      const explicitAdapter = this.options.adapters.get(body.provider)
+      if (!explicitAdapter?.isConfigured()) {
+        throw new AiGatewayHttpException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          AI_ERROR_CODE.PROVIDER_UNAVAILABLE,
+          `Selected provider "${body.provider}" is not configured.`,
+        )
+      }
+    }
+
+    // 3. Turnstile anti-abuse verification (Guests only when TURNSTILE_SECRET_KEY is configured)
+    if (this.turnstileService.isRequiredForRole(actor.role)) {
+      const turnstileResult = await this.turnstileService.verifyToken(body.turnstileToken, input.remoteIp)
+      if (!turnstileResult.ok) {
+        const code = turnstileResult.code ?? AI_ERROR_CODE.TURNSTILE_FAILED
+        this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatTurnstileFailed, {
+          reason: turnstileResult.reason ?? code,
+          locale: body.locale,
+        })
+        throw new AiGatewayHttpException(
+          HttpStatus.FORBIDDEN,
+          code,
+          code === AI_ERROR_CODE.TURNSTILE_REQUIRED
+            ? 'Human verification token is required.'
+            : 'Human verification failed. Please retry.',
+        )
+      }
+    }
+
+    // 4. Tier 0 Curated Starters (0 LLM tokens, 0 daily quota decrement; 10 req/min burst guard)
+    if (body.provider === AI_PROVIDERS.auto && body.history.length === 0 && body.starterId) {
+      const burst = await this.quotaService.consumeCuratedBurst(actor)
+      if (!burst.allowed) {
+        this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatQuotaBlocked, {
+          reason: AI_ERROR_CODE.BURST_EXCEEDED,
+          tier: AI_RESPONSE_SOURCE.curated,
+          role: actor.role,
+          locale: body.locale,
+        })
+        throw new AiGatewayHttpException(
+          HttpStatus.TOO_MANY_REQUESTS,
+          AI_ERROR_CODE.BURST_EXCEEDED,
+          'Too many requests. Please slow down.',
+          {
+            retryAfterSeconds: burst.retryAfterSeconds,
+            quotaLimit: AI_CHAT_LIMITS.curatedBurstPerMinute,
+          },
+        )
+      }
+
+      const curated = this.cacheService.getCuratedStarter(body.starterId, body.locale)
+      const status = await this.quotaService.getQuotaStatus(actor)
+      this.streamBufferedResponse({
+        input,
+        startedAtMs,
+        actor,
+        locale: body.locale,
+        provider: AI_CONCRETE_PROVIDERS['local-fallback'],
+        model: CURATED_STARTER_MODEL_ID,
+        source: AI_RESPONSE_SOURCE.curated,
+        text: curated.text,
+        citations: curated.citations,
+        remainingToday: status.remainingToday,
+        dailyLimit: status.dailyLimit,
+      })
+      return
+    }
+
+    // 5. Tier 1 Normalized Question Cache lookup (single-turn only)
+    const isSingleTurn = body.history.length === 0
+    const cacheKey = isSingleTurn ? this.cacheService.buildCacheKey(body.locale, body.provider, body.message) : null
+    const cached = cacheKey ? await this.cacheService.getCachedResponse(cacheKey) : null
+    const hasLiveCandidates = !isLocalOnly && this.hasAnyLiveProvider()
+    const consumeGlobal = !cached && hasLiveCandidates
+
+    // 6. Atomic 6-key Lua Quota check
+    let forceLocalFallback = !hasLiveCandidates
+    let remainingToday = 0
+    let dailyLimit = this.quotaService.getRoleDailyLimit(actor.role)
+
+    const quotaDecision = await this.quotaService.consumeLiveQuota(actor, { consumeGlobal })
+    if (!quotaDecision.allowed) {
+      if (quotaDecision.code === AI_ERROR_CODE.GLOBAL_CIRCUIT_OPEN) {
+        forceLocalFallback = true
+        this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatGlobalCircuitOpened, {
+          role: actor.role,
+          locale: body.locale,
+          provider: body.provider,
+        })
+        const status = await this.quotaService.getQuotaStatus(actor)
+        remainingToday = status.remainingToday
+        dailyLimit = status.dailyLimit
+      } else {
+        this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatQuotaBlocked, {
+          reason: quotaDecision.code,
+          role: actor.role,
+          locale: body.locale,
+          provider: body.provider,
+        })
+        throw new AiGatewayHttpException(
+          HttpStatus.TOO_MANY_REQUESTS,
+          quotaDecision.code,
+          `Quota limit reached (${quotaDecision.code}).`,
+          {
+            retryAfterSeconds: quotaDecision.retryAfterSeconds,
+            quotaLimit: quotaDecision.quotaLimit,
+          },
+        )
+      }
+    } else {
+      remainingToday = quotaDecision.remainingToday
+      dailyLimit = quotaDecision.dailyLimit
+    }
+
+    // 7. Tier 1 Cache hit streaming
+    if (cached) {
+      this.streamBufferedResponse({
+        input,
+        startedAtMs,
+        actor,
+        locale: body.locale,
+        provider: cached.provider,
+        model: cached.model,
+        source: AI_RESPONSE_SOURCE.cache,
+        text: cached.text,
+        citations: cached.citations,
+        remainingToday,
+        dailyLimit,
+      })
+      return
+    }
+
+    // 8. Live stream with Single-Flight coalescing + failover chain + hard stream timeout.
+    // Single outer try/finally guarantees abort listener, hardTimer, and activeControllers
+    // stay active even if a single-flight waiter falls back after a leader failure.
+    const requestController = new AbortController()
+    this.activeControllers.add(requestController)
+    const onParentAbort = (): void => {
+      requestController.abort(input.signal.reason)
+    }
+    if (input.signal.aborted) {
+      requestController.abort(input.signal.reason)
+    } else {
+      input.signal.addEventListener('abort', onParentAbort, { once: true })
+    }
+
+    const hardTimeoutMs = this.options.hardStreamTimeoutMs ?? AI_HARD_STREAM_TIMEOUT_MS
+    let hardTimedOut = false
+    const hardTimer = setTimeout(() => {
+      hardTimedOut = true
+      requestController.abort(new Error('Hard stream timeout exceeded'))
+    }, hardTimeoutMs)
+    hardTimer.unref()
+
+    let flight: ReturnType<AiCacheService['registerInFlight']> = null
+    try {
+      input.onPrepareHeaders()
+
+      const existingFlight = cacheKey && !forceLocalFallback ? this.cacheService.getInFlight(cacheKey) : undefined
+      if (existingFlight) {
+        try {
+          const coalesced = await awaitWithAbort(existingFlight, requestController.signal)
+          if (requestController.signal.aborted) {
+            return
+          }
+          this.streamBufferedResponse({
+            input,
+            startedAtMs,
+            actor,
+            locale: body.locale,
+            provider: coalesced.provider,
+            model: coalesced.model,
+            source: AI_RESPONSE_SOURCE.cache,
+            text: coalesced.text,
+            citations: coalesced.citations,
+            remainingToday,
+            dailyLimit,
+            signal: requestController.signal,
+          })
+          return
+        } catch (error: unknown) {
+          if (requestController.signal.aborted && !hardTimedOut) {
+            return
+          }
+          this.logger.debug(`Single-flight waiter fell back after leader error: ${String(error)}`)
+        }
+      }
+
+      flight = cacheKey && !forceLocalFallback ? this.cacheService.registerInFlight(cacheKey) : null
+      const context = this.contextBuilder.buildContext({
+        userQuery: body.message,
+        locale: body.locale,
+        history: body.history,
+        capabilitiesSummary: this.options.capabilitiesSummary ?? buildDefaultCapabilitiesSummary(),
+      })
+      const candidates = this.resolveCandidateChain(body.provider, forceLocalFallback)
+
+      let metaEmitted = false
+      let activeProvider: AiConcreteProviderId = AI_CONCRETE_PROVIDERS['local-fallback']
+      let activeModel = LOCAL_FALLBACK_MODEL_ID
+      let activeSource: AiResponseSource = AI_RESPONSE_SOURCE['local-fallback']
+      let degraded = forceLocalFallback
+      let accumulated = ''
+      let streamCompleted = false
+
+      for (let i = 0; i < candidates.length; i += 1) {
+        const adapter = candidates[i]
+        if (!adapter) {
+          continue
+        }
+        const isLastCandidate = i === candidates.length - 1
+        let emittedFromAdapter = false
+
+        try {
+          for await (const chunk of adapter.stream({
+            messages: context.messages,
+            userQuery: context.sanitizedUserQuery,
+            locale: body.locale,
+            maxOutputTokens: profile.maxOutputTokens,
+            signal: requestController.signal,
+            citations: context.citations,
+          })) {
+            if (requestController.signal.aborted) {
+              break
+            }
+            if (!chunk.text) {
+              continue
+            }
+            if (!metaEmitted) {
+              metaEmitted = true
+              emittedFromAdapter = true
+              activeProvider = adapter.id
+              activeModel = adapter.model
+              activeSource =
+                adapter.id === AI_CONCRETE_PROVIDERS['local-fallback']
+                  ? AI_RESPONSE_SOURCE['local-fallback']
+                  : AI_RESPONSE_SOURCE.live
+              degraded =
+                forceLocalFallback ||
+                (adapter.id === AI_CONCRETE_PROVIDERS['local-fallback'] && !isLocalOnly && hasLiveCandidates)
+              input.onEvent({
+                type: AI_STREAM_EVENT_TYPE.meta,
+                requestId: input.requestId,
+                provider: activeProvider,
+                model: activeModel,
+                source: activeSource,
+                cached: false,
+                degraded,
+                citations: context.citations,
+                remainingToday,
+                dailyLimit,
+              })
+            }
+            accumulated += chunk.text
+            input.onEvent({ type: AI_STREAM_EVENT_TYPE.delta, text: chunk.text })
+          }
+
+          if (requestController.signal.aborted) {
+            if (hardTimedOut) {
+              input.onEvent({
+                type: AI_STREAM_EVENT_TYPE.error,
+                code: AI_ERROR_CODE.UPSTREAM_TIMEOUT,
+                message: 'AI stream exceeded maximum duration.',
+              })
+            }
+            flight?.reject(new Error('Stream aborted'))
+            return
+          }
+
+          if (emittedFromAdapter) {
+            streamCompleted = true
+            break
+          }
+        } catch (error: unknown) {
+          if (requestController.signal.aborted && !hardTimedOut) {
+            flight?.reject(error)
+            return
+          }
+          if (emittedFromAdapter || isLastCandidate) {
+            const errorCode =
+              hardTimedOut || (error instanceof AiProviderError && error.code === AI_ERROR_CODE.UPSTREAM_TIMEOUT)
+                ? AI_ERROR_CODE.UPSTREAM_TIMEOUT
+                : AI_ERROR_CODE.PROVIDER_UNAVAILABLE
+            input.onEvent({
+              type: AI_STREAM_EVENT_TYPE.error,
+              code: errorCode,
+              message:
+                errorCode === AI_ERROR_CODE.UPSTREAM_TIMEOUT
+                  ? 'Upstream AI provider timed out.'
+                  : 'AI provider is temporarily unavailable.',
+            })
+            flight?.reject(error)
+            return
+          }
+
+          this.tripCircuit(adapter.id)
+          const nextAdapter = candidates[i + 1]
+          this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatProviderFailover, {
+            fromProvider: adapter.id,
+            toProvider: nextAdapter?.id ?? AI_CONCRETE_PROVIDERS['local-fallback'],
+            locale: body.locale,
+            reason: error instanceof AiProviderError ? error.code : AI_ERROR_CODE.PROVIDER_UNAVAILABLE,
+          })
+          this.logger.warn(
+            `AI provider "${adapter.id}" failed pre-stream; failing over to "${nextAdapter?.id ?? 'none'}": ${error instanceof Error ? error.message : String(error)}`,
+          )
+        }
+      }
+
+      if (!streamCompleted) {
+        input.onEvent({
+          type: AI_STREAM_EVENT_TYPE.error,
+          code: AI_ERROR_CODE.PROVIDER_UNAVAILABLE,
+          message: 'No AI provider produced a response.',
+        })
+        flight?.reject(new Error('No AI provider produced a response'))
+        return
+      }
+
+      const payload: CachedAiPayload = {
+        text: accumulated,
+        provider: activeProvider,
+        model: activeModel,
+        citations: context.citations,
+      }
+      if (cacheKey && activeSource === AI_RESPONSE_SOURCE.live && accumulated.length > 0) {
+        await this.cacheService.setCachedResponse(cacheKey, payload)
+      }
+      flight?.resolve(payload)
+
+      const latencyMs = Math.max(0, this.now() - startedAtMs)
+      input.onEvent({
+        type: AI_STREAM_EVENT_TYPE.done,
+        provider: activeProvider,
+        model: activeModel,
+        source: activeSource,
+        cached: false,
+        degraded,
+        citations: context.citations,
+        latencyMs,
+        remainingToday,
+        dailyLimit,
+      })
+      this.captureCompletion(actor, body.locale, activeProvider, activeSource, false, degraded, latencyMs)
+    } catch (error: unknown) {
+      flight?.reject(error)
+      if (!requestController.signal.aborted) {
+        input.onEvent({
+          type: AI_STREAM_EVENT_TYPE.error,
+          code: AI_ERROR_CODE.INTERNAL_ERROR,
+          message: 'Unexpected AI streaming error.',
+        })
+      }
+    } finally {
+      flight?.cleanup()
+      clearTimeout(hardTimer)
+      input.signal.removeEventListener('abort', onParentAbort)
+      this.activeControllers.delete(requestController)
+    }
+  }
+
+  private captureCompletion(
+    actor: AiQuotaActor,
+    locale: string,
+    provider: AiConcreteProviderId,
+    source: AiResponseSource,
+    cached: boolean,
+    degraded: boolean,
+    latencyMs: number,
+  ): void {
+    const props = {
+      provider,
+      source,
+      cached,
+      degraded,
+      latencyMs: Math.max(0, Math.round(latencyMs)),
+      role: actor.role,
+      locale,
+    }
+    if (actor.userId) {
+      this.posthog?.captureForUser(actor.userId, SERVER_ANALYTICS_EVENTS.aiChatCompleted, props)
+    } else {
+      this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatCompleted, props)
+    }
+  }
+}

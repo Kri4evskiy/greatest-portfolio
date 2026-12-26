@@ -80,6 +80,7 @@ describe('apiClient (Axios instance & interceptors)', () => {
             telegramBotAuth: false,
             sentryObservability: false,
             posthogAnalytics: false,
+            aiAssistant: false,
           },
           timestamp: '2026-11-23T10:00:00.000Z',
         })

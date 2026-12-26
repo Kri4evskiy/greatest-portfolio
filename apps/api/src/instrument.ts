@@ -49,6 +49,18 @@ const SENSITIVE_BODY_KEYS = new Set([
   'accesstoken',
   'access_token',
   'refresh_token',
+  'groqapikey',
+  'groq_api_key',
+  'openrouterapikey',
+  'openrouter_api_key',
+  'cloudflareaitoken',
+  'cloudflare_ai_token',
+  'nvidianimapikey',
+  'nvidia_nim_api_key',
+  'turnstilesecretkey',
+  'turnstile_secret_key',
+  'turnstiletoken',
+  'turnstile_token',
 ])
 
 const SENSITIVE_QUERY_KEYS = new Set([

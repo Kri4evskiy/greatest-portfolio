@@ -1,8 +1,15 @@
-import { DEFAULT_DEV_JWT_SECRET, resolveJwtSecret, type SystemIntegrations } from '@repo/shared-schemas'
+import { AI_CHAT_LIMITS, DEFAULT_DEV_JWT_SECRET, resolveJwtSecret, type SystemIntegrations } from '@repo/shared-schemas'
 import { z } from 'zod'
 
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
 const MIN_PROD_JWT_SECRET_LENGTH = 32
+const MAX_AI_GLOBAL_DAILY_LIMIT = 5_000
+const DEFAULT_AI_MODELS = {
+  groq: 'qwen/qwen3.8-27b',
+  openRouter: 'openrouter/free',
+  cloudflare: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+  nvidiaNim: 'meta/llama-3.3-70b-instruct',
+} as const
 
 const INTERNAL_PLAINTEXT_REDIS_HOSTS = new Set([
   'localhost',
@@ -109,6 +116,18 @@ const AppEnvSchema = z.object({
   SENTRY_ORG: z.string().trim().optional(),
   POSTHOG_PERSONAL_API_KEY: z.string().trim().optional(),
   POSTHOG_PROJECT_ID: z.string().trim().optional(),
+  // Optional Provider-Agnostic AI Assistant Gateway & Cloudflare Turnstile ($0/mo free tiers)
+  GROQ_API_KEY: z.string().trim().optional(),
+  GROQ_MODEL: z.string().trim().optional(),
+  OPENROUTER_API_KEY: z.string().trim().optional(),
+  OPENROUTER_MODEL: z.string().trim().optional(),
+  CLOUDFLARE_ACCOUNT_ID: z.string().trim().optional(),
+  CLOUDFLARE_AI_TOKEN: z.string().trim().optional(),
+  CLOUDFLARE_AI_MODEL: z.string().trim().optional(),
+  NVIDIA_NIM_API_KEY: z.string().trim().optional(),
+  NVIDIA_NIM_MODEL: z.string().trim().optional(),
+  AI_GLOBAL_DAILY_LIMIT: OptionalPositiveIntSchema,
+  TURNSTILE_SECRET_KEY: z.string().trim().optional(),
 })
 
 export type MailProviderPreference = 'auto' | 'brevo' | 'console'
@@ -147,6 +166,20 @@ export interface FinopsCloudConfig {
   posthogProjectId: string | undefined
 }
 
+export interface AiGatewayConfig {
+  groqApiKey: string | undefined
+  groqModel: string
+  openRouterApiKey: string | undefined
+  openRouterModel: string
+  cloudflareAccountId: string | undefined
+  cloudflareAiToken: string | undefined
+  cloudflareAiModel: string
+  nvidiaNimApiKey: string | undefined
+  nvidiaNimModel: string
+  globalDailyLimit: number
+  turnstileSecretKey: string | undefined
+}
+
 export interface TelegramTopicThreads {
   errors: number | undefined
   visitors: number | undefined
@@ -180,6 +213,7 @@ export interface AppConfig {
   mail: MailConfig
   oauth: OAuthConfig
   finops: FinopsCloudConfig
+  ai: AiGatewayConfig
   integrations: SystemIntegrations
 }
 
@@ -306,6 +340,22 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       posthogPersonalApiKey: data.POSTHOG_PERSONAL_API_KEY || undefined,
       posthogProjectId: data.POSTHOG_PROJECT_ID || undefined,
     },
+    ai: {
+      groqApiKey: data.GROQ_API_KEY || undefined,
+      groqModel: data.GROQ_MODEL || DEFAULT_AI_MODELS.groq,
+      openRouterApiKey: data.OPENROUTER_API_KEY || undefined,
+      openRouterModel: data.OPENROUTER_MODEL || DEFAULT_AI_MODELS.openRouter,
+      cloudflareAccountId: data.CLOUDFLARE_ACCOUNT_ID || undefined,
+      cloudflareAiToken: data.CLOUDFLARE_AI_TOKEN || undefined,
+      cloudflareAiModel: data.CLOUDFLARE_AI_MODEL || DEFAULT_AI_MODELS.cloudflare,
+      nvidiaNimApiKey: data.NVIDIA_NIM_API_KEY || undefined,
+      nvidiaNimModel: data.NVIDIA_NIM_MODEL || DEFAULT_AI_MODELS.nvidiaNim,
+      globalDailyLimit: Math.min(
+        data.AI_GLOBAL_DAILY_LIMIT ?? AI_CHAT_LIMITS.defaultGlobalDailyLimit,
+        MAX_AI_GLOBAL_DAILY_LIMIT,
+      ),
+      turnstileSecretKey: data.TURNSTILE_SECRET_KEY || undefined,
+    },
     integrations: {
       redisCache: Boolean(redisUrl),
       s3ObjectStorage: Boolean(
@@ -314,6 +364,12 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       telegramBotAuth: Boolean(telegramBotToken),
       sentryObservability: sentryEnabled,
       posthogAnalytics: posthogEnabled,
+      aiAssistant: Boolean(
+        data.GROQ_API_KEY ||
+          data.OPENROUTER_API_KEY ||
+          (data.CLOUDFLARE_ACCOUNT_ID && data.CLOUDFLARE_AI_TOKEN) ||
+          data.NVIDIA_NIM_API_KEY,
+      ),
     },
   }
 }

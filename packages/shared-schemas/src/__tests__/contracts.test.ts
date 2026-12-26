@@ -1,18 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AI_CHAT_LIMITS,
+  AI_PROVIDER_IDS,
+  AI_PROVIDER_PROFILES,
+  AI_STARTER_PROMPT_IDS,
+  AI_TURNSTILE_ACTION,
+  AiChatRequestSchema,
+  AiPublicConfigResponseSchema,
+  AiStreamEventSchema,
   ANALYTICS_EVENTS,
   ArticleReactionInputSchema,
+  AUTH_MODAL_SOURCES,
   AUTH_TOKEN_TYPES,
+  AUTHOR_CONTACTS,
+  AUTHOR_PROFILE,
+  AUTHOR_SKILL_GROUPS,
   CLIENT_ANALYTICS_EVENTS,
+  COMMERCIAL_EXPERIENCE,
   DEFAULT_DEV_JWT_SECRET,
   DEFAULT_LOCALE,
   EXPLORATION_MILESTONES,
   EXPLORATION_STEPS,
   ForgotPasswordSchema,
+  formatKnowledgeSegmentLabel,
   getKnowledgeCategoryLabel,
   getTechRadarItems,
   JwtSessionPayloadSchema,
   KB_ACCOUNT_REFRESH_TTL_SECONDS,
+  KB_AI_GUEST_COOKIE_NAME,
+  KB_AI_GUEST_COOKIE_PATH,
+  KB_AI_GUEST_COOKIE_TTL_SECONDS,
   KB_COOKIE_MAX_AGE_MS,
   KnowledgeSearchPayloadSchema,
   LOCALE_METADATA,
@@ -22,6 +39,7 @@ import {
   PaginatedArticleMetricsResponseSchema,
   PaginatedSystemEventsResponseSchema,
   POSTHOG_WEBHOOK_MATCHED_EVENTS,
+  pickLocalized,
   RegisterSchema,
   ResetPasswordSchema,
   resolveJwtSecret,
@@ -33,6 +51,7 @@ import {
   TECH_RADAR_COUNT,
   TechRadarItemSchema,
   TelemetryAdminDiagnosticsSchema,
+  THIS_PROJECT_PUBLIC_GUIDES,
   VerifyEmailSchema,
 } from '../index.js'
 
@@ -53,6 +72,7 @@ describe('SystemCapabilitiesSchema', () => {
       telegramBotAuth: false,
       sentryObservability: false,
       posthogAnalytics: false,
+      aiAssistant: false,
     },
     oauthProviders: { google: false, github: false, telegram: false },
     timestamp: VALID_ISO,
@@ -74,6 +94,7 @@ describe('SystemCapabilitiesSchema', () => {
         telegramBotAuth: true,
         sentryObservability: true,
         posthogAnalytics: true,
+        aiAssistant: true,
       },
       oauthProviders: { google: false, github: false, telegram: false },
     }
@@ -382,5 +403,121 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
         expiresAt: VALID_ISO,
       }).success,
     ).toBe(true)
+  })
+})
+
+describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
+  it('exports AUTHOR_PROFILE, contacts, skills, experience, and 19 public this-project guides', () => {
+    expect(AUTHOR_PROFILE.contacts).toEqual(AUTHOR_CONTACTS)
+    expect(AUTHOR_SKILL_GROUPS.length).toBe(4)
+    expect(COMMERCIAL_EXPERIENCE.length).toBe(6)
+    expect(THIS_PROJECT_PUBLIC_GUIDES).toHaveLength(19)
+    expect(pickLocalized(AUTHOR_PROFILE.fullName, 'en')).toBe('Stanislav Krychevskyi')
+    expect(pickLocalized(AUTHOR_PROFILE.fullName, 'ru')).toBe('Станислав Кричевский')
+    expect(pickLocalized(AUTHOR_PROFILE.fullName, 'uk')).toBe('Станіслав Кричевський')
+    for (const guide of THIS_PROJECT_PUBLIC_GUIDES) {
+      expect(guide.routePath.startsWith('/knowledge-base/this-project/')).toBe(true)
+      expect(guide.summary.length).toBeGreaterThan(20)
+    }
+  })
+
+  it('localizes the ai-gateway subtopic label across en/uk/ru and exposes aiAssistantQuota source', () => {
+    expect(formatKnowledgeSegmentLabel('ai-gateway', 'en')).toBe('AI Assistant & LLM Gateway')
+    expect(formatKnowledgeSegmentLabel('ai-gateway', 'uk')).toBe('AI-асистент та LLM Gateway')
+    expect(formatKnowledgeSegmentLabel('ai-gateway', 'ru')).toBe('AI-ассистент и LLM Gateway')
+    expect(AUTH_MODAL_SOURCES.aiAssistantQuota).toBe('ai_assistant_quota')
+    expect(CLIENT_ANALYTICS_EVENTS.aiAssistantOpened).toBe('ai_assistant_opened')
+    expect(SERVER_ANALYTICS_EVENTS.aiChatCompleted).toBe('ai_chat_completed')
+  })
+
+  it('validates AI chat requests, public config, stream events, and cookie/limit constants', () => {
+    expect(KB_AI_GUEST_COOKIE_NAME).toBe('kb_ai_guest_id')
+    expect(KB_AI_GUEST_COOKIE_PATH).toBe('/api/ai')
+    expect(KB_AI_GUEST_COOKIE_TTL_SECONDS).toBe(86_400)
+    expect(AI_TURNSTILE_ACTION).toBe('ai_chat')
+    expect(AI_PROVIDER_IDS).toContain('groq')
+    expect(AI_PROVIDER_PROFILES.groq.maxInputChars).toBe(450)
+    expect(AI_PROVIDER_PROFILES['nvidia-nim'].maxInputChars).toBe(700)
+    expect(AI_CHAT_LIMITS.guestDailyLimit).toBe(3)
+    expect(AI_CHAT_LIMITS.userDailyLimit).toBe(10)
+    expect(AI_CHAT_LIMITS.defaultGlobalDailyLimit).toBe(180)
+
+    const parsedReq = AiChatRequestSchema.parse({
+      message: 'Tell me about your stack',
+    })
+    expect(parsedReq.locale).toBe('en')
+    expect(parsedReq.provider).toBe('auto')
+    expect(parsedReq.history).toEqual([])
+    expect(AiChatRequestSchema.safeParse({ message: 'a' }).success).toBe(false)
+    expect(AiChatRequestSchema.safeParse({ message: 'x'.repeat(701) }).success).toBe(false)
+
+    const publicConfig = AiPublicConfigResponseSchema.parse({
+      enabled: true,
+      mode: 'live',
+      defaultProvider: 'auto',
+      turnstileRequired: false,
+      turnstileAction: 'ai_chat',
+      providers: [
+        {
+          id: 'auto',
+          label: AI_PROVIDER_PROFILES.auto.label,
+          available: true,
+          isDefault: true,
+          maxInputChars: 500,
+          maxOutputTokens: 750,
+          speedTier: 'fast',
+          modelHint: 'auto',
+          descriptionKey: AI_PROVIDER_PROFILES.auto.descriptionKey,
+        },
+      ],
+      starterPromptIds: [...AI_STARTER_PROMPT_IDS],
+      limits: {
+        minMessageLength: AI_CHAT_LIMITS.minMessageLength,
+        defaultMaxMessageLength: AI_CHAT_LIMITS.defaultMaxMessageLength,
+        absoluteMaxMessageLength: AI_CHAT_LIMITS.absoluteMaxMessageLength,
+        maxHistoryMessages: AI_CHAT_LIMITS.maxHistoryMessages,
+        maxHistoryItemLength: AI_CHAT_LIMITS.maxHistoryItemLength,
+        burstPerMinute: AI_CHAT_LIMITS.burstPerMinute,
+        guestDailyLimit: AI_CHAT_LIMITS.guestDailyLimit,
+        userDailyLimit: AI_CHAT_LIMITS.userDailyLimit,
+        userBonusOnLogin: AI_CHAT_LIMITS.userBonusOnLogin,
+        globalDailyLimit: AI_CHAT_LIMITS.defaultGlobalDailyLimit,
+      },
+      quota: {
+        role: 'GUEST',
+        usedToday: 0,
+        remainingToday: 3,
+        dailyLimit: 3,
+        burstLimitPerMinute: 3,
+        canUpgradeForMore: true,
+        loginBonusRequests: 7,
+        globalDegraded: false,
+      },
+    })
+    expect(publicConfig.defaultProvider).toBe('auto')
+
+    expect(
+      AiStreamEventSchema.parse({
+        type: 'meta',
+        requestId: 'req-1',
+        provider: 'local-fallback',
+        model: 'local-deterministic-v1',
+        source: 'curated',
+        cached: true,
+        degraded: false,
+        citations: ['/architecture'],
+        remainingToday: 3,
+        dailyLimit: 3,
+      }).type,
+    ).toBe('meta')
+    expect(AiStreamEventSchema.parse({ type: 'delta', text: 'Hello' }).type).toBe('delta')
+    expect(
+      AiStreamEventSchema.parse({
+        type: 'error',
+        code: 'GUEST_DAILY_LIMIT_REACHED',
+        message: 'Daily limit reached',
+        retryAfterSeconds: 60,
+      }).type,
+    ).toBe('error')
   })
 })

@@ -1,6 +1,9 @@
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, randomInt } from 'node:crypto'
 import { LOCALE_METADATA, type SupportedLocale } from '@repo/shared-schemas'
+import { sha256Hex, timingSafeHexEqual } from '../../common/utils/crypto.util.js'
 import { isValidUuid } from '../../common/utils/uuid.util.js'
+
+export { sha256Hex, timingSafeHexEqual }
 
 /**
  * Atomic Refresh Token Rotation + Reuse Detection Lua script.
@@ -48,21 +51,8 @@ redis.call('SET', usedKey, '1', 'EX', sessionTtl)
 return 'OK'
 `.trim()
 
-export function sha256Hex(value: string): string {
-  return createHash('sha256').update(value).digest('hex')
-}
-
 export function hmacOtpHex(secret: string, userId: string, otpCode: string): string {
   return createHmac('sha256', secret).update(`${userId}:${otpCode}`).digest('hex')
-}
-
-export function timingSafeHexEqual(candidateHex: string, expectedHex: string): boolean {
-  if (candidateHex.length !== expectedHex.length || candidateHex.length === 0) {
-    return false
-  }
-  const a = Buffer.from(candidateHex, 'hex')
-  const b = Buffer.from(expectedHex, 'hex')
-  return a.length === b.length && a.length > 0 && timingSafeEqual(a, b)
 }
 
 export function generateSixDigitOtp(): string {

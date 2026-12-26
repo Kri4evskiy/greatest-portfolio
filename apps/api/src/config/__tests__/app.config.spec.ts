@@ -20,10 +20,16 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       telegramBotAuth: false,
       sentryObservability: false,
       posthogAnalytics: false,
+      aiAssistant: false,
     })
     expect(cfg.sentryEnabled).toBe(false)
     expect(cfg.posthogEnabled).toBe(false)
     expect(cfg.posthogHost).toBe('https://eu.i.posthog.com')
+    expect(cfg.ai.groqModel).toBe('qwen/qwen3.8-27b')
+    expect(cfg.ai.openRouterModel).toBe('openrouter/free')
+    expect(cfg.ai.cloudflareAiModel).toBe('@cf/meta/llama-3.1-8b-instruct-fp8-fast')
+    expect(cfg.ai.nvidiaNimModel).toBe('meta/llama-3.3-70b-instruct')
+    expect(cfg.ai.globalDailyLimit).toBe(180)
 
     const withPartialS3 = loadAppConfig({
       NODE_ENV: 'development',
@@ -40,6 +46,7 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
       telegramBotAuth: true,
       sentryObservability: false,
       posthogAnalytics: false,
+      aiAssistant: false,
     })
     // Guard free-tier quotas: in development, SDK transmission & capabilities stay off unless opt-in flag is set
     expect(withPartialS3.sentryEnabled).toBe(false)
@@ -57,6 +64,24 @@ describe('loadAppConfig (Zod env validation & production security guard)', () =>
     expect(withDevOptIn.posthogEnabled).toBe(true)
     expect(withDevOptIn.integrations.sentryObservability).toBe(true)
     expect(withDevOptIn.integrations.posthogAnalytics).toBe(true)
+
+    const withAiConfig = loadAppConfig({
+      NODE_ENV: 'development',
+      GROQ_API_KEY: 'gsk_test_key',
+      GROQ_MODEL: 'llama-3.3-70b-versatile',
+      AI_GLOBAL_DAILY_LIMIT: '250',
+      TURNSTILE_SECRET_KEY: '0x4AAAAAA_test',
+    })
+    expect(withAiConfig.integrations.aiAssistant).toBe(true)
+    expect(withAiConfig.ai.groqModel).toBe('llama-3.3-70b-versatile')
+    expect(withAiConfig.ai.globalDailyLimit).toBe(250)
+    expect(withAiConfig.ai.turnstileSecretKey).toBe('0x4AAAAAA_test')
+
+    const withCappedAiLimit = loadAppConfig({
+      NODE_ENV: 'development',
+      AI_GLOBAL_DAILY_LIMIT: '99999',
+    })
+    expect(withCappedAiLimit.ai.globalDailyLimit).toBe(5_000)
   })
 
   it('rejects default or short JWT_SECRET in production', () => {

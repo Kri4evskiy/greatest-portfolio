@@ -45,5 +45,21 @@ export const REDIS_KEYS = {
     `lab:storefront:stampede:${actorKey}:${skuCode}`,
   labRwaMetrics: (pair: RwaMarketPair, range: RwaRange): string => `lab:rwa:${pair}:${range}`,
 
+  // AI Assistant Gateway (`modules/ai`):
+  // - 6-key anti-VPN quota counters (burst, guest IP/cookie daily, user daily, IP umbrella, global daily)
+  // - One-shot 80% global threshold Telegram alert latch (`aiQuotaGlobalAlertSent`)
+  // - Cloudflare Turnstile replay shield (`aiTurnstileUsed`) & Tier 1 normalized response cache (`aiResponseCache`)
+  aiQuotaBurst: (actorKey: string): string => `ai:quota:burst:${actorKey}`,
+  aiQuotaGuestIpDaily: (ipHash: string, dateKey: string): string => `ai:quota:guest:ip:${ipHash}:${dateKey}`,
+  aiQuotaGuestCookieDaily: (cookieIdHash: string, dateKey: string): string =>
+    `ai:quota:guest:cid:${cookieIdHash}:${dateKey}`,
+  aiQuotaUserDaily: (userId: string, dateKey: string): string => `ai:quota:user:${userId}:${dateKey}`,
+  aiQuotaIpAllDaily: (ipHash: string, dateKey: string): string => `ai:quota:ip-all:${ipHash}:${dateKey}`,
+  aiQuotaGlobal: (dateKey: string): string => `ai:quota:global:${dateKey}`,
+  aiQuotaGlobalAlertSent: (dateKey: string): string => `ai:quota:global:alert:${dateKey}`,
+  aiTurnstileUsed: (tokenHash: string): string => `ai:turnstile:used:${tokenHash}`,
+  aiResponseCache: (locale: string, provider: string, questionHash: string): string =>
+    `ai:cache:v1:${locale}:${provider}:${questionHash}`,
+
   dbHousekeepingLock: 'db:housekeeping:lock',
 } as const

@@ -9,6 +9,7 @@ import { LoggingMiddleware } from './common/middleware/logging.middleware.js'
 import { ObservabilityModule } from './common/observability/observability.module.js'
 import { appConfig } from './config/app.config.js'
 import { MailModule } from './mail/mail.module.js'
+import { AiModule } from './modules/ai/ai.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { FinopsModule } from './modules/finops/finops.module.js'
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js'
@@ -54,6 +55,7 @@ const throttlerReflectorToken = throttlerParamTypes?.[2] as InjectionToken | und
     MailModule.forRoot(appConfig.mail),
     TelemetryModule,
     AuthModule,
+    AiModule,
     FinopsModule,
     KnowledgeModule,
     LabModule,
