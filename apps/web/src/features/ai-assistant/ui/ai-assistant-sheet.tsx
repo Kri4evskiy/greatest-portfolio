@@ -49,7 +49,7 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
         aria-modal="false"
         aria-label={t('sheet.title')}
         data-testid="ai-assistant-sheet"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-20 sm:h-[580px] sm:max-h-[calc(100dvh-6.5rem)] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl sm:border sm:pb-0"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl sm:inset-x-auto sm:right-[calc(1.5rem_+_var(--removed-body-scroll-bar-size,0px))] sm:bottom-20 sm:h-[580px] sm:max-h-[calc(100dvh-6.5rem)] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl sm:border sm:pb-0"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">

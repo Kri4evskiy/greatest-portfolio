@@ -59,10 +59,10 @@ export function AiChatComposer({
       ) : null}
 
       <div
-        className={`rounded-2xl border bg-background transition-colors focus-within:ring-2 ${
+        className={`rounded-2xl border bg-background transition-colors has-[textarea:focus]:ring-2 ${
           isOverLimit
-            ? 'border-destructive focus-within:border-destructive focus-within:ring-destructive/20'
-            : 'border-border/80 focus-within:border-ring/70 focus-within:ring-ring/25'
+            ? 'border-destructive has-[textarea:focus]:border-destructive has-[textarea:focus]:ring-destructive/20'
+            : 'border-border/80 has-[textarea:focus]:border-ring/70 has-[textarea:focus]:ring-ring/25'
         }`}
       >
         <div className="px-3.5 pt-2.5 pb-1">

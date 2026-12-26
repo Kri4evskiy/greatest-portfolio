@@ -17,6 +17,14 @@ test.describe('Workfolio AI Assistant (Desktop 1280x800 & Mobile 360x800)', () =
     await expect(sheet).toBeVisible()
     await expect(page.getByTestId('ai-quota-badge')).toContainText('3 / 3')
 
+    // Non-modal model Popover keeps page scrollbar unlocked and disables unconfigured NVIDIA NIM
+    await page.getByTestId('ai-provider-select').click()
+    await expect(page.getByTestId('ai-provider-option-nvidia-nim')).toBeDisabled()
+    const scrollLocked = await page.evaluate(() => document.body.hasAttribute('data-scroll-locked'))
+    expect(scrollLocked).toBe(false)
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeVisible()
+
     // (i) Info Popover displays provider limits
     await page.getByTestId('ai-provider-info-trigger').click()
     await expect(page.getByTestId('ai-provider-info-popover')).toBeVisible()

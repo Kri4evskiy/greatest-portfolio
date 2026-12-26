@@ -6,20 +6,10 @@ import {
   type AiProviderOption,
   type SupportedLocale,
 } from '@repo/shared-schemas'
-import {
-  Badge,
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@repo/ui'
-import { Info } from 'lucide-react'
+import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
+import { Check, ChevronDown, Info } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 
 interface AiModelSelectorProps {
@@ -38,6 +28,7 @@ export function AiModelSelector({
   onChange,
 }: AiModelSelectorProps) {
   const t = useTranslations('AiAssistant')
+  const [menuOpen, setMenuOpen] = useState(false)
   const activeOption = providers.find((item) => item.id === selectedProvider) ?? providers[0]
   const activeProfile = AI_PROVIDER_PROFILES[selectedProvider]
   const descriptionKey = activeOption?.descriptionKey ?? activeProfile.descriptionKey
@@ -46,45 +37,76 @@ export function AiModelSelector({
   const maxOutputTokens = activeOption?.maxOutputTokens ?? activeProfile.maxOutputTokens
   const speedTier = activeOption?.speedTier ?? activeProfile.speedTier
 
-  const handleSelectChange = (value: string) => {
-    const matched = providers.find((item) => item.id === value)
-    if (!matched) {
-      return
-    }
+  const isMenuOpen = menuOpen && !disabled
+
+  const handleSelectChange = (providerId: AiProviderId) => {
     trackEvent(CLIENT_ANALYTICS_EVENTS.aiAssistantProviderSelected, {
-      provider: matched.id,
+      provider: providerId,
       locale,
     })
-    onChange(matched.id)
+    onChange(providerId)
+    setMenuOpen(false)
   }
 
   return (
     <div className="flex min-w-0 items-center gap-0.5">
-      <Select value={selectedProvider} onValueChange={handleSelectChange} disabled={disabled}>
-        <SelectTrigger
-          variant="ghost"
-          size="xs"
-          aria-label={t('providers.selectorAria')}
-          data-testid="ai-provider-select"
-          className="max-w-[175px] font-medium"
-        >
-          <SelectValue placeholder={t('providers.selectorLabel')} />
-        </SelectTrigger>
-        <SelectContent side="top" align="start">
-          {providers.map((option) => (
-            <SelectItem key={option.id} value={option.id} disabled={!option.available}>
-              <span className="flex items-center gap-1.5">
-                <span>{option.label}</span>
-                {!option.available ? (
-                  <Badge variant="muted" size="sm" className="font-mono text-[9px]">
-                    {t('providers.unavailableBadge')}
-                  </Badge>
-                ) : null}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Popover open={isMenuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            aria-haspopup="listbox"
+            aria-expanded={isMenuOpen}
+            aria-label={t('providers.selectorAria')}
+            data-testid="ai-provider-select"
+            className="h-7 max-w-[175px] gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground hover:bg-accent/70 hover:text-foreground"
+          >
+            <span className="truncate">{activeOption?.label ?? activeProfile.label}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3 w-3 shrink-0 opacity-75 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`}
+            />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent side="top" align="start" sideOffset={8} className="w-64 p-1">
+          <div role="listbox" aria-label={t('providers.selectorAria')} className="space-y-0.5">
+            {providers.map((option) => {
+              const isSelected = option.id === selectedProvider
+              return (
+                <Button
+                  key={option.id}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  variant="ghost"
+                  size="sm"
+                  disabled={!option.available}
+                  data-testid={`ai-provider-option-${option.id}`}
+                  onClick={() => handleSelectChange(option.id)}
+                  className={`h-auto w-full justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs font-normal ${
+                    isSelected ? 'bg-accent/60 text-foreground' : 'text-popover-foreground'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate">{option.label}</span>
+                    {!option.available ? (
+                      <Badge variant="muted" size="sm" className="shrink-0 font-mono text-[9px]">
+                        {t('providers.unavailableBadge')}
+                      </Badge>
+                    ) : null}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className="font-mono text-[10px] text-muted-foreground">{option.maxInputChars}</span>
+                    {isSelected ? <Check className="h-3.5 w-3.5 text-brand-accent" aria-hidden="true" /> : null}
+                  </span>
+                </Button>
+              )
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
 
       <Popover>
         <PopoverTrigger asChild>

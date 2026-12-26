@@ -284,4 +284,21 @@ describe('AiAssistantSheet (MSW Integration)', () => {
       expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/500')
     })
   })
+
+  it('opens model selector as non-modal Popover without locking body scroll and switches provider', async () => {
+    server.use(http.get('http://localhost:3000/api/ai/config', () => HttpResponse.json(buildConfigResponse())))
+
+    renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+
+    fireEvent.click(screen.getByTestId('ai-provider-select'))
+    expect(document.body.hasAttribute('data-scroll-locked')).toBe(false)
+    expect(await screen.findByTestId('ai-provider-option-nvidia-nim')).toBeDisabled()
+
+    fireEvent.click(screen.getByTestId('ai-provider-option-openrouter'))
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-provider-select')).toHaveTextContent('OpenRouter · Free Pool')
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/600')
+    })
+  })
 })
