@@ -23,7 +23,7 @@
       "copiedLabel": "Copied",
       "charCounter": "{count}/{max}",
       "privacyHint": "Public read-only Q&A. Prompts are not logged to PostHog or Sentry.",
-      "streamingStatus": "Generating response...",
+      "thinkingStatus": "Thinking · {seconds}s",
       "userRoleLabel": "You",
       "assistantRoleLabel": "Workfolio AI"
     },

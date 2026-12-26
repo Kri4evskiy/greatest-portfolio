@@ -206,8 +206,9 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(screen.getByTestId('ai-provider-info-trigger'))
     expect(await screen.findByTestId('ai-provider-info-popover')).toHaveTextContent('500 chars')
 
-    // Click starter chip -> streams curated SSE answer keeping 3 / 3 quota intact
+    // Click starter chip -> shows live Thinking indicator briefly, then streams curated SSE answer keeping 3 / 3 quota intact
     fireEvent.click(screen.getByTestId('ai-starter-stack_overview'))
+    expect(await screen.findByTestId('ai-thinking-indicator')).toHaveTextContent(/Thinking · 0\./)
     expect(await screen.findByText(/18 ADRs/)).toBeInTheDocument()
     expect(screen.getByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
   })

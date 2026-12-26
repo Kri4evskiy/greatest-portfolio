@@ -122,7 +122,11 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
               />
             </div>
           ) : (
-            <AiMessageList messages={chat.messages} isStreaming={chat.isStreaming} />
+            <AiMessageList
+              messages={chat.messages}
+              isStreaming={chat.isStreaming}
+              thinkingStartedAt={chat.thinkingStartedAt}
+            />
           )}
 
           {chat.guestLimitReached ? <AiQuotaUpsellCard loginBonus={chat.quota?.loginBonusRequests} /> : null}

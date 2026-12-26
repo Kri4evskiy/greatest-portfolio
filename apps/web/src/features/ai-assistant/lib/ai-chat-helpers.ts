@@ -14,6 +14,40 @@ import type { AiStreamClientError } from './ai-stream-client'
 export const SAFE_RELATIVE_ROUTE_REGEX = /^\/[a-z0-9/_-]*$/
 export const DEFAULT_BURST_RETRY_SECONDS = 60
 
+export const INSTANT_REPLY_PACING = {
+  minThinkingMs: 380,
+  charsPerTick: 48,
+  tickMs: 18,
+} as const
+
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * Resolves after `ms` or immediately when `signal` aborts so instant-reply
+ * pacing never leaks timers or delays Stop / unmount teardown.
+ */
+export function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal.aborted) {
+    return Promise.resolve()
+  }
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      window.clearTimeout(timerId)
+      resolve()
+    }
+    const timerId = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 export const FALLBACK_MODEL_HINTS = {
   auto: 'smart-fallback',
   localFallback: 'local-deterministic',

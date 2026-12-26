@@ -11,6 +11,7 @@ import type { StoredAiMessage } from '../lib/ai-chat-session-storage'
 import { AiSafeMarkdown } from './ai-safe-markdown'
 
 const COPY_FEEDBACK_RESET_MS = 1_800
+const THINKING_TICK_INTERVAL_MS = 100
 
 const SOURCE_BADGE_CONFIG: Record<
   AiResponseSource,
@@ -25,12 +26,42 @@ const SOURCE_BADGE_CONFIG: Record<
   [AI_RESPONSE_SOURCE['local-fallback']]: { labelKey: 'sources.localFallback', variant: 'warning' },
 }
 
+function AiThinkingIndicator({ startedAt }: { startedAt: number }) {
+  const t = useTranslations('AiAssistant')
+  const [elapsedMs, setElapsedMs] = useState(() => Math.max(0, Date.now() - startedAt))
+
+  useEffect(() => {
+    setElapsedMs(Math.max(0, Date.now() - startedAt))
+    const intervalId = window.setInterval(() => {
+      setElapsedMs(Math.max(0, Date.now() - startedAt))
+    }, THINKING_TICK_INTERVAL_MS)
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [startedAt])
+
+  return (
+    <div
+      role="status"
+      data-testid="ai-thinking-indicator"
+      className="inline-flex items-center gap-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+    >
+      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+        <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-brand-accent/70 opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-accent" />
+      </span>
+      <span>{t('sheet.thinkingStatus', { seconds: (elapsedMs / 1000).toFixed(1) })}</span>
+    </div>
+  )
+}
+
 interface AiMessageListProps {
   messages: readonly StoredAiMessage[]
   isStreaming: boolean
+  thinkingStartedAt?: number | null | undefined
 }
 
-export function AiMessageList({ messages, isStreaming }: AiMessageListProps) {
+export function AiMessageList({ messages, isStreaming, thinkingStartedAt }: AiMessageListProps) {
   const t = useTranslations('AiAssistant')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const copyTimerRef = useRef<number | null>(null)
@@ -77,6 +108,12 @@ export function AiMessageList({ messages, isStreaming }: AiMessageListProps) {
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {isUser ? t('sheet.userRoleLabel') : t('sheet.assistantRoleLabel')}
                 </span>
+                {isLastAssistantStreaming && message.content.length > 0 ? (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-brand-accent motion-safe:animate-pulse"
+                    aria-hidden="true"
+                  />
+                ) : null}
                 {badge ? (
                   <Badge variant={badge.variant} size="sm" className="font-mono text-[9px]">
                     {t(badge.labelKey)}
@@ -116,7 +153,7 @@ export function AiMessageList({ messages, isStreaming }: AiMessageListProps) {
                 {message.content.length > 0 ? (
                   <AiSafeMarkdown content={message.content} />
                 ) : isLastAssistantStreaming ? (
-                  <p className="font-mono text-[11px] text-muted-foreground">{t('sheet.streamingStatus')}</p>
+                  <AiThinkingIndicator startedAt={thinkingStartedAt ?? Date.now()} />
                 ) : null}
 
                 {safeCitations.length > 0 ? (

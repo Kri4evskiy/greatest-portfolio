@@ -5,9 +5,12 @@ import {
   AI_ERROR_CODE,
   AI_PROVIDER_PROFILES,
   AI_PROVIDERS,
+  AI_RESPONSE_SOURCE,
   AI_STREAM_EVENT_TYPE,
   type AiProviderId,
+  type AiResponseSource,
   type AiStarterPromptId,
+  type AiStreamEvent,
   ROLES,
   type SupportedLocale,
 } from '@repo/shared-schemas'
@@ -22,7 +25,10 @@ import {
   buildFallbackProviders,
   buildRequestHistory,
   createMessageId,
+  INSTANT_REPLY_PACING,
   mapAiErrorToTranslationSpec,
+  prefersReducedMotion,
+  sleepAbortable,
 } from '../lib/ai-chat-helpers'
 import {
   clearAiChatSessionState,
@@ -50,6 +56,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
   const [selectedProvider, setSelectedProvider] = useState<AiProviderId>(AI_PROVIDERS.auto)
   const [hasHydratedSession, setHasHydratedSession] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
+  const [thinkingStartedAt, setThinkingStartedAt] = useState<number | null>(null)
   const [isVerifyingTurnstile, setIsVerifyingTurnstile] = useState(false)
   const [errorSpec, setErrorSpec] = useState<AiErrorTranslationSpec | null>(null)
   const [showGuestUpsell, setShowGuestUpsell] = useState(false)
@@ -108,6 +115,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
     abortRef.current?.abort()
     abortRef.current = null
     setIsStreaming(false)
+    setThinkingStartedAt(null)
   }, [])
 
   const clearConversation = useCallback(() => {
@@ -160,6 +168,8 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
 
       setDraft('')
       setMessages((prev) => [...prev, userMessage, assistantStub].slice(-AI_CHAT_LIMITS.maxHistoryMessages))
+      const requestStartedAt = Date.now()
+      setThinkingStartedAt(requestStartedAt)
       setIsStreaming(true)
 
       trackEvent(CLIENT_ANALYTICS_EVENTS.aiAssistantPromptSubmitted, {
@@ -171,6 +181,12 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
 
       const controller = new AbortController()
       abortRef.current = controller
+
+      const shouldPaceInstant = !prefersReducedMotion()
+      let bufferedSource: AiResponseSource | null = null
+      let bufferedMeta: AiStreamEvent | null = null
+      let bufferedDone: AiStreamEvent | null = null
+      let bufferedText = ''
 
       try {
         await streamAiChat(
@@ -191,10 +207,56 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
                 )
                 return
               }
+              if (event.type === AI_STREAM_EVENT_TYPE.meta) {
+                if (shouldPaceInstant && event.source !== AI_RESPONSE_SOURCE.live) {
+                  bufferedSource = event.source
+                  bufferedMeta = event
+                  return
+                }
+                setMessages((prev) => applyStreamEventToMessages(prev, assistantId, event))
+                return
+              }
+              if (event.type === AI_STREAM_EVENT_TYPE.delta && bufferedSource !== null) {
+                bufferedText += event.text
+                return
+              }
+              if (event.type === AI_STREAM_EVENT_TYPE.done && bufferedSource !== null) {
+                bufferedDone = event
+                return
+              }
               setMessages((prev) => applyStreamEventToMessages(prev, assistantId, event))
             },
           },
         )
+
+        if (bufferedSource !== null && !controller.signal.aborted) {
+          const remainingThinkMs = Math.max(0, INSTANT_REPLY_PACING.minThinkingMs - (Date.now() - requestStartedAt))
+          await sleepAbortable(remainingThinkMs, controller.signal)
+          if (controller.signal.aborted) {
+            setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
+            return
+          }
+          if (bufferedMeta) {
+            const metaEvent = bufferedMeta
+            setMessages((prev) => applyStreamEventToMessages(prev, assistantId, metaEvent))
+          }
+          for (let offset = 0; offset < bufferedText.length; offset += INSTANT_REPLY_PACING.charsPerTick) {
+            const slice = bufferedText.slice(offset, offset + INSTANT_REPLY_PACING.charsPerTick)
+            setMessages((prev) =>
+              applyStreamEventToMessages(prev, assistantId, { type: AI_STREAM_EVENT_TYPE.delta, text: slice }),
+            )
+            if (offset + INSTANT_REPLY_PACING.charsPerTick < bufferedText.length) {
+              await sleepAbortable(INSTANT_REPLY_PACING.tickMs, controller.signal)
+              if (controller.signal.aborted) {
+                break
+              }
+            }
+          }
+          if (!controller.signal.aborted && bufferedDone) {
+            const doneEvent = bufferedDone
+            setMessages((prev) => applyStreamEventToMessages(prev, assistantId, doneEvent))
+          }
+        }
       } catch (error: unknown) {
         if (controller.signal.aborted) {
           return
@@ -221,6 +283,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
           abortRef.current = null
         }
         setIsStreaming(false)
+        setThinkingStartedAt(null)
         void queryClient.invalidateQueries({ queryKey: aiConfigQueryKey(isUnlocked) })
       }
     },
@@ -252,6 +315,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
     isConfigError,
     isLocalFallbackMode,
     isStreaming,
+    thinkingStartedAt,
     isVerifyingTurnstile,
     guestLimitReached,
     errorSpec: isUnlocked && errorSpec?.key === 'errors.turnstileRequired' ? null : errorSpec,

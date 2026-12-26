@@ -5,6 +5,7 @@ import {
   buildRequestHistory,
   isSafeRelativeRoute,
   mapAiErrorToTranslationSpec,
+  sleepAbortable,
 } from '../lib/ai-chat-helpers'
 import type { StoredAiMessage } from '../lib/ai-chat-session-storage'
 import { AiStreamClientError } from '../lib/ai-stream-client'
@@ -91,5 +92,14 @@ describe('ai-chat-helpers', () => {
       key: 'errors.userDailyLimit',
       values: { limit: AI_CHAT_LIMITS.userDailyLimit },
     })
+  })
+
+  it('resolves sleepAbortable immediately when the AbortSignal fires', async () => {
+    const controller = new AbortController()
+    const startedAt = Date.now()
+    const pending = sleepAbortable(5_000, controller.signal)
+    controller.abort()
+    await pending
+    expect(Date.now() - startedAt).toBeLessThan(500)
   })
 })

@@ -23,7 +23,7 @@
       "copiedLabel": "Скопійовано",
       "charCounter": "{count}/{max}",
       "privacyHint": "Публічний read-only Q&A. Текст запитів не надсилається у PostHog і Sentry.",
-      "streamingStatus": "Формується відповідь...",
+      "thinkingStatus": "Думає · {seconds} с",
       "userRoleLabel": "Ви",
       "assistantRoleLabel": "Workfolio AI"
     },
