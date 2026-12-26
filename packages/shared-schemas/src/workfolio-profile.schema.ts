@@ -628,6 +628,15 @@ export const THIS_PROJECT_PUBLIC_GUIDES: readonly PublicGuideSummary[] = [
       '4-tier automated testing architecture: multi-workspace Vitest unit/component suites, Supertest HTTP E2E sharing configureApp(), live PostgreSQL + Redis CI integration, and Playwright POM E2E.',
     tags: ['vitest', 'playwright', 'testing-pyramid', 'swc', 'msw', 'supertest', 'ci-cd'],
   },
+  {
+    slug: 'provider-agnostic-ai-gateway-architecture-and-security',
+    routePath: '/knowledge-base/this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security',
+    title: 'Provider-Agnostic AI Gateway: $0 Free-Tier Multi-LLM Failover, Anti-VPN & SSE Streaming',
+    topic: 'ai-gateway',
+    summary:
+      'Zero-dependency Strategy Pattern AI Gateway across Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, and local fallback with Turnstile, kb_ai_guest_id, 6-key Lua quota, KV-prefix grounding, and SSE lifecycle.',
+    tags: ['ai-gateway', 'llm', 'nestjs', 'sse', 'security', 'redis', 'turnstile', 'finops', 'owasp-llm'],
+  },
 ]
 
 export function pickLocalized(text: LocalizedText, locale: SupportedLocale): string {

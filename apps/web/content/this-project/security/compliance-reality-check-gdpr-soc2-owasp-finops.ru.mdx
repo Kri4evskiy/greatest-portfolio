@@ -7,7 +7,7 @@ format: "deep-dive"
 tags: ["security", "compliance", "gdpr", "soc2", "owasp", "finops", "neon", "architecture"]
 readingTime: "10 мин"
 publishedAt: "2026-12-15"
-updatedAt: "2026-12-15"
+updatedAt: "2026-12-26"
 order: 3
 tldr:
   - "**Security ≠ Compliance:** безопасность защищает систему от реальных угроз в коде, а комплаенс (GDPR, SOC 2, ISO 27001) требует формальных, проверяемых контролов — включая платную сетевую изоляцию и организационный аудит компании."
@@ -30,7 +30,7 @@ tldr:
 | OWASP ASVS Auth, `scrypt`, PKCE OAuth, `15m`/`7d` rotation | VPC Peering / PrivateLink / VPN к БД |
 | GDPR Data Minimization + PostHog EU Cloud | DB IP Allowlist + Static Egress IP |
 | Zero-PII JWT + двойной scrubbing в Sentry/PostHog | TOTP / Passkey MFA для локального `ADMIN` |
-| Узкий CSP, Helmet, HSTS preload, `CsrfOriginMiddleware`, Lua rate-limit | Self-service GDPR UI (`Delete Account` / `Export`) и Privacy Policy |
+| Узкий CSP, Helmet, HSTS preload, `CsrfOriginMiddleware`, Lua rate-limit | Self-service GDPR UI (`Delete Account` / `Export`) — Privacy Policy доступна на `/privacy` |
 | Подписанные вебхуки (`HMAC-SHA256`, `±5m` replay, `10m` dedup) | 7–30d PITR, кросс-региональные бэкапы и Read Replicas |
 | CI Security Gates, `pnpm 12` `allowBuilds`, Docker prod hardening | WORM Audit Log (SIEM) и внешний аудит компании |
 
@@ -48,7 +48,8 @@ tldr:
 | **SOC 2: SDLC & Supply Chain** | Контроль зависимостей, автоматические проверки в CI, изоляция контейнеров | ✅ | `pnpm 12` с `allowBuilds` allowlist, `pnpm audit --prod --audit-level=high`, Dependabot, еженедельный security-audit workflow, `persist-credentials: false`, Docker `read_only` + `cap_drop: [ALL]` + `no-new-privileges:true` + приватная `backend-network` | `pnpm-workspace.yaml`, `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`, `docker-compose.prod.yml` |
 | **SOC 2 / ISO 27001: DB Network Isolation** | Доступ к БД только через VPN / VPC PrivateLink / IP Allowlist | ⚠️ | API подключается к Neon по публичному TLS-эндпоинту (`sslmode=require`). Render Free не выдаёт static egress IP, а Neon IP Allowlist / PrivateLink доступны только на платных тарифах | `apps/api/src/config/app.config.ts`, `.agents/architecture/enterprise-infrastructure-roadmap.md` |
 | **SOC 2 / OWASP ASVS L2+: Admin MFA** | Обязательный второй фактор (TOTP / WebAuthn) для привилегированных ролей | ⚠️ | Локальный `ADMIN` защищён `scrypt` и строгим rate-limiting, но без собственного TOTP/Passkey (при OAuth-входе 2FA зависит от настроек Google/GitHub) | `apps/api/src/modules/auth/` |
-| **GDPR: Data Subject Rights (UI)** | Self-service удаление аккаунта (`Right to Erasure`) и экспорт (`Right to Portability`) | ⚠️ | В БД настроен `onDelete: Cascade` на связанных таблицах, но публичных эндпоинтов/кнопок `DELETE /api/auth/me`, экспорта JSON и страницы Privacy Policy в приложении нет | См. §4 |
+| **OWASP LLM Top 10 / AI Privacy** | Защита от prompt injection, XSS, excessive agency, абуза квот и утечки промптов | ✅ | 100% read-only Q&A (без tool calling и записи), санитайзер Unicode Tag smuggling, XSS-безопасный `AiSafeMarkdown` (без `dangerouslySetInnerHTML`), `kb_ai_guest_id` (`Path=/api/ai`, `0 PII`), capability-gated Turnstile + Redis replay shield, 6-ключевой Lua (`180/day` global cap), `data-ph-no-capture="true"`, Sentry + редакция голых префиксов ключей (`sk-or-v1-`, `gsk_`, `nvapi-`) | `apps/api/src/modules/ai/`, `apps/web/src/features/ai-assistant/`, `apps/api/src/common/utils/log-sanitizer.util.ts` |
+| **GDPR: Data Subject Rights (UI)** | Self-service удаление аккаунта (`Right to Erasure`) и экспорт (`Right to Portability`) | ⚠️ | Публичная Privacy Policy уже работает на `/privacy` (включая `kb_ai_guest_id`, Turnstile и AI-провайдеров), в БД настроен `onDelete: Cascade`; self-service `DELETE /api/auth/me` и выгрузка JSON выполняются по запросу на email | `apps/web/src/app/[locale]/privacy/page.tsx`, См. §4 |
 | **SOC 2 Availability: Backups & DR** | PITR 7–30 дней, кросс-региональные бэкапы, Read Replicas | ⚠️ | На Neon Free окно PITR составляет `0.3` дня (~6–7 часов), реплик нет. Весь контент Базы Знаний (`.mdx`) версионируется в Git, а в БД хранятся только метрики и аккаунты | См. §3 |
 | **SOC 2 Logging: Immutable Audit Trail** | Неизменяемый (WORM) журнал действий админа с длительным retention | ⚠️ | Есть `SystemEvent`, Sentry и Telegram `#alerts`, но нет append-only хранилища (S3 Object Lock / SIEM) с гарантированным хранением от 1 года | `apps/api/src/modules/telemetry/`, `apps/api/src/common/observability/` |
 
@@ -88,6 +89,7 @@ tldr:
 
 ## 5. Связанные материалы
 
+- [Провайдер-независимый AI Gateway: бесплатный Multi-LLM failover за $0, Anti-VPN и SSE-стриминг](/knowledge-base/this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security) — защита OWASP LLM Top 10, 6-ключевой Lua и редакция префиксов ключей.
 - [Production Security Hardening: CSP, Helmet, CSRF и Edge Web Crypto](/knowledge-base/this-project/security/production-security-hardening-csp-helmet-throttler) — подробный разбор 6 рубежей защиты.
 - [Архитектура Production-аутентификации: scrypt, Dual-Token JWT и Redis Revocation](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp) — криптография паролей, ротация токенов и HTTP-гигиена.
 - `SECURITY.md` в корне репозитория — каноническая сводка модели безопасности и порядок раскрытия уязвимостей (Responsible Disclosure).

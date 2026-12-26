@@ -63,6 +63,7 @@ apps/web/
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
     │   ├── auth/                         # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,auth-session-effects,clear-client-auth-state,oauth-helpers,onboarding-sync}.ts + queries/use-visitor-profile.ts
+    │   ├── ai-assistant/                 # Lazy AI Concierge (0 KB до клика, pulsing FAB, non-modal Popover model picker, Turnstile bridge, sessionStorage draft, XSS-safe AiSafeMarkdown, hooks/ + queries/use-ai-config.ts + lib/ + ui/ + __tests__)
     │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic)
     │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx (IME guard + WAI-ARIA combobox/listbox + #hash auth redirect)
     │   │                                 # + __tests__/filter-command-entries.test.ts
@@ -170,7 +171,7 @@ apps/web/
 ## 4. Безопасность фронтенда
 
 1. **Строгий `Content-Security-Policy` и HTTP-заголовки (`config/security-headers.config.ts`):**
-   - В `production` из `script-src` полностью исключён `'unsafe-eval'`, а из `connect-src` убраны локальные порты (`:4000`, `:4001`, `localhost`).
+   - В `production` из `script-src` полностью исключён `'unsafe-eval'`, а из `connect-src` убраны локальные порты (`:4000`, `:4001`, `localhost`). Домен `https://challenges.cloudflare.com` добавляется в `script-src` и `frame-src` строго capability-gated при заданном `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
    - Включены `Strict-Transport-Security` (2 года, `preload`), `Cross-Origin-Opener-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy` и `poweredByHeader: false`.
    - **Clickjacking + SPA-безопасный `/cv` PDF:** все страницы сайта отдаются с `frame-ancestors 'none'` и `X-Frame-Options: DENY`. Документные заголовки содержат `object-src 'self'` и `frame-src 'self'`, чтобы клиентские SPA-переходы `<Link href="/cv">` не блокировали встроенный `<object type="application/pdf">`, а `frame-ancestors 'self'` / `X-Frame-Options: SAMEORIGIN` разрешены **исключительно** для статических PDF-ассетов `/cv/:path+`.
 2. **Edge Web Crypto JWT-верификация (`src/proxy.ts` + `src/shared/lib/edge-jwt.ts`):**

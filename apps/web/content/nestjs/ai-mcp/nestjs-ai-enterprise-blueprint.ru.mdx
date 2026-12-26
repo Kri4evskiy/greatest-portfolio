@@ -1,0 +1,212 @@
+---
+title: "Enterprise Blueprint на @nestjs/ai: Structured Outputs, мульти-тул агенты и мультивендорные стеки"
+sidebarLabel: "@nestjs/ai Enterprise Blueprint"
+summary: "Когда официальный @nestjs/ai + Vercel AI SDK (ai v7) уверенно выигрывает у кастомного Native fetch шлюза: матрица выбора, оптимальный enterprise-стек и 4 продакшен-сценария (курация новостей через generateObject, RBAC @AgentFunction SaaS-копилот, микс Anthropic/OpenAI/Gemini и Human-in-the-Loop воркфлоу)."
+category: "nestjs"
+format: "deep-dive"
+tags: ["nestjs", "ai", "vercel-ai-sdk", "zod", "architecture", "security", "agents"]
+readingTime: "15 мин"
+publishedAt: "2026-12-26"
+order: 2
+tldr:
+  - "Берите **Native `fetch` + Strategy Pattern** для read-only, OpenAI-совместимых zero-dep шлюзов (как `$0/мес` ассистент Workfolio); берите **`@nestjs/ai` + `ai` v7**, когда нужны структурированные JSON-ответы, вызов инструментов с RBAC или проприетарные фичи разных вендоров."
+  - "Четыре сценария, где `@nestjs/ai` побеждает вчистую: **Structured Output пайплайны** (`generateObject`), **мульти-тул SaaS-копилоты** (`@AgentFunction`), **смешанные стеки Anthropic/OpenAI/Gemini** и **Human-in-the-Loop мутации**."
+  - "Всегда выполняйте `JwtRolesGuard`, `@nestjs/throttler`, жёсткие лимиты `Zod v4`, привязку `userId` против IDOR и потолки `maxSteps` / `maxOutputTokens` **до** вызова платной модели."
+  - "Парные материалы: [Zero-Dependency AI Gateway в Workfolio](/knowledge-base/this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security) и [Обзор NestJS AI и MCP](/knowledge-base/nestjs/ai-mcp/nestjs-ai-and-mcp-architecture)."
+---
+
+## 1. Матрица выбора: `@nestjs/ai` против `Native fetch` и `@nestjs/mcp`
+
+Не каждая AI-фича требует одинаковой абстракции. Неверный выбор либо топит простой free-tier виджет в churn'е SDK, либо заставляет вручную переизобретать циклы tool-calling и валидацию схем в крупном продукте.
+
+| Критерий | Кастомный `Native fetch` + Strategy | Официальный `@nestjs/ai` (`ai` v7) | Официальный `@nestjs/mcp` |
+| :--- | :--- | :--- | :--- |
+| **Направление трафика** | Исходящий (API → OpenAI-совместимая LLM) | Исходящий (API → разные вендоры LLM) | Входящий (`Cursor / Claude` → API) |
+| **Лучшее применение** | Read-only Q&A, free-tier failover, узкий RAM (`512 MB`) | Structured Outputs, `@AgentFunction()`, проприетарные API | Бесплатные IDE/агент контекст-серверы |
+| **Формат протокола** | Единый OpenAI SSE (`chat/completions`) | Разнородный (Anthropic, OpenAI, Gemini, local) | MCP JSON-RPC (`Streamable HTTP` / `SSE`) |
+| **Зависимости** | **0 AI SDK пакетов** | `ai`, `@nestjs/ai`, `@ai-sdk/*` | `@nestjs/mcp`, MCP SDK |
+| **Бюджет и контроль** | Ручные Lua-квоты + глобальный выключатель | Декларативные `pricing`, `maxOutputTokens`, телеметрия | **`$0` серверных токенов** (платит клиент) |
+| **В Workfolio** | [AI Gateway Blueprint](/knowledge-base/this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security) | **Эта статья** (будущий News Hub и B2B SaaS) | [Обзор NestJS AI и MCP](/knowledge-base/nestjs/ai-mcp/nestjs-ai-and-mcp-architecture) |
+
+---
+
+## 2. Оптимальный стек `@nestjs/ai` для Enterprise
+
+Когда коммерческий проект оправдывает `@nestjs/ai`, опирайтесь на единую архитектуру внутри `apps/api`:
+
+- **Асинхронная DI-регистрация (`AiModule.forRootAsync`):** читает ключи и профили моделей из валидированного `ConfigService` / Zod env (никогда не хардкодьте секреты) и задаёт цепочки fallback.
+- **Ядро (`ai` v7 + `@ai-sdk/*`):** объедините `@ai-sdk/anthropic`, `@ai-sdk/openai`, `@ai-sdk/google` и `@ai-sdk/openai-compatible` за логическими именами (`curator`, `fast`, `reasoning`, `backup`).
+- **Отказоустойчивость (`@nestjs/resilience`):** экспоненциальные повторы, таймауты и circuit breaker для сбоев провайдеров (`429` / `529` / `5xx`).
+- **Единые контракты (`Zod v4` Standard Schema):** переиспользуйте схемы из `@repo/shared-schemas` в REST, `generateObject()` и `@AgentFunction()`.
+- **Безопасность и наблюдаемость:** штатные `@UseGuards(JwtRolesGuard)`, `@Roles(...)`, `@nestjs/throttler` и спаны OpenTelemetry (`gen_ai.*` токены, задержка, finish reason — **без** сырых PII или секретов).
+
+```typescript title="apps/api/src/modules/enterprise-ai/enterprise-ai.module.ts"
+import { anthropic } from '@ai-sdk/anthropic'
+import { google } from '@ai-sdk/google'
+import { openai } from '@ai-sdk/openai'
+import { AiModule } from '@nestjs/ai'
+import { Module } from '@nestjs/common'
+import { ConfigModule, ConfigService } from '@nestjs/config'
+
+@Module({
+  imports: [
+    AiModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        isGlobal: true,
+        models: {
+          fast: {
+            model: openai('gpt-4.1-mini'),
+            pricing: { input: 0.4, output: 1.6 },
+            maxOutputTokens: 1_200,
+            timeout: '20s',
+            fallback: 'backup',
+          },
+          reasoning: {
+            model: anthropic('claude-sonnet-4-5'),
+            pricing: { input: 3, output: 15, cachedInput: 0.3 },
+            maxOutputTokens: 4_000,
+            timeout: '45s',
+            fallback: 'backup',
+          },
+          backup: {
+            model: google('gemini-2.5-flash'),
+            maxOutputTokens: 2_000,
+          },
+        },
+        defaults: {
+          apiKey: config.get<string>('OPENAI_API_KEY'),
+          maxOutputTokens: 1_000,
+          timeout: '30s',
+        },
+      }),
+    }),
+  ],
+})
+export class EnterpriseAiModule {}
+```
+
+---
+
+## 3. Кейс 1 — Автоматический Structured Output и курация новостей (`generateObject`)
+
+Представьте **Automated Tech & AI News Hub** (например, отдельный микрофронтенд, куда стекаются GitHub Releases Atom feeds, официальные инженерные RSS и GHSA advisories). Сырые ленты полны шума — на выходе нужны гарантированно валидные карточки для PostgreSQL с контролем расходов на токены.
+
+```typescript title="apps/api/src/modules/news-curator/news-curator.service.ts"
+import { AiService } from '@nestjs/ai'
+import { Injectable } from '@nestjs/common'
+import { z } from 'zod'
+
+export const CuratedNewsCardSchema = z.object({
+  relevanceScore: z.number().int().min(1).max(10),
+  topic: z.enum(['nextjs-react', 'typescript', 'ai-llms', 'backend-security', 'devops']),
+  tags: z.array(z.string().min(2).max(24)).min(1).max(5),
+  title: z.object({ en: z.string().min(8).max(120), ru: z.string().min(8).max(120), uk: z.string().min(8).max(120) }),
+  summary: z.object({ en: z.string().max(320), ru: z.string().max(320), uk: z.string().max(320) }),
+  productionTakeaway: z.object({ en: z.string().max(260), ru: z.string().max(260), uk: z.string().max(260) }),
+})
+
+export type CuratedNewsCard = z.infer<typeof CuratedNewsCardSchema>
+
+@Injectable()
+export class NewsCuratorService {
+  constructor(private readonly ai: AiService) {}
+
+  async curateRelease(rawText: string, sourceUrl: string): Promise<CuratedNewsCard | null> {
+    const result = await this.ai.generateObject({
+      model: 'fast',
+      schema: CuratedNewsCardSchema,
+      system: 'Извлекай точные инженерные факты. Отбрасывай маркетинг и воду (relevanceScore <= 5).',
+      prompt: `Source: ${sourceUrl}\n\n${rawText.slice(0, 6_000)}`,
+    })
+
+    return result.object.relevanceScore >= 7 ? result.object : null
+  }
+}
+```
+
+**Почему здесь побеждает `@nestjs/ai`:** валидация и починка JSON-схемы, учёт стоимости (`pricing`), авто-переключение `fast → backup` и запуск в фоновом воркере вне горячих HTTP-запросов работают «из коробки».
+
+---
+
+## 4. Кейс 2 — Авторизованный мульти-тул SaaS-агент (`@AgentFunction()`)
+
+Внутренние копилоты для CRM, поддержки или биллинга выполняют цепочки запросов к репозиториям NestJS, строго соблюдая права **текущего** пользователя. Поскольку `@AgentFunction()` методы живут в обычных DI-сервисах, они переиспользуют репозитории и берут `userId` строго из проверенного JWT-контекста (никогда из аргументов LLM!).
+
+```typescript title="apps/api/src/modules/support-agent/support-agent.tools.ts"
+import { AgentFunction, type AgentFunctionContext } from '@nestjs/ai'
+import { Injectable } from '@nestjs/common'
+import { z } from 'zod'
+import { OrdersRepository } from '../orders/orders.repository.js'
+
+const LookupOrderSchema = z.object({
+  orderCode: z.string().regex(/^ORD-\d{4,10}$/),
+})
+
+@Injectable()
+export class SupportAgentTools {
+  constructor(private readonly ordersRepo: OrdersRepository) {}
+
+  @AgentFunction({
+    name: 'get_my_order_status',
+    description: 'Получить статус доставки заказа, принадлежащего текущему пользователю',
+    inputSchema: LookupOrderSchema,
+  })
+  async getMyOrderStatus(input: z.infer<typeof LookupOrderSchema>, ctx: AgentFunctionContext) {
+    // Защита от IDOR: ownerId берётся строго из проверенной JWT-сессии, никогда от LLM.
+    const ownerId = ctx.metadata.userId
+    if (!ownerId) {
+      throw new Error('Authenticated user context required')
+    }
+    return this.ordersRepo.findOwnedOrderSummary(ownerId, input.orderCode)
+  }
+}
+```
+
+Всегда ограничивайте глубину шагов агента (`maxSteps: 4`) и разделяйте read-инструменты от мутирующих.
+
+---
+
+## 5. Кейс 3 — Мультивендорный проприетарный стек (Anthropic + OpenAI + Gemini)
+
+Когда продукт сочетает уникальные возможности разных вендоров — **PDF / Prompt Caching** у Anthropic, **Structured Outputs / Realtime** у OpenAI и **длинный контекст видео/аудио** у Gemini — форматы протоколов резко расходятся. Самодельный `OpenAiCompatibleAdapter` здесь перестаёт справляться.
+
+Связка `@nestjs/ai` + `@ai-sdk/*` приводит стриминг, описание инструментов, учёт токенов и маршрутизацию fallback к единому интерфейсу, позволяя каждому логическому уровню (`vision`, `longContext`, `reasoning`) использовать оптимального вендора.
+
+---
+
+## 6. Кейс 4 — Human-in-the-Loop мутации и `useChat()` копилоты
+
+Для операций с побочными эффектами (возврат платежа, публикация новости, отправка письма) **никогда не выполняйте запись в БД прямо внутри автономного инструмента модели**:
+
+1. **Фаза предложения:** агент сохраняет типизированный черновик действия (`{ action: 'publish_news', itemId, confidence }`) в статусе `pending_approval`.
+2. **Подтверждение человеком:** оператор нажимает **Approve / Reject** в защищённом UI (или через подписанный callback Telegram-бота с проверкой `timingSafeEqual`).
+3. **Детерминированное исполнение:** обычный NestJS-контроллер выполняет мутацию под полным `@Roles` RBAC, аудитом и `Idempotency-Key` в Redis.
+4. **Потоковый UX:** для интерактивных админ-копилотов `useChat()` нативно отображает статусы вызова инструментов как события протокола первого класса.
+
+---
+
+## 7. Антипаттерны продакшена и вопросы для собеседования
+
+> [!WARNING] Четыре частые ошибки при внедрении enterprise AI
+> 1. **Утечка авторизации до стрима:** не вызывайте `streamText()` до отработки `JwtRolesGuard` и `@nestjs/throttler` — после отправки `200 OK` заголовков вернуть чистый `401`/`429` уже нельзя.
+> 2. **OWASP LLM06 (Excessive Agency):** передача `userId` или кусков SQL в аргументы инструмента LLM превращает prompt injection в **BOLA/IDOR** или потерю данных. Всегда берите личность из серверного JWT.
+> 3. **Бесконечные циклы агента:** отсутствие `maxSteps` и `maxOutputTokens` позволяет запутавшемуся агенту крутить платные вызовы до срабатывания биллинг-алертов.
+> 4. **Слепая установка `@nestjs/ai` везде:** для строго read-only OpenAI-совместимого шлюза (как `$0/мес` виджет Workfolio) нативный `fetch` проще, легче и предсказуемее.
+
+:::qa[Когда выбирать `@nestjs/ai` вместо собственного адаптера на `fetch`?]
+Выбирайте `@nestjs/ai`, когда нужны пайплайны `generateObject`, мульти-тул агенты `@AgentFunction()` поверх NestJS DI, несовместимые проприетарные API (Anthropic + OpenAI + Gemini) или `useChat()` сценарии с human-in-the-loop. Нативный `fetch` оптимален для компактных read-only OpenAI-совместимых шлюзов с кастомным Lua/Turnstile/failover конвейером.
+:::
+
+:::qa[Как защититься от IDOR внутри `@AgentFunction()` инструментов?]
+Никогда не включайте `userId`, `tenantId` или `role` в Zod `inputSchema`, который заполняет модель. Извлекайте идентификатор исключительно из проверенной серверной JWT-сессии (`ctx.metadata.userId`) и подставляйте его в SQL-запрос (`WHERE id = $1 AND owner_id = $2`).
+:::
+
+:::qa[Зачем выносить подтверждение Human-in-the-Loop за пределы цикла LLM?]
+Потому что prompt injection способна исказить намерения модели. Когда инструмент создаёт лишь запись `pending_approval`, реальная мутация выполняется детерминированным RBAC-эндпоинтом только после явного подтверждения человека и проверки идемпотентности.
+:::
+
+:::qa[Как удерживать расходы LLM в автоматическом пайплайне сбора новостей?]
+Дедуплицируйте входы по `canonicalUrlHash` до обращения к модели, обрезайте входной текст (`rawText.slice(0, 6_000)`), ставьте `maxOutputTokens` и `pricing` в `AiModule`, запускайте курацию асинхронно в фоне и отбрасывайте шум ниже порога (например, `relevanceScore >= 7`).
+:::

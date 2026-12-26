@@ -237,6 +237,56 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     },
   },
   {
+    id: 'provider-agnostic-ai-assistant',
+    status: 'shipped',
+    kind: 'architecture',
+    priority: 'P1',
+    effort: 'L',
+    title: {
+      en: 'Provider-Agnostic Free-Tier Workfolio AI Assistant ($0/mo, Anti-VPN & SSE)',
+      uk: 'Провайдер-незалежний Free-Tier AI-асистент Workfolio ($0/міс, Anti-VPN та SSE)',
+      ru: 'Провайдер-независимый Free-Tier AI-ассистент Workfolio ($0/мес, Anti-VPN и SSE)',
+    },
+    summary: {
+      en: 'Zero-dependency Strategy Pattern AI Gateway across Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (capability-gated), and LocalFallbackAdapter with KV-prefix public grounding, 3-tier caching, 6-key Lua anti-VPN quotas, Turnstile, and minimalist non-modal UI.',
+      uk: 'Zero-dependency Strategy Pattern AI Gateway поверх Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (capability-gated) та LocalFallbackAdapter із KV-prefix grounding, 3-рівневим кешем, 6-ключовим Lua anti-VPN, Turnstile та мінімалістичним UI.',
+      ru: 'Zero-dependency Strategy Pattern AI Gateway поверх Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (capability-gated) и LocalFallbackAdapter с KV-prefix grounding, 3-уровневым кэшем, 6-ключевым Lua anti-VPN, Turnstile и минималистичным UI.',
+    },
+    rationale: {
+      en: 'Delivers natural-language Q&A on public routes with strictly $0/mo card-free cloud math while isolating protected KB content and avoiding @nestjs/ai dependency churn for a read-only OpenAI-compatible surface.',
+      uk: 'Дає відповіді природною мовою на публічних маршрутах зі строгою математикою $0/міс без карток, ізолюючи закриті статті БЗ та уникаючи зайвого SDK churn для read-only OpenAI-сумісного шлюзу.',
+      ru: 'Даёт ответы естественным языком на публичных маршрутах со строгой математикой $0/мес без привязанных карт, изолируя закрытые статьи БЗ и избегая лишнего SDK churn для read-only OpenAI-совместимого шлюза.',
+    },
+    pros: {
+      en: [
+        'Zero credit cards attached + hard 180/day global circuit breaker + Tier 0 curated starters at 0 tokens',
+        '4-layer anti-VPN (kb_ai_guest_id HttpOnly cookie, capability-gated Turnstile, OTP/OAuth +7 bonus, 25/day IP umbrella)',
+      ],
+      uk: [
+        'Нуль прив’язаних карток + глобальний вимикач 180/день + готові відповіді Tier 0 за 0 токенів',
+        '4-шаровий anti-VPN (HttpOnly кука kb_ai_guest_id, capability-gated Turnstile, OTP/OAuth +7 бонус, 25/день на IP)',
+      ],
+      ru: [
+        'Ноль привязанных карт + глобальный выключатель 180/день + готовые ответы Tier 0 за 0 токенов',
+        '4-слойный anti-VPN (HttpOnly кука kb_ai_guest_id, capability-gated Turnstile, OTP/OAuth +7 бонус, 25/день на IP)',
+      ],
+    },
+    constraints: {
+      en: [
+        'Strictly read-only public CV/ADR grounding — never exposes JWT-protected MDX notes or tool execution',
+        'NVIDIA NIM remains visibly disabled (Offline) until build.nvidia.com account verification unlocks NVIDIA_NIM_API_KEY',
+      ],
+      uk: [
+        'Суворо read-only grounding по публічних CV/ADR — не розкриває захищені MDX-нотатки й не виконує tool calling',
+        'NVIDIA NIM залишається вимкненим (Офлайн) до розблокування верифікації build.nvidia.com та додавання NVIDIA_NIM_API_KEY',
+      ],
+      ru: [
+        'Строго read-only grounding по публичным CV/ADR — не раскрывает защищённые MDX-заметки и не выполняет tool calling',
+        'NVIDIA NIM остаётся выключенным (Офлайн) до разблокировки верификации build.nvidia.com и добавления NVIDIA_NIM_API_KEY',
+      ],
+    },
+  },
+  {
     id: 'jwt-access-refresh-rotation',
     status: 'shipped',
     kind: 'architecture',
@@ -497,9 +547,9 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
       ru: 'Диалоговый LLM-ассистент на базе @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, фолбэки моделей) под защитой нашей HttpOnly JWT-куки.',
     },
     rationale: {
-      en: 'Consciously deferred because paid LLM inference is unnecessary right now: static Cmd+K searches titles, #tags, and h2/h3 anchors in < 5ms for $0/month. If revisited later, @nestjs/ai + JwtRolesGuard + maxOutputTokens is our chosen blueprint.',
-      uk: 'Свідомо відкладено, бо платна генерація зараз не потрібна: статичний Cmd+K шукає по статтях і заголовках h2/h3 за < 5 мс і $0/міс. Якщо повернемося пізніше — базою стане саме @nestjs/ai + JwtRolesGuard + maxOutputTokens.',
-      ru: 'Осознанно отложено, так как агент платный и сейчас избыточен: статический индекс Cmd+K ищет по конспектам и секциям h2/h3 быстрее 5 мс за $0/мес. Если решим добавить позже — архитектура ляжет на @nestjs/ai + JwtRolesGuard + maxOutputTokens.',
+      en: 'While the public $0/mo read-only concierge is shipped via zero-dep Native fetch, paid @nestjs/ai agents (generateObject pipelines, @AgentFunction RBAC tools, multi-vendor proprietary APIs) remain consciously deferred until a commercial product warrants recurring token spend (blueprint documented in nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
+      uk: 'Публічний $0/міс read-only консьєрж уже реалізовано на zero-dep Native fetch, а платні агенти на @nestjs/ai (generateObject пайплайни, @AgentFunction RBAC-інструменти, мультивендорні API) свідомо відкладено до комерційного сценарію (blueprint описано в nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
+      ru: 'Публичный $0/мес read-only консьерж уже реализован на zero-dep Native fetch, а платные агенты на @nestjs/ai (generateObject пайплайны, @AgentFunction RBAC-инструменты, мультивендорные API) осознанно отложены до коммерческого сценария (blueprint описан в nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
     },
     pros: {
       en: [

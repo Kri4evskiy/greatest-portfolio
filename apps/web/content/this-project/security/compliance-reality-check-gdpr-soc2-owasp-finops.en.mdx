@@ -7,7 +7,7 @@ format: "deep-dive"
 tags: ["security", "compliance", "gdpr", "soc2", "owasp", "finops", "neon", "architecture"]
 readingTime: "10 min"
 publishedAt: "2026-12-15"
-updatedAt: "2026-12-15"
+updatedAt: "2026-12-26"
 order: 3
 tldr:
   - "**Security ≠ Compliance:** Security protects the system from real threats in code, whereas Compliance (GDPR, SOC 2, ISO 27001) requires formal, auditable controls — including paid network isolation and organizational audits."
@@ -30,7 +30,7 @@ Organizational certifications (SOC 2 Type II, ISO 27001) require a legal entity,
 | OWASP ASVS Auth, `scrypt`, PKCE OAuth, `15m`/`7d` rotation | VPC Peering / PrivateLink / VPN to DB |
 | GDPR Data Minimization + PostHog EU Cloud | DB IP Allowlist + Static Egress IP |
 | Zero-PII JWT + dual scrubbing in Sentry/PostHog | TOTP / Passkey MFA for local `ADMIN` |
-| Tight CSP, Helmet, HSTS preload, `CsrfOriginMiddleware`, Lua rate-limit | Self-service GDPR UI (`Delete Account` / `Export`) & Privacy Policy |
+| Tight CSP, Helmet, HSTS preload, `CsrfOriginMiddleware`, Lua rate-limit | Self-service GDPR UI (`Delete Account` / `Export`) — Privacy Policy is live at `/privacy` |
 | Signed webhooks (`HMAC-SHA256`, `±5m` replay, `10m` dedup) | 7–30d PITR, cross-region backups & Read Replicas |
 | CI Security Gates, `pnpm 12` `allowBuilds`, Docker prod hardening | WORM Audit Log (SIEM) & external organizational audit |
 
@@ -48,7 +48,8 @@ Organizational certifications (SOC 2 Type II, ISO 27001) require a legal entity,
 | **SOC 2: SDLC & Supply Chain** | Dependency controls, automated CI gates, container isolation | ✅ | `pnpm 12` `allowBuilds` allowlist, `pnpm audit --prod --audit-level=high`, Dependabot, weekly security-audit workflow, `persist-credentials: false`, Docker `read_only` + `cap_drop: [ALL]` + `no-new-privileges:true` + private `backend-network` | `pnpm-workspace.yaml`, `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`, `docker-compose.prod.yml` |
 | **SOC 2 / ISO 27001: DB Network Isolation** | Restrict DB access to VPN / VPC PrivateLink / IP Allowlist | ⚠️ | API connects to Neon over a public TLS endpoint (`sslmode=require`). Render Free has no static egress IP, and Neon IP Allowlist / PrivateLink require paid plans | `apps/api/src/config/app.config.ts`, `.agents/architecture/enterprise-infrastructure-roadmap.md` |
 | **SOC 2 / OWASP ASVS L2+: Admin MFA** | Require a second factor (TOTP / WebAuthn) for privileged roles | ⚠️ | Local `ADMIN` is protected by `scrypt` and strict rate limiting, without native TOTP/Passkeys (for OAuth sign-in, 2FA depends on Google/GitHub account settings) | `apps/api/src/modules/auth/` |
-| **GDPR: Data Subject Rights (UI)** | Self-service account deletion (`Right to Erasure`) and export (`Right to Portability`) | ⚠️ | The DB schema already uses `onDelete: Cascade` on related tables, but self-service `DELETE /api/auth/me`, JSON export endpoints, and a Privacy Policy page are not implemented | See §4 |
+| **OWASP LLM Top 10 / AI Privacy** | Prevent prompt injection, XSS, excessive agency, quota abuse & prompt leakage | ✅ | 100% read-only Q&A (zero tools/writes), Unicode Tag smuggling sanitizer, XSS-safe `AiSafeMarkdown` (zero `dangerouslySetInnerHTML`), `kb_ai_guest_id` (`Path=/api/ai`, `0 PII`), capability-gated Turnstile + Redis replay shield, 6-key Lua quota (`180/day` global cap), `data-ph-no-capture="true"`, Sentry + bare key prefix scrubbing (`sk-or-v1-`, `gsk_`, `nvapi-`) | `apps/api/src/modules/ai/`, `apps/web/src/features/ai-assistant/`, `apps/api/src/common/utils/log-sanitizer.util.ts` |
+| **GDPR: Data Subject Rights (UI)** | Self-service account deletion (`Right to Erasure`) and export (`Right to Portability`) | ⚠️ | Public Privacy Policy is live at `/privacy` (documenting cookies including `kb_ai_guest_id`, Turnstile & AI sub-processors) and DB relations use `onDelete: Cascade`; self-service `DELETE /api/auth/me` and JSON export UI remain manual email requests | `apps/web/src/app/[locale]/privacy/page.tsx`, See §4 |
 | **SOC 2 Availability: Backups & DR** | 7–30d PITR, cross-region backups, Read Replicas | ⚠️ | Neon Free provides a `0.3`-day (~6–7 hour) PITR window with no read replicas. All Knowledge Base content (`.mdx`) is versioned in Git; Postgres only holds metrics and accounts | See §3 |
 | **SOC 2 Logging: Immutable Audit Trail** | Tamper-evident (WORM) admin audit log with long-term retention | ⚠️ | `SystemEvent`, Sentry, and Telegram `#alerts` provide operational visibility, without an append-only store (S3 Object Lock / SIEM) guaranteeing 1+ year retention | `apps/api/src/modules/telemetry/`, `apps/api/src/common/observability/` |
 
@@ -88,6 +89,7 @@ If this monorepo were graduated into a commercial product with formal GDPR / SOC
 
 ## 5. Related Reading
 
+- [Provider-Agnostic AI Gateway: $0 Free-Tier Multi-LLM Failover, Anti-VPN & SSE Streaming](/knowledge-base/this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security) — OWASP LLM Top 10 controls, 6-key Lua quota, and bare key prefix scrubbing.
 - [Production Security Hardening: CSP, Helmet, CSRF & Edge Web Crypto](/knowledge-base/this-project/security/production-security-hardening-csp-helmet-throttler) — detailed breakdown of the 6 defense-in-depth layers.
 - [Production Auth Architecture: scrypt, Dual-Token JWT & Redis Revocation](/knowledge-base/this-project/security/production-auth-scrypt-dual-token-otp) — password cryptography, token rotation, and HTTP session hygiene.
 - `SECURITY.md` (repository root) — canonical security model summary and Responsible Disclosure policy.

@@ -44,6 +44,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
     { name: 'kb_refresh_token', purpose: t('cookie2Purpose'), ttl: t('cookie2Ttl') },
     { name: 'kb_has_refresh', purpose: t('cookie3Purpose'), ttl: t('cookie3Ttl') },
     { name: 'auth_oauth_state', purpose: t('cookie4Purpose'), ttl: t('cookie4Ttl') },
+    { name: 'kb_ai_guest_id', purpose: t('cookie5Purpose'), ttl: t('cookie5Ttl') },
   ] as const
 
   const processorRows = [
@@ -53,6 +54,8 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
     { service: 'Upstash Redis', role: t('procUpstash'), guard: t('procUpstashGuard') },
     { service: 'Brevo', role: t('procBrevo'), guard: t('procBrevoGuard') },
     { service: 'Google OAuth 2.0', role: t('procGoogle'), guard: t('procGoogleGuard') },
+    { service: 'Cloudflare Turnstile', role: t('procTurnstile'), guard: t('procTurnstileGuard') },
+    { service: 'AI Inference Providers', role: t('procAiProviders'), guard: t('procAiProvidersGuard') },
     { service: 'Sentry EU', role: t('procSentry'), guard: t('procSentryGuard') },
     { service: 'PostHog EU', role: t('procPosthog'), guard: t('procPosthogGuard') },
   ] as const

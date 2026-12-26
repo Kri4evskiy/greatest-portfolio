@@ -19,6 +19,7 @@ apps/api/
 │   ├── storefront-smoke.k6.js      # Воспроизводимый k6 smoke-скрипт для локального Docker (guard против vercel.app/onrender.com)
 │   └── README.md                   # Инструкция запуска k6 на Windows PowerShell и Linux/macOS
 ├── test/
+│   ├── ai.e2e-spec.ts                        # HTTP E2E AI Gateway (/api/ai/config, CSRF, Turnstile/limits, SSE, kb_ai_guest_id, bonus quota)
 │   ├── auth-and-observability.e2e-spec.ts    # Full AppModule + Supertest E2E (через общий configureApp)
 │   └── postgres-redis.integration-spec.ts    # Live PostgreSQL + Redis Integration E2E (миграции, P2002/P2025, OTP FOR UPDATE, ZSET, webhooks)
 │
@@ -82,6 +83,7 @@ apps/api/
     │   └── redis-throttler.storage.ts # Собственный ThrottlerStorage с атомарным Lua-скриптом (INCR + PEXPIRE) + In-Memory fallback
     │
     └── modules/                    # Изолированные доменные модули (Domain Modules)
+        ├── ai/                         # Provider-Agnostic AI Gateway (Wave 0 Local + Waves 1-4 OpenAI-compatible adapters, Turnstile, 6-key Lua quota, Single-Flight cache, KV-prefix context builder, SSE)
         ├── auth/                   # Full Auth v2 (Email+Password scrypt, Strict Verification OTP/Link, Forgot/Reset, 15m Access + 7d Rotating Refresh, Google OIDC PKCE, Onboarding Sync)
         │   ├── __tests__/          # auth.service.spec.ts, auth.controller.spec.ts, jwt-roles.guard.spec.ts
         │   ├── decorators/         # @Roles(...)
@@ -200,6 +202,8 @@ apps/api/
 | :---------------------------------------- | :-------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/health`                         | Public (`@SkipThrottle()`, 0 SQL / 0 Redis)                     | Проверка состояния сервиса и кэшированного статуса PostgreSQL (Render / `cron-job.org`)                                          |
 | `GET /api/capabilities`                   | Public (`60/min`)                                               | Безопасная матрица возможностей системы (`SystemCapabilities`, без секретов)                                                     |
+| `GET /api/ai/config`                      | Public (`60/min`, `no-store`)                                   | Публичная конфигурация AI-ассистента (6 провайдеров, лимиты, статус Turnstile и квота гостя/пользователя)                        |
+| `POST /api/ai/chat`                       | Public + Optional JWT (`20/min`, `@SkipTimeout()`, SSE)         | Потоковый Read-Only AI-шлюз (`kb_ai_guest_id`, Turnstile, 6-key Lua, Tier 0/1 cache, Single-Flight, failover)                    |
 | `POST /api/auth/register`                 | Public (`5/min`)                                                | Регистрация `Email + Password` (`scrypt`), нейтральный ответ, отправка OTP + ссылки (`MailModule`), без выдачи кук               |
 | `POST /api/auth/verify-email`             | Public (`10/min`)                                               | Подтверждение Email (6-значный OTP `HMAC-SHA256` с блокировкой после 5 попыток или 32B URL-токен) ➔ авто-логин `7d`              |
 | `POST /api/auth/resend-verification`      | Public (`3/min`, 60s server cooldown)                           | Повторная отправка письма подтверждения (нейтральный ответ против User Enumeration)                                              |

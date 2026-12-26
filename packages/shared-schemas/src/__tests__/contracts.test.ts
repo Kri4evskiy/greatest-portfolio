@@ -407,11 +407,11 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
 })
 
 describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
-  it('exports AUTHOR_PROFILE, contacts, skills, experience, and 19 public this-project guides', () => {
+  it('exports AUTHOR_PROFILE, contacts, skills, experience, and 20 public this-project guides', () => {
     expect(AUTHOR_PROFILE.contacts).toEqual(AUTHOR_CONTACTS)
     expect(AUTHOR_SKILL_GROUPS.length).toBe(4)
     expect(COMMERCIAL_EXPERIENCE.length).toBe(6)
-    expect(THIS_PROJECT_PUBLIC_GUIDES).toHaveLength(19)
+    expect(THIS_PROJECT_PUBLIC_GUIDES).toHaveLength(20)
     expect(pickLocalized(AUTHOR_PROFILE.fullName, 'en')).toBe('Stanislav Krychevskyi')
     expect(pickLocalized(AUTHOR_PROFILE.fullName, 'ru')).toBe('Станислав Кричевский')
     expect(pickLocalized(AUTHOR_PROFILE.fullName, 'uk')).toBe('Станіслав Кричевський')

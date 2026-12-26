@@ -1,0 +1,278 @@
+---
+title: "Провайдер-незалежний AI Gateway: безкоштовний Multi-LLM failover за $0, Anti-VPN та SSE-стрімінг"
+sidebarLabel: "AI Gateway Blueprint"
+summary: "Повний інженерний blueprint AI-шлюзу Workfolio без зайвих залежностей: чому тут Native fetch + Strategy Pattern кращий за @nestjs/ai, $0/міс failover (Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, LocalFallback), KV-prefix grounding без векторної БД, 3-рівневий Redis-кеш, 4-шаровий Anti-VPN із 6-ключовим Lua-скриптом, захист OWASP LLM Top 10 та стійкий SSE-стрімінг."
+category: "this-project"
+format: "deep-dive"
+tags: ["ai-gateway", "llm", "nestjs", "sse", "security", "redis", "turnstile", "finops", "owasp-llm"]
+readingTime: "18 хв"
+publishedAt: "2026-12-26"
+order: 1
+tldr:
+  - "Zero-dependency Strategy Pattern (`AiProviderAdapter` + `OpenAiCompatibleAdapter` поверх нативного `fetch` у Node 24) реалізує суворо `$0/міс` multi-LLM шлюз без прив’язаних карток: **Groq → OpenRouter → Cloudflare Workers AI → NVIDIA NIM → LocalFallback**."
+  - "Публічні дані для grounding винесено до `@repo/shared-schemas` (вирішує ізоляцію `turbo prune --docker`), поєднують статичний KV-prefix (~550 токенів) та keyword retriever (`< 1 800` вхідних токенів) і не будять Neon Scale-to-Zero."
+  - "Захист поєднує **Cloudflare Turnstile** (capability-gated CSP), підписану `HttpOnly` куку `kb_ai_guest_id` (`Path=/api/ai`, `24h`, `0 PII`), атомарний **6-ключовий Redis Lua-скрипт**, санітайзер Unicode Tag smuggling, XSS-безпечний `AiSafeMarkdown` і редакцію голих префіксів ключів."
+  - "Для `@AgentFunction()` інструментів, `generateObject` і пропрієтарних стеків Anthropic/OpenAI/Gemini див. парну статтю: [Enterprise Blueprint на @nestjs/ai](/knowledge-base/nestjs/ai-mcp/nestjs-ai-enterprise-blueprint)."
+---
+
+## 1. Наскрізна архітектура та глосарій із перших принципів
+
+Додати публічного AI-асистента до портфоліо здається простим лише до зустрічі з двома обмеженнями продакшену: **суворо `$0/міс` без прив’язаних банківських карток** і **відкритий інтернет із ботами, VPN-абузом, prompt injection та жорсткими лімітами free-tier**.
+
+AI Gateway у Workfolio розв’язує обидві задачі, перетворюючи шар LLM на детермінований, capability-gated серверний конвеєр:
+
+```text
+Браузер (Guest / User / Admin)
+  ├── AiAssistantLoader (0 KB бандла чату до кліку; пульсуючий FAB; z-40 нижче AuthModal z-50)
+  ├── Невидимий Cloudflare Turnstile (action='ai_chat', лише Guests, capability-gated CSP)
+  └── POST /api/ai/chat (JSON + cookie kb_ai_guest_id -> SSE text/event-stream)
+        └── Vercel Rewrite (/api/*)  [Plan B: App Router streaming route при буферизації]
+              └── NestJS 12 AiController (@SkipTimeout, CsrfOriginMiddleware, ZodValidationPipe)
+                    ├── 1. Ліміт maxInputChars та доступність провайдера (400 / 503 до стріму)
+                    ├── 2. TurnstileService (siteverify + hostname + action + idempotency_key + Redis replay shield)
+                    ├── 3. Tier 0 Curated Starters (curated-starter: 0 токенів, 0 денної квоти, 10/min burst)
+                    ├── 4. Tier 1 Redis Cache (ai:cache:<locale>:<provider>:<hash>, 24h ± 10% TTL jitter)
+                    ├── 5. AiQuotaService (1x атомарний 6-ключовий Lua: daily до burst, MAX(IP,Cookie)<=3 Guest,
+                    │                      USER<=10, ADMIN<=50, IP umbrella<=25, Global<=180 + алерт на 144)
+                    ├── 6. Single-Flight inFlight Map (maxEntries=100, abort очікування ізольовано від лідера)
+                    ├── 7. AiContextBuilderService (Static KV-Prefix + Keyword Top-K <1800 tok + Tag sanitizer)
+                    └── 8. AiGatewayService (Strategy Pattern + 60s Circuit Breaker + OnModuleDestroy abort)
+                          ├── Wave 1: Groq Free LPU         (450 симв. /  650 out tok)
+                          ├── Wave 2: OpenRouter :free      (600 симв. /  950 out tok)
+                          ├── Wave 3: Cloudflare Workers AI (500 симв. /  800 out tok)
+                          ├── Wave 4: NVIDIA NIM curated    (700 симв. / 1100 out tok, capability-gated)
+                          └── Wave 0: LocalFallbackAdapter  (local-deterministic, $0, 0мс, завжди активний)
+```
+
+### Глосарій базових термінів
+
+- **LLM Gateway (AI-шлюз):** серверний проксі між браузером і провайдерами моделей, який централізує автентифікацію, квоти, кешування, failover, фільтрацію вводу й телеметрію, приховуючи API-ключі від клієнта.
+- **BPE-токенізація та коефіцієнт кирилиці (`×1.6–2.0`):** Byte-Pair Encoding розбиває слова на підслова. Оскільки англійська переважає в корпусах токенізаторів, український і російський тексти споживають у **1.6–2.0 раза більше токенів**, тому `maxInputChars` і `maxOutputTokens` налаштовані окремо для кожного провайдера.
+- **TTFT (Time To First Token):** час від надсилання запиту до отримання першого видимого токена. В адаптері діє суворий таймер `12s` TTFT (вимикається після першого видимого чанка) та загальна стеля `30s` на стрім.
+- **SSE (Server-Sent Events) проти WebSockets:** потік відповіді однонапрямлений (сервер → клієнт). SSE працює поверх звичайного HTTP/1.1–2 без апгрейд-рукопожаття, природно проходить через проксі Next.js/Render і чисто скасовується через `AbortController`.
+- **Context Grounding проти Vector RAG:** *grounding* додає перевірені факти до системного промпту. Коли весь публічний корпус компактний (CV, 18 ADR, ~20 описів гайдів), детермінований пошук за ключовими словами в RAM швидший, дешевший і не будить сплячий Neon PostgreSQL.
+- **Read-Only Q&A проти Tool Calling:** бот не викликає функції, не пише у БД і не читає приватні файли — клас загроз **OWASP LLM06 (Excessive Agency)** усунуто архітектурно.
+
+---
+
+## 2. Чому тут `Native fetch + Strategy Pattern`, а не `@nestjs/ai`
+
+Офіційний пакет `@nestjs/ai` (поверх Vercel AI SDK `ai`) чудово підходить для enterprise-агентів, **але для цього публічного free-tier віджета він створював би зайве тертя** з чотирьох конкретних причин:
+
+1. **Нелінійний конвеєр до старту стріму:** кожен запит проходить `ліміт провайдера → Turnstile siteverify → Tier 0 curated → Tier 1 cache → 6-ключовий Lua → Single-Flight → meta на першому чанку → кастомний Zod SSE`. Вписувати це у пряму абстракцію `useChat()` складніше, ніж мати явний оркестратор.
+2. **100% Read-Only та єдиний OpenAI-протокол:** ми не використовуємо `@AgentFunction()` і `generateObject`. Усі чотири хмарні провайдери (`Groq`, `OpenRouter`, `Cloudflare Workers AI`, `NVIDIA NIM`) працюють за однаковим контрактом OpenAI Chat Completions SSE (`POST .../chat/completions`, `stream: true`).
+3. **Особливості free-tier шлюзів виправляються за хвилини:** OpenRouter потребує `HTTP-Referer` і `X-Title`, reasoning-моделі (Qwen / DeepSeek) віддають `reasoning_content` або розбивають `<think>...</think>` між TCP-чанками, а тіла помилок провайдера не мають потрапляти до клієнта. У власному адаптері ці правки прозорі й контрольовані.
+4. **Нуль ризику dependency churn:** стек `NestJS 12` + `Zod 4` + `TypeScript 7` + `Node 24` Native ESM у контейнері `512 MB` Render Free виграє від відсутності зайвих SDK і передбачуваного споживання пам’яті.
+
+> [!TIP] Парний Enterprise Blueprint (`@nestjs/ai` + `ai` v7)
+> Якщо потрібні `generateObject` пайплайни, RBAC-інструменти `@AgentFunction()`, мікс пропрієтарних Anthropic/OpenAI/Gemini або human-in-the-loop сценарії — див. другу статтю: [Enterprise Blueprint на @nestjs/ai](/knowledge-base/nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).
+
+### Ядро `OpenAiCompatibleAdapter`
+
+```typescript title="apps/api/src/modules/ai/adapters/openai-compatible.adapter.ts"
+// Потоковий фільтр вирізає <think>...</think> навіть коли TCP розрізав тег посередині.
+class ThinkTagFilter {
+  private insideThink = false
+  private pending = ''
+
+  push(chunk: string): string {
+    let input = this.pending + chunk
+    this.pending = ''
+    let output = ''
+    while (input.length > 0) {
+      if (this.insideThink) {
+        const closeIdx = input.indexOf('</think>')
+        if (closeIdx === -1) {
+          const keep = findPotentialTagPrefixLength(input, '</think>')
+          this.pending = keep > 0 ? input.slice(-keep) : ''
+          return output
+        }
+        this.insideThink = false
+        input = input.slice(closeIdx + '</think>'.length)
+      } else {
+        const openIdx = input.indexOf('<think>')
+        if (openIdx === -1) {
+          const keep = findPotentialTagPrefixLength(input, '<think>')
+          if (keep > 0) {
+            output += input.slice(0, -keep)
+            this.pending = input.slice(-keep)
+          } else {
+            output += input
+          }
+          return output
+        }
+        output += input.slice(0, openIdx)
+        this.insideThink = true
+        input = input.slice(openIdx + '<think>'.length)
+      }
+    }
+    return output
+  }
+}
+```
+
+Ключові гарантії `OpenAiCompatibleAdapter.stream()`:
+- **Тіло помилки провайдера не читається** при non-2xx — викидається `AiProviderError` лише з ID провайдера та HTTP-статусом (`retryable` для `408`, `429`, `5xx`).
+- **Очищення мережевих помилок** через `redactSensitiveErrorText()` до запису в логи чи Sentry.
+- **Скидання `12s` TTFT-таймера** виключно після першого непорожнього видимого чанка після `ThinkTagFilter`.
+- **Гарантоване очищення у `finally`**: `reader.cancel()`, `reader.releaseLock()` і зняття слухача `AbortSignal`.
+
+---
+
+## 3. Ланцюжок failover, 60s Circuit Breaker та ізоляція приватності
+
+`AiGatewayService` (`apps/api/src/modules/ai/services/ai-gateway.service.ts`) реєструє всі 5 адаптерів через `createDefaultAdapters()` на основі env-змінних (`DEFAULT_AI_MODELS` в `apps/api/src/config/app.config.ts`). Ротація моделей не потребує правок UI чи перезбірки фронтенду — достатньо оновити `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL` або `NVIDIA_NIM_MODEL` на Render.
+
+### Метадані на першому чанку (`meta-on-first-chunk`)
+
+Подія SSE `meta` надсилається **лише після отримання першого видимого фрагмента тексту**. Це дозволяє в режимі `Auto` перехопити ранній збій (`429`, `5xx`, TTFT-таймаут **або порожню видиму відповідь**, коли `<think>` витратив увесь ліміт), відкрити **60-секундний circuit breaker** і прозоро перейти до наступного провайдера без спотворення метаданих:
+
+- **Ланцюжок `Auto (Smart Fallback)`:** `Groq → OpenRouter → Cloudflare Workers AI → NVIDIA NIM → LocalFallbackAdapter`.
+- **Урахування circuit breaker у квоті:** `hasAvailableLiveProvider()` перевіряє `!isCircuitOpen(id)` до списання глобального денного ліміту `180/day`.
+- **Ізоляція приватності при явному виборі:** якщо користувач явно обрав `Cloudflare · Edge AI` (через політику no-training) і Cloudflare недоступний, запит відкочується **суворо на `local-fallback`**, ніколи не перенаправляючись до `OpenRouter`.
+- **Capability-gated список:** ненастроєні провайдери залишаються видимими у `GET /api/ai/config` з `available: false` (так `NVIDIA NIM · Deep` відображається вимкненим із бейджем `Офлайн` до додавання `NVIDIA_NIM_API_KEY`), а `AiModelSelector` автоматично повертається до `auto`, якщо збережений у `sessionStorage` провайдер став недоступним.
+
+---
+
+## 4. Математика `$0/міс` Free-Tier (грудень 2026)
+
+До жодного LLM-провайдера **не прив’язана картка** — межа Denial-of-Wallet фізично становить **`$0.00`**.
+
+| Хвиля | Аліас в UI | Ліміт Free-Tier (без картки) | `maxInputChars` / `maxOutputTokens` | Модель за замовчуванням і деталі |
+| :--- | :--- | :--- | :---: | :--- |
+| Default | `Auto (Smart Fallback)` | Спільний пул (`Global 180/day`) | `500` / `750` | Готові відповіді Tier 0 (`0` квоти) + авто-failover |
+| Wave 1 | `Groq · Fast LPU` | ~10 RPM · ~100 RPD · `8k TPM / 200k TPD` | `450` / `650` | `qwen/qwen3.8-27b` — мінімальний TTFT, стислий ліміт під кирилицю |
+| Wave 2 | `OpenRouter · Free Pool` | ~20 RPM · `50 RPD` (`openrouter/free`) | `600` / `950` | Надсилає `HTTP-Referer` і `X-Title`; увімкнути `:free` у Privacy |
+| Wave 3 | `Cloudflare · Edge AI` | `10 000 Neurons/день` (`~293 req/d`) | `500` / `800` | `@cf/meta/llama-3.1-8b-instruct-fp8-fast`; права `Workers AI: Read + Edit` |
+| Wave 4 | `NVIDIA NIM · Deep` | ~40 RPM (некомерційний eval) | `700` / `1 100` | `meta/llama-3.3-70b-instruct`; курирувана модель замість 80-елементного списку |
+| Wave 0 | `Local · Offline` | Безліміт (`0 мс`, `$0`) | `500` / детерміновано | `local-deterministic` — Demo, локальна розробка або circuit open |
+
+> [!WARNING] Типові пастки при підключенні ключів
+> - **Ліміт `$0` в OpenRouter:** за балансу `$0.00` без картки безпечно залишити `Unlimited` — а ручний ліміт `$0` іноді трактується як «бюджет вичерпано» й блокує навіть `:free` моделі (`402/403`). Також перевірте `Settings → Privacy`, щоб безкоштовні ендпоінти були дозволені (інакше `404 No endpoints found matching your data policy`).
+> - **Права токена Cloudflare Workers AI:** для виклику `/ai/v1/chat/completions` потрібні **обидва** права — `Workers AI: Read` та `Workers AI: Edit` (прив’язані до вашого конкретного акаунта, без IP-фільтра через динамічний egress на Render).
+> - **Відкриті ваги ≠ юрисдикція інференсу:** запуск відкритої моделі (Qwen / Llama) на серверах Groq або Cloudflare підпорядковується політиці хоста, а не країні створення ваг. Для Cloudflare (no-training) та NVIDIA NIM (non-commercial eval) виведено окремі пояснення `privacyNoteKey` в `(i)` popover.
+> - **Чому відхилено Gemini Free Tier і Mistral:** безкоштовний тариф Gemini обмежує споживчі сценарії в EU/EEA, а API Mistral без прив’язаної картки повертає `HTTP 402`.
+
+---
+
+## 5. Context Grounding без векторної бази даних
+
+### Урок `turbo prune --docker` та перенесення SSoT
+
+Спочатку `AUTHOR_PROFILE`, `AUTHOR_SKILL_GROUPS` і `COMMERCIAL_EXPERIENCE` знаходилися у `apps/web/src/entities/workfolio-profile/author-profile.ts`. Під час Docker-збірки `turbo prune @repo/api --docker` каталог `apps/web` відкидається — бекенд не може імпортувати звідти дані.
+
+**Рішення:** чисті публічні дані профілю та курируваний список `THIS_PROJECT_PUBLIC_GUIDES` перенесено до `packages/shared-schemas/src/workfolio-profile.schema.ts` і реекспортуються в `apps/web`. Так обидва застосунки читають єдиний SSoT без витоку захищених `/knowledge-base/**` нотаток гостям.
+
+### KV-Prefix Caching системного промпту (`< 1 800` токенів)
+
+Провайдери кешують незмінний початок системного повідомлення в KV-пам’яті GPU:
+
+1. **Статичний префікс (~550 токенів, побайтово однаковий для локалі):** `STATIC_SYSTEM_RULES` + `STATIC_CORE_PROFILE` ідуть суворо першими.
+2. **Динамічний суфікс (~700–1 100 токенів):** `AiContextBuilderService` відбирає релевантні ADR (до 4), комерційні проєкти (до 2), публічні резюме гайдів (до 3) і живе зведення `/api/capabilities` у межах `AI_MAX_ESTIMATED_INPUT_TOKENS = 1 800` (`chars / 3.2`) — безпечно під лімітом `8k TPM` у Groq.
+
+---
+
+## 6. 3-рівневий кеш, Single-Flight та бюджет команд Upstash
+
+Безкоштовний Upstash Redis надає `500 000` команд/міс. Архітектура кешування тримає витрати нижче **`5.7%`** квоти навіть за повної денної активності `180/day`:
+
+- **Tier 0 — Готові стартери (`curated-starter`):** 4 локалізовані чипи (`stack_overview`, `zero_dollar_cloud`, `commercial_experience`, `security_architecture`) у режимі `Auto` відповідають миттєво за **0 токенів і 0 денної квоти** (захищені `10 req/min` burst).
+- **Tier 1 — Нормалізований кеш (`ai:cache:<locale>:<provider>:<hash>`):** для одиночних запитань (`history.length === 0`) видаляються невидимі символи та пунктуація, рядок зводиться до нижнього регістру й хешується у 16-символьний SHA-256 із TTL **`86 400s ± 10%` jitter**.
+- **In-process Single-Flight:** обмежений `inFlight` `Map` (`maxEntries = 100`) об’єднує одночасні однакові запити в **один** виклик провайдера. Зовнішній блок `try ... finally` гарантує, що від’єднання очікуючого клієнта не очистить `hardTimer` і `AbortController` у лідера.
+- **Математика Upstash:** `180` промахів × 3 команди (`540`) + `~200` попадань × 2 (`400`) ≈ `940 команд/день` ≈ `28.2k команд/міс` (`< 5.7%` від `500k`).
+
+---
+
+## 7. OWASP LLM Top 10 та 4-шаровий Anti-VPN
+
+### Чому браузер не віддає IMEI/MAC
+
+Вебзастосунки не мають доступу до IMEI, MAC або серійного номера CPU, а прихований Canvas/WebGL fingerprinting порушує EU ePrivacy. У продакшені працюють **4 прозорі шари**:
+
+1. **Підписана `HttpOnly` кука (`kb_ai_guest_id`, `Path=/api/ai`, `24h`, `0 PII`):** випадковий UUID із підписом `HMAC(JWT_SECRET, 'ai-guest')`. Lua перевіряє `MAX(guestIpCount, guestCookieCount) < 3`: перемикання VPN не скидає лічильник куки, а очищення кук впирається в IP.
+2. **Cloudflare Turnstile (capability-gated CSP, лише Guests):** перевіряє JA3/JA4 TLS-відбиток і репутацію ASN. `TurnstileService` суворо звіряє `success === true`, `hostname` ∈ `appConfig.allowedOrigins`, `action === 'ai_chat'`, `idempotency_key: randomUUID()` під час 1 ретраю (`3s` таймаут) і Redis replay shield (`ai:turnstile:used:<sha256>`, `SET NX EX 360`). Домен `https://challenges.cloudflare.com` додається до CSP `script-src` і `frame-src` **лише коли задано `NEXT_PUBLIC_TURNSTILE_SITE_KEY`**.
+3. **Вартість реальної особи для `+7`:** перехід із `3/day` (`GUEST`) на `10/day` (`USER`) вимагає підтвердженого Email OTP або Google/GitHub OAuth PKCE під NAT-дружнім парасольковим лімітом `25/day` на IP.
+4. **Глобальний Circuit Breaker (`180/day`) + алерт на `144/day`:** на `80%` (`144/180`) одноразовий `SET NX EX 86400` надсилає алерт у Telegram `#alerts`; на `180/180` шлюз безшовно переходить на `LocalFallbackAdapter`.
+
+### Атомарний 6-ключовий Redis Lua-скрипт (daily до burst)
+
+```lua title="apps/api/src/modules/ai/ai-quota.lua.ts"
+-- KEYS[1]=burst, [2]=guest:ip, [3]=guest:cid, [4]=user, [5]=ip-all, [6]=global
+-- Денна квота перевіряється ДО burst: на 4-му повідомленні гостя за 60 секунд сервер
+-- одразу повертає GUEST_DAILY_LIMIT_REACHED (відкриваючи картку +7 за вхід),
+-- а не загальну помилку BURST_EXCEEDED.
+local guestIpCount = tonumber(redis.call('GET', KEYS[2]) or '0')
+local guestCookieCount = hasDistinctCookie == 1 and tonumber(redis.call('GET', KEYS[3]) or '0') or 0
+local effectiveGuestCount = math.max(guestIpCount, guestCookieCount)
+
+if roleMode == 'GUEST' and effectiveGuestCount >= guestDailyLimit then
+  return {0, 'GUEST_DAILY_LIMIT_REACHED', 0, guestDailyLimit, math.max(redis.call('TTL', KEYS[2]), redis.call('TTL', KEYS[3]), 60)}
+end
+
+local burstCount = tonumber(redis.call('GET', KEYS[1]) or '0')
+if burstCount >= burstLimit then
+  return {0, 'BURST_EXCEEDED', 0, burstLimit, math.max(redis.call('TTL', KEYS[1]), 1)}
+end
+-- При ALLOWED усі потрібні INCR + EXPIRE виконуються атомарно за 1 RTT до Redis.
+```
+
+### Prompt Injection, XSS та редакція секретів
+
+- **OWASP LLM01 (Unicode Tag smuggling):** `ai-text.util.ts` прибирає невидимі керуючі символи та теги `/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]|\u{E0000}-\u{E007F}/gu`, екранує `<`/`>` та загортає ввід у `<user_question>...</user_question>`. *(Синтаксис `\p{Block=Tags}` викликає `SyntaxError` у JS/V8 — використовується явний діапазон кодпоінтів.)*
+- **OWASP LLM05 (нуль `dangerouslySetInnerHTML`):** `AiSafeMarkdown` рендерить виключно декларативні React-елементи (текст, `**жирний**`, inline-код, списки й перевірені відносні маршрути `!path.startsWith('//') && /^\/[a-z0-9/_-]*$/`).
+- **OWASP LLM02 (нуль витоків і подвійний scrubbing):** текст промптів не надсилається в PostHog/Sentry, поле вводу має `data-ph-no-capture="true"`, `apps/api/src/instrument.ts` вирізає AI/Turnstile поля та куку `kb_ai_guest_id`, а `redactSensitiveErrorText()` у `apps/api/src/common/utils/log-sanitizer.util.ts` маскує креды в URL, `Bearer`/`Basic` **і голі префікси ключів** (`sk-or-v1-...`, `gsk_...`, `nvapi-...`).
+
+---
+
+## 8. Життєвий цикл SSE та мінімалістичний UI
+
+### Інваріанти стрімінгу на бекенді (`POST /api/ai/chat`)
+
+- `@SkipTimeout()` вимикає глобальний `15s` `TimeoutInterceptor` (діють власні `12s` TTFT та `30s` загальна межа).
+- Заголовки вимикають буферизацію проксі: `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`, `res.flushHeaders()`.
+- Від’єднання клієнта відстежується через **`res.once('close', ...)`** (сумісно з Envoy / Render HTTP/2 keep-alive), а не `req.on('close')`.
+- `AiGatewayService.onModuleDestroy()` під час `SIGTERM` миттєво скасовує всі активні `AbortController`.
+- **Plan B (якщо Vercel external rewrite буферизує SSE):** тонкий App Router handler `apps/web/src/app/api/ai/chat/route.ts` із `dynamic = 'force-dynamic'` і `maxDuration = 60`.
+
+### Ергономіка фронтенду та відсутність стрибків скролу
+
+- **`0 KB` на першому рендері:** `AiAssistantLoader` показує лише компактну кнопку з пульсуючою крапкою (`motion-safe:animate-ping`), завантажуючи `AiAssistantSheet` ліниво через `next/dynamic(..., { ssr: false })`.
+- **Збереження діалогу та `401` Silent Refresh:** `ai-stream-client.ts` парсить подрібнені SSE-чанки й один раз повторює запит через `refreshSessionSingleFlight()` при `401 ACCESS_TOKEN_EXPIRED`; `sessionStorage` (`workfolio:ai:chat`) зберігає до 6 повідомлень і чернетку на час OAuth-редиректу.
+- **Чистий composer без смикань:** єдина заокруглена картка вводу підсвічується суворо за `has-[textarea:focus]:` (кліки по кнопках панелі не блимають рамкою). `AiModelSelector` побудовано на **немодальному `@repo/ui` `Popover` listbox** замість `Radix Select`, щоб відкриття списку моделей не блокувало скрол сторінки й не ховало смугу прокрутки, а фіксовані контейнери зміщено на `calc(... + var(--removed-body-scroll-bar-size, 0px))` для стабільності під час відкриття `AuthModal` чи `Cmd+K`.
+
+---
+
+## 9. Компроміси, чекліст і запитання для співбесіди
+
+| Рішення | Перевага | Прийнятий компроміс |
+| :--- | :--- | :--- |
+| Native `fetch` + Strategy Pattern | 0 зайвих залежностей, повний контроль `<think>`, Lua, TTFT та редакції секретів | Власний SSE-парсер замість хелперів `ai` SDK |
+| Keyword Retriever + KV-Prefix (`< 1 800` tok) | `$0`, `< 5 мс`, 0 пробуджень Neon, точні посилання | Немає семантичного пошуку синонімів на великих корпусах |
+| `kb_ai_guest_id` + Turnstile + `180/day` | 4-шаровий anti-VPN і жорстка стеля `$0` | Гостю потрібні cookie та перевірка для live-запитів |
+| Немодальний `Popover` вибору моделі | Вільний скрол сторінки, нуль стрибків, ліміти у списку | Ручна розмітка `role="listbox"` замість вбудованого typeahead `Select` |
+
+### Чекліст перенесення AI Gateway у новий проєкт
+
+- [x] Почати з безкоштовного `LocalFallbackAdapter` і capability-прапорця до підключення ключів LLM.
+- [x] Зберігати публічні дані grounding у спільному пакеті (`@repo/shared-schemas`), сумісному з `turbo prune --docker`.
+- [x] Розміщувати незмінні правила та профіль на початку system prompt заради KV-prefix caching.
+- [x] Перевіряти денну квоту до burst в одному атомарному Redis Lua-скрипті та надсилати алерт на `80%`.
+- [x] Надсилати SSE `meta` лише після першого видимого чанка для безшовного failover.
+- [x] Не логувати текст промптів і вирізати голі префікси ключів (`sk-or-v1-`, `gsk_`, `nvapi-`) у санітайзері помилок.
+- [x] Рендерити вивід LLM декларативно без `dangerouslySetInnerHTML` і з суворою валідацією відносних маршрутів.
+
+:::qa[Чому в Redis Lua-скрипті денна квота перевіряється раніше за burst-ліміт?]
+Якщо гість надсилає 4-й запит швидше ніж за хвилину, пріоритет burst повернув би загальну помилку `BURST_EXCEEDED` («зачекайте 60 сек»), хоча денний ліміт уже вичерпано. Пріоритет денної квоти одразу повертає `GUEST_DAILY_LIMIT_REACHED` і коректно відкриває картку входу `+7`.
+:::
+
+:::qa[Як захиститися від обходу квоти через VPN без інвазивного fingerprinting?]
+Через 4 прозорі шари: (1) технічна HMAC-кука `kb_ai_guest_id` (`HttpOnly`, `Path=/api/ai`, `24h`, `0 PII`) із перевіркою `MAX(IP, Cookie) < 3`, (2) невидимий Cloudflare Turnstile (JA3/JA4, ASN-репутація, Redis replay shield), (3) підтверджена пошта OTP / OAuth PKCE для бонусу `+7` під лімітом `25/day` на IP, і (4) глобальний вимикач `180/day` на free-tier без прив’язаної картки.
+:::
+
+:::qa[Навіщо відкладати надсилання SSE `meta` до першого видимого чанка?]
+Після надсилання `meta` клієнт уже зафіксував провайдера. Відкладений `meta` дозволяє перехопити `429`, `5xx`, таймаут TTFT і порожню reasoning-відповідь до першого видимого токена, відкрити 60-секундний circuit breaker і прозоро перемкнутися на резервний адаптер із чесними метаданими.
+:::
+
+:::qa[Чому вибір моделі перевели з `Radix Select` на немодальний `Popover`?]
+`@radix-ui/react-select` жорстко вмикає `react-remove-scroll`, додає `body[data-scroll-locked]` і ховає смугу прокрутки сторінки. При скиданні `scrollbar-gutter: stable` фіксований віджет справа стрибає приблизно на 15px. Немодальний `Popover` залишає скролбар на місці й забезпечує нульовий зсув інтерфейсу.
+:::
