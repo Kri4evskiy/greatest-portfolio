@@ -114,4 +114,64 @@ describe('AiContextBuilderService (KV-Prefix, Grounding & LLM01 Sanitizer)', () 
       }
     }
   })
+
+  it('keeps project own stack separate from past employer stacks and prevents false refusal on "Что за проект?"', async () => {
+    const ruCtx = builder.buildContext({
+      userQuery: 'Что за проект?',
+      locale: 'ru',
+      history: [],
+      capabilitiesSummary: 'mode=production, redis=true',
+    })
+    const sys = ruCtx.messages[0]?.content ?? ''
+
+    // Explicit positive allowance for normal questions + no-leak rule for compact models (e.g. Cloudflare 8B)
+    expect(sys).toContain('ВСЕГДА отвечайте на обычные вопросы')
+    expect(sys).toContain('Никогда не упоминайте тег `<user_question>`')
+    // Separate Workfolio's own stack from past employer stacks (e.g. Risesoft tRPC)
+    expect(sys).toContain('### This Workfolio Project (Greatest Portfolio)')
+    expect(sys).toContain('This Project Own Stack: Next.js 16')
+    expect(sys).toContain('НЕ стек этого проекта')
+    // Clickable route links inside static profile encourage models like OpenRouter to emit Markdown links
+    expect(sys).toContain('[CV](/cv)')
+    expect(sys).toContain('[Architecture](/architecture)')
+    // Dynamic context prioritizes Workfolio guides over accidental Cyrillic "проект -> проектную" employer matches
+    expect(sys).toContain('Matched Public Guides')
+    expect(ruCtx.estimatedInputTokens).toBeLessThanOrEqual(1_800)
+
+    // LocalFallbackAdapter returns Workfolio project overview instead of Superscript/Risesoft employer history
+    const fallback = new LocalFallbackAdapter()
+    const chunks: string[] = []
+    for await (const chunk of fallback.stream({
+      messages: [],
+      locale: 'ru',
+      userQuery: 'Что за проект?',
+      maxOutputTokens: 1_200,
+      signal: new AbortController().signal,
+    })) {
+      chunks.push(chunk.text)
+    }
+    const fallbackOutput = chunks.join('')
+    expect(fallbackOutput).toContain('Собственный стек проекта')
+    expect(fallbackOutput).toContain('NestJS 12 Native ESM')
+    expect(fallbackOutput).not.toContain('Superscript Systems')
+    expect(fallbackOutput).not.toContain('Risesoft')
+  })
+
+  it('still matches commercial employer projects when query explicitly asks about experience or companies', async () => {
+    const fallback = new LocalFallbackAdapter()
+    const chunks: string[] = []
+    for await (const chunk of fallback.stream({
+      messages: [],
+      locale: 'ru',
+      userQuery: 'Какие проекты были в Risesoft и на Kyivstar?',
+      maxOutputTokens: 1_200,
+      signal: new AbortController().signal,
+    })) {
+      chunks.push(chunk.text)
+    }
+    const output = chunks.join('')
+    expect(output).toContain('Risesoft')
+    expect(output).toContain('Brander')
+    expect(output).toContain('shop.kyivstar.ua')
+  })
 })

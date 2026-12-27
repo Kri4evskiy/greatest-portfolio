@@ -13,6 +13,8 @@ export const AI_LOCAL_ALERT_STORE_MAX_ENTRIES = 32
 
 export const AI_GUEST_HASH_LENGTH = 24
 export const AI_CACHE_HASH_LENGTH = 16
+/** Bump when system prompt rules or static grounding facts change to invalidate stale Tier 1 cache entries. */
+export const AI_CACHE_PROMPT_EPOCH = 'v2'
 
 export const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 export const TURNSTILE_TIMEOUT_MS = 3_000
@@ -49,7 +51,7 @@ export const AI_RETRIEVAL_LIMITS = {
   fallbackMaxAdrs: 3,
   fallbackMaxExperience: 2,
   fallbackMaxGuides: 2,
-  systemBudgetRatio: 0.78,
+  systemBudgetRatio: 0.82,
   minDynamicChars: 200,
   minTokenLength: 2,
 } as const

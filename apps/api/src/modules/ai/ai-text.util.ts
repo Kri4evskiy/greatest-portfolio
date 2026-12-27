@@ -135,6 +135,10 @@ const RETRIEVAL_STOPWORDS = new Set([
   'что',
   'это',
   'эту',
+  'этот',
+  'этом',
+  'этого',
+  'этой',
   'был',
   'есть',
   'если',
@@ -163,6 +167,10 @@ const RETRIEVAL_STOPWORDS = new Set([
   'ти',
   'то',
   'це',
+  'цей',
+  'цього',
+  'цьому',
+  'цій',
   'чи',
   'ще',
   'як',
@@ -219,6 +227,11 @@ const CYRILLIC_RETRIEVAL_SYNONYMS: ReadonlyArray<readonly [string, readonly stri
   ['впн', ['turnstile', 'quota', 'cookie', 'ai-gateway']],
   ['архитект', ['architecture', 'fsd', 'nestjs', 'monorepo', 'adr']],
   ['архітект', ['architecture', 'fsd', 'nestjs', 'monorepo', 'adr']],
+  ['проект', ['workfolio', 'monorepo', 'turborepo', 'architecture', 'adr']],
+  ['проєкт', ['workfolio', 'monorepo', 'turborepo', 'architecture', 'adr']],
+  ['портфол', ['workfolio', 'monorepo', 'turborepo', 'architecture', 'adr']],
+  ['сайт', ['workfolio', 'monorepo', 'turborepo', 'architecture', 'adr']],
+  ['воркфол', ['workfolio', 'monorepo', 'turborepo', 'architecture', 'adr']],
   ['монореп', ['monorepo', 'turborepo', 'pnpm']],
   ['стек', ['nextjs', 'nestjs', 'prisma', 'redis', 'typescript']],
   ['технолог', ['nextjs', 'nestjs', 'prisma', 'redis', 'typescript']],
@@ -323,15 +336,111 @@ export function tokenizeForRetrieval(text: string): string[] {
   return [...expanded]
 }
 
-/** Counts how many query tokens occur as case-insensitive substrings inside `haystack`. */
+const PROJECT_OVERVIEW_STEMS = [
+  'workfolio',
+  'portfolio',
+  'project',
+  'site',
+  'проект',
+  'проєкт',
+  'портфол',
+  'сайт',
+  'воркфол',
+] as const
+
+const PROJECT_OVERVIEW_EXPANDED_TOKENS = new Set([
+  'workfolio',
+  'monorepo',
+  'turborepo',
+  'architecture',
+  'adr',
+  'portfolio',
+  'project',
+  'site',
+])
+
+const EXPERIENCE_INTENT_STEMS = [
+  'experience',
+  'career',
+  'company',
+  'employer',
+  'cv',
+  'resume',
+  'superscript',
+  'risesoft',
+  'brander',
+  'devsx',
+  'aihelps',
+  'velas',
+  'stripe',
+  'xyflow',
+  'kyivstar',
+  'd3',
+  'trpc',
+  'опыт',
+  'досвід',
+  'компан',
+  'работ',
+  'робот',
+  'резюме',
+] as const
+
+function matchesAnyStem(token: string, stems: readonly string[]): boolean {
+  return stems.some((stem) => token.startsWith(stem))
+}
+
+/**
+ * Classifies whether a query asks about the Workfolio project itself rather than
+ * past commercial employers or a narrow subsystem (e.g. Redis, Sentry, Auth).
+ */
+export function classifyProjectQueryIntent(tokens: readonly string[]): {
+  isGeneralProjectOverview: boolean
+  suppressEmployerFallback: boolean
+} {
+  const mentionsProject = tokens.some((token) => matchesAnyStem(token, PROJECT_OVERVIEW_STEMS))
+  if (!mentionsProject) {
+    return { isGeneralProjectOverview: false, suppressEmployerFallback: false }
+  }
+  const hasExperienceIntent = tokens.some((token) => matchesAnyStem(token, EXPERIENCE_INTENT_STEMS))
+  if (hasExperienceIntent) {
+    return { isGeneralProjectOverview: false, suppressEmployerFallback: false }
+  }
+  const hasNarrowTopicToken = tokens.some(
+    (token) => !matchesAnyStem(token, PROJECT_OVERVIEW_STEMS) && !PROJECT_OVERVIEW_EXPANDED_TOKENS.has(token),
+  )
+  return {
+    isGeneralProjectOverview: !hasNarrowTopicToken,
+    suppressEmployerFallback: true,
+  }
+}
+
+/**
+ * Counts how many query tokens match the start of any word or hyphen/dot-delimited subtoken in `haystack`
+ * (case-insensitive), matching `kyivstar` inside `shop.kyivstar.ua` and `ai-gateway` while preventing
+ * mid-word false positives such as Cyrillic `проект` matching `спроектировал`.
+ */
 export function scoreKeywordOverlap(queryTokens: readonly string[], haystack: string): number {
   if (queryTokens.length === 0) {
     return 0
   }
-  const lower = haystack.toLowerCase()
+  const rawWords = haystack.toLowerCase().split(WORD_SPLIT_REGEX).filter(Boolean)
+  if (rawWords.length === 0) {
+    return 0
+  }
+  const haystackWords: string[] = []
+  for (const word of rawWords) {
+    haystackWords.push(word)
+    if (word.includes('-') || word.includes('.')) {
+      for (const part of word.split(/[.-]+/)) {
+        if (part.length > 0) {
+          haystackWords.push(part)
+        }
+      }
+    }
+  }
   let score = 0
   for (const token of queryTokens) {
-    if (lower.includes(token)) {
+    if (haystackWords.some((word) => word.startsWith(token))) {
       score += 1
     }
   }

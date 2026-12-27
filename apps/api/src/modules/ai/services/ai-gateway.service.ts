@@ -778,7 +778,8 @@ export class AiGatewayService implements OnModuleDestroy {
         model: activeModel,
         citations: context.citations,
       }
-      if (cacheKey && activeSource === AI_RESPONSE_SOURCE.live && accumulated.length > 0) {
+      const leakedInternalTag = accumulated.includes('<user_question>') || accumulated.includes('</user_question>')
+      if (cacheKey && activeSource === AI_RESPONSE_SOURCE.live && accumulated.length > 0 && !leakedInternalTag) {
         await this.cacheService.setCachedResponse(cacheKey, payload)
       }
       flight?.resolve(payload)

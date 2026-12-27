@@ -11,6 +11,7 @@ import { REDIS_KEYS } from '../../../redis/redis-keys.js'
 import {
   AI_CACHE_HASH_LENGTH,
   AI_CACHE_JITTER_RATIO,
+  AI_CACHE_PROMPT_EPOCH,
   AI_CACHE_TTL_SECONDS,
   AI_IN_MEMORY_CACHE_MAX_ENTRIES,
   AI_SINGLE_FLIGHT_MAX_ENTRIES,
@@ -117,7 +118,7 @@ export class AiCacheService {
     if (normalized.length < AI_CHAT_LIMITS.minMeaningfulChars) {
       return null
     }
-    const hash = sha256Hex(normalized).slice(0, AI_CACHE_HASH_LENGTH)
+    const hash = sha256Hex(`${AI_CACHE_PROMPT_EPOCH}:${normalized}`).slice(0, AI_CACHE_HASH_LENGTH)
     return REDIS_KEYS.aiResponseCache(locale, providerKey, hash)
   }
 
