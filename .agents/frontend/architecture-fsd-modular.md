@@ -31,10 +31,11 @@ apps/web/
 ## 2. Internal Slice Anatomy (`features/<slice>/`, `entities/<slice>/`)
 
 - **`ui/`** — React presentation components (RSC or Client Components).
+- **`hooks/`** — Optional slice-local React hooks extracted strictly to simplify a single slice's component logic and never imported outside that slice (reusable cross-slice client hooks belong in `shared/hooks/`).
 - **`queries/`** — **Exclusively** `TanStack Query` fetchers, `queryOptions`, and hooks (`useQuery`/`useMutation`/`useInfiniteQuery`). **Never** place `BroadcastChannel`, `localStorage`, `sessionStorage`, or DOM side effects inside `queries/`.
 - **`lib/`** — Pure domain helpers, parsers, validators, and cross-tab synchronizers (e.g. `features/auth/lib/auth-cross-tab-sync.ts`).
 - **`__tests__/`** — Co-located unit (`*.test.ts(x)`) and MSW integration (`*.integration.test.tsx`) tests.
-- **`shared/hooks/`** — Reusable client-only hooks without direct API calls (`use-cached-auth.ts`, `use-track-exploration.ts`).
+- **`shared/hooks/`** — Reusable cross-slice client-only hooks without direct API calls (`use-cached-auth.ts`, `use-track-exploration.ts`).
 
 ## 3. FSD Slice Group Pattern (`features/interactive-labs/<slug>/`)
 

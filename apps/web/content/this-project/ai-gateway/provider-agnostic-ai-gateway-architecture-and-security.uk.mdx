@@ -28,7 +28,7 @@ AI Gateway у Workfolio розв’язує обидві задачі, пере�
   └── POST /api/ai/chat (JSON + cookie kb_ai_guest_id -> SSE text/event-stream)
         └── Vercel Rewrite (/api/*)  [Plan B: App Router streaming route при буферизації]
               └── NestJS 12 AiController (@SkipTimeout, CsrfOriginMiddleware, ZodValidationPipe)
-                    ├── 1. Ліміт maxInputChars та доступність провайдера (400 / 503 до стріму)
+                    ├── 1. Осмислений ввід (>=3 симв., >=2 літери/цифри), maxInputChars і доступність (400 / 503)
                     ├── 2. TurnstileService (siteverify + hostname + action + idempotency_key + Redis replay shield)
                     ├── 3. Tier 0 Curated Starters (curated-starter: 0 токенів, 0 денної квоти, 10/min burst)
                     ├── 4. Tier 1 Redis Cache (ai:cache:<locale>:<provider>:<hash>, 24h ± 10% TTL jitter)
@@ -177,8 +177,8 @@ class ThinkTagFilter {
 Безкоштовний Upstash Redis надає `500 000` команд/міс. Архітектура кешування тримає витрати нижче **`5.7%`** квоти навіть за повної денної активності `180/day`:
 
 - **Tier 0 — Готові стартери (`curated-starter`):** 4 локалізовані чипи (`stack_overview`, `zero_dollar_cloud`, `commercial_experience`, `security_architecture`) у режимі `Auto` відповідають миттєво за **0 токенів і 0 денної квоти** (захищені `10 req/min` burst).
-- **Tier 1 — Нормалізований кеш (`ai:cache:<locale>:<provider>:<hash>`):** для одиночних запитань (`history.length === 0`) видаляються невидимі символи та пунктуація, рядок зводиться до нижнього регістру й хешується у 16-символьний SHA-256 із TTL **`86 400s ± 10%` jitter**.
-- **In-process Single-Flight:** обмежений `inFlight` `Map` (`maxEntries = 100`) об’єднує одночасні однакові запити в **один** виклик провайдера. Зовнішній блок `try ... finally` гарантує, що від’єднання очікуючого клієнта не очистить `hardTimer` і `AbortController` у лідера.
+- **Tier 1 — Нормалізований кеш (`ai:cache:<locale>:<provider>:<hash>`):** для одиночних запитань (`history.length === 0`) видаляються невидимі символи та пунктуація, рядок зводиться до нижнього регістру й хешується у 16-символьний SHA-256 із TTL **`86 400s ± 10%` jitter**. Якщо після очищення довжина `< 2` символів (наприклад, суцільна пунктуація `"???"` чи `"..."`), `buildCacheKey()` повертає `null` — це виключає колізію різних сміттєвих рядків на одному порожньому хеші.
+- **In-process Single-Flight:** обмежений `inFlight` `Map` (`maxEntries = 100`) об’єднує одночасні однакові запити в **один** виклик провайдера. Зовнішній блок `try ... finally` гарантує, що від’єднання очікуючого клієнта не очистить `hardTimer` і `AbortController` у лідера, а при спрацюванні власного `30s` `hardTimer` у waiter’а він миттєво надсилає SSE `UPSTREAM_TIMEOUT` і завершується, не провалюючись у цикл кандидатів і не ламаючи circuit breaker здорового провайдера.
 - **Математика Upstash:** `180` промахів × 3 команди (`540`) + `~200` попадань × 2 (`400`) ≈ `940 команд/день` ≈ `28.2k команд/міс` (`< 5.7%` від `500k`).
 
 ---
@@ -189,8 +189,8 @@ class ThinkTagFilter {
 
 Вебзастосунки не мають доступу до IMEI, MAC або серійного номера CPU, а прихований Canvas/WebGL fingerprinting порушує EU ePrivacy. У продакшені працюють **4 прозорі шари**:
 
-1. **Підписана `HttpOnly` кука (`kb_ai_guest_id`, `Path=/api/ai`, `24h`, `0 PII`):** випадковий UUID із підписом `HMAC(JWT_SECRET, 'ai-guest')`. Lua перевіряє `MAX(guestIpCount, guestCookieCount) < 3`: перемикання VPN не скидає лічильник куки, а очищення кук впирається в IP.
-2. **Cloudflare Turnstile (capability-gated CSP, лише Guests):** перевіряє JA3/JA4 TLS-відбиток і репутацію ASN. `TurnstileService` суворо звіряє `success === true`, `hostname` ∈ `appConfig.allowedOrigins`, `action === 'ai_chat'`, `idempotency_key: randomUUID()` під час 1 ретраю (`3s` таймаут) і Redis replay shield (`ai:turnstile:used:<sha256>`, `SET NX EX 360`). Домен `https://challenges.cloudflare.com` додається до CSP `script-src` і `frame-src` **лише коли задано `NEXT_PUBLIC_TURNSTILE_SITE_KEY`**.
+1. **Підписана `HttpOnly` кука (`kb_ai_guest_id`, `Path=/api/ai`, `24h`, `0 PII`) + IP-прив’язка burst:** випадковий UUID із підписом `HMAC(JWT_SECRET, 'ai-guest')`. Lua перевіряє денний ліміт за `MAX(guestIpCount, guestCookieCount) < 3`: перемикання VPN не скидає лічильник куки, а очищення кук впирається в IP. При цьому **хвилинний burst (`10/min` curated і `3/min` live) для `GUEST` завжди прив’язаний суворо до `ipHash` (`g:<ipHash>`)**, а не до щойно випущеного `cookieIdHash` — інакше клієнт без `Cookie` отримував би новий UUID на кожному запиті, обходячи `10/min` curated burst і засмічуючи Redis.
+2. **Cloudflare Turnstile (capability-gated CSP, лише Guests):** перевіряє JA3/JA4 TLS-відбиток і репутацію ASN. `TurnstileService` суворо звіряє `success === true`, `hostname` ∈ `appConfig.allowedOrigins`, `action === 'ai_chat'`, `idempotency_key: randomUUID()` під час 1 ретраю (`3s` таймаут) і Redis replay shield (`ai:turnstile:used:<sha256>`, `SET NX EX 360`). Домен `https://challenges.cloudflare.com` додається до CSP `script-src` і `frame-src` **лише коли задано `NEXT_PUBLIC_TURNSTILE_SITE_KEY`**. На фронтенді контейнер Turnstile **ніколи не ховається через `display: none` (`className="hidden"`)** — у режимі `appearance: 'interaction-only'` Cloudflare сам тримає `0px`, коли перевірка невидима, але потребує видимого DOM-слоту (`pb-2 empty:pb-0`), щоб показати чекбокс при виклику для VPN/приватних браузерів; ідемпотентний `ensureWidgetRendered()` захищає від гонки на першому швидкому кліку.
 3. **Вартість реальної особи для `+7`:** перехід із `3/day` (`GUEST`) на `10/day` (`USER`) вимагає підтвердженого Email OTP або Google/GitHub OAuth PKCE під NAT-дружнім парасольковим лімітом `25/day` на IP.
 4. **Глобальний Circuit Breaker (`180/day`) + алерт на `144/day`:** на `80%` (`144/180`) одноразовий `SET NX EX 86400` надсилає алерт у Telegram `#alerts`; на `180/180` шлюз безшовно переходить на `LocalFallbackAdapter`.
 
@@ -218,9 +218,9 @@ end
 
 ### Prompt Injection, XSS та редакція секретів
 
-- **OWASP LLM01 (Unicode Tag smuggling):** `ai-text.util.ts` прибирає невидимі керуючі символи та теги `/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]|\u{E0000}-\u{E007F}/gu`, екранує `<`/`>` та загортає ввід у `<user_question>...</user_question>`. *(Синтаксис `\p{Block=Tags}` викликає `SyntaxError` у JS/V8 — використовується явний діапазон кодпоінтів.)*
+- **OWASP LLM01 (Unicode Tag smuggling + фільтр осмисленого вводу):** `hasMeaningfulAiMessage()` у `@repo/shared-schemas` вимагає `>= 3` символи й щонайменше `2` літери/цифри (`/[\p{L}\p{N}]/gu`), відсікаючи спам на кшталт `"???"`, `"..."`, `"hi"`, але пропускаючи короткі реальні запити (`"CV?"`, `"ADR"`, `"Стек?"`, `"Детальніше"` — значно краще за жорсткий мінімум у 3 слова). Далі `ai-text.util.ts` прибирає невидимі керуючі символи та теги `/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u{E0000}-\u{E007F}]/gu`, екранує `<`/`>` та загортає ввід у `<user_question>...</user_question>`. *(Синтаксис `\p{Block=Tags}` викликає `SyntaxError` у JS/V8 — використовується явний діапазон кодпоінтів.)*
 - **OWASP LLM05 (нуль `dangerouslySetInnerHTML`):** `AiSafeMarkdown` рендерить виключно декларативні React-елементи (текст, `**жирний**`, inline-код, списки й перевірені відносні маршрути `!path.startsWith('//') && /^\/[a-z0-9/_-]*$/`).
-- **OWASP LLM02 (нуль витоків і подвійний scrubbing):** текст промптів не надсилається в PostHog/Sentry, поле вводу має `data-ph-no-capture="true"`, `apps/api/src/instrument.ts` вирізає AI/Turnstile поля та куку `kb_ai_guest_id`, а `redactSensitiveErrorText()` у `apps/api/src/common/utils/log-sanitizer.util.ts` маскує креды в URL, `Bearer`/`Basic` **і голі префікси ключів** (`sk-or-v1-...`, `gsk_...`, `nvapi-...`).
+- **OWASP LLM02 (нуль витоків і подвійний scrubbing):** текст промптів не надсилається в PostHog/Sentry, поле вводу має `data-ph-no-capture="true"`, `apps/api/src/instrument.ts` вирізає AI/Turnstile ключі, куку `kb_ai_guest_id` **та поля `message` / `history` (і в об’єкті, і в сирому JSON-рядку) на `POST /api/ai/chat`**, а `redactSensitiveErrorText()` у `apps/api/src/common/utils/log-sanitizer.util.ts` маскує креденшали в URL, `Bearer`/`Basic` **і голі префікси ключів** (`sk-or-v1-...`, `gsk_...`, `nvapi-...`).
 
 ---
 
@@ -238,7 +238,8 @@ end
 
 - **`0 KB` на першому рендері:** `AiAssistantLoader` показує лише компактну кнопку з пульсуючою крапкою (`motion-safe:animate-ping`), завантажуючи `AiAssistantSheet` ліниво через `next/dynamic(..., { ssr: false })`.
 - **Збереження діалогу та `401` Silent Refresh:** `ai-stream-client.ts` парсить подрібнені SSE-чанки й один раз повторює запит через `refreshSessionSingleFlight()` при `401 ACCESS_TOKEN_EXPIRED`; `sessionStorage` (`workfolio:ai:chat`) зберігає до 6 повідомлень і чернетку на час OAuth-редиректу.
-- **Чистий composer без смикань:** єдина заокруглена картка вводу підсвічується суворо за `has-[textarea:focus]:` (кліки по кнопках панелі не блимають рамкою). `AiModelSelector` побудовано на **немодальному `@repo/ui` `Popover` listbox** замість `Radix Select`, щоб відкриття списку моделей не блокувало скрол сторінки й не ховало смугу прокрутки, а фіксовані контейнери зміщено на `calc(... + var(--removed-body-scroll-bar-size, 0px))` для стабільності під час відкриття `AuthModal` чи `Cmd+K`.
+- **Індикатор `Thinking · X.Xs` і плавний pacing миттєвих відповідей:** до надходження SSE `meta` assistant-стаб лишається без завчасного `source`/`provider` (щоб не блимав хибний бейдж `Офлайн / Локально`), а при натисканні `Stop`, `abort` чи in-stream `error` порожній стаб чисто прибирається зі стрічки та `sessionStorage`. Для миттєвих відповідей (`curated`, `cache`, `local-fallback`) фронтенд застосовує скасовуваний `sleepAbortable()` pacing із повагою до `prefers-reduced-motion` (на реальних `live` стрімах штучної затримки немає).
+- **Чистий composer, a11y та відсутність стрибків верстки:** єдина заокруглена картка вводу підсвічується суворо за `has-[textarea:focus]:`, лічильник символів синхронізовано з `draft.trim().length`. `AiModelSelector` побудовано на **немодальному `@repo/ui` `Popover` listbox** із клавіатурною навігацією `ArrowDown`/`ArrowUp`/`Home`/`End` замість `Radix Select` (не блокує скрол сторінки); закриття вікна повертає фокус на FAB, фіксовані контейнери компенсують `var(--removed-body-scroll-bar-size, 0px)`, а `WorkfolioFooter` тримає `pb-20` на всіх брейкпоінтах, щоб FAB не перекривав `<FooterSseStatus />`.
 
 ---
 
@@ -271,6 +272,10 @@ end
 
 :::qa[Навіщо відкладати надсилання SSE `meta` до першого видимого чанка?]
 Після надсилання `meta` клієнт уже зафіксував провайдера. Відкладений `meta` дозволяє перехопити `429`, `5xx`, таймаут TTFT і порожню reasoning-відповідь до першого видимого токена, відкрити 60-секундний circuit breaker і прозоро перемкнутися на резервний адаптер із чесними метаданими.
+:::
+
+:::qa[Чому `GUEST` burst прив’язано до `ipHash`, а контейнер Turnstile не можна ховати через `display: none`?]
+Якщо будувати ключ `burst` за щойно випущеним `cookieIdHash`, клієнт без кук отримує новий випадковий UUID на кожному запиті — й повністю обходить `10/min` curated burst, засмічуючи Redis. Прив’язка `GUEST` burst до `ipHash` закриває цей вектор. А `display: none` (`hidden`) на контейнері Cloudflare Turnstile в режимі `interaction-only` робить інтерактивний чекбокс невидимим і неклікабельним, коли Cloudflare реально перевіряє VPN-користувача — контейнер має залишатися видимим у DOM (`pb-2 empty:pb-0`), згортаючись у `0px` лише поки він порожній.
 :::
 
 :::qa[Чому вибір моделі перевели з `Radix Select` на немодальний `Popover`?]
