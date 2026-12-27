@@ -2,18 +2,16 @@ import {
   AI_CHAT_LIMITS,
   AI_PROVIDERS,
   AiConcreteProviderIdEnum,
-  type AiProviderId,
   AiProviderIdEnum,
-  type AiResponseSource,
   AiResponseSourceEnum,
   AiStarterPromptIdEnum,
 } from '@repo/shared-schemas'
 import { z } from 'zod'
 
 export const AI_CHAT_SESSION_STORAGE_KEY = 'workfolio:ai:chat'
-export const AI_TOOLTIP_SEEN_STORAGE_KEY = 'workfolio:ai:tooltip-seen'
+const AI_TOOLTIP_SEEN_STORAGE_KEY = 'workfolio:ai:tooltip-seen'
 
-export const StoredAiMessageSchema = z.object({
+const StoredAiMessageSchema = z.object({
   id: z.string().min(1),
   role: z.enum(['user', 'assistant']),
   content: z.string(),
@@ -31,7 +29,7 @@ export type StoredAiMessage = z.infer<typeof StoredAiMessageSchema>
  * Strips empty assistant stubs and any trailing unanswered user turn left over
  * from a mid-stream tab reload or aborted request so orphan bubbles never persist.
  */
-export function sanitizeStoredMessages(messages: readonly StoredAiMessage[]): StoredAiMessage[] {
+function sanitizeStoredMessages(messages: readonly StoredAiMessage[]): StoredAiMessage[] {
   const filtered = messages.filter((item) => item.role !== 'assistant' || item.content.trim().length > 0)
   while (filtered.length > 0 && filtered[filtered.length - 1]?.role === 'user') {
     filtered.pop()
@@ -39,14 +37,14 @@ export function sanitizeStoredMessages(messages: readonly StoredAiMessage[]): St
   return filtered.slice(-AI_CHAT_LIMITS.maxHistoryMessages)
 }
 
-export const StoredAiChatStateSchema = z.object({
+const StoredAiChatStateSchema = z.object({
   messages: z.array(StoredAiMessageSchema).max(AI_CHAT_LIMITS.maxHistoryMessages),
   draft: z.string().max(AI_CHAT_LIMITS.absoluteMaxMessageLength),
   provider: AiProviderIdEnum,
 })
-export type StoredAiChatState = z.infer<typeof StoredAiChatStateSchema>
+type StoredAiChatState = z.infer<typeof StoredAiChatStateSchema>
 
-export function createEmptyStoredAiChatState(): StoredAiChatState {
+function createEmptyStoredAiChatState(): StoredAiChatState {
   return {
     messages: [],
     draft: '',
@@ -134,5 +132,3 @@ export function createAssistantMessageStub(id: string): StoredAiMessage {
     content: '',
   }
 }
-
-export type { AiProviderId, AiResponseSource }

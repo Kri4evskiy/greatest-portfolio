@@ -53,7 +53,6 @@ export const AI_RETRIEVAL_LIMITS = {
   fallbackMaxGuides: 2,
   systemBudgetRatio: 0.82,
   minDynamicChars: 200,
-  minTokenLength: 2,
 } as const
 
 export const AI_STREAM_CHUNK_BATCH_SIZE = {
@@ -88,8 +87,8 @@ export const AI_PUBLIC_ROUTES = {
 export const GROQ_CHAT_COMPLETIONS_URL = 'https://api.groq.com/openai/v1/chat/completions'
 export const OPENROUTER_CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions'
 export const OPENROUTER_APP_TITLE = 'Workfolio AI Assistant'
-export const CLOUDFLARE_AI_API_BASE_URL = 'https://api.cloudflare.com/client/v4/accounts'
-export const CLOUDFLARE_AI_CHAT_COMPLETIONS_SUFFIX = '/ai/v1/chat/completions'
+const CLOUDFLARE_AI_API_BASE_URL = 'https://api.cloudflare.com/client/v4/accounts'
+const CLOUDFLARE_AI_CHAT_COMPLETIONS_SUFFIX = '/ai/v1/chat/completions'
 export const CLOUDFLARE_AI_UNCONFIGURED_URL = `${CLOUDFLARE_AI_API_BASE_URL}/unconfigured${CLOUDFLARE_AI_CHAT_COMPLETIONS_SUFFIX}`
 export const NVIDIA_NIM_CHAT_COMPLETIONS_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
 

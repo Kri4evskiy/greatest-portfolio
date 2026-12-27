@@ -55,7 +55,6 @@
       }
     },
     "providers": {
-      "selectorLabel": "Model",
       "selectorAria": "Select AI provider",
       "infoAria": "View selected provider limits and details",
       "infoTitle": "Provider Limits & Profile",
@@ -63,7 +62,6 @@
       "maxInputValue": "{count} chars",
       "maxOutputLabel": "Max output",
       "maxOutputValue": "{count} tokens",
-      "speedLabel": "Speed",
       "modelLabel": "Model",
       "unavailableBadge": "Offline",
       "degradedBadge": "Fallback",
@@ -130,8 +128,7 @@
       "turnstileFailed": "Human verification failed. Please retry in a moment.",
       "providerUnavailable": "Selected AI provider is currently unavailable. Try Auto or Local Offline.",
       "upstreamTimeout": "The AI provider timed out. Please retry.",
-      "generic": "Something went wrong while generating the response. Please retry.",
-      "retryAction": "Retry"
+      "generic": "Something went wrong while generating the response. Please retry."
     },
     "citations": {
       "label": "Sources"

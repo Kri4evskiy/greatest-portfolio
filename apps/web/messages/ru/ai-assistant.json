@@ -55,7 +55,6 @@
       }
     },
     "providers": {
-      "selectorLabel": "Модель",
       "selectorAria": "Выбрать AI-провайдера",
       "infoAria": "Показать лимиты и детали провайдера",
       "infoTitle": "Лимиты и профиль провайдера",
@@ -63,7 +62,6 @@
       "maxInputValue": "{count} симв.",
       "maxOutputLabel": "Макс. ответ",
       "maxOutputValue": "{count} токенов",
-      "speedLabel": "Скорость",
       "modelLabel": "Модель",
       "unavailableBadge": "Офлайн",
       "degradedBadge": "Fallback",
@@ -130,8 +128,7 @@
       "turnstileFailed": "Проверка браузера не удалась. Повторите через момент.",
       "providerUnavailable": "Выбранный провайдер сейчас недоступен. Попробуйте Auto или Local Offline.",
       "upstreamTimeout": "Провайдер AI не успел ответить вовремя. Повторите запрос.",
-      "generic": "Не удалось сформировать ответ. Попробуйте ещё раз.",
-      "retryAction": "Повторить"
+      "generic": "Не удалось сформировать ответ. Попробуйте ещё раз."
     },
     "citations": {
       "label": "Источники"

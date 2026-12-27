@@ -11,8 +11,8 @@ import {
 import type { StoredAiMessage } from './ai-chat-session-storage'
 import type { AiStreamClientError } from './ai-stream-client'
 
-export const SAFE_RELATIVE_ROUTE_REGEX = /^\/[a-z0-9/_-]*$/
-export const DEFAULT_BURST_RETRY_SECONDS = 60
+const SAFE_RELATIVE_ROUTE_REGEX = /^\/[a-z0-9/_-]*$/
+const DEFAULT_BURST_RETRY_SECONDS = 60
 
 export const INSTANT_REPLY_PACING = {
   minThinkingMs: 380,
@@ -48,7 +48,7 @@ export function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-export const FALLBACK_MODEL_HINTS = {
+const FALLBACK_MODEL_HINTS = {
   auto: 'smart-fallback',
   localFallback: 'local-deterministic',
 } as const

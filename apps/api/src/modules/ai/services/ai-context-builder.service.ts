@@ -69,12 +69,8 @@ function buildStaticCoreProfile(locale: SupportedLocale): string {
   ].join('\n')
 }
 
-export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / AI_ESTIMATED_CHARS_PER_TOKEN)
-}
-
 /**
- * Zero-DB keyword context builder with byte-identical per-locale static KV-prefix caching
+ * Zero-DB `MiniSearch` BM25 context builder with byte-identical per-locale static KV-prefix caching
  * and OWASP LLM01 sanitization (`stripInvisibleUnicode` + XML boundary escaping).
  */
 @Injectable()
@@ -89,7 +85,7 @@ export class AiContextBuilderService {
 
   /**
    * Assembles messages keeping the static rules + core profile strictly first (provider KV-prefix cache),
-   * followed by keyword-matched ADRs/experience/public guide metadata within the `< 1,800` token budget.
+   * followed by BM25-matched ADRs/experience/public guide metadata within the `< 1,800` token budget.
    */
   buildContext(input: {
     userQuery: string

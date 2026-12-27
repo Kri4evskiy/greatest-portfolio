@@ -55,7 +55,6 @@
       }
     },
     "providers": {
-      "selectorLabel": "Модель",
       "selectorAria": "Обрати AI-провайдера",
       "infoAria": "Показати ліміти та деталі провайдера",
       "infoTitle": "Ліміти та профіль провайдера",
@@ -63,7 +62,6 @@
       "maxInputValue": "{count} симв.",
       "maxOutputLabel": "Макс. відповідь",
       "maxOutputValue": "{count} токенів",
-      "speedLabel": "Швидкість",
       "modelLabel": "Модель",
       "unavailableBadge": "Офлайн",
       "degradedBadge": "Fallback",
@@ -130,8 +128,7 @@
       "turnstileFailed": "Перевірка браузера не вдалася. Повторіть за мить.",
       "providerUnavailable": "Обраний провайдер зараз недоступний. Спробуйте Auto або Local Offline.",
       "upstreamTimeout": "Провайдер AI не встиг відповісти вчасно. Повторіть запит.",
-      "generic": "Не вдалося сформувати відповідь. Спробуйте ще раз.",
-      "retryAction": "Повторити"
+      "generic": "Не вдалося сформувати відповідь. Спробуйте ще раз."
     },
     "citations": {
       "label": "Джерела"
