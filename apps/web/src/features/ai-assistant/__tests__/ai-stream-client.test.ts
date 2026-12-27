@@ -107,7 +107,7 @@ describe('streamAiChat (SSE Parsing, 401 Silent Refresh & Structured Errors)', (
 
     try {
       await streamAiChat(
-        { message: 'x'.repeat(460), locale: 'en', provider: 'groq', history: [] },
+        { message: 'x'.repeat(251), locale: 'en', provider: 'groq', history: [] },
         { signal: new AbortController().signal, onEvent: vi.fn() },
       )
       expect.unreachable('Should have thrown')
