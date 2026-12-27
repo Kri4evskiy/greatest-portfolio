@@ -59,7 +59,7 @@ const CURATED_STARTER_ANSWERS: Record<AiStarterPromptId, Record<SupportedLocale,
   zero_dollar_cloud: {
     en: {
       text: [
-        'This entire Workfolio runs on a strict **`$0/mo` cloud architecture** with zero attached credit cards on LLM providers:',
+        'This entire Workfolio runs on a strict **$0/mo cloud architecture** with zero attached credit cards on LLM providers:',
         '',
         '- **Web & Edge:** Vercel Hobby hosting Next.js 16 SSG/RSC and same-origin API rewrites.',
         '- **API & Microservice:** Render Free with graceful In-Memory fallbacks and zero-SQL/zero-Redis `GET /api/health` probes.',
@@ -72,7 +72,7 @@ const CURATED_STARTER_ANSWERS: Record<AiStarterPromptId, Record<SupportedLocale,
     },
     uk: {
       text: [
-        'Увесь Workfolio працює в межах суворого бюджету **`$0/міс`** без прив’язаних банківських карток до LLM-провайдерів:',
+        'Увесь Workfolio працює в межах суворого бюджету **$0/міс** без прив’язаних банківських карток до LLM-провайдерів:',
         '',
         '- **Web та Edge:** Vercel Hobby для Next.js 16 SSG/RSC та same-origin перенаправлень API.',
         '- **API та мікросервіс:** Render Free із graceful In-Memory fallback і `GET /api/health` без жодного SQL/Redis запиту.',
@@ -85,7 +85,7 @@ const CURATED_STARTER_ANSWERS: Record<AiStarterPromptId, Record<SupportedLocale,
     },
     ru: {
       text: [
-        'Весь Workfolio работает в рамках строгого бюджета **`$0/мес`** без привязанных карт у LLM-провайдеров:',
+        'Весь Workfolio работает в рамках строгого бюджета **$0/мес** без привязанных карт у LLM-провайдеров:',
         '',
         '- **Web и Edge:** Vercel Hobby для Next.js 16 SSG/RSC и same-origin проксирования API.',
         '- **API и микросервис:** Render Free с graceful In-Memory fallback и `GET /api/health` без SQL/Redis запросов.',

@@ -276,3 +276,14 @@ Both articles are written as **deep, unrestricted-length learning blueprints & r
 - **Phase 2 — UI Kit (`Textarea`) + Frontend Widget + Info Popover + Capability-Gated CSP:** `packages/ui` `Textarea` + Storybook (`19/19`), `features/ai-assistant/*`, `ai-assistant.json` (`en`/`ru`/`uk`), `security-headers.config.ts`, `turbo.json`, `.env.example`, `WorkfolioFooter` padding -> `pnpm --filter @repo/web test && pnpm run lint && pnpm run typecheck` + Playwright desktop & `360×800` E2E.
 - **Phase 3 — Wave 2, 3, 4 Providers:** wire `OpenRouter :free`, `Cloudflare Workers AI`, and curated `NVIDIA NIM` via env vars; verify live failover, Info Popover limits, `/system-status` capability flag, and Vercel Preview SSE streaming (activate Plan B Route Handler if buffered).
 - **Phase 4 — 2 Cross-Linked Educational Blueprint Articles (EN/RU/UK) + Full Docs/Privacy/Security Sync:** write both MDX articles, sync all checklist docs -> final `pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`.
+
+---
+
+## 7. Ongoing Grounding & Copy Maintenance Checklist
+
+Whenever portfolio facts or architecture evolve, keep the read-only AI Assistant accurate by updating ONLY the affected SSoT files (triggered by root `AGENTS.md` Docs Sync Checklist #5):
+
+- **CV, Contacts, Education, Commercial Experience, or `this-project/*` MDX guides added/edited:** update `packages/shared-schemas/src/workfolio-profile.schema.ts` (`AUTHOR_PROFILE`, `AUTHOR_SKILL_GROUPS`, `COMMERCIAL_EXPERIENCE`, `THIS_PROJECT_PUBLIC_GUIDES`), rebuild `@repo/shared-schemas`, and sync `apps/api/src/modules/ai/data/curated-starter-answers.ts` if featured companies/metrics changed.
+- **New public route, `/lab` sandbox, or workspace capability:** update `AI_PUBLIC_ROUTES` in `apps/api/src/modules/ai/ai.constants.ts`, `buildStaticCoreProfile()` in `apps/api/src/modules/ai/services/ai-context-builder.service.ts`, `curated-starter-answers.ts`, and `apps/web/src/app/llms.txt/route.ts`.
+- **New technical domain keywords in RU/UK:** add compact stem aliases to `CYRILLIC_RETRIEVAL_SYNONYMS` in `apps/api/src/modules/ai/ai-text.util.ts` so Cyrillic visitor prompts continue matching English-only guide summaries and ADRs.
+- **Provider model or quota limit change:** update `DEFAULT_AI_MODELS` in `apps/api/src/config/app.config.ts` and/or `AI_PROVIDER_PROFILES` in `packages/shared-schemas/src/ai.schema.ts` (rebuild `@repo/shared-schemas`), then verify `apps/web/messages/{en,ru,uk}/ai-assistant.json` descriptions still match.

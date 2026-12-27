@@ -35,6 +35,7 @@
     },
     "starters": {
       "heading": "Швидкі питання",
+      "followUpHeading": "Ще швидкі питання",
       "zeroQuotaBadge": "0 квоти",
       "stack_overview": {
         "label": "Стек і 18 ADR",

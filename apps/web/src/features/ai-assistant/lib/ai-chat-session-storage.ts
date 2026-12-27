@@ -6,6 +6,7 @@ import {
   AiProviderIdEnum,
   type AiResponseSource,
   AiResponseSourceEnum,
+  AiStarterPromptIdEnum,
 } from '@repo/shared-schemas'
 import { z } from 'zod'
 
@@ -16,6 +17,7 @@ export const StoredAiMessageSchema = z.object({
   id: z.string().min(1),
   role: z.enum(['user', 'assistant']),
   content: z.string(),
+  starterId: AiStarterPromptIdEnum.optional(),
   provider: AiConcreteProviderIdEnum.optional(),
   model: z.string().optional(),
   source: AiResponseSourceEnum.optional(),
@@ -24,6 +26,18 @@ export const StoredAiMessageSchema = z.object({
   citations: z.array(z.string()).optional(),
 })
 export type StoredAiMessage = z.infer<typeof StoredAiMessageSchema>
+
+/**
+ * Strips empty assistant stubs and any trailing unanswered user turn left over
+ * from a mid-stream tab reload or aborted request so orphan bubbles never persist.
+ */
+export function sanitizeStoredMessages(messages: readonly StoredAiMessage[]): StoredAiMessage[] {
+  const filtered = messages.filter((item) => item.role !== 'assistant' || item.content.trim().length > 0)
+  while (filtered.length > 0 && filtered[filtered.length - 1]?.role === 'user') {
+    filtered.pop()
+  }
+  return filtered.slice(-AI_CHAT_LIMITS.maxHistoryMessages)
+}
 
 export const StoredAiChatStateSchema = z.object({
   messages: z.array(StoredAiMessageSchema).max(AI_CHAT_LIMITS.maxHistoryMessages),
@@ -51,7 +65,13 @@ export function readAiChatSessionState(): StoredAiChatState {
     }
     const parsedJson: unknown = JSON.parse(raw)
     const validated = StoredAiChatStateSchema.safeParse(parsedJson)
-    return validated.success ? validated.data : createEmptyStoredAiChatState()
+    if (!validated.success) {
+      return createEmptyStoredAiChatState()
+    }
+    return {
+      ...validated.data,
+      messages: sanitizeStoredMessages(validated.data.messages),
+    }
   } catch {
     return createEmptyStoredAiChatState()
   }
@@ -63,7 +83,7 @@ export function writeAiChatSessionState(state: StoredAiChatState): void {
   }
   try {
     const bounded: StoredAiChatState = {
-      messages: state.messages.slice(-AI_CHAT_LIMITS.maxHistoryMessages),
+      messages: sanitizeStoredMessages(state.messages),
       draft: state.draft.slice(0, AI_CHAT_LIMITS.absoluteMaxMessageLength),
       provider: state.provider,
     }

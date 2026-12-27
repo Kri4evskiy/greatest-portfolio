@@ -123,18 +123,20 @@ export function AiModelSelector({
                     isSelected ? 'bg-accent/60 text-foreground' : 'text-popover-foreground'
                   }`}
                 >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate">{option.label}</span>
-                    {!option.available ? (
-                      <Badge variant="muted" size="sm" className="shrink-0 font-mono text-[9px]">
-                        {t('providers.unavailableBadge')}
-                      </Badge>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate font-medium">{option.label}</span>
+                      {!option.available ? (
+                        <Badge variant="muted" size="sm" className="shrink-0 font-mono text-[9px]">
+                          {t('providers.unavailableBadge')}
+                        </Badge>
+                      ) : null}
+                    </span>
+                    {option.modelHint ? (
+                      <span className="truncate font-mono text-[10px] text-muted-foreground">{option.modelHint}</span>
                     ) : null}
                   </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <span className="font-mono text-[10px] text-muted-foreground">{option.maxInputChars}</span>
-                    {isSelected ? <Check className="h-3.5 w-3.5 text-brand-accent" aria-hidden="true" /> : null}
-                  </span>
+                  {isSelected ? <Check className="h-3.5 w-3.5 shrink-0 text-brand-accent" aria-hidden="true" /> : null}
                 </Button>
               )
             })}

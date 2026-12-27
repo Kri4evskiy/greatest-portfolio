@@ -35,6 +35,7 @@
     },
     "starters": {
       "heading": "Быстрые вопросы",
+      "followUpHeading": "Ещё быстрые вопросы",
       "zeroQuotaBadge": "0 квоты",
       "stack_overview": {
         "label": "Стек и 18 ADR",

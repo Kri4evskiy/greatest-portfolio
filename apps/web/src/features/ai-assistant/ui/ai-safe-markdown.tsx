@@ -5,9 +5,44 @@ import { Link } from '@/shared/i18n/navigation'
 import { isSafeRelativeRoute } from '../lib/ai-chat-helpers'
 
 const INLINE_TOKEN_REGEX = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g
+const NESTED_CODE_REGEX = /(`[^`]+`)/g
 const HEADING_LINE_REGEX = /^#{1,3}\s+(.*)$/
 const BULLET_LINE_REGEX = /^[-*]\s+(.*)$/
 const ORDERED_LINE_REGEX = /^\d+[.)]\s+(.*)$/
+
+function renderBoldChildren(text: string, keyPrefix: string): ReactNode[] {
+  const parts: ReactNode[] = []
+  let lastIndex = 0
+  let codeIdx = 0
+
+  for (const match of text.matchAll(NESTED_CODE_REGEX)) {
+    const raw = match[0]
+    const matchIndex = match.index ?? 0
+    if (matchIndex > lastIndex) {
+      parts.push(text.slice(lastIndex, matchIndex))
+    }
+    if (raw.length > 2) {
+      parts.push(
+        <code
+          key={`${keyPrefix}-code-${codeIdx}`}
+          className="rounded border border-border/50 bg-surface-subtle px-1 py-0.5 font-mono text-[11px] font-medium text-foreground"
+        >
+          {raw.slice(1, -1)}
+        </code>,
+      )
+      codeIdx += 1
+    } else {
+      parts.push(raw)
+    }
+    lastIndex = matchIndex + raw.length
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex))
+  }
+
+  return parts
+}
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = []
@@ -28,7 +63,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     if (raw.startsWith('**') && raw.endsWith('**') && raw.length > 4) {
       nodes.push(
         <strong key={tokenKey} className="font-semibold text-foreground">
-          {raw.slice(2, -2)}
+          {renderBoldChildren(raw.slice(2, -2), tokenKey)}
         </strong>,
       )
     } else if (raw.startsWith('`') && raw.endsWith('`') && raw.length > 2) {

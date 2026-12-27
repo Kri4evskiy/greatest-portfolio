@@ -98,12 +98,16 @@ export function AiMessageList({ messages, isStreaming, thinkingStartedAt }: AiMe
         const badge = !isUser && message.source ? SOURCE_BADGE_CONFIG[message.source] : null
         const safeCitations = (message.citations ?? []).filter(isSafeRelativeRoute)
 
+        const showDegradedBadge = Boolean(
+          !isUser && message.degraded && message.source !== AI_RESPONSE_SOURCE['local-fallback'],
+        )
+
         return (
           <div
             key={message.id}
             className={isUser ? 'flex flex-col items-end gap-1' : 'flex flex-col items-start gap-1.5'}
           >
-            <div className="flex w-full items-center justify-between gap-2">
+            <div className={`flex w-full items-center gap-2 ${isUser ? 'justify-end' : 'justify-between'}`}>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {isUser ? t('sheet.userRoleLabel') : t('sheet.assistantRoleLabel')}
@@ -119,7 +123,7 @@ export function AiMessageList({ messages, isStreaming, thinkingStartedAt }: AiMe
                     {t(badge.labelKey)}
                   </Badge>
                 ) : null}
-                {message.degraded ? (
+                {showDegradedBadge ? (
                   <Badge variant="warning" size="sm" className="font-mono text-[9px]">
                     {t('providers.degradedBadge')}
                   </Badge>

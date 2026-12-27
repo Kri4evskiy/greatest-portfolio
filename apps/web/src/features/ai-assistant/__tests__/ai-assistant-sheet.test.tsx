@@ -1,6 +1,6 @@
 import { AI_CHAT_LIMITS, AI_PROVIDER_PROFILES, AI_STARTER_PROMPT_IDS, AI_TURNSTILE_ACTION } from '@repo/shared-schemas'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { setupServer } from 'msw/node'
 import { NextIntlClientProvider } from 'next-intl'
@@ -52,7 +52,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         available: true,
         isDefault: true,
         maxInputChars: 500,
-        maxOutputTokens: 750,
+        maxOutputTokens: 900,
         speedTier: 'fast' as const,
         modelHint: 'smart-fallback',
         descriptionKey: AI_PROVIDER_PROFILES.auto.descriptionKey,
@@ -63,7 +63,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         available: true,
         isDefault: false,
         maxInputChars: 450,
-        maxOutputTokens: 650,
+        maxOutputTokens: 800,
         speedTier: 'fast' as const,
         modelHint: 'qwen/qwen3.8-27b',
         descriptionKey: AI_PROVIDER_PROFILES.groq.descriptionKey,
@@ -74,7 +74,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         available: true,
         isDefault: false,
         maxInputChars: 600,
-        maxOutputTokens: 950,
+        maxOutputTokens: 1200,
         speedTier: 'balanced' as const,
         modelHint: 'openrouter/free',
         descriptionKey: AI_PROVIDER_PROFILES.openrouter.descriptionKey,
@@ -85,7 +85,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         available: true,
         isDefault: false,
         maxInputChars: 500,
-        maxOutputTokens: 800,
+        maxOutputTokens: 1000,
         speedTier: 'fast' as const,
         modelHint: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
         descriptionKey: AI_PROVIDER_PROFILES.cloudflare.descriptionKey,
@@ -97,7 +97,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         available: false,
         isDefault: false,
         maxInputChars: 700,
-        maxOutputTokens: 1100,
+        maxOutputTokens: 1400,
         speedTier: 'deep' as const,
         modelHint: 'meta/llama-3.3-70b-instruct',
         descriptionKey: AI_PROVIDER_PROFILES['nvidia-nim'].descriptionKey,
@@ -108,8 +108,8 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         label: AI_PROVIDER_PROFILES['local-fallback'].label,
         available: true,
         isDefault: false,
-        maxInputChars: 500,
-        maxOutputTokens: 750,
+        maxInputChars: 700,
+        maxOutputTokens: 1200,
         speedTier: 'instant' as const,
         modelHint: 'local-deterministic',
         descriptionKey: AI_PROVIDER_PROFILES['local-fallback'].descriptionKey,
@@ -202,6 +202,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
 
     expect(await screen.findByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
     expect(screen.getByTestId('ai-chat-input')).toHaveAttribute('data-ph-no-capture', 'true')
+    expect(screen.getByTestId('ai-chat-input')).toHaveAttribute('data-gramm', 'false')
     expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/500')
 
     // Open (i) Info Popover
@@ -214,6 +215,11 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(screen.queryByText(enMessages.AiAssistant.sources.localFallback)).not.toBeInTheDocument()
     expect(await screen.findByText(/18 ADRs/)).toBeInTheDocument()
     expect(screen.getByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
+
+    // Remaining unclicked quick prompts stay available inline below the answer (already-clicked starter is hidden)
+    expect(await screen.findByTestId('ai-followup-starters')).toBeInTheDocument()
+    expect(screen.queryByTestId('ai-starter-stack_overview')).not.toBeInTheDocument()
+    expect(screen.getByTestId('ai-starter-zero_dollar_cloud')).toBeInTheDocument()
   })
 
   it('switches provider char limit to 450 when Groq is selected via session state and shows upsell on 429', async () => {
@@ -298,6 +304,9 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(screen.getByTestId('ai-provider-select'))
     expect(document.body.hasAttribute('data-scroll-locked')).toBe(false)
     expect(await screen.findByTestId('ai-provider-option-nvidia-nim')).toBeDisabled()
+    expect(screen.getByTestId('ai-provider-option-groq')).toHaveTextContent('qwen/qwen3.8-27b')
+    expect(screen.getByTestId('ai-provider-option-openrouter')).toHaveTextContent('openrouter/free')
+    expect(screen.getByTestId('ai-provider-option-groq')).not.toHaveTextContent('450')
 
     // Keyboard ArrowDown moves focus across enabled listbox options
     const autoOption = screen.getByTestId('ai-provider-option-auto')
@@ -344,12 +353,45 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(sendBtn)
     expect(await screen.findByTestId('ai-thinking-indicator')).toBeInTheDocument()
 
-    // Stopping mid-thinking removes the empty assistant stub cleanly from the chat log
+    // Stopping mid-thinking removes both the empty assistant stub and unanswered user turn, restoring text to draft
     fireEvent.click(screen.getByTestId('ai-stop-button'))
     await waitFor(() => {
       expect(screen.queryByTestId('ai-thinking-indicator')).not.toBeInTheDocument()
-      expect(within(screen.getByRole('log')).queryByText(enMessages.AiAssistant.sheet.assistantRoleLabel)).toBeNull()
+      expect(screen.queryByRole('log')).not.toBeInTheDocument()
+      expect(screen.getByTestId('ai-chat-input')).toHaveValue('CV?')
     })
+  })
+
+  it('strips trailing unanswered user bubbles on session hydration and avoids duplicate Fallback badges on local-fallback', async () => {
+    window.sessionStorage.setItem(
+      AI_CHAT_SESSION_STORAGE_KEY,
+      JSON.stringify({
+        messages: [
+          { id: 'u-1', role: 'user', content: 'Answered question' },
+          {
+            id: 'a-1',
+            role: 'assistant',
+            content: 'Offline reply',
+            provider: 'local-fallback',
+            source: 'local-fallback',
+            degraded: true,
+          },
+          { id: 'u-orphan', role: 'user', content: 'Orphan unanswered question' },
+        ],
+        draft: '',
+        provider: 'auto',
+      }),
+    )
+    server.use(http.get('http://localhost:3000/api/ai/config', () => HttpResponse.json(buildConfigResponse())))
+
+    renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+
+    expect(screen.getByText('Answered question')).toBeInTheDocument()
+    expect(screen.getByText('Offline reply')).toBeInTheDocument()
+    expect(screen.queryByText('Orphan unanswered question')).not.toBeInTheDocument()
+    expect(screen.getByText(enMessages.AiAssistant.sources.localFallback)).toBeInTheDocument()
+    expect(screen.queryByText(enMessages.AiAssistant.providers.degradedBadge)).not.toBeInTheDocument()
   })
 
   it('renders AiTurnstileBridge container visibly (no display:none) and lazily renders widget on immediate requestToken', async () => {

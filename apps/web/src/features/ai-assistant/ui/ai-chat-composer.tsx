@@ -80,10 +80,13 @@ export function AiChatComposer({
             aria-label={t('sheet.inputAria')}
             aria-invalid={isOverLimit || undefined}
             data-ph-no-capture="true"
+            data-gramm="false"
+            data-gramm_editor="false"
+            data-enable-grammarly="false"
             data-testid="ai-chat-input"
             rows={2}
             disabled={isStreaming || isVerifyingTurnstile}
-            className="max-h-[120px] resize-none text-sm leading-relaxed"
+            className="max-h-30 resize-none text-sm leading-relaxed"
           />
         </div>
 

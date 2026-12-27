@@ -35,6 +35,7 @@
     },
     "starters": {
       "heading": "Quick prompts",
+      "followUpHeading": "More quick prompts",
       "zeroQuotaBadge": "0 quota",
       "stack_overview": {
         "label": "Stack & 18 ADRs",

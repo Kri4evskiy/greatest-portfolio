@@ -64,6 +64,13 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
 
   const abortRef = useRef<AbortController | null>(null)
   const turnstileRef = useRef<AiTurnstileBridgeHandle | null>(null)
+  const pendingTurnRef = useRef<{
+    userId: string
+    assistantId: string
+    promptText: string
+    isStarter: boolean
+    hasVisibleText: boolean
+  } | null>(null)
 
   const turnstileSiteKey = resolveTurnstileSiteKey()
   const shouldMountTurnstile = Boolean(config?.turnstileRequired && turnstileSiteKey && !isUnlocked)
@@ -112,13 +119,38 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
     }
   }, [])
 
+  const usedStarterIds = useMemo(() => {
+    const ids = new Set<AiStarterPromptId>()
+    for (const msg of messages) {
+      if (msg.role === 'user' && msg.starterId) {
+        ids.add(msg.starterId)
+      }
+    }
+    return ids
+  }, [messages])
+
+  const rollbackUnansweredTurn = useCallback(() => {
+    const pending = pendingTurnRef.current
+    pendingTurnRef.current = null
+    if (!pending) {
+      setMessages((prev) => prev.filter((item) => item.role !== 'assistant' || item.content.length > 0))
+      return
+    }
+    if (!pending.hasVisibleText) {
+      setMessages((prev) => prev.filter((item) => item.id !== pending.userId && item.id !== pending.assistantId))
+      if (!pending.isStarter) {
+        setDraft((current) => (current.trim().length === 0 ? pending.promptText : current))
+      }
+    }
+  }, [])
+
   const stopStream = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
     setIsStreaming(false)
     setThinkingStartedAt(null)
-    setMessages((prev) => prev.filter((item) => item.role !== 'assistant' || item.content.length > 0))
-  }, [])
+    rollbackUnansweredTurn()
+  }, [rollbackUnansweredTurn])
 
   const clearConversation = useCallback(() => {
     stopStream()
@@ -164,9 +196,17 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
         id: createMessageId('u'),
         role: 'user',
         content: trimmed,
+        ...(starterId ? { starterId } : {}),
       }
       const assistantId = createMessageId('a')
       const assistantStub = createAssistantMessageStub(assistantId)
+      pendingTurnRef.current = {
+        userId: userMessage.id,
+        assistantId,
+        promptText: trimmed,
+        isStarter: Boolean(starterId),
+        hasVisibleText: false,
+      }
 
       setDraft('')
       setMessages((prev) => [...prev, userMessage, assistantStub].slice(-AI_CHAT_LIMITS.maxHistoryMessages))
@@ -204,7 +244,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
             signal: controller.signal,
             onEvent: (event) => {
               if (event.type === AI_STREAM_EVENT_TYPE.error) {
-                setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
+                rollbackUnansweredTurn()
                 setErrorSpec(
                   mapAiErrorToTranslationSpec(new AiStreamClientError(event.message, 502, event.code), maxInputChars),
                 )
@@ -227,6 +267,9 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
                 bufferedDone = event
                 return
               }
+              if (event.type === AI_STREAM_EVENT_TYPE.delta && event.text.length > 0 && pendingTurnRef.current) {
+                pendingTurnRef.current.hasVisibleText = true
+              }
               setMessages((prev) => applyStreamEventToMessages(prev, assistantId, event))
             },
           },
@@ -236,7 +279,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
           const remainingThinkMs = Math.max(0, INSTANT_REPLY_PACING.minThinkingMs - (Date.now() - requestStartedAt))
           await sleepAbortable(remainingThinkMs, controller.signal)
           if (controller.signal.aborted) {
-            setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
+            rollbackUnansweredTurn()
             return
           }
           if (bufferedMeta) {
@@ -245,6 +288,9 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
           }
           for (let offset = 0; offset < bufferedText.length; offset += INSTANT_REPLY_PACING.charsPerTick) {
             const slice = bufferedText.slice(offset, offset + INSTANT_REPLY_PACING.charsPerTick)
+            if (slice.length > 0 && pendingTurnRef.current) {
+              pendingTurnRef.current.hasVisibleText = true
+            }
             setMessages((prev) =>
               applyStreamEventToMessages(prev, assistantId, { type: AI_STREAM_EVENT_TYPE.delta, text: slice }),
             )
@@ -260,31 +306,38 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
             setMessages((prev) => applyStreamEventToMessages(prev, assistantId, doneEvent))
           }
         }
+        if (pendingTurnRef.current?.assistantId === assistantId && !pendingTurnRef.current.hasVisibleText) {
+          rollbackUnansweredTurn()
+        } else {
+          pendingTurnRef.current = null
+        }
       } catch (error: unknown) {
         if (controller.signal.aborted) {
-          setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
+          rollbackUnansweredTurn()
           return
         }
         if (error instanceof AiStreamClientError) {
           if (error.code === AI_ERROR_CODE.GUEST_DAILY_LIMIT_REACHED) {
             setShowGuestUpsell(true)
-            setDraft(trimmed)
-            setMessages((prev) => prev.filter((item) => item.id !== userMessage.id && item.id !== assistantId))
+            rollbackUnansweredTurn()
             trackEvent(CLIENT_ANALYTICS_EVENTS.aiAssistantQuotaUpsellShown, {
               reason: error.code,
               locale,
             })
             return
           }
-          setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
+          rollbackUnansweredTurn()
           setErrorSpec(mapAiErrorToTranslationSpec(error, maxInputChars))
         } else {
-          setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
+          rollbackUnansweredTurn()
           setErrorSpec({ key: 'errors.generic' })
         }
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null
+        }
+        if (pendingTurnRef.current?.assistantId === assistantId) {
+          pendingTurnRef.current = null
         }
         setIsStreaming(false)
         setThinkingStartedAt(null)
@@ -300,6 +353,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
       maxInputChars,
       messages,
       queryClient,
+      rollbackUnansweredTurn,
       shouldMountTurnstile,
     ],
   )
@@ -311,6 +365,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
     selectedProvider: effectiveProvider,
     setSelectedProvider,
     messages,
+    usedStarterIds,
     draft,
     setDraft,
     maxInputChars,

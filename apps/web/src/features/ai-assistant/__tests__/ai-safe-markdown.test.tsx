@@ -57,6 +57,14 @@ describe('AiSafeMarkdown (OWASP LLM05 XSS-Safe Renderer)', () => {
     expect(container.querySelector('script')).toBeNull()
   })
 
+  it('renders nested inline code inside bold spans without leaking literal backticks', () => {
+    const { container } = renderMd('Runs on a strict **`$0/mo` cloud architecture** with **`Redis`** Lua.')
+
+    expect(container.textContent).not.toContain('`')
+    const strongCodes = Array.from(container.querySelectorAll('strong > code')).map((el) => el.textContent)
+    expect(strongCodes).toEqual(['$0/mo', 'Redis'])
+  })
+
   it('neutralizes javascript:, external URLs, and raw HTML tags as inert text', () => {
     const { container } = renderMd(
       'Click [bad](javascript:alert(1)) or [ext](https://evil.example) <script>alert(1)</script> <img src=x onerror=alert(1)>',
