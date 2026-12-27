@@ -38,6 +38,25 @@ describe('AiSafeMarkdown (OWASP LLM05 XSS-Safe Renderer)', () => {
     expect(links.map((el) => el.getAttribute('href'))).toEqual(['/architecture', '/cv'])
   })
 
+  it('renders section headings, ordered lists, and mixed lists safely without raw # markers', () => {
+    const { container } = renderMd(
+      [
+        '### Core Highlights',
+        '1. Built **XYFlow** builders on [Architecture](/architecture)',
+        '2. Hardened `POST /api/ai/chat` with Turnstile',
+        '- Bullet item right after ordered list',
+        '## Security <script>alert(1)</script>',
+      ].join('\n'),
+    )
+
+    expect(container.textContent).not.toContain('###')
+    expect(container.textContent).not.toContain('## ')
+    expect(screen.getByText('Core Highlights')).toBeTruthy()
+    expect(container.querySelectorAll('ol > li')).toHaveLength(2)
+    expect(container.querySelectorAll('ul > li')).toHaveLength(1)
+    expect(container.querySelector('script')).toBeNull()
+  })
+
   it('neutralizes javascript:, external URLs, and raw HTML tags as inert text', () => {
     const { container } = renderMd(
       'Click [bad](javascript:alert(1)) or [ext](https://evil.example) <script>alert(1)</script> <img src=x onerror=alert(1)>',

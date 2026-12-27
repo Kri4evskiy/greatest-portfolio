@@ -6,7 +6,7 @@ import { Trash2, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef } from 'react'
 import { useAiChatController } from '../hooks/use-ai-chat-controller'
-import { useSheetEscapeClose } from '../hooks/use-sheet-escape-close'
+import { useSheetKeyboardFocus } from '../hooks/use-sheet-keyboard-focus'
 import { AiChatComposer } from './ai-chat-composer'
 import { AiMessageList } from './ai-message-list'
 import { AiQuotaUpsellCard } from './ai-quota-upsell-card'
@@ -20,10 +20,11 @@ interface AiAssistantSheetProps {
 
 export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetProps) {
   const t = useTranslations('AiAssistant')
+  const sheetRef = useRef<HTMLElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const chat = useAiChatController({ locale, isOpen })
 
-  useSheetEscapeClose(isOpen, onClose)
+  useSheetKeyboardFocus(isOpen, sheetRef, onClose)
 
   useEffect(() => {
     const el = scrollContainerRef.current
@@ -45,11 +46,13 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
       />
 
       <section
+        ref={sheetRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="false"
         aria-label={t('sheet.title')}
         data-testid="ai-assistant-sheet"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl sm:inset-x-auto sm:right-[calc(1.5rem_+_var(--removed-body-scroll-bar-size,0px))] sm:bottom-20 sm:h-[580px] sm:max-h-[calc(100dvh-6.5rem)] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl sm:border sm:pb-0"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl outline-none sm:inset-x-auto sm:right-[calc(1.5rem_+_var(--removed-body-scroll-bar-size,0px))] sm:bottom-20 sm:h-[580px] sm:max-h-[calc(100dvh-6.5rem)] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-2xl sm:border sm:pb-0"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">

@@ -386,4 +386,65 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(removeMock).toHaveBeenCalledWith('widget-123')
     window.turnstile = undefined
   })
+
+  it('cycles Tab and Shift+Tab inside the non-modal sheet without locking scroll and yields when a Popover is open', async () => {
+    server.use(http.get('http://localhost:3000/api/ai/config', () => HttpResponse.json(buildConfigResponse())))
+
+    const onClose = vi.fn()
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <QueryClientProvider client={queryClient}>
+          <button type="button" data-testid="outside-page-button">
+            Outside Page Action
+          </button>
+          <AiAssistantSheet locale="en" isOpen onClose={onClose} />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    )
+
+    await screen.findByTestId('ai-quota-badge')
+    expect(document.body.hasAttribute('data-scroll-locked')).toBe(false)
+
+    // Initial focus moves into the textarea on desktop
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByTestId('ai-chat-input'))
+    })
+
+    const closeBtn = screen.getByTestId('ai-sheet-close')
+    const infoBtn = screen.getByTestId('ai-provider-info-trigger')
+
+    // Tab on the last enabled focusable wraps cleanly back to the first control (Close button)
+    infoBtn.focus()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(closeBtn)
+
+    // Shift+Tab on the first focusable wraps cleanly to the last enabled control (Info trigger while Send is disabled)
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(infoBtn)
+
+    // Clicking the non-focusable sheet background focuses the sheet container (tabIndex=-1), and Tab enters the first control
+    const sheet = screen.getByTestId('ai-assistant-sheet')
+    sheet.focus()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(closeBtn)
+
+    // Deliberately clicking an outside page control on desktop keeps main-page Tab untouched
+    const outsideBtn = screen.getByTestId('outside-page-button')
+    outsideBtn.focus()
+    const outsideTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    window.dispatchEvent(outsideTab)
+    expect(outsideTab.defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(outsideBtn)
+
+    // Opening the model Popover yields both Escape and Tab to Radix Popover
+    fireEvent.click(screen.getByTestId('ai-provider-select'))
+    expect(await screen.findByTestId('ai-provider-option-auto')).toBeInTheDocument()
+    const popoverTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    window.dispatchEvent(popoverTab)
+    expect(popoverTab.defaultPrevented).toBe(false)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+  })
 })

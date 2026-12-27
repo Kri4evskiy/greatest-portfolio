@@ -5,7 +5,9 @@ import { Link } from '@/shared/i18n/navigation'
 import { isSafeRelativeRoute } from '../lib/ai-chat-helpers'
 
 const INLINE_TOKEN_REGEX = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g
+const HEADING_LINE_REGEX = /^#{1,3}\s+(.*)$/
 const BULLET_LINE_REGEX = /^[-*]\s+(.*)$/
+const ORDERED_LINE_REGEX = /^\d+[.)]\s+(.*)$/
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = []
@@ -73,23 +75,36 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
 /**
  * XSS-safe declarative markdown renderer (OWASP LLM05 — zero `dangerouslySetInnerHTML`).
- * Supports strictly plain text, `**bold**`, inline `` `code` ``, bullet lists, and
- * internal relative routes matching `^\/[a-z0-9/_-]*$`.
+ * Supports strictly plain text, `##/###` section headings, `**bold**`, inline `` `code` ``,
+ * bullet/numbered lists, and internal relative routes matching `^\/[a-z0-9/_-]*$`.
  */
 export function AiSafeMarkdown({ content }: { content: string }) {
   const lines = content.split(/\r?\n/)
   const blocks: ReactNode[] = []
+  let listType: 'ul' | 'ol' | null = null
   let listItems: string[] = []
   let blockIndex = 0
 
   const flushList = () => {
-    if (listItems.length === 0) {
+    if (listItems.length === 0 || !listType) {
       return
     }
+    const currentType = listType
     const currentItems = listItems
+    listType = null
     listItems = []
     const listKey = `list-${blockIndex}`
     blockIndex += 1
+    if (currentType === 'ol') {
+      blocks.push(
+        <ol key={listKey} className="my-1.5 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-foreground/90">
+          {currentItems.map((itemText, idx) => (
+            <li key={`${listKey}-item-${idx.toString()}`}>{renderInline(itemText, `${listKey}-${idx.toString()}`)}</li>
+          ))}
+        </ol>,
+      )
+      return
+    }
     blocks.push(
       <ul key={listKey} className="my-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground/90">
         {currentItems.map((itemText, idx) => (
@@ -108,11 +123,37 @@ export function AiSafeMarkdown({ content }: { content: string }) {
 
     const bulletMatch = BULLET_LINE_REGEX.exec(trimmed)
     if (bulletMatch?.[1]) {
+      if (listType && listType !== 'ul') {
+        flushList()
+      }
+      listType = 'ul'
       listItems.push(bulletMatch[1])
       continue
     }
 
+    const orderedMatch = ORDERED_LINE_REGEX.exec(trimmed)
+    if (orderedMatch?.[1]) {
+      if (listType && listType !== 'ol') {
+        flushList()
+      }
+      listType = 'ol'
+      listItems.push(orderedMatch[1])
+      continue
+    }
+
     flushList()
+    const headingMatch = HEADING_LINE_REGEX.exec(trimmed)
+    if (headingMatch?.[1]) {
+      const headingKey = `h-${blockIndex}`
+      blockIndex += 1
+      blocks.push(
+        <p key={headingKey} className="pt-1 text-xs font-semibold tracking-tight text-foreground">
+          {renderInline(headingMatch[1], headingKey)}
+        </p>,
+      )
+      continue
+    }
+
     const paraKey = `p-${blockIndex}`
     blockIndex += 1
     blocks.push(
