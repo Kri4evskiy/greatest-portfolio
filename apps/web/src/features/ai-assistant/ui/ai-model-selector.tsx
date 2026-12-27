@@ -9,7 +9,7 @@ import {
 import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
 import { Check, ChevronDown, Info } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { type KeyboardEvent, useRef, useState } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 
 interface AiModelSelectorProps {
@@ -29,6 +29,7 @@ export function AiModelSelector({
 }: AiModelSelectorProps) {
   const t = useTranslations('AiAssistant')
   const [menuOpen, setMenuOpen] = useState(false)
+  const listboxRef = useRef<HTMLDivElement | null>(null)
   const activeOption = providers.find((item) => item.id === selectedProvider) ?? providers[0]
   const activeProfile = AI_PROVIDER_PROFILES[selectedProvider]
   const descriptionKey = activeOption?.descriptionKey ?? activeProfile.descriptionKey
@@ -46,6 +47,33 @@ export function AiModelSelector({
     })
     onChange(providerId)
     setMenuOpen(false)
+  }
+
+  const handleListboxKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End']
+    if (!keys.includes(event.key)) {
+      return
+    }
+    const enabledOptions = Array.from(
+      listboxRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? [],
+    )
+    if (enabledOptions.length === 0) {
+      return
+    }
+    event.preventDefault()
+    const currentIndex = enabledOptions.indexOf(document.activeElement as HTMLButtonElement)
+    let nextIndex = 0
+    if (event.key === 'ArrowDown') {
+      nextIndex = currentIndex >= 0 ? (currentIndex + 1) % enabledOptions.length : 0
+    } else if (event.key === 'ArrowUp') {
+      nextIndex =
+        currentIndex >= 0
+          ? (currentIndex - 1 + enabledOptions.length) % enabledOptions.length
+          : enabledOptions.length - 1
+    } else if (event.key === 'End') {
+      nextIndex = enabledOptions.length - 1
+    }
+    enabledOptions[nextIndex]?.focus()
   }
 
   return (
@@ -71,7 +99,13 @@ export function AiModelSelector({
           </Button>
         </PopoverTrigger>
         <PopoverContent side="top" align="start" sideOffset={8} className="w-64 p-1">
-          <div role="listbox" aria-label={t('providers.selectorAria')} className="space-y-0.5">
+          <div
+            ref={listboxRef}
+            role="listbox"
+            aria-label={t('providers.selectorAria')}
+            onKeyDown={handleListboxKeyDown}
+            className="space-y-0.5"
+          >
             {providers.map((option) => {
               const isSelected = option.id === selectedProvider
               return (

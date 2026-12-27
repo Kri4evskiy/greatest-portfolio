@@ -1,15 +1,17 @@
 import { AI_CHAT_LIMITS, AI_PROVIDER_PROFILES, AI_STARTER_PROMPT_IDS, AI_TURNSTILE_ACTION } from '@repo/shared-schemas'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { setupServer } from 'msw/node'
 import { NextIntlClientProvider } from 'next-intl'
 import type { ReactNode } from 'react'
+import { createRef } from 'react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { uiStore } from '@/shared/store/use-ui-store'
 import enMessages from '../../../../messages/en/ai-assistant.json'
 import { AI_CHAT_SESSION_STORAGE_KEY } from '../lib/ai-chat-session-storage'
 import { AiAssistantSheet } from '../ui/ai-assistant-sheet'
+import { AiTurnstileBridge, type AiTurnstileBridgeHandle } from '../ui/ai-turnstile-bridge'
 
 vi.mock('@/shared/i18n/navigation', () => ({
   Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
@@ -206,9 +208,10 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(screen.getByTestId('ai-provider-info-trigger'))
     expect(await screen.findByTestId('ai-provider-info-popover')).toHaveTextContent('500 chars')
 
-    // Click starter chip -> shows live Thinking indicator briefly, then streams curated SSE answer keeping 3 / 3 quota intact
+    // Click starter chip -> shows live Thinking indicator briefly without flashing Offline/Local badge, then streams curated SSE answer
     fireEvent.click(screen.getByTestId('ai-starter-stack_overview'))
     expect(await screen.findByTestId('ai-thinking-indicator')).toHaveTextContent(/Thinking · 0\./)
+    expect(screen.queryByText(enMessages.AiAssistant.sources.localFallback)).not.toBeInTheDocument()
     expect(await screen.findByText(/18 ADRs/)).toBeInTheDocument()
     expect(screen.getByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
   })
@@ -296,10 +299,91 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(document.body.hasAttribute('data-scroll-locked')).toBe(false)
     expect(await screen.findByTestId('ai-provider-option-nvidia-nim')).toBeDisabled()
 
+    // Keyboard ArrowDown moves focus across enabled listbox options
+    const autoOption = screen.getByTestId('ai-provider-option-auto')
+    autoOption.focus()
+    fireEvent.keyDown(autoOption, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByTestId('ai-provider-option-groq'))
+
     fireEvent.click(screen.getByTestId('ai-provider-option-openrouter'))
     await waitFor(() => {
       expect(screen.getByTestId('ai-provider-select')).toHaveTextContent('OpenRouter · Free Pool')
       expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/600')
     })
+  })
+
+  it('disables Send for punctuation-only or <3 char prompts and strips empty assistant stub on Stop', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ai/config', () => HttpResponse.json(buildConfigResponse())),
+      http.post(
+        'http://localhost:3000/api/ai/chat',
+        ({ request }) =>
+          new Promise<Response>((resolve) => {
+            request.signal.addEventListener('abort', () => resolve(new Response(null, { status: 499 })), {
+              once: true,
+            })
+          }),
+      ),
+    )
+
+    renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+
+    const input = screen.getByTestId('ai-chat-input')
+    const sendBtn = screen.getByTestId('ai-send-button')
+
+    fireEvent.change(input, { target: { value: '???' } })
+    expect(sendBtn).toBeDisabled()
+    fireEvent.change(input, { target: { value: 'hi' } })
+    expect(sendBtn).toBeDisabled()
+
+    fireEvent.change(input, { target: { value: 'CV?  ' } })
+    expect(sendBtn).toBeEnabled()
+    expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('3/500')
+
+    fireEvent.click(sendBtn)
+    expect(await screen.findByTestId('ai-thinking-indicator')).toBeInTheDocument()
+
+    // Stopping mid-thinking removes the empty assistant stub cleanly from the chat log
+    fireEvent.click(screen.getByTestId('ai-stop-button'))
+    await waitFor(() => {
+      expect(screen.queryByTestId('ai-thinking-indicator')).not.toBeInTheDocument()
+      expect(within(screen.getByRole('log')).queryByText(enMessages.AiAssistant.sheet.assistantRoleLabel)).toBeNull()
+    })
+  })
+
+  it('renders AiTurnstileBridge container visibly (no display:none) and lazily renders widget on immediate requestToken', async () => {
+    const callbacks: { onSuccess?: (token: string) => void } = {}
+    const renderMock = vi.fn((_el: HTMLElement, opts: { callback: (token: string) => void }) => {
+      callbacks.onSuccess = opts.callback
+      return 'widget-123'
+    })
+    const executeMock = vi.fn(() => {
+      callbacks.onSuccess?.('verified-cf-token')
+    })
+    const resetMock = vi.fn()
+    const removeMock = vi.fn()
+    window.turnstile = {
+      render: renderMock,
+      execute: executeMock,
+      reset: resetMock,
+      remove: removeMock,
+    }
+
+    const bridgeRef = createRef<AiTurnstileBridgeHandle>()
+    const { unmount } = render(<AiTurnstileBridge ref={bridgeRef} siteKey="1x00000000000000000000AA" />)
+
+    const container = screen.getByTestId('ai-turnstile-container')
+    expect(container.className).not.toContain('hidden')
+    expect(container).not.toHaveAttribute('aria-hidden', 'true')
+
+    const token = await bridgeRef.current?.requestToken()
+    expect(token).toBe('verified-cf-token')
+    expect(renderMock).toHaveBeenCalledTimes(1)
+    expect(executeMock).toHaveBeenCalledWith('widget-123')
+
+    unmount()
+    expect(removeMock).toHaveBeenCalledWith('widget-123')
+    window.turnstile = undefined
   })
 })

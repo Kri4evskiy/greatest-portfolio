@@ -114,7 +114,7 @@ export class AiCacheService {
    */
   buildCacheKey(locale: SupportedLocale, providerKey: string, question: string): string | null {
     const normalized = this.normalizeQuestion(question)
-    if (normalized.length < AI_CHAT_LIMITS.minMessageLength) {
+    if (normalized.length < AI_CHAT_LIMITS.minMeaningfulChars) {
       return null
     }
     const hash = sha256Hex(normalized).slice(0, AI_CACHE_HASH_LENGTH)

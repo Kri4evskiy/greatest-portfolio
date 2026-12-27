@@ -5,7 +5,7 @@ import { Button } from '@repo/ui'
 import { Sparkles, X } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { hasSeenAiIntroTooltip, markAiIntroTooltipSeen } from './lib/ai-chat-session-storage'
@@ -25,11 +25,19 @@ export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
   const [isOpen, setIsOpen] = useState(false)
   const [hasLoaded, setHasLoaded] = useState(false)
   const [showTooltip, setShowTooltip] = useState(false)
+  const fabButtonRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     if (!hasSeenAiIntroTooltip()) {
       setShowTooltip(true)
     }
+  }, [])
+
+  const handleCloseSheet = useCallback(() => {
+    setIsOpen(false)
+    window.requestAnimationFrame(() => {
+      fabButtonRef.current?.focus()
+    })
   }, [])
 
   const handleDismissTooltip = () => {
@@ -54,7 +62,7 @@ export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
 
   return (
     <>
-      {hasLoaded ? <LazyAiAssistantSheet locale={locale} isOpen={isOpen} onClose={() => setIsOpen(false)} /> : null}
+      {hasLoaded ? <LazyAiAssistantSheet locale={locale} isOpen={isOpen} onClose={handleCloseSheet} /> : null}
 
       <div
         className={`fixed bottom-4 right-[calc(1rem_+_var(--removed-body-scroll-bar-size,0px))] z-40 items-center gap-2 sm:bottom-6 sm:right-[calc(1.5rem_+_var(--removed-body-scroll-bar-size,0px))] ${isOpen ? 'hidden sm:flex' : 'flex'}`}
@@ -79,6 +87,7 @@ export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
         ) : null}
 
         <Button
+          ref={fabButtonRef}
           type="button"
           variant="accent"
           size="default"

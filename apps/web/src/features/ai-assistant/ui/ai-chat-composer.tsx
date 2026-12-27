@@ -1,6 +1,11 @@
 'use client'
 
-import { AI_CHAT_LIMITS, type AiProviderId, type AiProviderOption, type SupportedLocale } from '@repo/shared-schemas'
+import {
+  type AiProviderId,
+  type AiProviderOption,
+  hasMeaningfulAiMessage,
+  type SupportedLocale,
+} from '@repo/shared-schemas'
 import { Button, Textarea } from '@repo/ui'
 import { ArrowUp, Square } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -101,7 +106,7 @@ export function AiChatComposer({
                 isOverLimit ? 'font-semibold text-destructive' : 'text-muted-foreground/80'
               }`}
             >
-              {t('sheet.charCounter', { count: draft.length, max: maxInputChars })}
+              {t('sheet.charCounter', { count: draft.trim().length, max: maxInputChars })}
             </span>
 
             {isStreaming ? (
@@ -123,7 +128,7 @@ export function AiChatComposer({
                 size="icon-xs"
                 aria-label={t('sheet.sendAria')}
                 data-testid="ai-send-button"
-                disabled={draft.trim().length < AI_CHAT_LIMITS.minMessageLength || isOverLimit || isVerifyingTurnstile}
+                disabled={!hasMeaningfulAiMessage(draft) || isOverLimit || isVerifyingTurnstile}
                 onClick={onSubmit}
                 className="h-7 w-7 shrink-0 rounded-full"
               >

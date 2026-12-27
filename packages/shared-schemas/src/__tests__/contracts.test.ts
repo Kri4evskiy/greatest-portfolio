@@ -25,6 +25,7 @@ import {
   formatKnowledgeSegmentLabel,
   getKnowledgeCategoryLabel,
   getTechRadarItems,
+  hasMeaningfulAiMessage,
   JwtSessionPayloadSchema,
   KB_ACCOUNT_REFRESH_TTL_SECONDS,
   KB_AI_GUEST_COOKIE_NAME,
@@ -449,6 +450,14 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
     expect(parsedReq.provider).toBe('auto')
     expect(parsedReq.history).toEqual([])
     expect(AiChatRequestSchema.safeParse({ message: 'a' }).success).toBe(false)
+    expect(AiChatRequestSchema.safeParse({ message: 'hi' }).success).toBe(false)
+    expect(AiChatRequestSchema.safeParse({ message: '???' }).success).toBe(false)
+    expect(AiChatRequestSchema.safeParse({ message: '...' }).success).toBe(false)
+    expect(AiChatRequestSchema.safeParse({ message: 'a??' }).success).toBe(false)
+    expect(AiChatRequestSchema.safeParse({ message: 'CV?' }).success).toBe(true)
+    expect(AiChatRequestSchema.safeParse({ message: 'Стек?' }).success).toBe(true)
+    expect(hasMeaningfulAiMessage('  ADR  ')).toBe(true)
+    expect(hasMeaningfulAiMessage('  !?!  ')).toBe(false)
     expect(AiChatRequestSchema.safeParse({ message: 'x'.repeat(701) }).success).toBe(false)
 
     const publicConfig = AiPublicConfigResponseSchema.parse({

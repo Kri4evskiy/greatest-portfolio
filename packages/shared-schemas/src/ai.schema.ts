@@ -33,8 +33,11 @@ export const AI_STARTER_PROMPT_IDS = [
 export const AiStarterPromptIdEnum = z.enum(AI_STARTER_PROMPT_IDS)
 export type AiStarterPromptId = z.infer<typeof AiStarterPromptIdEnum>
 
+const MEANINGFUL_CHAR_REGEX = /[\p{L}\p{N}]/gu
+
 export const AI_CHAT_LIMITS = {
-  minMessageLength: 2,
+  minMessageLength: 3,
+  minMeaningfulChars: 2,
   defaultMaxMessageLength: 500,
   absoluteMaxMessageLength: 700,
   maxHistoryMessages: 6,
@@ -158,8 +161,29 @@ export const AiChatHistoryItemSchema = z.object({
 })
 export type AiChatHistoryItem = z.infer<typeof AiChatHistoryItemSchema>
 
+/**
+ * Validates that a trimmed user chat prompt meets minimum length (`>= 3`) and contains
+ * at least 2 real letters or digits (rejects punctuation-only spam like `"???"` or `"..."`
+ * while keeping concise valid queries like `"CV?"`, `"ADR"`, `"Стек?"`, `"Tech stack?"`).
+ */
+export function hasMeaningfulAiMessage(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (trimmed.length < AI_CHAT_LIMITS.minMessageLength) {
+    return false
+  }
+  const matches = trimmed.match(MEANINGFUL_CHAR_REGEX)
+  return (matches?.length ?? 0) >= AI_CHAT_LIMITS.minMeaningfulChars
+}
+
 export const AiChatRequestSchema = z.object({
-  message: z.string().trim().min(AI_CHAT_LIMITS.minMessageLength).max(AI_CHAT_LIMITS.absoluteMaxMessageLength),
+  message: z
+    .string()
+    .trim()
+    .min(AI_CHAT_LIMITS.minMessageLength)
+    .max(AI_CHAT_LIMITS.absoluteMaxMessageLength)
+    .refine(hasMeaningfulAiMessage, {
+      message: 'Message must contain at least 2 letters or digits',
+    }),
   locale: SupportedLocaleEnum.default('en'),
   provider: AiProviderIdEnum.default('auto'),
   starterId: AiStarterPromptIdEnum.optional(),

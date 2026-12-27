@@ -1,8 +1,6 @@
 import {
   AI_CHAT_LIMITS,
-  AI_CONCRETE_PROVIDERS,
   AI_PROVIDERS,
-  AI_RESPONSE_SOURCE,
   AiConcreteProviderIdEnum,
   type AiProviderId,
   AiProviderIdEnum,
@@ -108,13 +106,12 @@ export function markAiIntroTooltipSeen(): void {
   }
 }
 
+/** Leaves `provider` and `source` unset until SSE `meta` arrives so no false badge flashes during Thinking. */
 export function createAssistantMessageStub(id: string): StoredAiMessage {
   return {
     id,
     role: 'assistant',
     content: '',
-    provider: AI_CONCRETE_PROVIDERS['local-fallback'],
-    source: AI_RESPONSE_SOURCE['local-fallback'],
   }
 }
 

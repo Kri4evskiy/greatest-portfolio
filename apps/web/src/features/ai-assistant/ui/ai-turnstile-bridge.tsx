@@ -106,6 +106,31 @@ export const AiTurnstileBridge = forwardRef<AiTurnstileBridgeHandle, { siteKey: 
     pending.resolve(token)
   }, [])
 
+  const ensureWidgetRendered = useCallback((): string | null => {
+    if (widgetIdRef.current) {
+      return widgetIdRef.current
+    }
+    if (!containerRef.current || !window.turnstile) {
+      return null
+    }
+    widgetIdRef.current = window.turnstile.render(containerRef.current, {
+      sitekey: siteKey,
+      action: AI_TURNSTILE_ACTION,
+      execution: 'execute',
+      appearance: 'interaction-only',
+      callback: (token) => {
+        settlePendingSuccess(token)
+      },
+      'error-callback': () => {
+        settlePendingError('Turnstile verification error')
+      },
+      'expired-callback': () => {
+        settlePendingError('Turnstile token expired')
+      },
+    })
+    return widgetIdRef.current
+  }, [settlePendingError, settlePendingSuccess, siteKey])
+
   useEffect(() => {
     let active = true
 
@@ -115,24 +140,10 @@ export const AiTurnstileBridge = forwardRef<AiTurnstileBridgeHandle, { siteKey: 
       } catch {
         return
       }
-      if (!active || !containerRef.current || !window.turnstile || widgetIdRef.current) {
+      if (!active) {
         return
       }
-      widgetIdRef.current = window.turnstile.render(containerRef.current, {
-        sitekey: siteKey,
-        action: AI_TURNSTILE_ACTION,
-        execution: 'execute',
-        appearance: 'interaction-only',
-        callback: (token) => {
-          settlePendingSuccess(token)
-        },
-        'error-callback': () => {
-          settlePendingError('Turnstile verification error')
-        },
-        'expired-callback': () => {
-          settlePendingError('Turnstile token expired')
-        },
-      })
+      ensureWidgetRendered()
     }
 
     void init()
@@ -149,12 +160,12 @@ export const AiTurnstileBridge = forwardRef<AiTurnstileBridgeHandle, { siteKey: 
         widgetIdRef.current = null
       }
     }
-  }, [settlePendingError, settlePendingSuccess, siteKey])
+  }, [ensureWidgetRendered, settlePendingError])
 
   useImperativeHandle(ref, () => ({
     async requestToken(): Promise<string> {
       await loadTurnstileScript()
-      const widgetId = widgetIdRef.current
+      const widgetId = ensureWidgetRendered()
       if (!window.turnstile || !widgetId) {
         throw new Error('Turnstile widget not ready')
       }
@@ -180,5 +191,7 @@ export const AiTurnstileBridge = forwardRef<AiTurnstileBridgeHandle, { siteKey: 
     },
   }))
 
-  return <div ref={containerRef} data-testid="ai-turnstile-container" className="hidden" aria-hidden="true" />
+  // Never hide with `display: none` (`hidden`): in `appearance: 'interaction-only'`, Cloudflare stays
+  // 0px tall when invisible and expands ONLY when a VPN/privacy browser requires an interactive checkbox.
+  return <div ref={containerRef} data-testid="ai-turnstile-container" className="pb-2 empty:pb-0" />
 })

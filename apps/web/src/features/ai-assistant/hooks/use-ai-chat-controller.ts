@@ -11,6 +11,7 @@ import {
   type AiResponseSource,
   type AiStarterPromptId,
   type AiStreamEvent,
+  hasMeaningfulAiMessage,
   ROLES,
   type SupportedLocale,
 } from '@repo/shared-schemas'
@@ -116,6 +117,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
     abortRef.current = null
     setIsStreaming(false)
     setThinkingStartedAt(null)
+    setMessages((prev) => prev.filter((item) => item.role !== 'assistant' || item.content.length > 0))
   }, [])
 
   const clearConversation = useCallback(() => {
@@ -130,7 +132,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
   const submitPrompt = useCallback(
     async (rawText: string, starterId?: AiStarterPromptId) => {
       const trimmed = rawText.trim()
-      if (trimmed.length < AI_CHAT_LIMITS.minMessageLength || isStreaming || isVerifyingTurnstile) {
+      if (!hasMeaningfulAiMessage(trimmed) || isStreaming || isVerifyingTurnstile) {
         return
       }
       if (trimmed.length > maxInputChars) {
@@ -202,6 +204,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
             signal: controller.signal,
             onEvent: (event) => {
               if (event.type === AI_STREAM_EVENT_TYPE.error) {
+                setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
                 setErrorSpec(
                   mapAiErrorToTranslationSpec(new AiStreamClientError(event.message, 502, event.code), maxInputChars),
                 )
@@ -259,6 +262,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
         }
       } catch (error: unknown) {
         if (controller.signal.aborted) {
+          setMessages((prev) => prev.filter((item) => item.id !== assistantId || item.content.length > 0))
           return
         }
         if (error instanceof AiStreamClientError) {
