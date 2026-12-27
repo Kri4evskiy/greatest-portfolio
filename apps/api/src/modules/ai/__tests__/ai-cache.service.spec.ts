@@ -14,6 +14,8 @@ describe('AiCacheService (Normalization, Tier 1 & Single-Flight)', () => {
     let now = 1_000_000
     const cache = AiCacheService.createForTesting({ nowMs: () => now })
     const key = cache.buildCacheKey('en', 'auto', 'Stack overview')
+    expect(key).not.toBeNull()
+    if (!key) return
 
     await cache.setCachedResponse(key, {
       text: 'Cached answer',
@@ -27,9 +29,19 @@ describe('AiCacheService (Normalization, Tier 1 & Single-Flight)', () => {
     expect(await cache.getCachedResponse(key)).toBeNull()
   })
 
+  it('returns null cache key for punctuation-only or empty normalized inputs to prevent hash collisions', () => {
+    const cache = AiCacheService.createForTesting()
+    expect(cache.buildCacheKey('en', 'auto', '??')).toBeNull()
+    expect(cache.buildCacheKey('en', 'auto', '...')).toBeNull()
+    expect(cache.buildCacheKey('ru', 'groq', ' !?\u200B ')).toBeNull()
+    expect(cache.buildCacheKey('en', 'auto', 'CV?')).not.toBeNull()
+  })
+
   it('coalesces concurrent single-flight requests and isolates waiter aborts', async () => {
     const cache = AiCacheService.createForTesting()
     const key = cache.buildCacheKey('en', 'groq', 'concurrent question')
+    expect(key).not.toBeNull()
+    if (!key) return
     const flight = cache.registerInFlight(key)
     expect(flight).not.toBeNull()
     expect(cache.getInFlightSize()).toBe(1)

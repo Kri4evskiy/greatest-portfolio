@@ -63,6 +63,9 @@ const SENSITIVE_BODY_KEYS = new Set([
   'turnstile_token',
 ])
 
+const AI_CHAT_URL_PATTERN = /(?:^|\/)api\/ai\/chat(?:\/|$|\?)/i
+const AI_CHAT_PROMPT_BODY_KEYS = new Set(['message', 'history'])
+
 const SENSITIVE_QUERY_KEYS = new Set([
   'code',
   'state',
@@ -167,10 +170,13 @@ export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
       event.request.headers = sanitizedHeaders
     }
 
+    const isAiChatRequest = typeof event.request.url === 'string' && AI_CHAT_URL_PATTERN.test(event.request.url)
+
     if (event.request.data && typeof event.request.data === 'object' && !Array.isArray(event.request.data)) {
       const sanitizedData: Record<string, unknown> = {}
       for (const [key, value] of Object.entries(event.request.data as Record<string, unknown>)) {
-        if (SENSITIVE_BODY_KEYS.has(key.toLowerCase())) {
+        const lowerKey = key.toLowerCase()
+        if (SENSITIVE_BODY_KEYS.has(lowerKey) || (isAiChatRequest && AI_CHAT_PROMPT_BODY_KEYS.has(lowerKey))) {
           sanitizedData[key] = '[Filtered]'
         } else if (typeof value === 'string') {
           sanitizedData[key] = redactSensitiveErrorText(value)
@@ -180,7 +186,7 @@ export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
       }
       event.request.data = sanitizedData
     } else if (typeof event.request.data === 'string') {
-      event.request.data = redactSensitiveErrorText(event.request.data)
+      event.request.data = isAiChatRequest ? '[Filtered]' : redactSensitiveErrorText(event.request.data)
     }
   }
 

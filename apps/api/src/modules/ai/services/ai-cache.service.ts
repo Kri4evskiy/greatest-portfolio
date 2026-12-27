@@ -1,5 +1,10 @@
 import { Inject, Injectable, Optional } from '@nestjs/common'
-import type { AiConcreteProviderId, AiStarterPromptId, SupportedLocale } from '@repo/shared-schemas'
+import {
+  AI_CHAT_LIMITS,
+  type AiConcreteProviderId,
+  type AiStarterPromptId,
+  type SupportedLocale,
+} from '@repo/shared-schemas'
 import { sha256Hex } from '../../../common/utils/crypto.util.js'
 import { RedisService } from '../../../redis/redis.service.js'
 import { REDIS_KEYS } from '../../../redis/redis-keys.js'
@@ -88,19 +93,32 @@ export class AiCacheService {
     return instance
   }
 
-  /** Strips invisible Unicode, punctuation, and case/whitespace variance into a 16-hex SHA-256 key. */
-  normalizeQuestionHash(raw: string): string {
-    const normalized = stripInvisibleUnicode(raw)
+  /** Strips invisible Unicode, punctuation, and case/whitespace variance before cache hashing. */
+  normalizeQuestion(raw: string): string {
+    return stripInvisibleUnicode(raw)
       .trim()
       .toLowerCase()
       .replace(PUNCTUATION_REGEX, ' ')
       .replace(WHITESPACE_REGEX, ' ')
       .trim()
-    return sha256Hex(normalized).slice(0, AI_CACHE_HASH_LENGTH)
   }
 
-  buildCacheKey(locale: SupportedLocale, providerKey: string, question: string): string {
-    return REDIS_KEYS.aiResponseCache(locale, providerKey, this.normalizeQuestionHash(question))
+  /** Computes the 16-hex SHA-256 digest of the normalized question text. */
+  normalizeQuestionHash(raw: string): string {
+    return sha256Hex(this.normalizeQuestion(raw)).slice(0, AI_CACHE_HASH_LENGTH)
+  }
+
+  /**
+   * Builds the Tier 1 Redis cache key, returning `null` for punctuation-only or overly short
+   * normalized queries so inputs like `"??"` and `"..."` never collide on an empty hash.
+   */
+  buildCacheKey(locale: SupportedLocale, providerKey: string, question: string): string | null {
+    const normalized = this.normalizeQuestion(question)
+    if (normalized.length < AI_CHAT_LIMITS.minMessageLength) {
+      return null
+    }
+    const hash = sha256Hex(normalized).slice(0, AI_CACHE_HASH_LENGTH)
+    return REDIS_KEYS.aiResponseCache(locale, providerKey, hash)
   }
 
   getCuratedStarter(starterId: AiStarterPromptId, locale: SupportedLocale): CuratedStarterAnswer {

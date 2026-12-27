@@ -612,7 +612,15 @@ export class AiGatewayService implements OnModuleDestroy {
           })
           return
         } catch (error: unknown) {
-          if (requestController.signal.aborted && !hardTimedOut) {
+          if (hardTimedOut) {
+            input.onEvent({
+              type: AI_STREAM_EVENT_TYPE.error,
+              code: AI_ERROR_CODE.UPSTREAM_TIMEOUT,
+              message: 'AI stream exceeded maximum duration.',
+            })
+            return
+          }
+          if (requestController.signal.aborted) {
             return
           }
           this.logger.debug(`Single-flight waiter fell back after leader error: ${String(error)}`)

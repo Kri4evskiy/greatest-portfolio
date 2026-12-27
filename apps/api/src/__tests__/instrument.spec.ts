@@ -222,4 +222,43 @@ describe('sanitizeSentryEvent (Sentry Defense-in-Depth Scrubbing)', () => {
     expect(sanitized.exception?.values?.[0]?.value).toBe('Rejected key [Filtered] and [Filtered]')
     expect(sanitized.breadcrumbs?.[0]?.message).toBe('Retried request carrying [Filtered]')
   })
+
+  it('scrubs raw chat message and history payloads on POST /api/ai/chat while keeping safe metadata', () => {
+    const objectEvent: ErrorEvent = {
+      type: undefined,
+      request: {
+        url: 'https://workfolio-api.onrender.com/api/ai/chat',
+        data: {
+          message: 'Private user question with john@example.com',
+          history: [
+            { role: 'user', content: 'Earlier user message' },
+            { role: 'assistant', content: 'Earlier reply' },
+          ],
+          turnstileToken: 'cf-token-value',
+          provider: 'groq',
+          locale: 'ru',
+        },
+      },
+    }
+
+    const sanitizedObject = sanitizeSentryEvent(objectEvent)
+    expect(sanitizedObject.request?.data).toEqual({
+      message: '[Filtered]',
+      history: '[Filtered]',
+      turnstileToken: '[Filtered]',
+      provider: 'groq',
+      locale: 'ru',
+    })
+
+    const rawStringEvent: ErrorEvent = {
+      type: undefined,
+      request: {
+        url: '/api/ai/chat?debug=1',
+        data: '{"message":"raw prompt text","history":[]}',
+      },
+    }
+
+    const sanitizedRaw = sanitizeSentryEvent(rawStringEvent)
+    expect(sanitizedRaw.request?.data).toBe('[Filtered]')
+  })
 })

@@ -210,7 +210,9 @@ export class AiQuotaService {
     if (actor.userId) {
       return `u:${actor.userId}`
     }
-    return `g:${actor.cookieIdHash ?? actor.ipHash}`
+    // Always key GUEST burst counters by IP hash (never by freshly minted random cookieIdHash)
+    // so cookieless clients cannot bypass the 10/min curated burst or pollute Redis with orphan keys.
+    return `g:${actor.ipHash}`
   }
 
   private getRoleBurstLimit(role: Role): number {

@@ -124,4 +124,23 @@ describe('AiQuotaService & Guest Anti-VPN Cookie', () => {
     })
     expect(evalLua).toHaveBeenCalledTimes(1)
   })
+
+  it('binds GUEST curated burst strictly to ipHash so rotating/omitting cookies cannot bypass 10/min', async () => {
+    const service = AiQuotaService.createForTesting({ globalDailyLimit: 180 })
+    for (let i = 0; i < 10; i += 1) {
+      const res = await service.consumeCuratedBurst({
+        role: ROLES.GUEST,
+        ipHash: 'ip-cookieless',
+        cookieIdHash: `fresh-random-cid-${i}`,
+      })
+      expect(res.allowed).toBe(true)
+    }
+
+    const eleventh = await service.consumeCuratedBurst({
+      role: ROLES.GUEST,
+      ipHash: 'ip-cookieless',
+      cookieIdHash: 'fresh-random-cid-10',
+    })
+    expect(eleventh.allowed).toBe(false)
+  })
 })

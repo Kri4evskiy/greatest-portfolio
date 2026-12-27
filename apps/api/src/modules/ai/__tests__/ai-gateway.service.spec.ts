@@ -392,4 +392,75 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
         err.code === 'PROVIDER_UNAVAILABLE',
     )
   })
+
+  it('emits UPSTREAM_TIMEOUT without invoking fallback or tripping circuit breaker when a single-flight waiter hits hardStreamTimeoutMs', async () => {
+    let groqCalls = 0
+    const slowGroq: AiProviderAdapter = {
+      id: 'groq',
+      model: 'qwen/qwen3.8-27b',
+      isConfigured: () => true,
+      async *stream(request) {
+        groqCalls += 1
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 250)
+          request.signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer)
+              resolve()
+            },
+            { once: true },
+          )
+        })
+        if (!request.signal.aborted) {
+          yield { text: 'Eventual Groq answer' }
+        }
+      },
+    }
+
+    const cacheService = AiCacheService.createForTesting()
+    const cacheKey = cacheService.buildCacheKey('en', 'groq', 'Hung leader question')
+    expect(cacheKey).not.toBeNull()
+    const hungLeader = cacheKey ? cacheService.registerInFlight(cacheKey) : null
+    expect(hungLeader).not.toBeNull()
+
+    const gateway = AiGatewayService.createForTesting({
+      quotaService: AiQuotaService.createForTesting({ globalDailyLimit: 180 }),
+      cacheService,
+      contextBuilder: new AiContextBuilderService(),
+      turnstileService: TurnstileService.createForTesting({ secretKey: undefined }),
+      adapters: new Map([
+        ['groq', slowGroq],
+        ['local-fallback', new LocalFallbackAdapter()],
+      ]),
+      hardStreamTimeoutMs: 35,
+    })
+
+    const waiterEvents: AiStreamEvent[] = []
+    await gateway.handleChatStream({
+      requestId: 'sf-waiter-timeout',
+      body: { message: 'Hung leader question', locale: 'en', provider: 'groq', history: [] },
+      actor: { role: ROLES.GUEST, ipHash: 'ip-sf-to', cookieIdHash: 'cid-sf-to' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: (ev) => waiterEvents.push(ev),
+    })
+
+    hungLeader?.cleanup()
+
+    expect(groqCalls).toBe(0)
+    expect(waiterEvents).toEqual([
+      {
+        type: 'error',
+        code: 'UPSTREAM_TIMEOUT',
+        message: 'AI stream exceeded maximum duration.',
+      },
+    ])
+
+    const configAfter = await gateway.getPublicConfig(
+      { role: ROLES.GUEST, ipHash: 'ip-sf-check', cookieIdHash: 'cid-sf-check' },
+      ROLES.GUEST,
+    )
+    expect(configAfter.providers.find((p) => p.id === 'groq')?.available).toBe(true)
+  })
 })
