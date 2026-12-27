@@ -24,11 +24,11 @@ Browser (Guest / User)
                     ├── AiCacheService (Tier 0 Curated Starters 0-tok/0-quota + Tier 1 Redis 24h±10% + Single-Flight Map)
                     ├── AiContextBuilderService (Static KV-Prefix + MiniSearch BM25 <1800 tok + Off-Topic Guard + Unicode Tag sanitizer)
                     └── AiGatewayService (Strategy Pattern Adapters + 60s Circuit Breaker + OnModuleDestroy abort)
-                          ├── Wave 1: Groq Free LPU (450 chars / 800 out tok)
-                          ├── Wave 2: OpenRouter :free (600 chars / 1200 out tok)
-                          ├── Wave 3: Cloudflare Workers AI (500 chars / 1000 out tok, inside 10k Neurons/d)
-                          ├── Wave 4: NVIDIA NIM curated 1-2 chat models (700 chars / 1400 out tok, non-commercial eval)
-                          └── Wave 0 / Fallback: LocalDeterministicAdapter (700 chars, $0, Demo/Offline/Circuit-Open)
+                          ├── Wave 1: Groq Free LPU (250 chars / 800 out tok)
+                          ├── Wave 2: OpenRouter :free (250 chars / 1200 out tok)
+                          ├── Wave 3: Cloudflare Workers AI (250 chars / 1000 out tok, inside 10k Neurons/d)
+                          ├── Wave 4: NVIDIA NIM curated 1-2 chat models (250 chars / 1400 out tok, non-commercial eval)
+                          └── Wave 0 / Fallback: LocalDeterministicAdapter (250 chars, $0, Demo/Offline/Circuit-Open)
 ```
 
 ### In-Scope vs Out-of-Scope
@@ -56,12 +56,12 @@ Russian/Ukrainian BPE tokenization consumes `1.6×–2.0×` more tokens per word
 
 | Wave    | UI Alias                 | Free-Tier Ceiling (`12/2026`, no card)             | `maxInputChars` / `maxOutputTokens` | Notes                                                                                           |
 | :------ | :----------------------- | :------------------------------------------------- | :---------------------------------: | :---------------------------------------------------------------------------------------------- |
-| Default | `Auto (Smart Fallback)`  | Combined pool (`Global 180/day`)                   |            `500` / `900`            | Instant Tier 0 starters (`0` tok) + auto-failover                                               |
-| Wave 1  | `Groq · Fast LPU`        | ~10 RPM · ~100 RPD · `8k TPM / 200k TPD`           |            `450` / `800`            | `GROQ_MODEL` (default `qwen/qwen3.8-27b`), `<300ms` TTFT                                        |
-| Wave 2  | `OpenRouter · Free Pool` | 20 RPM · `50 RPD` (`openrouter/free`)              |           `600` / `1,200`           | `OPENROUTER_MODEL` (default `openrouter/free`)                                                  |
-| Wave 3  | `Cloudflare · Edge AI`   | `10,000 Neurons/day` (inside `180/day` global cap) |           `500` / `1,000`           | `CLOUDFLARE_AI_MODEL` (`@cf/meta/llama-3.1-8b-instruct-fp8-fast`), explicit no-training privacy |
-| Wave 4  | `NVIDIA NIM · Deep`      | `~40 RPM` (non-commercial dev eval)                |           `700` / `1,400`           | Curated 1–2 chat models via `NVIDIA_NIM_MODEL` (never 80-item dropdown)                         |
-| Wave 0  | `Local · Offline`        | Unlimited (`0ms`, `$0`)                            |   `700` / `1,200` (deterministic)   | Demo mode, local dev without keys, or Global Circuit Open                                       |
+| Default | `Auto (Smart Fallback)`  | Combined pool (`Global 180/day`)                   |            `250` / `900`            | Instant Tier 0 starters (`0` tok) + auto-failover                                               |
+| Wave 1  | `Groq · Fast LPU`        | ~10 RPM · ~100 RPD · `8k TPM / 200k TPD`           |            `250` / `800`            | `GROQ_MODEL` (default `qwen/qwen3.8-27b`), `<300ms` TTFT                                        |
+| Wave 2  | `OpenRouter · Free Pool` | 20 RPM · `50 RPD` (`openrouter/free`)              |           `250` / `1,200`           | `OPENROUTER_MODEL` (default `openrouter/free`)                                                  |
+| Wave 3  | `Cloudflare · Edge AI`   | `10,000 Neurons/day` (inside `180/day` global cap) |           `250` / `1,000`           | `CLOUDFLARE_AI_MODEL` (`@cf/meta/llama-3.1-8b-instruct-fp8-fast`), explicit no-training privacy |
+| Wave 4  | `NVIDIA NIM · Deep`      | `~40 RPM` (non-commercial dev eval)                |           `250` / `1,400`           | Curated 1–2 chat models via `NVIDIA_NIM_MODEL` (never 80-item dropdown)                         |
+| Wave 0  | `Local · Offline`        | Unlimited (`0ms`, `$0`)                            |   `250` / `1,200` (deterministic)   | Demo mode, local dev without keys, or Global Circuit Open                                       |
 
 ### 2.3. Single Source of Truth (Fixing `turbo prune` Docker Isolation) & KV-Prefix Caching
 
@@ -201,7 +201,7 @@ return {1, 'ALLOWED', remainingToday, newGlobal, globalLimit}
 - New `shared-schemas/src/ai.schema.ts`:
   - `AI_PROVIDER_IDS`: `'auto' | 'groq' | 'openrouter' | 'cloudflare' | 'nvidia-nim' | 'local-fallback'`
   - `AI_STARTER_PROMPT_IDS`: `'stack_overview' | 'zero_dollar_cloud' | 'commercial_experience' | 'security_architecture'`
-  - `AI_CHAT_LIMITS`: `minMessageLength: 2`, `defaultMaxMessageLength: 500`, `absoluteMaxMessageLength: 700`, `maxHistoryMessages: 6`, `maxHistoryItemLength: 800`, `burstPerMinute: 3`, `guestDailyLimit: 3`, `userDailyLimit: 10`, `userBonusOnLogin: 7`, `adminDailyLimit: 50`, `defaultGlobalDailyLimit: 180`
+  - `AI_CHAT_LIMITS`: `minMessageLength: 3`, `minMeaningfulChars: 2`, `defaultMaxMessageLength: 250`, `absoluteMaxMessageLength: 250`, `maxHistoryMessages: 6`, `maxHistoryItemLength: 800`, `burstPerMinute: 3`, `guestDailyLimit: 3`, `userDailyLimit: 10`, `userBonusOnLogin: 7`, `adminDailyLimit: 50`, `defaultGlobalDailyLimit: 180`
   - `AiProviderOptionSchema` (includes `maxInputChars`, `maxOutputTokens`, `speedTier`, `modelHint`, `descriptionKey`), `AiChatRequestSchema`, `AiPublicConfigResponseSchema`, `AiStreamEventSchema` (`meta` | `delta` | `done` | `error` with `GUEST_DAILY_LIMIT_REACHED`, `MESSAGE_TOO_LONG_FOR_PROVIDER`, etc.).
 - Update existing files:
   - `packages/shared-schemas/src/api-routes.ts`: `aiConfig: '/api/ai/config'`, `aiChat: '/api/ai/chat'`.

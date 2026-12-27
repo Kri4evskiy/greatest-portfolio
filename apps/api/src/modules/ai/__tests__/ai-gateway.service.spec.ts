@@ -318,7 +318,7 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
     const cfEvents: AiStreamEvent[] = []
     await gateway.handleChatStream({
       requestId: 'cf-iso-1',
-      body: { message: 'x'.repeat(500), locale: 'en', provider: 'cloudflare', history: [] },
+      body: { message: 'x'.repeat(250), locale: 'en', provider: 'cloudflare', history: [] },
       actor: { role: ROLES.GUEST, ipHash: 'ip-iso-1', cookieIdHash: 'cid-iso-1' },
       signal: new AbortController().signal,
       onPrepareHeaders: vi.fn(),
@@ -340,11 +340,11 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
     expect(openRouterCalls).toBe(0)
     expect(cfEvents2[0]).toMatchObject({ type: 'meta', provider: 'local-fallback', degraded: true })
 
-    // OpenRouter allows 600 chars, rejects 601 chars
+    // OpenRouter allows 250 chars, rejects 251 chars
     const orEvents: AiStreamEvent[] = []
     await gateway.handleChatStream({
       requestId: 'or-ok',
-      body: { message: 'x'.repeat(600), locale: 'en', provider: 'openrouter', history: [] },
+      body: { message: 'x'.repeat(250), locale: 'en', provider: 'openrouter', history: [] },
       actor: { role: ROLES.GUEST, ipHash: 'ip-or-1', cookieIdHash: 'cid-or-1' },
       signal: new AbortController().signal,
       onPrepareHeaders: vi.fn(),
@@ -356,7 +356,7 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
     await expect(
       gateway.handleChatStream({
         requestId: 'or-too-long',
-        body: { message: 'x'.repeat(601), locale: 'en', provider: 'openrouter', history: [] },
+        body: { message: 'x'.repeat(251), locale: 'en', provider: 'openrouter', history: [] },
         actor: { role: ROLES.GUEST, ipHash: 'ip-or-2', cookieIdHash: 'cid-or-2' },
         signal: new AbortController().signal,
         onPrepareHeaders: vi.fn(),
@@ -367,7 +367,7 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
     await expect(
       gateway.handleChatStream({
         requestId: 'cf-too-long',
-        body: { message: 'x'.repeat(501), locale: 'en', provider: 'cloudflare', history: [] },
+        body: { message: 'x'.repeat(251), locale: 'en', provider: 'cloudflare', history: [] },
         actor: { role: ROLES.GUEST, ipHash: 'ip-cf-long', cookieIdHash: 'cid-cf-long' },
         signal: new AbortController().signal,
         onPrepareHeaders: vi.fn(),

@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef } from 'react'
 import { useAiChatController } from '../hooks/use-ai-chat-controller'
 import { useSheetKeyboardFocus } from '../hooks/use-sheet-keyboard-focus'
+import { AiArchitectureInfoPopover } from './ai-architecture-info-popover'
 import { AiChatComposer } from './ai-chat-composer'
 import { AiMessageList } from './ai-message-list'
 import { AiQuotaUpsellCard } from './ai-quota-upsell-card'
@@ -69,6 +70,11 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
             ) : chat.isConfigPending ? (
               <Skeleton className="h-4 w-16 rounded-sm" />
             ) : null}
+            <AiArchitectureInfoPopover
+              isUnlocked={chat.isUnlocked}
+              loginBonus={chat.quota?.loginBonusRequests}
+              onCloseSheet={onClose}
+            />
           </div>
 
           <div className="flex shrink-0 items-center gap-1">

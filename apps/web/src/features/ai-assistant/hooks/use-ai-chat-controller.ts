@@ -361,6 +361,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
   return {
     config,
     quota,
+    isUnlocked,
     providers,
     selectedProvider: effectiveProvider,
     setSelectedProvider,

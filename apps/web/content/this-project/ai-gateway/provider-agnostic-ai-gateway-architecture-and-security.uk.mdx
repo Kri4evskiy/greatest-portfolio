@@ -37,17 +37,17 @@ AI Gateway у Workfolio розв’язує обидві задачі, пере�
                     ├── 6. Single-Flight inFlight Map (maxEntries=100, abort очікування ізольовано від лідера)
                     ├── 7. AiContextBuilderService (Static KV-Prefix + MiniSearch BM25 <1800 tok + Off-Topic Guard)
                     └── 8. AiGatewayService (Strategy Pattern + 60s Circuit Breaker + OnModuleDestroy abort)
-                          ├── Wave 1: Groq Free LPU         (450 симв. /  800 out tok)
-                          ├── Wave 2: OpenRouter :free      (600 симв. / 1200 out tok)
-                          ├── Wave 3: Cloudflare Workers AI (500 симв. / 1000 out tok)
-                          ├── Wave 4: NVIDIA NIM curated    (700 симв. / 1400 out tok, capability-gated)
-                          └── Wave 0: LocalFallbackAdapter  (700 симв. / local-deterministic, $0, 0мс, завжди активний)
+                          ├── Wave 1: Groq Free LPU         (250 симв. /  800 out tok)
+                          ├── Wave 2: OpenRouter :free      (250 симв. / 1200 out tok)
+                          ├── Wave 3: Cloudflare Workers AI (250 симв. / 1000 out tok)
+                          ├── Wave 4: NVIDIA NIM curated    (250 симв. / 1400 out tok, capability-gated)
+                          └── Wave 0: LocalFallbackAdapter  (250 симв. / local-deterministic, $0, 0мс, завжди активний)
 ```
 
 ### Глосарій базових термінів
 
 - **LLM Gateway (AI-шлюз):** серверний проксі між браузером і провайдерами моделей, який централізує автентифікацію, квоти, кешування, failover, фільтрацію вводу й телеметрію, приховуючи API-ключі від клієнта.
-- **BPE-токенізація та коефіцієнт кирилиці (`×1.6–2.0`):** Byte-Pair Encoding розбиває слова на підслова. Оскільки англійська переважає в корпусах токенізаторів, український і російський тексти споживають у **1.6–2.0 раза більше токенів**, тому `maxInputChars` і `maxOutputTokens` налаштовані окремо для кожного провайдера.
+- **BPE-токенізація та коефіцієнт кирилиці (`×1.6–2.0`):** Byte-Pair Encoding розбиває слова на підслова. Оскільки англійська переважає в корпусах токенізаторів, український і російський тексти споживають у **1.6–2.0 раза більше токенів**, тому ввід обмежено єдиною компактною стелею **`250` символів** (залишає більше вікна під історію діалогу та відсікає довгі jailbreak-простирадла), а `maxOutputTokens` налаштовані окремо для кожного провайдера.
 - **TTFT (Time To First Token):** час від надсилання запиту до отримання першого видимого токена. В адаптері діє суворий таймер `12s` TTFT (вимикається після першого видимого чанка) та загальна стеля `30s` на стрім.
 - **SSE (Server-Sent Events) проти WebSockets:** потік відповіді однонапрямлений (сервер → клієнт). SSE працює поверх звичайного HTTP/1.1–2 без апгрейд-рукопожаття, природно проходить через проксі Next.js/Render і чисто скасовується через `AbortController`.
 - **Context Grounding проти Vector RAG:** *grounding* додає перевірені факти до системного промпту. Коли весь публічний корпус компактний (CV, 18 ADR, 20 описів гайдів — усього 44 картки), in-memory BM25/TF-IDF індекс через `MiniSearch` працює за `~0.1 мс`, не витрачає RAM на ML-ваги й не будить сплячий Neon PostgreSQL.
@@ -140,12 +140,12 @@ class ThinkTagFilter {
 
 | Хвиля | Аліас в UI | Ліміт Free-Tier (без картки) | `maxInputChars` / `maxOutputTokens` | Модель за замовчуванням і деталі |
 | :--- | :--- | :--- | :---: | :--- |
-| Default | `Auto (Smart Fallback)` | Спільний пул (`Global 180/day`) | `500` / `900` | Готові відповіді Tier 0 (`0` квоти) + авто-failover |
-| Wave 1 | `Groq · Fast LPU` | ~10 RPM · ~100 RPD · `8k TPM / 200k TPD` | `450` / `800` | `qwen/qwen3.8-27b` — мінімальний TTFT, стислий ліміт під кирилицю |
-| Wave 2 | `OpenRouter · Free Pool` | ~20 RPM · `50 RPD` (`openrouter/free`) | `600` / `1 200` | Надсилає `HTTP-Referer` і `X-Title`; увімкнути `:free` у Privacy |
-| Wave 3 | `Cloudflare · Edge AI` | `10 000 Neurons/день` (у межах `180/день`) | `500` / `1 000` | `@cf/meta/llama-3.1-8b-instruct-fp8-fast`; права `Workers AI: Read + Edit` |
-| Wave 4 | `NVIDIA NIM · Deep` | ~40 RPM (некомерційний eval) | `700` / `1 400` | `meta/llama-3.3-70b-instruct`; курирувана модель замість 80-елементного списку |
-| Wave 0 | `Local · Offline` | Безліміт (`0 мс`, `$0`) | `700` / `1 200` (детерм.) | `local-deterministic` — Demo, локальна розробка або circuit open |
+| Default | `Auto (Smart Fallback)` | Спільний пул (`Global 180/day`) | `250` / `900` | Готові відповіді Tier 0 (`0` квоти) + авто-failover |
+| Wave 1 | `Groq · Fast LPU` | ~10 RPM · ~100 RPD · `8k TPM / 200k TPD` | `250` / `800` | `qwen/qwen3.8-27b` — мінімальний TTFT, лаконічні відповіді |
+| Wave 2 | `OpenRouter · Free Pool` | ~20 RPM · `50 RPD` (`openrouter/free`) | `250` / `1 200` | Надсилає `HTTP-Referer` і `X-Title`; увімкнути `:free` у Privacy |
+| Wave 3 | `Cloudflare · Edge AI` | `10 000 Neurons/день` (у межах `180/день`) | `250` / `1 000` | `@cf/meta/llama-3.1-8b-instruct-fp8-fast`; права `Workers AI: Read + Edit` |
+| Wave 4 | `NVIDIA NIM · Deep` | ~40 RPM (некомерційний eval) | `250` / `1 400` | `meta/llama-3.3-70b-instruct`; курирувана модель замість 80-елементного списку |
+| Wave 0 | `Local · Offline` | Безліміт (`0 мс`, `$0`) | `250` / `1 200` (детерм.) | `local-deterministic` — Demo, локальна розробка або circuit open |
 
 > [!WARNING] Типові пастки при підключенні ключів
 > - **Ліміт `$0` в OpenRouter:** за балансу `$0.00` без картки безпечно залишити `Unlimited` — а ручний ліміт `$0` іноді трактується як «бюджет вичерпано» й блокує навіть `:free` моделі (`402/403`). Також перевірте `Settings → Privacy`, щоб безкоштовні ендпоінти були дозволені (інакше `404 No endpoints found matching your data policy`).
@@ -259,10 +259,19 @@ end
 - `AiGatewayService.onModuleDestroy()` під час `SIGTERM` миттєво скасовує всі активні `AbortController`.
 - **Plan B (якщо Vercel external rewrite буферизує SSE):** тонкий App Router handler `apps/web/src/app/api/ai/chat/route.ts` із `dynamic = 'force-dynamic'` і `maxDuration = 60`.
 
+### Пам’ять діалогу: чому `sessionStorage`, а не Redis чи PostgreSQL
+
+Контекст листування та спільний кеш відповідей у Workfolio суворо розділені:
+
+1. **Де живе історія діалогу (`sessionStorage`, ключ `workfolio:ai:chat`):** уся історія зберігається виключно в поточній вкладці браузера (`ai-chat-session-storage.ts`), а не в PostgreSQL чи Upstash Redis. Це одночасно гарантує **0 PII на сервері** (GDPR data minimization), **0 зайвих команд Upstash і 0 пробуджень Neon**, а також збереження діалогу після `F5` чи Google/GitHub OAuth-редиректу з автоматичним очищенням при закритті вкладки або натисканні кошика.
+2. **Як працює ковзне вікно контексту (`history`):** на кожному наступному питанні фронтенд надсилає до **`6` останніх повідомлень** (`3` пари «питання + відповідь», кожне обрізається до `800` символів) у `POST /api/ai/chat`. На бекенді `AiContextBuilderService` додає ці кроки до масиву `messages` **з кінця (від найсвіжіших)** рівно доки сумарний ввід (`system + history + <user_question>`) вкладається у межу `1 800` токенів. Єдиний ліміт вводу **`250` символів** залишає більше простору під пам’ять попередніх 1–2 кроків навіть кирилицею, а при перемиканні провайдера посеред діалогу нова LLM безшовно підхоплює ту саму історію (на відміну від stateless `LocalFallbackAdapter`).
+3. **Розділення `sessionStorage` і Tier 1 Redis Cache:** Redis-кеш (`ai:cache:<locale>:<provider>:<hash>`) працює **лише на першому повідомленні порожнього чату (`history.length === 0`)**. Багатокрокові діалоги навмисно оминають Redis-кеш, щоб контекстно-залежна відповідь на кшталт *«Детальніше про другий пункт»* ніколи не потрапила до спільного кешу інших відвідувачів.
+
 ### Ергономіка фронтенду та відсутність стрибків скролу
 
 - **`0 KB` на першому рендері:** `AiAssistantLoader` показує лише компактну кнопку з пульсуючою крапкою (`motion-safe:animate-ping`), завантажуючи `AiAssistantSheet` ліниво через `next/dynamic(..., { ssr: false })`.
-- **Збереження діалогу та `401` Silent Refresh:** `ai-stream-client.ts` парсить подрібнені SSE-чанки й один раз повторює запит через `refreshSessionSingleFlight()` при `401 ACCESS_TOKEN_EXPIRED`; `sessionStorage` (`workfolio:ai:chat`) зберігає до 6 повідомлень і чернетку на час OAuth-редиректу.
+- **Прозорий бейдж `$0/міс` у шапці (`AiArchitectureInfoPopover`):** компактна акцентна кнопка поруч із квотою пояснює, як шлюз працює без платних підписок (`4 Free LLM`, `MiniSearch BM25`, `Anti-VPN Lua`, read-only `250` симв.), і веде прямо на цю статтю — для гостя плавно відкриваючи `AuthModal` поверх чату (`z-50`) з автопереходом у статтю після входу та бонусом `+7` запитів.
+- **Гігієна сесії та `401` Silent Refresh:** `ai-stream-client.ts` парсить подрібнені SSE-чанки й один раз повторює запит через `refreshSessionSingleFlight()` при `401 ACCESS_TOKEN_EXPIRED`; `sanitizeStoredMessages()` під час читання та запису прибирає порожні assistant-стаби й питання без відповіді.
 - **Індикатор `Thinking · X.Xs` і плавний pacing миттєвих відповідей:** до надходження SSE `meta` assistant-стаб лишається без завчасного `source`/`provider` (щоб не блимав хибний бейдж `Офлайн / Локально`), а при натисканні `Stop`, `abort` чи in-stream `error` порожній стаб чисто прибирається зі стрічки та `sessionStorage`. Для миттєвих відповідей (`curated`, `cache`, `local-fallback`) фронтенд застосовує скасовуваний `sleepAbortable()` pacing із повагою до `prefers-reduced-motion` (на реальних `live` стрімах штучної затримки немає).
 - **Чистий composer, a11y та відсутність стрибків верстки:** єдина заокруглена картка вводу підсвічується суворо за `has-[textarea:focus]:`, лічильник символів синхронізовано з `draft.trim().length`. `AiModelSelector` побудовано на **немодальному `@repo/ui` `Popover` listbox** із клавіатурною навігацією `ArrowDown`/`ArrowUp`/`Home`/`End` замість `Radix Select` (не блокує скрол сторінки); закриття вікна повертає фокус на FAB, фіксовані контейнери компенсують `var(--removed-body-scroll-bar-size, 0px)`, а `WorkfolioFooter` тримає `pb-20` на всіх брейкпоінтах, щоб FAB не перекривав `<FooterSseStatus />`.
 

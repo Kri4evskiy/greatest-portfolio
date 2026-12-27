@@ -437,13 +437,18 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
     expect(KB_AI_GUEST_COOKIE_TTL_SECONDS).toBe(86_400)
     expect(AI_TURNSTILE_ACTION).toBe('ai_chat')
     expect(AI_PROVIDER_IDS).toContain('groq')
-    expect(AI_PROVIDER_PROFILES.groq.maxInputChars).toBe(450)
+    expect(AI_CHAT_LIMITS.defaultMaxMessageLength).toBe(250)
+    expect(AI_CHAT_LIMITS.absoluteMaxMessageLength).toBe(250)
+    expect(AI_PROVIDER_PROFILES.auto.maxInputChars).toBe(250)
+    expect(AI_PROVIDER_PROFILES.groq.maxInputChars).toBe(250)
     expect(AI_PROVIDER_PROFILES.groq.maxOutputTokens).toBe(800)
+    expect(AI_PROVIDER_PROFILES.openrouter.maxInputChars).toBe(250)
     expect(AI_PROVIDER_PROFILES.openrouter.maxOutputTokens).toBe(1200)
+    expect(AI_PROVIDER_PROFILES.cloudflare.maxInputChars).toBe(250)
     expect(AI_PROVIDER_PROFILES.cloudflare.maxOutputTokens).toBe(1000)
-    expect(AI_PROVIDER_PROFILES['nvidia-nim'].maxInputChars).toBe(700)
+    expect(AI_PROVIDER_PROFILES['nvidia-nim'].maxInputChars).toBe(250)
     expect(AI_PROVIDER_PROFILES['nvidia-nim'].maxOutputTokens).toBe(1400)
-    expect(AI_PROVIDER_PROFILES['local-fallback'].maxInputChars).toBe(700)
+    expect(AI_PROVIDER_PROFILES['local-fallback'].maxInputChars).toBe(250)
     expect(AI_PROVIDER_PROFILES['local-fallback'].maxOutputTokens).toBe(1200)
     expect(AI_CHAT_LIMITS.guestDailyLimit).toBe(3)
     expect(AI_CHAT_LIMITS.userDailyLimit).toBe(10)
@@ -464,7 +469,8 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
     expect(AiChatRequestSchema.safeParse({ message: 'Стек?' }).success).toBe(true)
     expect(hasMeaningfulAiMessage('  ADR  ')).toBe(true)
     expect(hasMeaningfulAiMessage('  !?!  ')).toBe(false)
-    expect(AiChatRequestSchema.safeParse({ message: 'x'.repeat(701) }).success).toBe(false)
+    expect(AiChatRequestSchema.safeParse({ message: 'x'.repeat(250) }).success).toBe(true)
+    expect(AiChatRequestSchema.safeParse({ message: 'x'.repeat(251) }).success).toBe(false)
 
     const publicConfig = AiPublicConfigResponseSchema.parse({
       enabled: true,
@@ -478,8 +484,8 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
           label: AI_PROVIDER_PROFILES.auto.label,
           available: true,
           isDefault: true,
-          maxInputChars: 500,
-          maxOutputTokens: 750,
+          maxInputChars: 250,
+          maxOutputTokens: 900,
           speedTier: 'fast',
           modelHint: 'auto',
           descriptionKey: AI_PROVIDER_PROFILES.auto.descriptionKey,

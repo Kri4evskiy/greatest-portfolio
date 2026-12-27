@@ -38,8 +38,8 @@ const MEANINGFUL_CHAR_REGEX = /[\p{L}\p{N}]/gu
 export const AI_CHAT_LIMITS = {
   minMessageLength: 3,
   minMeaningfulChars: 2,
-  defaultMaxMessageLength: 500,
-  absoluteMaxMessageLength: 700,
+  defaultMaxMessageLength: 250,
+  absoluteMaxMessageLength: 250,
   maxHistoryMessages: 6,
   maxHistoryItemLength: 800,
   burstPerMinute: 3,
@@ -66,28 +66,28 @@ export interface AiProviderProfile {
 export const AI_PROVIDER_PROFILES: Record<AiProviderId, AiProviderProfile> = {
   auto: {
     label: 'Auto (Smart Fallback)',
-    maxInputChars: 500,
+    maxInputChars: 250,
     maxOutputTokens: 900,
     speedTier: 'fast',
     descriptionKey: 'providers.auto.description',
   },
   groq: {
     label: 'Groq · Fast LPU',
-    maxInputChars: 450,
+    maxInputChars: 250,
     maxOutputTokens: 800,
     speedTier: 'fast',
     descriptionKey: 'providers.groq.description',
   },
   openrouter: {
     label: 'OpenRouter · Free Pool',
-    maxInputChars: 600,
+    maxInputChars: 250,
     maxOutputTokens: 1200,
     speedTier: 'balanced',
     descriptionKey: 'providers.openrouter.description',
   },
   cloudflare: {
     label: 'Cloudflare · Edge AI',
-    maxInputChars: 500,
+    maxInputChars: 250,
     maxOutputTokens: 1000,
     speedTier: 'fast',
     descriptionKey: 'providers.cloudflare.description',
@@ -95,7 +95,7 @@ export const AI_PROVIDER_PROFILES: Record<AiProviderId, AiProviderProfile> = {
   },
   'nvidia-nim': {
     label: 'NVIDIA NIM · Deep',
-    maxInputChars: 700,
+    maxInputChars: 250,
     maxOutputTokens: 1400,
     speedTier: 'deep',
     descriptionKey: 'providers.nvidiaNim.description',
@@ -103,7 +103,7 @@ export const AI_PROVIDER_PROFILES: Record<AiProviderId, AiProviderProfile> = {
   },
   'local-fallback': {
     label: 'Local · Offline',
-    maxInputChars: 700,
+    maxInputChars: 250,
     maxOutputTokens: 1200,
     speedTier: 'instant',
     descriptionKey: 'providers.localFallback.description',

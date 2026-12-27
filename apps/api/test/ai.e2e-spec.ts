@@ -122,25 +122,20 @@ describe('AI Gateway HTTP E2E (/api/ai/config & /api/ai/chat)', () => {
       .send({ message: 'hello world' })
       .expect(403)
 
-    // 3. Zod validation + per-provider maxInputChars (groq = 450)
+    // 3. Zod validation + unified 250-char maxInputChars ceiling
     await request(server).post('/api/ai/chat').send({ message: 'a' }).expect(400)
-    const tooLongRes = await request(server)
+    await request(server)
       .post('/api/ai/chat')
-      .send({ message: 'x'.repeat(451), provider: 'groq' })
+      .send({ message: 'x'.repeat(251), provider: 'groq' })
       .expect(400)
-    expect(tooLongRes.body.code).toBe('MESSAGE_TOO_LONG_FOR_PROVIDER')
-
-    const orTooLongRes = await request(server)
+    await request(server)
       .post('/api/ai/chat')
-      .send({ message: 'x'.repeat(601), provider: 'openrouter' })
+      .send({ message: 'x'.repeat(251), provider: 'openrouter' })
       .expect(400)
-    expect(orTooLongRes.body.code).toBe('MESSAGE_TOO_LONG_FOR_PROVIDER')
-
-    const cfTooLongRes = await request(server)
+    await request(server)
       .post('/api/ai/chat')
-      .send({ message: 'x'.repeat(501), provider: 'cloudflare' })
+      .send({ message: 'x'.repeat(251), provider: 'cloudflare' })
       .expect(400)
-    expect(cfTooLongRes.body.code).toBe('MESSAGE_TOO_LONG_FOR_PROVIDER')
 
     const nvUnavailableRes = await request(server)
       .post('/api/ai/chat')

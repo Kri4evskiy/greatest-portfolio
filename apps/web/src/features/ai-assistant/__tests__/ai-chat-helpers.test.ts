@@ -75,19 +75,19 @@ describe('ai-chat-helpers', () => {
 
   it('maps AiStreamClientError codes to typed translation specs', () => {
     expect(
-      mapAiErrorToTranslationSpec(new AiStreamClientError('x', 400, AI_ERROR_CODE.MESSAGE_TOO_LONG_FOR_PROVIDER), 450),
+      mapAiErrorToTranslationSpec(new AiStreamClientError('x', 400, AI_ERROR_CODE.MESSAGE_TOO_LONG_FOR_PROVIDER), 250),
     ).toEqual({
       key: 'errors.tooLongForProvider',
-      values: { max: 450 },
+      values: { max: 250 },
     })
 
-    expect(mapAiErrorToTranslationSpec(new AiStreamClientError('x', 429, AI_ERROR_CODE.BURST_EXCEEDED), 500)).toEqual({
+    expect(mapAiErrorToTranslationSpec(new AiStreamClientError('x', 429, AI_ERROR_CODE.BURST_EXCEEDED), 250)).toEqual({
       key: 'errors.burstExceeded',
       values: { seconds: 60 },
     })
 
     expect(
-      mapAiErrorToTranslationSpec(new AiStreamClientError('x', 429, AI_ERROR_CODE.USER_DAILY_LIMIT_REACHED), 500),
+      mapAiErrorToTranslationSpec(new AiStreamClientError('x', 429, AI_ERROR_CODE.USER_DAILY_LIMIT_REACHED), 250),
     ).toEqual({
       key: 'errors.userDailyLimit',
       values: { limit: AI_CHAT_LIMITS.userDailyLimit },

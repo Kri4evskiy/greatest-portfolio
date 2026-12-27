@@ -77,22 +77,37 @@
         "description": "Smart failover across configured free-tier providers with zero-quota curated starters."
       },
       "groq": {
-        "description": "Ultra-fast LPU inference tuned for concise answers (strict 450-char prompt ceiling)."
+        "description": "Ultra-fast LPU inference tuned for concise, low-latency technical answers."
       },
       "openrouter": {
-        "description": "Shared free-model pool with slightly larger input/output budgets."
+        "description": "Shared free-model pool with a larger output token budget."
       },
       "cloudflare": {
         "description": "Edge AI inference inside Cloudflare's 10,000 Neurons/day free tier.",
         "privacyNote": "Cloudflare Workers AI states prompts are not used for model training."
       },
       "nvidiaNim": {
-        "description": "Larger chat models for deeper technical breakdowns (700-char prompt budget).",
+        "description": "Larger chat models for deeper technical breakdowns with a generous output cap.",
         "privacyNote": "Free developer tier intended for non-commercial evaluation."
       },
       "localFallback": {
-        "description": "Deterministic keyword-grounded engine running locally at $0 and 0ms latency."
+        "description": "Deterministic MiniSearch BM25 engine running locally at $0 and 0ms latency."
       }
+    },
+    "architecturePopover": {
+      "triggerLabel": "$0/mo",
+      "triggerAria": "How this $0/mo AI gateway is built",
+      "eyebrow": "AI Gateway · $0/mo",
+      "limitBadge": "Read-only · {max} chars",
+      "title": "Built on a $0/mo production stack",
+      "description": "Custom NestJS gateway with zero paid APIs or attached cards: 4 free-tier LLMs with failover, MiniSearch BM25, 6-key Redis Lua quotas, and Turnstile. Kept strictly read-only ({max}-char input) to stay $0/mo.",
+      "pillars": {
+        "providers": "4 Free LLMs + Failover",
+        "retrieval": "MiniSearch BM25",
+        "security": "Anti-VPN + Lua"
+      },
+      "ctaLabel": "Read architecture deep dive",
+      "guestFootnote": "Full blueprint, code, and trade-offs in the Knowledge Base · free sign-in also unlocks +{bonus} chat requests."
     },
     "upsell": {
       "title": "Guest daily limit reached",

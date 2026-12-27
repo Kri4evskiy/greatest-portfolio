@@ -10,12 +10,22 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { uiStore } from '@/shared/store/use-ui-store'
 import enMessages from '../../../../messages/en/ai-assistant.json'
 import { AI_CHAT_SESSION_STORAGE_KEY } from '../lib/ai-chat-session-storage'
+import { AI_GATEWAY_ARTICLE_PATH, AiArchitectureInfoPopover } from '../ui/ai-architecture-info-popover'
 import { AiAssistantSheet } from '../ui/ai-assistant-sheet'
 import { AiTurnstileBridge, type AiTurnstileBridgeHandle } from '../ui/ai-turnstile-bridge'
 
 vi.mock('@/shared/i18n/navigation', () => ({
-  Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
-    <a href={href} className={className}>
+  Link: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string
+    children: ReactNode
+    className?: string
+    onClick?: () => void
+  }) => (
+    <a href={href} {...rest}>
       {children}
     </a>
   ),
@@ -51,7 +61,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         label: AI_PROVIDER_PROFILES.auto.label,
         available: true,
         isDefault: true,
-        maxInputChars: 500,
+        maxInputChars: 250,
         maxOutputTokens: 900,
         speedTier: 'fast' as const,
         modelHint: 'smart-fallback',
@@ -62,7 +72,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         label: AI_PROVIDER_PROFILES.groq.label,
         available: true,
         isDefault: false,
-        maxInputChars: 450,
+        maxInputChars: 250,
         maxOutputTokens: 800,
         speedTier: 'fast' as const,
         modelHint: 'qwen/qwen3.8-27b',
@@ -73,7 +83,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         label: AI_PROVIDER_PROFILES.openrouter.label,
         available: true,
         isDefault: false,
-        maxInputChars: 600,
+        maxInputChars: 250,
         maxOutputTokens: 1200,
         speedTier: 'balanced' as const,
         modelHint: 'openrouter/free',
@@ -84,7 +94,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         label: AI_PROVIDER_PROFILES.cloudflare.label,
         available: true,
         isDefault: false,
-        maxInputChars: 500,
+        maxInputChars: 250,
         maxOutputTokens: 1000,
         speedTier: 'fast' as const,
         modelHint: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
@@ -96,7 +106,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         label: AI_PROVIDER_PROFILES['nvidia-nim'].label,
         available: false,
         isDefault: false,
-        maxInputChars: 700,
+        maxInputChars: 250,
         maxOutputTokens: 1400,
         speedTier: 'deep' as const,
         modelHint: 'meta/llama-3.3-70b-instruct',
@@ -108,7 +118,7 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
         label: AI_PROVIDER_PROFILES['local-fallback'].label,
         available: true,
         isDefault: false,
-        maxInputChars: 700,
+        maxInputChars: 250,
         maxOutputTokens: 1200,
         speedTier: 'instant' as const,
         modelHint: 'local-deterministic',
@@ -203,11 +213,11 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(await screen.findByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
     expect(screen.getByTestId('ai-chat-input')).toHaveAttribute('data-ph-no-capture', 'true')
     expect(screen.getByTestId('ai-chat-input')).toHaveAttribute('data-gramm', 'false')
-    expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/500')
+    expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/250')
 
     // Open (i) Info Popover
     fireEvent.click(screen.getByTestId('ai-provider-info-trigger'))
-    expect(await screen.findByTestId('ai-provider-info-popover')).toHaveTextContent('500 chars')
+    expect(await screen.findByTestId('ai-provider-info-popover')).toHaveTextContent('250 chars')
 
     // Click starter chip -> shows live Thinking indicator briefly without flashing Offline/Local badge, then streams curated SSE answer
     fireEvent.click(screen.getByTestId('ai-starter-stack_overview'))
@@ -222,7 +232,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(screen.getByTestId('ai-starter-zero_dollar_cloud')).toBeInTheDocument()
   })
 
-  it('switches provider char limit to 450 when Groq is selected via session state and shows upsell on 429', async () => {
+  it('keeps unified 250-char limit when Groq is selected via session state and shows upsell on 429', async () => {
     window.sessionStorage.setItem(
       AI_CHAT_SESSION_STORAGE_KEY,
       JSON.stringify({ messages: [], draft: 'Hello world', provider: 'groq' }),
@@ -243,7 +253,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     renderSheet()
 
     await waitFor(() => {
-      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('11/450')
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('11/250')
     })
 
     fireEvent.click(screen.getByTestId('ai-send-button'))
@@ -254,7 +264,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(uiStore.getState().pendingRedirectPath).toBeNull()
   })
 
-  it('shows Cloudflare 500-char limit and privacy note, OpenRouter 600-char limit, and falls back from unavailable nvidia-nim to auto', async () => {
+  it('shows Cloudflare privacy note, unified 250-char limit across providers, and falls back from unavailable nvidia-nim to auto', async () => {
     window.sessionStorage.setItem(
       AI_CHAT_SESSION_STORAGE_KEY,
       JSON.stringify({ messages: [], draft: 'Hello', provider: 'cloudflare' }),
@@ -264,7 +274,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     const first = renderSheet()
     await screen.findByTestId('ai-quota-badge')
     await waitFor(() => {
-      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/500')
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/250')
     })
     fireEvent.click(screen.getByTestId('ai-provider-info-trigger'))
     expect(await screen.findByTestId('ai-provider-info-popover')).toHaveTextContent(
@@ -279,7 +289,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     const second = renderSheet()
     await screen.findByTestId('ai-quota-badge')
     await waitFor(() => {
-      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/600')
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/250')
     })
     second.unmount()
 
@@ -291,7 +301,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     await screen.findByTestId('ai-quota-badge')
     await waitFor(() => {
       expect(screen.getByTestId('ai-provider-select')).toHaveTextContent('Auto (Smart Fallback)')
-      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/500')
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('5/250')
     })
   })
 
@@ -306,7 +316,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(await screen.findByTestId('ai-provider-option-nvidia-nim')).toBeDisabled()
     expect(screen.getByTestId('ai-provider-option-groq')).toHaveTextContent('qwen/qwen3.8-27b')
     expect(screen.getByTestId('ai-provider-option-openrouter')).toHaveTextContent('openrouter/free')
-    expect(screen.getByTestId('ai-provider-option-groq')).not.toHaveTextContent('450')
+    expect(screen.getByTestId('ai-provider-option-groq')).not.toHaveTextContent('250')
 
     // Keyboard ArrowDown moves focus across enabled listbox options
     const autoOption = screen.getByTestId('ai-provider-option-auto')
@@ -317,7 +327,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(screen.getByTestId('ai-provider-option-openrouter'))
     await waitFor(() => {
       expect(screen.getByTestId('ai-provider-select')).toHaveTextContent('OpenRouter · Free Pool')
-      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/600')
+      expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/250')
     })
   })
 
@@ -348,7 +358,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
 
     fireEvent.change(input, { target: { value: 'CV?  ' } })
     expect(sendBtn).toBeEnabled()
-    expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('3/500')
+    expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('3/250')
 
     fireEvent.click(sendBtn)
     expect(await screen.findByTestId('ai-thinking-indicator')).toBeInTheDocument()
@@ -453,13 +463,13 @@ describe('AiAssistantSheet (MSW Integration)', () => {
       expect(document.activeElement).toBe(screen.getByTestId('ai-chat-input'))
     })
 
-    const closeBtn = screen.getByTestId('ai-sheet-close')
+    const firstHeaderBtn = screen.getByTestId('ai-architecture-info-trigger')
     const infoBtn = screen.getByTestId('ai-provider-info-trigger')
 
-    // Tab on the last enabled focusable wraps cleanly back to the first control (Close button)
+    // Tab on the last enabled focusable wraps cleanly back to the first control ($0/mo Architecture button)
     infoBtn.focus()
     fireEvent.keyDown(window, { key: 'Tab' })
-    expect(document.activeElement).toBe(closeBtn)
+    expect(document.activeElement).toBe(firstHeaderBtn)
 
     // Shift+Tab on the first focusable wraps cleanly to the last enabled control (Info trigger while Send is disabled)
     fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
@@ -469,7 +479,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     const sheet = screen.getByTestId('ai-assistant-sheet')
     sheet.focus()
     fireEvent.keyDown(window, { key: 'Tab' })
-    expect(document.activeElement).toBe(closeBtn)
+    expect(document.activeElement).toBe(firstHeaderBtn)
 
     // Deliberately clicking an outside page control on desktop keeps main-page Tab untouched
     const outsideBtn = screen.getByTestId('outside-page-button')
@@ -488,5 +498,35 @@ describe('AiAssistantSheet (MSW Integration)', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('opens $0/mo Architecture Popover redirecting guests to AuthModal for the AI Gateway article and linking unlocked users directly', async () => {
+    server.use(http.get('http://localhost:3000/api/ai/config', () => HttpResponse.json(buildConfigResponse())))
+
+    const guestView = renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+
+    fireEvent.click(screen.getByTestId('ai-architecture-info-trigger'))
+    const popover = await screen.findByTestId('ai-architecture-info-popover')
+    expect(popover).toHaveTextContent('Built on a $0/mo production stack')
+    expect(popover).toHaveTextContent('250 chars')
+
+    fireEvent.click(screen.getByTestId('ai-architecture-article-cta'))
+    expect(uiStore.getState().isAuthModalOpen).toBe(true)
+    expect(uiStore.getState().pendingRedirectPath).toBe(AI_GATEWAY_ARTICLE_PATH)
+    guestView.unmount()
+
+    const onCloseSheet = vi.fn()
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <AiArchitectureInfoPopover isUnlocked onCloseSheet={onCloseSheet} />
+      </NextIntlClientProvider>,
+    )
+
+    fireEvent.click(screen.getByTestId('ai-architecture-info-trigger'))
+    const directLink = await screen.findByTestId('ai-architecture-article-link')
+    expect(directLink).toHaveAttribute('href', AI_GATEWAY_ARTICLE_PATH)
+    fireEvent.click(directLink)
+    expect(onCloseSheet).toHaveBeenCalledTimes(1)
   })
 })
