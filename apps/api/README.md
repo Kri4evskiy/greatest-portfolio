@@ -39,7 +39,7 @@ apps/api/
     │   ├── middleware/             # LoggingMiddleware + CsrfOriginMiddleware (JSON Content-Type даже при Content-Length: 0 + Origin/Sec-Fetch-Site + requestId/path + __tests__)
     │   ├── observability/          # ObservabilityModule (Sentry.close(2000) при SIGTERM + PostHogService + TelegramNotifierService zero-dep fetch/cooldown + __tests__)
     │   ├── pipes/                  # ZodValidationPipe (точечная валидация через схемы @repo/shared-schemas)
-    │   └── utils/                  # bounded-ttl-store.util.ts (+ __tests__), request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256), express-request.util.ts, prisma-error.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
+    │   └── utils/                  # bounded-ttl-store.util.ts (+ __tests__), crypto.util.ts (sha256Hex, timingSafeHexEqual), request-id.util.ts, log-sanitizer.util.ts (+ normalizeUserAgent <=256 & bare AI key redaction), express-request.util.ts, prisma-error.util.ts, uuid.util.ts, password.util.ts (async scrypt + __tests__)
     │
     ├── config/                     # Типизированная Fail-Fast конфигурация (Zod)
     │   ├── __tests__/              # app.config.spec.ts
@@ -75,7 +75,7 @@ apps/api/
     │   └── prisma.service.ts       # Lifecycle PrismaClient + @prisma/adapter-pg + троттлируемый tryReconnect() + фасад над repositories/*
     │
     ├── redis/                      # Распределённый кэш, Rate Limiting и сессии (@Global() ConfigurableModuleBuilder)
-    │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth, authMailCooldown, dbHousekeepingLock)
+    │   ├── redis-keys.ts           # Единый реестр namespace (`workfolio:`) и строителей ключей (throttle, kb, telemetry, auth, authMailCooldown, dbHousekeepingLock, ai*)
     │   ├── redis.constants.ts      # Таймауты, реэкспорт namespace и интерфейс RedisModuleOptions
     │   ├── redis.module-definition.ts # ConfigurableModuleBuilder (forRoot + isGlobal: true)
     │   ├── redis.module.ts         # Глобальный RedisModule

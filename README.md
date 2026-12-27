@@ -1,22 +1,50 @@
-# Greatest Portfolio & Engineering Knowledge Base
+<div align="center">
 
-[![Live Production](https://img.shields.io/badge/Live_Demo-greatest--workfolio.vercel.app-10B981?style=flat-square&logo=vercel&logoColor=white)](https://greatest-workfolio.vercel.app)
-[![CI](https://github.com/Kri4evskiy/greatest-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/Kri4evskiy/greatest-portfolio/actions/workflows/ci.yml)
-![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white)
-![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![NestJS](https://img.shields.io/badge/NestJS-12_ESM-E0234E?style=flat-square&logo=nestjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square&logo=prisma&logoColor=white)
-![Turborepo](https://img.shields.io/badge/Turborepo-Monorepo-EF4444?style=flat-square&logo=turborepo&logoColor=white)
-![pnpm](https://img.shields.io/badge/pnpm-12-F69220?style=flat-square&logo=pnpm&logoColor=white)
-![Biome](https://img.shields.io/badge/Biome-2.6-60A5FA?style=flat-square&logo=biome&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat-square&logo=docker&logoColor=white)
+<h1>Workfolio &amp; Engineering Knowledge Base</h1>
 
-> **Live Production (`$0/mo` EU Stack, Node.js 24 LTS):** **[https://greatest-workfolio.vercel.app](https://greatest-workfolio.vercel.app)** ([`/llms.txt`](https://greatest-workfolio.vercel.app/llms.txt) · [`/api/capabilities`](https://greatest-workfolio.vercel.app/api/capabilities))
-> **Vercel Hobby (`fra1`)** (Next.js 16 + Edge Web Crypto JWT) · **Render Free (EU)** (NestJS 12 ESM API) · **Neon.tech** (PostgreSQL 18, Scale-to-Zero) · **Upstash Redis EU** (TLS `rediss://`, Rate Limit & Cache) · **Sentry v11 + PostHog EU + Telegram Ops**.
+<p>
+  Production-grade Full-Stack TypeScript monorepo uniting an <strong>Editorial Workfolio CV</strong>, a JWT-protected <strong>Engineering Knowledge Base</strong>, <strong>5 Interactive Labs</strong>, and a <strong>Provider-Agnostic <code>$0/mo</code> AI Concierge</strong>.
+</p>
 
-Production-grade Full-Stack monorepo featuring a personal portfolio (styled in **Editorial Workfolio** aesthetics) and a protected interactive **Engineering Knowledge Base**, showcasing modern enterprise architecture (`Next.js 16`, `Tailwind CSS v4`, `NestJS 12 Native ESM`, `Prisma 7 ORM`, `Microservices TCP + SSE`, `TanStack Query v5 + IndexedDB`, `D3.js`).
+<p>
+  <a href="https://greatest-workfolio.vercel.app"><strong>Live Production App</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://greatest-workfolio.vercel.app/architecture">Architecture &amp; 18 ADRs</a>
+  &nbsp;·&nbsp;
+  <a href="https://greatest-workfolio.vercel.app/cv">Interactive CV</a>
+  &nbsp;·&nbsp;
+  <a href="https://greatest-workfolio.vercel.app/llms.txt"><code>/llms.txt</code></a>
+  &nbsp;·&nbsp;
+  <a href="https://greatest-workfolio.vercel.app/api/capabilities"><code>/api/capabilities</code></a>
+</p>
+
+<p>
+  <a href="https://greatest-workfolio.vercel.app"><img src="https://img.shields.io/badge/Live-greatest--workfolio.vercel.app-10B981?style=flat-square&logo=vercel&logoColor=white" alt="Live Production" /></a>
+  <a href="https://github.com/Kri4evskiy/greatest-portfolio/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kri4evskiy/greatest-portfolio/ci.yml?style=flat-square&logo=github&label=CI" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Cloud_Cost-$0%2Fmo_EU-0F172A?style=flat-square" alt="Zero Dollar Cloud" />
+  <img src="https://img.shields.io/badge/Node.js-24_LTS-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 24 LTS" />
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white" alt="React 19" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/NestJS-12_ESM-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS 12 ESM" />
+  <img src="https://img.shields.io/badge/TypeScript-7.1-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 7.1" />
+  <img src="https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square&logo=prisma&logoColor=white" alt="Prisma 7" />
+  <img src="https://img.shields.io/badge/Turborepo-Monorepo-EF4444?style=flat-square&logo=turborepo&logoColor=white" alt="Turborepo" />
+  <img src="https://img.shields.io/badge/Biome-2.6-60A5FA?style=flat-square&logo=biome&logoColor=white" alt="Biome 2.6" />
+  <img src="https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
+</p>
+
+</div>
+
+| Layer                   | Live Production (`$0/mo` EU Frankfurt)                                                                                                                        |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Web & Edge**          | **Vercel Hobby (`fra1`)** — Next.js 16 App Router (SSG/RSC), React 19 Compiler, Edge Web Crypto JWT Proxy, `A+` CSP/HSTS                                      |
+| **API & AI Gateway**    | **Render Free (EU)** — NestJS 12 Native ESM, `Prisma 7`, Strategy-Pattern AI Gateway (`Groq` / `OpenRouter` / `Cloudflare AI` / `NIM` / `LocalFallback`), SSE |
+| **Database & Cache**    | **Neon.tech** (`PostgreSQL 18`, Scale-to-Zero) + **Upstash Redis EU** (TLS `rediss://`, Lua Rate Limiting, Cache-Aside, `ZSET`, Rotating Refresh Auth)        |
+| **Observability & Ops** | **Sentry v11** (`/monitoring` tunnel + API scrubbing) · **PostHog EU** (`/ingest` proxy + replays) · **Telegram Admin Ops** (signed webhooks)                 |
 
 ---
 
@@ -26,7 +54,7 @@ This repository intentionally ships [`AGENTS.md`](./AGENTS.md) and domain-scoped
 
 - **Human Architect Ownership:** All architectural decisions (18 ADRs), `FSD-Modular` & 4-tier `NestJS` boundaries, Zero-Trust security invariants, `$0/mo` EU FinOps capacity limits, and release verifications are designed, reviewed, and owned by the author.
 - **Bounded Context Routing:** Instead of ad-hoc prompting, [`AGENTS.md`](./AGENTS.md) routes AI agents to narrow domain specs (`.agents/{frontend,backend,architecture,testing}/*`), preventing architectural drift, circular imports, and token waste.
-- **Mechanical Quality Gates:** Every change is enforced by strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, `actionlint`, and a 3-tier automated test pyramid (`Vitest` + `Supertest` + `Playwright`) in GitHub Actions.
+- **Mechanical Quality Gates:** Every change is enforced by strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, `actionlint`, and a 4-tier automated test pyramid (`Vitest` + `Supertest` + live Postgres/Redis `db-integration` + `Playwright`) in GitHub Actions.
 
 ---
 
@@ -35,7 +63,7 @@ This repository intentionally ships [`AGENTS.md`](./AGENTS.md) and domain-scoped
 ```mermaid
 flowchart LR
     subgraph Client["Client Tier"]
-        Browser["Next.js 16 Web (RSC / SSG)"]
+        Browser["Next.js 16 Web (RSC / SSG + AI Widget)"]
     end
 
     subgraph Edge["Edge Security & Gateway"]
@@ -47,6 +75,11 @@ flowchart LR
         Telemetry["Telemetry Microservice (TCP :4001)"]
     end
 
+    subgraph ExternalAI["Optional $0 AI & Bot Defense"]
+        LLMs["Free-Tier LLMs (Groq / OpenRouter / CF / NIM)"]
+        Turnstile["Cloudflare Turnstile"]
+    end
+
     subgraph Data["Persistence & Contracts"]
         DB[("PostgreSQL (Neon / Docker)")]
         Redis[("Redis (Upstash TLS / Docker)")]
@@ -54,12 +87,14 @@ flowchart LR
     end
 
     Browser -->|HTTP Requests| Proxy
-    Proxy -->|Validated JWT| API
+    Proxy -->|Validated JWT & /api/*| API
     API -->|Prisma ORM| DB
-    API -->|ioredis Lua / Cache / Auth| Redis
+    API -->|ioredis Lua / Cache / AI Quotas| Redis
     API <-->|TCP Events & Stats| Telemetry
-    API -.->|Live SSE Stream| Browser
-    Schemas -.->|Shared DTOs & Types| Browser & API & Telemetry
+    API -.->|HTTPS SSE + 60s Circuit Breaker| LLMs
+    API -.->|siteverify| Turnstile
+    API -.->|Live SSE (Telemetry & AI Chat)| Browser
+    Schemas -.->|Shared DTOs & SSoT| Browser & API & Telemetry
 ```
 
 ---
@@ -209,10 +244,10 @@ Modern Windows 11 installations enforce **Smart App Control (SAC)**, which may b
 
 ---
 
-## 🏛️ Architectural Stack (17 Architecture Decision Records — ADRs)
+## 🏛️ Architectural Stack (18 Architecture Decision Records — ADRs)
 
 1. **Monorepo Orchestration:** `pnpm` Workspaces + `Turborepo`
-2. **DX & Code Quality:** `TypeScript (Strict)` + `Biome.js` + `Lefthook` + `Vitest/Playwright` (lean `pre-commit` gate preserving caching + 3-tier testing pyramid)
+2. **DX & Code Quality:** `TypeScript (Strict)` + `Biome.js` + `Lefthook` + `Vitest/Playwright` (lean `pre-commit` gate preserving caching + 4-tier testing pyramid)
 3. **Frontend Platform:** `Next.js 16 (App Router)` — hybrid SSG + SSR + RSC + Edge Proxy (`src/proxy.ts`)
 4. **State Separation:** `TanStack Query v5` (server cache) + `Zustand` (client UI state)
 5. **Browser Database:** `IndexedDB` (`idb-keyval` + TanStack Query Persister with 24h TTL)
@@ -228,6 +263,7 @@ Modern Windows 11 installations enforce **Smart App Control (SAC)**, which may b
 15. **Observability:** **Live Production Stack** — `Sentry v11` (`workfolio-web` `/monitoring` tunnel + `workfolio-api` Node ESM `--import` & 5xx-only `SentryExceptionFilter`), `PostHog EU` (`posthog-js` `/ingest` proxy + `posthog-node` + Session Replay cross-linking), and `Telegram Admin Ops` (signed `/api/webhooks/sentry` & `/api/webhooks/posthog` + Admin-Only UI Guard on `/system-status`); graceful no-op in local `dev` unless `*_ENABLE_IN_DEV=true`
 16. **Localization (i18n):** `next-intl` (App Router RSC, `EN` default + `UA` / `RU`) + colocated `*.{en,uk,ru}.mdx` articles
 17. **Distributed Cache, Rate Limiting & Sessions:** `Redis` (`Upstash EU` TLS `rediss://` + `ioredis`: Lua `RedisThrottlerStorage`, Cache-Aside with TTL Jitter, `ZSET` Trending Leaderboard, Lua refresh rotation, Zero-SQL session revocation, single-use OAuth PKCE state)
+18. **Provider-Agnostic Free-Tier AI Assistant Gateway:** Zero-dependency `fetch` + Strategy Pattern (`Groq`, `OpenRouter :free`, `Cloudflare Workers AI`, `NVIDIA NIM`, `LocalFallbackAdapter`), 60s circuit breakers, Cloudflare Turnstile (`action=ai_chat` + Redis replay shield), signed `kb_ai_guest_id` cookie + 6-key atomic Redis Lua anti-VPN quotas, Tier 0/1 caching & Single-Flight, KV-prefix grounding (`< 1,800` input tokens) + XSS-safe declarative `AiSafeMarkdown`
 
 ---
 
