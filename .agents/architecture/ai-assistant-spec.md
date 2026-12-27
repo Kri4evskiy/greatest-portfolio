@@ -22,7 +22,7 @@ Browser (Guest / User)
                     ├── TurnstileService (siteverify: success + hostname + action + idempotency_key + Redis replay shield)
                     ├── AiQuotaService (1x Atomic 6-key Redis Lua: 3/min, MAX(IP,Cookie)<=3 Guest, User<=10, IP<=25, Global<=180)
                     ├── AiCacheService (Tier 0 Curated Starters 0-tok/0-quota + Tier 1 Redis 24h±10% + Single-Flight Map)
-                    ├── AiContextBuilderService (Static KV-Prefix + Dynamic Keyword Retriever <1800 tok + Unicode Tag sanitizer)
+                    ├── AiContextBuilderService (Static KV-Prefix + MiniSearch BM25 <1800 tok + Off-Topic Guard + Unicode Tag sanitizer)
                     └── AiGatewayService (Strategy Pattern Adapters + 60s Circuit Breaker + OnModuleDestroy abort)
                           ├── Wave 1: Groq Free LPU (450 chars / 800 out tok)
                           ├── Wave 2: OpenRouter :free (600 chars / 1200 out tok)
@@ -285,5 +285,5 @@ Whenever portfolio facts or architecture evolve, keep the read-only AI Assistant
 
 - **CV, Contacts, Education, Commercial Experience, or `this-project/*` MDX guides added/edited:** update `packages/shared-schemas/src/workfolio-profile.schema.ts` (`AUTHOR_PROFILE`, `AUTHOR_SKILL_GROUPS`, `COMMERCIAL_EXPERIENCE`, `THIS_PROJECT_PUBLIC_GUIDES`), rebuild `@repo/shared-schemas`, and sync `apps/api/src/modules/ai/data/curated-starter-answers.ts` if featured companies/metrics changed.
 - **New public route, `/lab` sandbox, or workspace capability:** update `AI_PUBLIC_ROUTES` in `apps/api/src/modules/ai/ai.constants.ts`, `buildStaticCoreProfile()` in `apps/api/src/modules/ai/services/ai-context-builder.service.ts`, `curated-starter-answers.ts`, and `apps/web/src/app/llms.txt/route.ts`.
-- **New technical domain keywords in RU/UK:** add compact stem aliases to `CYRILLIC_RETRIEVAL_SYNONYMS` in `apps/api/src/modules/ai/ai-text.util.ts` so Cyrillic visitor prompts continue matching English-only guide summaries and ADRs.
+- **New technical domain keywords in RU/UK:** add compact technical stem aliases to `CROSS_LINGUAL_TECH_ALIASES` in `apps/api/src/modules/ai/ai-grounding-search.util.ts` (`MiniSearch` BM25/TF-IDF, zero stopword list) so Cyrillic visitor prompts continue matching English-only `THIS_PROJECT_PUBLIC_GUIDES` summaries, and bump `AI_CACHE_PROMPT_EPOCH` in `apps/api/src/modules/ai/ai.constants.ts` when changing `STATIC_SYSTEM_RULES`.
 - **Provider model or quota limit change:** update `DEFAULT_AI_MODELS` in `apps/api/src/config/app.config.ts` and/or `AI_PROVIDER_PROFILES` in `packages/shared-schemas/src/ai.schema.ts` (rebuild `@repo/shared-schemas`), then verify `apps/web/messages/{en,ru,uk}/ai-assistant.json` descriptions still match.

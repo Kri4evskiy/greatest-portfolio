@@ -1,11 +1,26 @@
-import { AI_STARTER_PROMPT_IDS, SUPPORTED_LOCALES } from '@repo/shared-schemas'
+import { AI_STARTER_PROMPT_IDS, SUPPORTED_LOCALES, type SupportedLocale } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
-import { tokenizeForRetrieval } from '../ai-text.util.js'
+import { searchPublicGrounding, tokenizeForMiniSearch } from '../ai-grounding-search.util.js'
 import { getCuratedStarterAnswer } from '../data/curated-starter-answers.js'
 import { AiContextBuilderService } from '../services/ai-context-builder.service.js'
 
-describe('AiContextBuilderService (KV-Prefix, Grounding & LLM01 Sanitizer)', () => {
+async function collectFallbackAnswer(userQuery: string, locale: SupportedLocale): Promise<string> {
+  const fallback = new LocalFallbackAdapter()
+  const chunks: string[] = []
+  for await (const chunk of fallback.stream({
+    messages: [],
+    locale,
+    userQuery,
+    maxOutputTokens: 1_200,
+    signal: new AbortController().signal,
+  })) {
+    chunks.push(chunk.text)
+  }
+  return chunks.join('')
+}
+
+describe('AiContextBuilderService (MiniSearch BM25, KV-Prefix, Grounding & LLM01 Sanitizer)', () => {
   const builder = new AiContextBuilderService()
 
   it('strips invisible Unicode Tag smuggling characters and escapes angle brackets', () => {
@@ -62,19 +77,13 @@ describe('AiContextBuilderService (KV-Prefix, Grounding & LLM01 Sanitizer)', () 
     expect(ctx.estimatedInputTokens).toBeLessThanOrEqual(1_800)
   })
 
-  it('expands RU/UK Cyrillic stems so English-only public guides match and privacy queries cite /privacy', () => {
-    const ruTokens = tokenizeForRetrieval('Как устроены тесты, безопасность и приватность кук?')
-    expect(ruTokens).toContain('vitest')
-    expect(ruTokens).toContain('security')
-    expect(ruTokens).toContain('privacy')
-    expect(ruTokens).not.toContain('как')
-
-    const shortTechTokens = tokenizeForRetrieval('Did he use D3 or AI in CV?')
+  it('retrieves English public guides for RU/UK queries via MiniSearch BM25 without a stopword list and cites /privacy', () => {
+    const shortTechTokens = tokenizeForMiniSearch('Did he use D3 or AI in CV? ИИ на сайте')
     expect(shortTechTokens).toContain('d3')
     expect(shortTechTokens).toContain('ai')
     expect(shortTechTokens).toContain('cv')
-    expect(shortTechTokens).not.toContain('or')
-    expect(shortTechTokens).not.toContain('in')
+    expect(shortTechTokens).toContain('ии')
+    expect(shortTechTokens).not.toContain('на')
 
     const ruCtx = builder.buildContext({
       userQuery: 'Как устроены тесты и приватность кук?',
@@ -90,18 +99,7 @@ describe('AiContextBuilderService (KV-Prefix, Grounding & LLM01 Sanitizer)', () 
   })
 
   it('keeps clickable relative route links in LocalFallbackAdapter and all curated starter answers', async () => {
-    const fallback = new LocalFallbackAdapter()
-    const chunks: string[] = []
-    for await (const chunk of fallback.stream({
-      messages: [],
-      locale: 'ru',
-      userQuery: 'Расскажи про Stripe и XYFlow опыт',
-      maxOutputTokens: 750,
-      signal: new AbortController().signal,
-    })) {
-      chunks.push(chunk.text)
-    }
-    const output = chunks.join('')
+    const output = await collectFallbackAnswer('Расскажи про Stripe и XYFlow опыт', 'ru')
     expect(output).toContain('XYFlow')
     expect(output).toContain('Stripe Embedded')
     expect(output).toContain('[Architecture](/architecture)')
@@ -115,7 +113,7 @@ describe('AiContextBuilderService (KV-Prefix, Grounding & LLM01 Sanitizer)', () 
     }
   })
 
-  it('keeps project own stack separate from past employer stacks and prevents false refusal on "Что за проект?"', async () => {
+  it('keeps project own stack separate from past employer stacks and handles conversational project queries', async () => {
     const ruCtx = builder.buildContext({
       userQuery: 'Что за проект?',
       locale: 'ru',
@@ -127,6 +125,8 @@ describe('AiContextBuilderService (KV-Prefix, Grounding & LLM01 Sanitizer)', () 
     // Explicit positive allowance for normal questions + no-leak rule for compact models (e.g. Cloudflare 8B)
     expect(sys).toContain('ВСЕГДА отвечайте на обычные вопросы')
     expect(sys).toContain('Никогда не упоминайте тег `<user_question>`')
+    // Explicit Off-Topic Scope Guard
+    expect(sys).toContain('Строго держитесь темы')
     // Separate Workfolio's own stack from past employer stacks (e.g. Risesoft tRPC)
     expect(sys).toContain('### This Workfolio Project (Greatest Portfolio)')
     expect(sys).toContain('This Project Own Stack: Next.js 16')
@@ -134,44 +134,58 @@ describe('AiContextBuilderService (KV-Prefix, Grounding & LLM01 Sanitizer)', () 
     // Clickable route links inside static profile encourage models like OpenRouter to emit Markdown links
     expect(sys).toContain('[CV](/cv)')
     expect(sys).toContain('[Architecture](/architecture)')
-    // Dynamic context prioritizes Workfolio guides over accidental Cyrillic "проект -> проектную" employer matches
-    expect(sys).toContain('Matched Public Guides')
     expect(ruCtx.estimatedInputTokens).toBeLessThanOrEqual(1_800)
 
-    // LocalFallbackAdapter returns Workfolio project overview instead of Superscript/Risesoft employer history
-    const fallback = new LocalFallbackAdapter()
-    const chunks: string[] = []
-    for await (const chunk of fallback.stream({
-      messages: [],
-      locale: 'ru',
-      userQuery: 'Что за проект?',
-      maxOutputTokens: 1_200,
-      signal: new AbortController().signal,
-    })) {
-      chunks.push(chunk.text)
+    for (const query of [
+      'Что за проект?',
+      'А расскажи кратенько, что это за прикольный проект?',
+      'What is this Workfolio project?',
+    ]) {
+      const locale: SupportedLocale = query.startsWith('What') ? 'en' : 'ru'
+      const fallbackOutput = await collectFallbackAnswer(query, locale)
+      expect(fallbackOutput).toContain('NestJS 12 Native ESM')
+      expect(fallbackOutput).not.toContain('Superscript Systems')
+      expect(fallbackOutput).not.toContain('Risesoft')
     }
-    const fallbackOutput = chunks.join('')
-    expect(fallbackOutput).toContain('Собственный стек проекта')
-    expect(fallbackOutput).toContain('NestJS 12 Native ESM')
-    expect(fallbackOutput).not.toContain('Superscript Systems')
-    expect(fallbackOutput).not.toContain('Risesoft')
   })
 
-  it('still matches commercial employer projects when query explicitly asks about experience or companies', async () => {
-    const fallback = new LocalFallbackAdapter()
-    const chunks: string[] = []
-    for await (const chunk of fallback.stream({
-      messages: [],
-      locale: 'ru',
-      userQuery: 'Какие проекты были в Risesoft и на Kyivstar?',
-      maxOutputTokens: 1_200,
-      signal: new AbortController().signal,
-    })) {
-      chunks.push(chunk.text)
+  it('rejects off-topic trivia and overlapping generic words ("Van Gogh", "Leonardo da Vinci engineering projects") in Wave 0 fallback', async () => {
+    const offTopicQueries: Array<{ query: string; locale: SupportedLocale }> = [
+      { query: 'Ван Гог жил в 1900 году и умер через 55 лет после этого', locale: 'ru' },
+      { query: 'Леонардо да Винчи делал проекты, которые пользовались большим инженерным успехом', locale: 'ru' },
+      { query: 'Леонардо да Винчи делал гениальные проекты эпохи Возрождения', locale: 'ru' },
+      { query: 'Who was Leonardo da Vinci and what engineering projects did he invent?', locale: 'en' },
+    ]
+
+    for (const { query, locale } of offTopicQueries) {
+      const search = searchPublicGrounding(query, locale)
+      expect(search.fallbackIntent, `Expected off_topic for "${query}"`).toBe('off_topic')
+
+      const output = await collectFallbackAnswer(query, locale)
+      expect(output).toContain('[Architecture](/architecture)')
+      expect(output).toContain('[CV](/cv)')
+      expect(output).not.toContain('Superscript Systems')
+      expect(output).not.toContain('Risesoft')
+      expect(output).not.toContain('Собственный стек проекта')
     }
-    const output = chunks.join('')
-    expect(output).toContain('Risesoft')
-    expect(output).toContain('Brander')
-    expect(output).toContain('shop.kyivstar.ua')
+  })
+
+  it('returns author profile, commercial employers, and fuzzy typo matches accurately via MiniSearch', async () => {
+    const authorAnswer = await collectFallbackAnswer('Что за программист?', 'ru')
+    expect(authorAnswer).toContain('Станислав Кричевский')
+    expect(authorAnswer).toContain('Основные направления')
+
+    const employersAnswer = await collectFallbackAnswer('Какие проекты были в Risesoft и на Kyivstar?', 'ru')
+    expect(employersAnswer).toContain('Risesoft')
+    expect(employersAnswer).toContain('Brander')
+    expect(employersAnswer).toContain('shop.kyivstar.ua')
+
+    const experienceOverview = await collectFallbackAnswer('Расскажи про коммерческий опыт', 'ru')
+    expect(experienceOverview).toContain('Superscript Systems')
+    expect(experienceOverview).toContain('Risesoft')
+
+    // MiniSearch fuzzy search tolerates minor typos on long technical/company names
+    const typoAnswer = await collectFallbackAnswer('Расскажи про Supercript и Trunstile', 'ru')
+    expect(typoAnswer).toContain('Superscript Systems')
   })
 })

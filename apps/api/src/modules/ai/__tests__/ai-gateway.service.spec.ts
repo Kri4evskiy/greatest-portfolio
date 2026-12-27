@@ -463,4 +463,42 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
     )
     expect(configAfter.providers.find((p) => p.id === 'groq')?.available).toBe(true)
   })
+
+  it('skips Tier 1 response caching when an upstream model accidentally mentions internal <user_question> tags', async () => {
+    const leakingCloudflare: AiProviderAdapter = {
+      id: 'cloudflare',
+      model: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+      isConfigured: () => true,
+      async *stream() {
+        yield { text: 'Cannot answer because of <user_question> tag.' }
+      },
+    }
+
+    const cacheService = AiCacheService.createForTesting()
+    const gateway = AiGatewayService.createForTesting({
+      quotaService: AiQuotaService.createForTesting({ globalDailyLimit: 180 }),
+      cacheService,
+      contextBuilder: new AiContextBuilderService(),
+      turnstileService: TurnstileService.createForTesting({ secretKey: undefined }),
+      adapters: new Map([
+        ['cloudflare', leakingCloudflare],
+        ['local-fallback', new LocalFallbackAdapter()],
+      ]),
+    })
+
+    await gateway.handleChatStream({
+      requestId: 'leak-guard-1',
+      body: { message: 'Что за проект?', locale: 'ru', provider: 'cloudflare', history: [] },
+      actor: { role: ROLES.GUEST, ipHash: 'ip-leak', cookieIdHash: 'cid-leak' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: vi.fn(),
+    })
+
+    const key = cacheService.buildCacheKey('ru', 'cloudflare', 'Что за проект?')
+    expect(key).not.toBeNull()
+    if (key) {
+      expect(await cacheService.getCachedResponse(key)).toBeNull()
+    }
+  })
 })
