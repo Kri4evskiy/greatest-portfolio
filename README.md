@@ -87,13 +87,13 @@ flowchart LR
     end
 
     Browser -->|HTTP Requests| Proxy
-    Proxy -->|Validated JWT & /api/*| API
+    Proxy -->|"Validated JWT & /api/*"| API
     API -->|Prisma ORM| DB
-    API -->|ioredis Lua / Cache / AI Quotas| Redis
+    API -->|"ioredis Lua / Cache / AI Quotas"| Redis
     API <-->|TCP Events & Stats| Telemetry
     API -.->|HTTPS SSE + 60s Circuit Breaker| LLMs
     API -.->|siteverify| Turnstile
-    API -.->|Live SSE (Telemetry & AI Chat)| Browser
+    API -.->|"Live SSE · Telemetry & AI Chat"| Browser
     Schemas -.->|Shared DTOs & SSoT| Browser & API & Telemetry
 ```
 
