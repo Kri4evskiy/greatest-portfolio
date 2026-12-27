@@ -49,7 +49,7 @@ export const AI_RETRIEVAL_LIMITS = {
   fallbackMaxAdrs: 3,
   fallbackMaxExperience: 2,
   fallbackMaxGuides: 2,
-  systemBudgetRatio: 0.72,
+  systemBudgetRatio: 0.78,
   minDynamicChars: 200,
   minTokenLength: 2,
 } as const
@@ -80,6 +80,7 @@ export const AI_PUBLIC_ROUTES = {
   home: '/',
   architecture: '/architecture',
   cv: '/cv',
+  privacy: '/privacy',
 } as const
 
 export const GROQ_CHAT_COMPLETIONS_URL = 'https://api.groq.com/openai/v1/chat/completions'

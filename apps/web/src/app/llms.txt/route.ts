@@ -54,7 +54,7 @@ export function GET() {
     `- [Live System Capabilities JSON](${siteUrl}/api/capabilities): Public runtime proof endpoint returning live production mode, PostgreSQL persistence, Redis rate limiter, AI Assistant capability, and integration flags.`,
     `- [Public Workfolio AI Assistant (SSE)](${siteUrl}/api/ai/config): Zero-dependency read-only portfolio concierge (\`GET /api/ai/config\`, \`POST /api/ai/chat\`) grounded strictly in public CV/ADRs across Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, and local fallback with Turnstile + 6-key Redis Lua anti-VPN quotas.`,
     `- [Public Sitemap XML](${siteUrl}/sitemap.xml): Complete index of public multilingual (EN / UA / RU) entry points (\`/\`, \`/architecture\`, \`/cv\`, and \`/privacy\`).`,
-    '- **Protected Engineering Workspace (Email-Verified Edge Web Crypto HS256 JWT):** Full Knowledge Base (`/knowledge-base`, including `/knowledge-base/this-project/**` architectural deep-dives and domain study notes), Interactive Engineering Lab (`/lab`, `/lab/[slug]` with bidirectional `KB ↔ Lab` sync), and Live System Observability (`/system-status`) are strictly gated behind Edge JWT verification + Silent Refresh.',
+    '- **Protected Engineering Workspace (Email-Verified Edge Web Crypto HS256 JWT):** Full Knowledge Base (`/knowledge-base`, including `/knowledge-base/this-project/**` architectural deep-dives and domain study notes), Interactive Engineering Lab (`/lab`, `/lab/[slug]` with 5 live sandboxes: `XYFlow Architecture DAG`, `Redis Playground`, `High-Load Storefront Web Worker`, `RWA On-Chain D3.js Explorer`, and `React 19 Compiler` with bidirectional `KB ↔ Lab` sync), and Live System Observability (`/system-status`) are strictly gated behind Edge JWT verification + Silent Refresh.',
     `- [GitHub Profile](${AUTHOR_PROFILE.contacts.githubUrl}) | [Monorepo Source Code](${AUTHOR_PROFILE.contacts.repoUrl})`,
     `- [LinkedIn](${AUTHOR_PROFILE.contacts.linkedinUrl}) | [Telegram](${AUTHOR_PROFILE.contacts.telegramUrl}) | Email: ${AUTHOR_PROFILE.contacts.email}`,
     '',
@@ -70,7 +70,7 @@ export function GET() {
     '## Engineering Methodology & Automated Verification',
     '',
     `- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes \`AGENTS.md\` and domain-scoped specs (\`.agents/\`) as architectural guardrails — human-owned system design (${techRadar.length} ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.`,
-    '- **Automated 4-Tier QA Pyramid:** `310` Vitest unit & integration tests across `78` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + live PostgreSQL 16 & Redis 7 `db-integration` suite + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Google & GitHub OAuth PKCE, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/`, `/architecture`, `/cv` & `/privacy` public; `/knowledge-base**`, `/lab**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Provider-Agnostic AI Gateway (multi-wave failover, IP-bound guest burst & 6-key Lua quota, Turnstile replay shield, Sentry prompt/secret & bare API-key prefix scrubbing, meaningful-input guard, XSS-safe markdown & non-modal model picker), Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), HTTPS transactional `MailModule` (Brevo/Dev Console), timestamped exploration onboarding progress, async scrypt password hashing, `LAB_REGISTRY` & XYFlow DAG preset integrity, Redis Lab Cache-Aside & Token Bucket backpressure, Web Worker SKU catalog (`Transferable Int32Array`, `StorefrontCatalogStore`, `RingTickBuffer` coalescing) & Free-Tier-safe NestJS `Single-Flight` Cache Stampede probe, read-only RWA Circuit Breaker & SMA-7/20, React 19 Compiler render-tree simulation, `@repo/ui` UI Kit hygiene guard, AI docs hygiene guard (`AGENTS.md` & `.agents/`), 100% EN/RU/UK i18n key parity, Zero-JS MDX accordion directives (`:::qa` / `:::details`), and Suspense-safe `IntersectionObserver` article TOC tracking.',
+    '- **Automated 4-Tier QA Pyramid:** `315` Vitest unit & integration tests across `78` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + live PostgreSQL 16 & Redis 7 `db-integration` suite + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Google & GitHub OAuth PKCE, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/`, `/architecture`, `/cv` & `/privacy` public; `/knowledge-base**`, `/lab**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Provider-Agnostic AI Gateway (multi-wave failover, IP-bound guest burst & 6-key Lua quota, Turnstile replay shield, Sentry prompt/secret & bare API-key prefix scrubbing, meaningful-input guard, RU/UK stem retrieval + stopword filtering, XSS-safe markdown & non-modal model picker with scoped Tab focus containment), Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), HTTPS transactional `MailModule` (Brevo/Dev Console), timestamped exploration onboarding progress, async scrypt password hashing, `LAB_REGISTRY` & XYFlow DAG preset integrity, Redis Lab Cache-Aside & Token Bucket backpressure, Web Worker SKU catalog (`Transferable Int32Array`, `StorefrontCatalogStore`, `RingTickBuffer` coalescing) & Free-Tier-safe NestJS `Single-Flight` Cache Stampede probe, read-only RWA Circuit Breaker & SMA-7/20, React 19 Compiler render-tree simulation, `@repo/ui` UI Kit hygiene guard, AI docs hygiene guard (`AGENTS.md` & `.agents/`), 100% EN/RU/UK i18n key parity, Zero-JS MDX accordion directives (`:::qa` / `:::details`), and Suspense-safe `IntersectionObserver` article TOC tracking.',
     '- **Hard CI Quality Gates:** Strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, cached `actionlint`, weekly `security-audit`, and `Dependabot`.',
     '',
     '## Commercial Experience Highlights (2020 – 2026)',
@@ -113,6 +113,9 @@ export function GET() {
   lines.push(
     'Stands apart as a complete, transparent engineering specification of this monorepo itself — documenting every production mechanism, trade-off, and custom subsystem built from scratch:',
   )
+  const keyDeepDiveTopicsLine =
+    '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification & silent refresh, `NestJS 12 ESM` 4-tier enterprise backend, `Redis` (`ioredis`, atomic Lua rate limiting, Cache-Aside + TTL Jitter, `Sorted Sets` leaderboard & `15m` Access / `7d` Rotating Refresh Auth with Zero-SQL revocation), `Prisma 7 Wasm` with resilient In-Memory fallback, Provider-Agnostic `$0/mo` AI Assistant Gateway (`Groq`, `OpenRouter`, `Cloudflare Workers AI`, `NVIDIA NIM`, `LocalFallback`, Turnstile & 6-key Lua quotas), `Multi-Stage BuildKit Docker` orchestration, `A+ CSP / Helmet / Throttler` security hardening, and full-stack `Sentry v11 + PostHog EU + Telegram Admin Ops` observability.'
+
   if (thisProjectFolder) {
     const subtopicFolders = thisProjectFolder.children.filter((child) => child.type === 'folder')
     if (subtopicFolders.length > 0) {
@@ -120,9 +123,7 @@ export function GET() {
         `- **Architectural Subsystems Covered:** ${subtopicFolders.map((child) => `\`${child.label}\``).join(', ')}.`,
       )
     }
-    lines.push(
-      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification & silent refresh, `NestJS 12 ESM` 4-tier enterprise backend, `Redis` (`ioredis`, atomic Lua rate limiting, Cache-Aside + TTL Jitter, `Sorted Sets` leaderboard & `15m` Access / `7d` Rotating Refresh Auth with Zero-SQL revocation), `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, `A+ CSP / Helmet / Throttler` security hardening, and full-stack `Sentry v11 + PostHog EU + Telegram Admin Ops` observability.',
-    )
+    lines.push(keyDeepDiveTopicsLine)
     lines.push('')
     lines.push('#### Architectural Deep-Dive Guides (Inside Protected Knowledge Base — JWT Auth)')
     for (const subtopic of subtopicFolders) {
@@ -133,9 +134,7 @@ export function GET() {
       }
     }
   } else {
-    lines.push(
-      '- **Key Deep-Dive Topics:** 5-Tier `FSD-Modular` Next.js 16 architecture, `React 19 Compiler` & atomic Zustand store patterns, Zero-Eval HAST MDX engine with server-side dual-theme `Shiki`, `Edge Web Crypto HS256 JWT` verification & silent refresh, `NestJS 12 ESM` 4-tier enterprise backend, `Redis` (`ioredis`, atomic Lua rate limiting, Cache-Aside + TTL Jitter, `Sorted Sets` leaderboard & `15m` Access / `7d` Rotating Refresh Auth with Zero-SQL revocation), `Prisma 7 Wasm` with resilient In-Memory fallback, `Multi-Stage BuildKit Docker` orchestration, `A+ CSP / Helmet / Throttler` security hardening, and full-stack `Sentry v11 + PostHog EU + Telegram Admin Ops` observability.',
-    )
+    lines.push(keyDeepDiveTopicsLine)
   }
   lines.push('')
   lines.push('### 2. Protected Domain Engineering Study Notes (JWT RBAC)')

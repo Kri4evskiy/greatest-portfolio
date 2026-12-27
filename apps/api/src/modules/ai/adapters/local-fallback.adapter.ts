@@ -33,7 +33,7 @@ const LOCAL_FALLBACK_COPY: Record<SupportedLocale, LocalFallbackCopy> = {
     heading: '**Local Offline Answer (Wave 0 Fallback)**',
     intro: (name, role, years, location) => `**${name}** — ${role} (${years} years, ${location}).`,
     coreCapabilities: 'Core capabilities:',
-    exploreFooter: `Explore \`${AI_PUBLIC_ROUTES.architecture}\` (${TECH_RADAR_COUNT} ADRs) and \`${AI_PUBLIC_ROUTES.cv}\` for full details.`,
+    exploreFooter: `Explore [Architecture](${AI_PUBLIC_ROUTES.architecture}) (${TECH_RADAR_COUNT} ADRs), [CV](${AI_PUBLIC_ROUTES.cv}), and [Privacy](${AI_PUBLIC_ROUTES.privacy}) for full details.`,
     experienceHeading: 'Relevant commercial experience:',
     adrsHeading: 'Related architecture decisions (ADRs):',
     guidesHeading: 'Public `this-project` guides:',
@@ -42,7 +42,7 @@ const LOCAL_FALLBACK_COPY: Record<SupportedLocale, LocalFallbackCopy> = {
     heading: '**Локальна офлайн-відповідь (Wave 0 Fallback)**',
     intro: (name, role, years, location) => `**${name}** — ${role} (${years} років досвіду, ${location}).`,
     coreCapabilities: 'Основні напрямки:',
-    exploreFooter: `Деталі доступні на \`${AI_PUBLIC_ROUTES.architecture}\` (${TECH_RADAR_COUNT} ADR) та \`${AI_PUBLIC_ROUTES.cv}\`.`,
+    exploreFooter: `Деталі доступні у [Architecture](${AI_PUBLIC_ROUTES.architecture}) (${TECH_RADAR_COUNT} ADR), [CV](${AI_PUBLIC_ROUTES.cv}) та [Privacy](${AI_PUBLIC_ROUTES.privacy}).`,
     experienceHeading: 'Релевантний комерційний досвід:',
     adrsHeading: 'Пов’язані архітектурні рішення (ADR):',
     guidesHeading: 'Публічні модулі (`this-project`):',
@@ -51,7 +51,7 @@ const LOCAL_FALLBACK_COPY: Record<SupportedLocale, LocalFallbackCopy> = {
     heading: '**Локальный оффлайн-ответ (Wave 0 Fallback)**',
     intro: (name, role, years, location) => `**${name}** — ${role} (${years} лет опыта, ${location}).`,
     coreCapabilities: 'Основные направления:',
-    exploreFooter: `Подробности доступны на \`${AI_PUBLIC_ROUTES.architecture}\` (${TECH_RADAR_COUNT} ADR) и \`${AI_PUBLIC_ROUTES.cv}\`.`,
+    exploreFooter: `Подробности доступны в [Architecture](${AI_PUBLIC_ROUTES.architecture}) (${TECH_RADAR_COUNT} ADR), [CV](${AI_PUBLIC_ROUTES.cv}) и [Privacy](${AI_PUBLIC_ROUTES.privacy}).`,
     experienceHeading: 'Релевантный коммерческий опыт:',
     adrsHeading: 'Связанные архитектурные решения (ADR):',
     guidesHeading: 'Публичные модули (`this-project`):',
@@ -130,8 +130,9 @@ export class LocalFallbackAdapter implements AiProviderAdapter {
     if (topExperience.length > 0) {
       lines.push(copy.experienceHeading)
       for (const { exp } of topExperience) {
-        const highlight = exp.highlights[locale][0] ?? ''
-        lines.push(`- **${exp.company}** (${pickLocalized(exp.period, locale)}): ${highlight}`)
+        const highlights = exp.highlights[locale].join(' ')
+        const stackSuffix = exp.technologies.length > 0 ? ` (${exp.technologies.slice(0, 6).join(', ')})` : ''
+        lines.push(`- **${exp.company}** (${pickLocalized(exp.period, locale)}): ${highlights}${stackSuffix}`)
       }
       lines.push('')
     }
@@ -149,8 +150,10 @@ export class LocalFallbackAdapter implements AiProviderAdapter {
       for (const { guide } of topGuides) {
         lines.push(`- **${guide.title}:** ${guide.summary}`)
       }
+      lines.push('')
     }
 
+    lines.push(copy.exploreFooter)
     return lines.join('\n').trim()
   }
 
