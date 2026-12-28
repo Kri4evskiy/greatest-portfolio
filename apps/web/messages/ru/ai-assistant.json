@@ -14,7 +14,7 @@
       "quotaBadge": "{remaining} / {limit} сегодня",
       "degradedBanner": "Активен локальный офлайн-режим.",
       "emptyHeading": "Спросите об архитектуре или опыте Станислава",
-      "emptyDescription": "Ответы строго read-only и опираются на публичное CV, 18 ADR и текущие возможности системы.",
+      "emptyDescription": "Ответы строго read-only и опираются на публичные страницы (CV, 18 ADR, Privacy) и текущие возможности системы.",
       "inputPlaceholder": "Спросите про стек, архитектуру или опыт...",
       "inputAria": "Сообщение для Workfolio AI-ассистента",
       "sendAria": "Отправить сообщение",
@@ -93,17 +93,10 @@
       }
     },
     "architecturePopover": {
-      "triggerLabel": "$0/мес",
       "triggerAria": "Как устроен этот AI-шлюз за $0/мес",
       "eyebrow": "AI-шлюз · $0/мес",
-      "limitBadge": "Read-only · {max} симв.",
       "title": "Собран на продакшн-стеке за $0/мес",
-      "description": "Собственный NestJS-шлюз без платных API и привязанных карт: 4 бесплатных LLM-провайдера с авто-failover, MiniSearch BM25, 6-ключевые Redis Lua-квоты и Turnstile. Строгий read-only и лимит {max} симв. держат бюджет ровно на $0.",
-      "pillars": {
-        "providers": "4 Free LLM + Failover",
-        "retrieval": "MiniSearch BM25",
-        "security": "Anti-VPN + Lua"
-      },
+      "description": "Собственный NestJS-шлюз без платных API и привязанных карт: 4 бесплатных LLM с авто-failover, MiniSearch BM25, 6-ключевые Redis Lua-квоты и Turnstile. Строгий read-only и лимит {max} симв. держат бюджет ровно на $0.",
       "ctaLabel": "Читать разбор архитектуры",
       "guestFootnote": "Полный разбор, код и компромиссы в Базе знаний · бесплатный вход также откроет +{bonus} запросов в чате."
     },

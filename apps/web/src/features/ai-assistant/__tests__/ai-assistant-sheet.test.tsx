@@ -9,12 +9,16 @@ import { createRef } from 'react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { uiStore } from '@/shared/store/use-ui-store'
 import enMessages from '../../../../messages/en/ai-assistant.json'
+import { AiAssistantLoader } from '../ai-assistant-loader'
 import { AI_CHAT_SESSION_STORAGE_KEY } from '../lib/ai-chat-session-storage'
 import { AI_GATEWAY_ARTICLE_PATH, AiArchitectureInfoPopover } from '../ui/ai-architecture-info-popover'
 import { AiAssistantSheet } from '../ui/ai-assistant-sheet'
 import { AiTurnstileBridge, type AiTurnstileBridgeHandle } from '../ui/ai-turnstile-bridge'
 
+const mockUsePathname = vi.fn(() => '/')
+
 vi.mock('@/shared/i18n/navigation', () => ({
+  usePathname: () => mockUsePathname(),
   Link: ({
     href,
     children,
@@ -509,7 +513,8 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(screen.getByTestId('ai-architecture-info-trigger'))
     const popover = await screen.findByTestId('ai-architecture-info-popover')
     expect(popover).toHaveTextContent('Built on a $0/mo production stack')
-    expect(popover).toHaveTextContent('250 chars')
+    expect(popover).toHaveTextContent('250-char input')
+    expect(screen.getByTestId('ai-assistant-sheet').className).toContain('rounded-t-2xl rounded-b-none')
 
     fireEvent.click(screen.getByTestId('ai-architecture-article-cta'))
     expect(uiStore.getState().isAuthModalOpen).toBe(true)
@@ -528,5 +533,40 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(directLink).toHaveAttribute('href', AI_GATEWAY_ARTICLE_PATH)
     fireEvent.click(directLink)
     expect(onCloseSheet).toHaveBeenCalledTimes(1)
+  })
+
+  it('mounts AiAssistantLoader FAB strictly on public pages and hides it on protected workspace routes', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const renderLoader = () =>
+      render(
+        <NextIntlClientProvider locale="en" messages={enMessages}>
+          <QueryClientProvider client={queryClient}>
+            <AiAssistantLoader locale="en" />
+          </QueryClientProvider>
+        </NextIntlClientProvider>,
+      )
+
+    for (const publicPath of ['/', '/architecture', '/cv', '/privacy']) {
+      mockUsePathname.mockReturnValue(publicPath)
+      const view = renderLoader()
+      expect(screen.getByTestId('ai-assistant-fab')).toBeInTheDocument()
+      view.unmount()
+    }
+
+    for (const protectedPath of [
+      '/knowledge-base',
+      '/knowledge-base/this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security',
+      '/lab',
+      '/lab/redis-playground',
+      '/system-status',
+      '/auth/verify-email',
+    ]) {
+      mockUsePathname.mockReturnValue(protectedPath)
+      const view = renderLoader()
+      expect(screen.queryByTestId('ai-assistant-fab')).not.toBeInTheDocument()
+      view.unmount()
+    }
+
+    mockUsePathname.mockReturnValue('/')
   })
 })

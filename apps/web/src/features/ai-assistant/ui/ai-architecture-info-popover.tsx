@@ -1,7 +1,7 @@
 'use client'
 
 import { AI_CHAT_LIMITS, AUTH_MODAL_SOURCES } from '@repo/shared-schemas'
-import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
+import { Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
 import { ArrowRight, ArrowUpRight, BookOpen, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -25,7 +25,15 @@ export function AiArchitectureInfoPopover({
 }: AiArchitectureInfoPopoverProps) {
   const t = useTranslations('AiAssistant.architecturePopover')
   const [open, setOpen] = useState(false)
+  const [hasOpened, setHasOpened] = useState(false)
   const { openAuthModal } = useUIActions()
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (nextOpen) {
+      setHasOpened(true)
+    }
+  }
 
   const handleGuestReadClick = () => {
     setOpen(false)
@@ -36,56 +44,43 @@ export function AiArchitectureInfoPopover({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon-xs"
           aria-label={t('triggerAria')}
           data-testid="ai-architecture-info-trigger"
-          className="h-5.5 shrink-0 gap-1 rounded-md border border-brand-accent/30 bg-brand-accent/10 px-1.5 font-mono text-[10px] font-medium text-brand-accent hover:border-brand-accent/50 hover:bg-brand-accent/15 hover:text-brand-accent"
+          className="relative text-muted-foreground hover:text-foreground"
         >
-          <BookOpen className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span>{t('triggerLabel')}</span>
+          <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+          {!hasOpened ? (
+            <span className="pointer-events-none absolute top-0.5 right-0.5 flex h-1.5 w-1.5" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-brand-accent opacity-75" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand-accent" />
+            </span>
+          ) : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
-        align="start"
+        align="end"
         sideOffset={8}
-        className="w-76 max-w-[calc(100vw-2rem)] space-y-2.5 p-3.5"
+        className="w-72 max-w-[calc(100vw-2rem)] space-y-3 p-3.5"
         data-testid="ai-architecture-info-popover"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-accent">
+        <div className="space-y-1.5">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-accent">
             {t('eyebrow')}
-          </span>
-          <Badge variant="secondary" size="sm" className="font-mono text-[9px]">
-            {t('limitBadge', { max: AI_CHAT_LIMITS.defaultMaxMessageLength })}
-          </Badge>
-        </div>
-
-        <div className="space-y-1">
+          </p>
           <p className="text-xs font-semibold text-foreground">{t('title')}</p>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             {t('description', { max: AI_CHAT_LIMITS.defaultMaxMessageLength })}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1">
-          <Badge variant="muted" size="sm" className="font-mono text-[9px]">
-            {t('pillars.providers')}
-          </Badge>
-          <Badge variant="muted" size="sm" className="font-mono text-[9px]">
-            {t('pillars.retrieval')}
-          </Badge>
-          <Badge variant="muted" size="sm" className="font-mono text-[9px]">
-            {t('pillars.security')}
-          </Badge>
-        </div>
-
-        <div className="space-y-1.5 border-t border-border/50 pt-2.5">
+        <div className="space-y-1.5">
           {isUnlocked ? (
             <Button
               asChild

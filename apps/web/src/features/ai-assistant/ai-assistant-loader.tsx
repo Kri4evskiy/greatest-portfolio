@@ -7,8 +7,17 @@ import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { usePathname } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { hasSeenAiIntroTooltip, markAiIntroTooltipSeen } from './lib/ai-chat-session-storage'
+
+const PUBLIC_AI_ASSISTANT_ROUTES = new Set<string>([
+  APP_ROUTES.home,
+  APP_ROUTES.architecture,
+  APP_ROUTES.cv,
+  APP_ROUTES.privacy,
+])
 
 const LazyAiAssistantSheet = dynamic(
   () => import('./ui/ai-assistant-sheet').then((module) => module.AiAssistantSheet),
@@ -21,17 +30,26 @@ const LazyAiAssistantSheet = dynamic(
  */
 export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
   const t = useTranslations('AiAssistant.fab')
+  const pathname = usePathname()
   const { profile } = useCachedAuth()
   const [isOpen, setIsOpen] = useState(false)
   const [hasLoaded, setHasLoaded] = useState(false)
   const [showTooltip, setShowTooltip] = useState(false)
   const fabButtonRef = useRef<HTMLButtonElement | null>(null)
+  const normalizedPathname = pathname && pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  const isPublicRoute = Boolean(normalizedPathname && PUBLIC_AI_ASSISTANT_ROUTES.has(normalizedPathname))
 
   useEffect(() => {
     if (!hasSeenAiIntroTooltip()) {
       setShowTooltip(true)
     }
   }, [])
+
+  useEffect(() => {
+    if (!isPublicRoute && isOpen) {
+      setIsOpen(false)
+    }
+  }, [isOpen, isPublicRoute])
 
   const handleCloseSheet = useCallback(() => {
     setIsOpen(false)
@@ -58,6 +76,10 @@ export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
         role: profile?.role ?? ROLES.GUEST,
       })
     }
+  }
+
+  if (!isPublicRoute) {
+    return null
   }
 
   return (

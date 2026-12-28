@@ -14,7 +14,7 @@
       "quotaBadge": "{remaining} / {limit} today",
       "degradedBanner": "Offline fallback active — answering locally.",
       "emptyHeading": "Ask anything about Stanislav's architecture or experience",
-      "emptyDescription": "Responses are strictly read-only and grounded in public CV data, 18 ADRs, and live system capabilities.",
+      "emptyDescription": "Responses are strictly read-only and grounded in public pages (CV, 18 ADRs, Privacy) and live system capabilities.",
       "inputPlaceholder": "Ask about architecture, stack, or experience...",
       "inputAria": "Message to Workfolio AI Assistant",
       "sendAria": "Send message",
@@ -93,17 +93,10 @@
       }
     },
     "architecturePopover": {
-      "triggerLabel": "$0/mo",
       "triggerAria": "How this $0/mo AI gateway is built",
       "eyebrow": "AI Gateway · $0/mo",
-      "limitBadge": "Read-only · {max} chars",
       "title": "Built on a $0/mo production stack",
-      "description": "Custom NestJS gateway with zero paid APIs or attached cards: 4 free-tier LLMs with failover, MiniSearch BM25, 6-key Redis Lua quotas, and Turnstile. Kept strictly read-only ({max}-char input) to stay $0/mo.",
-      "pillars": {
-        "providers": "4 Free LLMs + Failover",
-        "retrieval": "MiniSearch BM25",
-        "security": "Anti-VPN + Lua"
-      },
+      "description": "Custom NestJS gateway with zero paid APIs or attached cards: 4 free-tier LLMs with failover, MiniSearch BM25, 6-key Redis Lua quotas, and Turnstile. Strictly read-only ({max}-char input) to stay $0/mo.",
       "ctaLabel": "Read architecture deep dive",
       "guestFootnote": "Full blueprint, code, and trade-offs in the Knowledge Base · free sign-in also unlocks +{bonus} chat requests."
     },
