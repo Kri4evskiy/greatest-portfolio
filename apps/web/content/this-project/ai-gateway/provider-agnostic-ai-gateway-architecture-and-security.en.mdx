@@ -167,7 +167,7 @@ Originally, `AUTHOR_PROFILE`, `AUTHOR_SKILL_GROUPS`, and `COMMERCIAL_EXPERIENCE`
 
 The first iteration used a custom substring scorer paired with a ~150-word `RETRIEVAL_STOPWORDS` list. In live usage that quickly exposed itself as a brittle anti-pattern: Slavic inflections (`этот/этого/этом`), conversational fillers, and accidental mid-word substring matches (e.g., Cyrillic `проект` matching `спроектировал`) demanded endless manual patching.
 
-We replaced the hand-rolled scorer with **`MiniSearch` (`^7.2.0`)** — the same battle-tested zero-dependency BM25/TF-IDF library already used by `apps/web` for `Cmd+K`:
+We replaced the hand-rolled scorer with **`MiniSearch` (`^7.3.0`)** — the same battle-tested zero-dependency BM25/TF-IDF library already used by `apps/web` for `Cmd+K`:
 
 1. **Unified 45-document per-locale RAM index (`~1 MB`, `~0.1 ms`):** `apps/api/src/modules/ai/ai-grounding-search.util.ts` lazily indexes all `19 ADRs + 6 employers + 20 public guides` with field boosts (`primary: 3.5`, `tags: 2.5`, `body: 1`), `prefix` matching restricted to `>= 4` chars (preventing short prepositions from prefix-matching unrelated words), and `fuzzy: 0.2` on `>= 5` chars (tolerating typos like `Supercript` or `Trunstile`).
 2. **Zero manual stopword lists:** A structural tokenizer (`length >= 3` plus recognized 2-char tech abbreviations like `ai`, `cv`, `d3`, `ui`, `qa`, `ии`) paired with native BM25/IDF term weighting eliminates stopword maintenance. A compact table of strictly technical cross-lingual aliases maps RU/UK subsystem terms to English-only `THIS_PROJECT_PUBLIC_GUIDES` metadata without polluting generic words like "project" or "engineer".
