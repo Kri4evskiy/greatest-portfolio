@@ -1,10 +1,9 @@
-import { HttpException, HttpStatus, Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common'
+import { HttpStatus, Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common'
 import {
   AI_CHAT_LIMITS,
   AI_CONCRETE_PROVIDERS,
   AI_ERROR_CODE,
   AI_PROVIDER_PROFILES,
-  AI_PROVIDER_UNAVAILABLE_REASON,
   AI_PROVIDERS,
   AI_RESPONSE_SOURCE,
   AI_STARTER_PROMPT_IDS,
@@ -13,8 +12,6 @@ import {
   type AiChatRequest,
   type AiConcreteProviderId,
   type AiErrorCode,
-  type AiProviderId,
-  type AiProviderOption,
   type AiPublicConfigResponse,
   AiPublicConfigResponseSchema,
   type AiResponseSource,
@@ -24,27 +21,20 @@ import {
   SERVER_ANALYTICS_EVENTS,
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../../common/observability/posthog.service.js'
-import { appConfig } from '../../../config/app.config.js'
 import { type AiProviderAdapter, AiProviderError } from '../adapters/ai-provider.interface.js'
+import {
+  AiProviderRegistry,
+  buildDefaultCapabilitiesSummary,
+  createDefaultAdapters,
+} from '../adapters/ai-provider-registry.js'
 import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
-import { OpenAiCompatibleAdapter } from '../adapters/openai-compatible.adapter.js'
 import {
   AI_HARD_STREAM_TIMEOUT_MS,
-  AI_OPENROUTER_REASONING_BODY,
-  AI_OPENROUTER_TTFT_TIMEOUT_MS,
-  AI_PREFERRED_CLOUD_PROVIDER_ORDER,
-  AI_PROVIDER_CIRCUIT_COOLDOWN_MS,
   AI_STREAM_CHUNK_BATCH_SIZE,
-  AUTO_PROVIDER_MODEL_HINT,
-  buildCloudflareAiChatCompletionsUrl,
-  CLOUDFLARE_AI_UNCONFIGURED_URL,
   CURATED_STARTER_MODEL_ID,
-  GROQ_CHAT_COMPLETIONS_URL,
   LOCAL_FALLBACK_MODEL_ID,
-  NVIDIA_NIM_CHAT_COMPLETIONS_URL,
-  OPENROUTER_APP_TITLE,
-  OPENROUTER_CHAT_COMPLETIONS_URL,
 } from '../ai.constants.js'
+import { AiGatewayHttpException } from '../ai-gateway.exception.js'
 import { chunkTextForSse } from '../ai-text.util.js'
 import {
   AiCacheService,
@@ -66,30 +56,9 @@ export interface AiStreamHandlerInput {
   onEvent: (event: AiStreamEvent) => void
 }
 
-export class AiGatewayHttpException extends HttpException {
-  constructor(
-    status: HttpStatus,
-    readonly code: AiErrorCode,
-    message: string,
-    readonly extra?: { retryAfterSeconds?: number | undefined; quotaLimit?: number | undefined } | undefined,
-  ) {
-    super(
-      {
-        code,
-        message,
-        ...(extra?.retryAfterSeconds !== undefined ? { retryAfterSeconds: extra.retryAfterSeconds } : {}),
-        ...(extra?.quotaLimit !== undefined ? { quotaLimit: extra.quotaLimit } : {}),
-      },
-      status,
-    )
-  }
-}
-
 interface AiGatewayServiceOptions {
-  adapters: ReadonlyMap<AiConcreteProviderId, AiProviderAdapter>
   nowMs?: (() => number) | undefined
   hardStreamTimeoutMs?: number | undefined
-  circuitCooldownMs?: number | undefined
   capabilitiesSummary?: string | undefined
 }
 
@@ -150,79 +119,16 @@ type FailoverStreamOutcome =
     }
   | { completed: false }
 
-function buildDefaultCapabilitiesSummary(): string {
-  const activeProviders: string[] = []
-  if (appConfig.ai.groqApiKey) activeProviders.push(AI_CONCRETE_PROVIDERS.groq)
-  if (appConfig.ai.openRouterApiKey) activeProviders.push(AI_CONCRETE_PROVIDERS.openrouter)
-  if (appConfig.ai.cloudflareAccountId && appConfig.ai.cloudflareAiToken) {
-    activeProviders.push(AI_CONCRETE_PROVIDERS.cloudflare)
-  }
-  if (appConfig.ai.nvidiaNimApiKey) activeProviders.push(AI_CONCRETE_PROVIDERS['nvidia-nim'])
-  const modeLabel =
-    activeProviders.length > 0 ? activeProviders.join(', ') : `${AI_CONCRETE_PROVIDERS['local-fallback']} only`
-  return `mode=${appConfig.isDemoMode ? 'demo' : appConfig.nodeEnv}, redis=${Boolean(appConfig.redisUrl)}, aiProviders=${modeLabel}`
-}
-
-function createDefaultAdapters(): Map<AiConcreteProviderId, AiProviderAdapter> {
-  const adapters = new Map<AiConcreteProviderId, AiProviderAdapter>()
-  adapters.set(
-    AI_CONCRETE_PROVIDERS.groq,
-    new OpenAiCompatibleAdapter({
-      id: AI_CONCRETE_PROVIDERS.groq,
-      endpointUrl: GROQ_CHAT_COMPLETIONS_URL,
-      apiKey: appConfig.ai.groqApiKey,
-      model: appConfig.ai.groqModel,
-    }),
-  )
-  adapters.set(
-    AI_CONCRETE_PROVIDERS.openrouter,
-    new OpenAiCompatibleAdapter({
-      id: AI_CONCRETE_PROVIDERS.openrouter,
-      endpointUrl: OPENROUTER_CHAT_COMPLETIONS_URL,
-      apiKey: appConfig.ai.openRouterApiKey,
-      model: appConfig.ai.openRouterModel,
-      ttftTimeoutMs: AI_OPENROUTER_TTFT_TIMEOUT_MS,
-      extraBody: AI_OPENROUTER_REASONING_BODY,
-      extraHeaders: {
-        'HTTP-Referer': appConfig.publicWebOrigin,
-        'X-Title': OPENROUTER_APP_TITLE,
-      },
-    }),
-  )
-  adapters.set(
-    AI_CONCRETE_PROVIDERS.cloudflare,
-    new OpenAiCompatibleAdapter({
-      id: AI_CONCRETE_PROVIDERS.cloudflare,
-      endpointUrl: appConfig.ai.cloudflareAccountId
-        ? buildCloudflareAiChatCompletionsUrl(appConfig.ai.cloudflareAccountId)
-        : CLOUDFLARE_AI_UNCONFIGURED_URL,
-      apiKey: appConfig.ai.cloudflareAccountId ? appConfig.ai.cloudflareAiToken : undefined,
-      model: appConfig.ai.cloudflareAiModel,
-    }),
-  )
-  adapters.set(
-    AI_CONCRETE_PROVIDERS['nvidia-nim'],
-    new OpenAiCompatibleAdapter({
-      id: AI_CONCRETE_PROVIDERS['nvidia-nim'],
-      endpointUrl: NVIDIA_NIM_CHAT_COMPLETIONS_URL,
-      apiKey: appConfig.ai.nvidiaNimApiKey,
-      model: appConfig.ai.nvidiaNimModel,
-    }),
-  )
-  adapters.set(AI_CONCRETE_PROVIDERS['local-fallback'], new LocalFallbackAdapter())
-  return adapters
-}
-
 /**
  * Orchestrates the read-only AI Assistant pipeline:
  * per-provider limits -> Turnstile -> Tier 0 Curated -> Tier 1 Cache -> 6-key Lua Quota
- * -> Single-Flight coalescing -> Strategy provider failover with 60s circuit breaker.
+ * -> Single-Flight coalescing -> Strategy provider failover (delegated to `AiProviderRegistry`).
  */
 @Injectable()
 export class AiGatewayService implements OnModuleDestroy {
   private readonly logger = new Logger(AiGatewayService.name)
-  private readonly circuitOpenUntil = new Map<AiConcreteProviderId, number>()
   private readonly activeControllers = new Set<AbortController>()
+  private registry: AiProviderRegistry
   private options: AiGatewayServiceOptions
 
   constructor(
@@ -232,8 +138,8 @@ export class AiGatewayService implements OnModuleDestroy {
     @Inject(TurnstileService) private readonly turnstileService: TurnstileService,
     @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
   ) {
+    this.registry = new AiProviderRegistry({ adapters: createDefaultAdapters() })
     this.options = {
-      adapters: createDefaultAdapters(),
       capabilitiesSummary: buildDefaultCapabilitiesSummary(),
     }
   }
@@ -262,11 +168,14 @@ export class AiGatewayService implements OnModuleDestroy {
       new Map<AiConcreteProviderId, AiProviderAdapter>([
         [AI_CONCRETE_PROVIDERS['local-fallback'], new LocalFallbackAdapter()],
       ])
-    instance.options = {
+    instance.registry = new AiProviderRegistry({
       adapters,
       nowMs: deps.nowMs,
-      hardStreamTimeoutMs: deps.hardStreamTimeoutMs,
       circuitCooldownMs: deps.circuitCooldownMs,
+    })
+    instance.options = {
+      nowMs: deps.nowMs,
+      hardStreamTimeoutMs: deps.hardStreamTimeoutMs,
       capabilitiesSummary: deps.capabilitiesSummary ?? 'mode=test, redis=false',
     }
     return instance
@@ -283,8 +192,8 @@ export class AiGatewayService implements OnModuleDestroy {
   /** Builds the public capability, provider limit, and quota snapshot returned by `GET /api/ai/config`. */
   async getPublicConfig(actor: AiQuotaActor, role: Role): Promise<AiPublicConfigResponse> {
     const quota = await this.quotaService.getQuotaStatus(actor)
-    const liveAvailable = this.hasAvailableLiveProvider() && !quota.globalDegraded
-    const providers = this.buildPublicProviderOptions(liveAvailable, quota.globalDegraded)
+    const liveAvailable = this.registry.hasAvailableLiveProvider() && !quota.globalDegraded
+    const providers = this.registry.buildPublicProviderOptions(liveAvailable, quota.globalDegraded)
 
     return AiPublicConfigResponseSchema.parse({
       enabled: true,
@@ -326,7 +235,7 @@ export class AiGatewayService implements OnModuleDestroy {
     const isSingleTurn = body.history.length === 0
     const cacheKey = isSingleTurn ? this.cacheService.buildCacheKey(body.locale, body.provider, body.message) : null
     const cached = cacheKey ? await this.cacheService.getCachedResponse(cacheKey) : null
-    const hasLiveCandidates = this.hasLiveCandidatesForRequest(body.provider, isLocalOnly)
+    const hasLiveCandidates = this.registry.hasLiveCandidatesForRequest(body.provider, isLocalOnly)
     const consumeGlobal = !cached && hasLiveCandidates
 
     const { forceLocalFallback, remainingToday, dailyLimit } = await this.enforceLiveQuota(
@@ -382,7 +291,7 @@ export class AiGatewayService implements OnModuleDestroy {
     }
 
     if (body.provider !== AI_PROVIDERS.auto && !isLocalOnly) {
-      const explicitAdapter = this.options.adapters.get(body.provider)
+      const explicitAdapter = this.registry.getAdapter(body.provider)
       if (!explicitAdapter?.isConfigured()) {
         throw new AiGatewayHttpException(
           HttpStatus.SERVICE_UNAVAILABLE,
@@ -574,7 +483,7 @@ export class AiGatewayService implements OnModuleDestroy {
         history: body.history,
         capabilitiesSummary: this.options.capabilitiesSummary ?? buildDefaultCapabilitiesSummary(),
       })
-      const candidates = this.resolveCandidateChain(body.provider, forceLocalFallback)
+      const candidates = this.registry.resolveCandidateChain(body.provider, forceLocalFallback)
 
       const outcome = await this.streamFromCandidates({
         input,
@@ -878,109 +787,6 @@ export class AiGatewayService implements OnModuleDestroy {
     this.captureCompletion(actor, locale, provider, source, true, false, latencyMs)
   }
 
-  private buildPublicProviderOptions(liveAvailable: boolean, globalDegraded: boolean): AiProviderOption[] {
-    const providers: AiProviderOption[] = [
-      {
-        id: AI_PROVIDERS.auto,
-        label: AI_PROVIDER_PROFILES.auto.label,
-        available: true,
-        isDefault: true,
-        maxInputChars: AI_PROVIDER_PROFILES.auto.maxInputChars,
-        maxOutputTokens: AI_PROVIDER_PROFILES.auto.maxOutputTokens,
-        speedTier: AI_PROVIDER_PROFILES.auto.speedTier,
-        modelHint: liveAvailable ? AUTO_PROVIDER_MODEL_HINT : LOCAL_FALLBACK_MODEL_ID,
-        descriptionKey: AI_PROVIDER_PROFILES.auto.descriptionKey,
-      },
-    ]
-
-    for (const providerId of AI_PREFERRED_CLOUD_PROVIDER_ORDER) {
-      const adapter = this.options.adapters.get(providerId)
-      if (!adapter) {
-        continue
-      }
-      const profile = AI_PROVIDER_PROFILES[providerId]
-      const configured = adapter.isConfigured()
-      const cooldownRemainingSeconds =
-        configured && !globalDegraded ? this.getCircuitRemainingSeconds(providerId) : undefined
-      const unavailableReason = !configured
-        ? AI_PROVIDER_UNAVAILABLE_REASON.unconfigured
-        : globalDegraded
-          ? AI_PROVIDER_UNAVAILABLE_REASON.global_degraded
-          : cooldownRemainingSeconds !== undefined
-            ? AI_PROVIDER_UNAVAILABLE_REASON.cooldown
-            : undefined
-      providers.push({
-        id: providerId,
-        label: profile.label,
-        available: unavailableReason === undefined,
-        ...(unavailableReason ? { unavailableReason } : {}),
-        ...(cooldownRemainingSeconds !== undefined ? { cooldownRemainingSeconds } : {}),
-        isDefault: false,
-        maxInputChars: profile.maxInputChars,
-        maxOutputTokens: profile.maxOutputTokens,
-        speedTier: profile.speedTier,
-        modelHint: adapter.model,
-        descriptionKey: profile.descriptionKey,
-        ...(profile.privacyNoteKey ? { privacyNoteKey: profile.privacyNoteKey } : {}),
-      })
-    }
-
-    const localAdapter = this.options.adapters.get(AI_CONCRETE_PROVIDERS['local-fallback'])
-    providers.push({
-      id: AI_PROVIDERS['local-fallback'],
-      label: AI_PROVIDER_PROFILES['local-fallback'].label,
-      available: true,
-      isDefault: false,
-      maxInputChars: AI_PROVIDER_PROFILES['local-fallback'].maxInputChars,
-      maxOutputTokens: AI_PROVIDER_PROFILES['local-fallback'].maxOutputTokens,
-      speedTier: AI_PROVIDER_PROFILES['local-fallback'].speedTier,
-      modelHint: localAdapter?.model ?? LOCAL_FALLBACK_MODEL_ID,
-      descriptionKey: AI_PROVIDER_PROFILES['local-fallback'].descriptionKey,
-    })
-
-    return providers
-  }
-
-  private hasLiveCandidatesForRequest(provider: AiProviderId, isLocalOnly: boolean): boolean {
-    if (isLocalOnly) {
-      return false
-    }
-    if (provider === AI_PROVIDERS.auto) {
-      return this.hasAvailableLiveProvider()
-    }
-    return Boolean(this.options.adapters.get(provider)?.isConfigured() && !this.isCircuitOpen(provider))
-  }
-
-  private resolveCandidateChain(requested: AiProviderId, forceLocalFallback: boolean): AiProviderAdapter[] {
-    const localAdapter =
-      this.options.adapters.get(AI_CONCRETE_PROVIDERS['local-fallback']) ?? new LocalFallbackAdapter()
-    if (forceLocalFallback || requested === AI_PROVIDERS['local-fallback']) {
-      return [localAdapter]
-    }
-
-    if (requested === AI_PROVIDERS.auto) {
-      const chain: AiProviderAdapter[] = []
-      for (const id of AI_PREFERRED_CLOUD_PROVIDER_ORDER) {
-        const adapter = this.options.adapters.get(id)
-        if (adapter?.isConfigured() && !this.isCircuitOpen(id)) {
-          chain.push(adapter)
-        }
-      }
-      chain.push(localAdapter)
-      return chain
-    }
-
-    // Explicit provider privacy isolation: never route a user-selected cloud provider through a different cloud vendor.
-    const explicit = this.options.adapters.get(requested)
-    if (!explicit?.isConfigured()) {
-      return []
-    }
-    if (this.isCircuitOpen(requested)) {
-      return [localAdapter]
-    }
-    return [explicit, localAdapter]
-  }
-
   private recordPreStreamFailover(
     fromProvider: AiConcreteProviderId,
     toProvider: AiConcreteProviderId | undefined,
@@ -988,7 +794,7 @@ export class AiGatewayService implements OnModuleDestroy {
     reason: AiErrorCode,
     logMessage: string,
   ): void {
-    this.tripCircuit(fromProvider)
+    this.registry.tripCircuit(fromProvider)
     this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatProviderFailover, {
       fromProvider,
       toProvider: toProvider ?? AI_CONCRETE_PROVIDERS['local-fallback'],
@@ -1000,40 +806,6 @@ export class AiGatewayService implements OnModuleDestroy {
 
   private now(): number {
     return (this.options.nowMs ?? Date.now)()
-  }
-
-  private getCircuitRemainingSeconds(id: AiConcreteProviderId): number | undefined {
-    const openUntil = this.circuitOpenUntil.get(id)
-    if (openUntil === undefined) {
-      return undefined
-    }
-    const remainingMs = openUntil - this.now()
-    if (remainingMs <= 0) {
-      this.circuitOpenUntil.delete(id)
-      return undefined
-    }
-    return Math.max(1, Math.ceil(remainingMs / 1_000))
-  }
-
-  private isCircuitOpen(id: AiConcreteProviderId): boolean {
-    return this.getCircuitRemainingSeconds(id) !== undefined
-  }
-
-  private tripCircuit(id: AiConcreteProviderId): void {
-    if (id === AI_CONCRETE_PROVIDERS['local-fallback']) {
-      return
-    }
-    const cooldown = this.options.circuitCooldownMs ?? AI_PROVIDER_CIRCUIT_COOLDOWN_MS
-    this.circuitOpenUntil.set(id, this.now() + cooldown)
-  }
-
-  private hasAvailableLiveProvider(): boolean {
-    for (const [id, adapter] of this.options.adapters) {
-      if (id !== AI_CONCRETE_PROVIDERS['local-fallback'] && adapter.isConfigured() && !this.isCircuitOpen(id)) {
-        return true
-      }
-    }
-    return false
   }
 
   private captureCompletion(

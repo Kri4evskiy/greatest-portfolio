@@ -121,7 +121,7 @@ Key invariants inside `OpenAiCompatibleAdapter.stream()`:
 
 ## 3. Failover Chain, 60s Circuit Breaker & Per-Provider Privacy Isolation
 
-In `AiGatewayService` (`apps/api/src/modules/ai/services/ai-gateway.service.ts`), `createDefaultAdapters()` registers all five concrete adapters once using env-driven defaults (`DEFAULT_AI_MODELS` in `apps/api/src/config/app.config.ts`). Model rotation never requires UI edits or redeployments — update `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL`, or `NVIDIA_NIM_MODEL` on Render and restart.
+In `AiProviderRegistry` (`apps/api/src/modules/ai/adapters/ai-provider-registry.ts`), `createDefaultAdapters()` registers all five concrete adapters once using env-driven defaults (`DEFAULT_AI_MODELS` in `apps/api/src/config/app.config.ts`). Model rotation never requires UI edits or redeployments — update `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL`, or `NVIDIA_NIM_MODEL` on Render and restart.
 
 ### Meta-on-First-Chunk Failover
 

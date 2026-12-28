@@ -121,7 +121,7 @@ class ThinkTagFilter {
 
 ## 3. Ланцюжок failover, 60s Circuit Breaker та ізоляція приватності
 
-`AiGatewayService` (`apps/api/src/modules/ai/services/ai-gateway.service.ts`) реєструє всі 5 адаптерів через `createDefaultAdapters()` на основі env-змінних (`DEFAULT_AI_MODELS` в `apps/api/src/config/app.config.ts`). Ротація моделей не потребує правок UI чи перезбірки фронтенду — достатньо оновити `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL` або `NVIDIA_NIM_MODEL` на Render.
+`AiProviderRegistry` (`apps/api/src/modules/ai/adapters/ai-provider-registry.ts`) реєструє всі 5 адаптерів через `createDefaultAdapters()` на основі env-змінних (`DEFAULT_AI_MODELS` в `apps/api/src/config/app.config.ts`). Ротація моделей не потребує правок UI чи перезбірки фронтенду — достатньо оновити `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL` або `NVIDIA_NIM_MODEL` на Render.
 
 ### Метадані на першому чанку (`meta-on-first-chunk`)
 

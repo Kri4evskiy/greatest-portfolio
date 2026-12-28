@@ -121,7 +121,7 @@ class ThinkTagFilter {
 
 ## 3. Цепочка failover, 60s Circuit Breaker и изоляция приватности
 
-`AiGatewayService` (`apps/api/src/modules/ai/services/ai-gateway.service.ts`) регистрирует все 5 адаптеров через `createDefaultAdapters()` на основе env-переменных (`DEFAULT_AI_MODELS` в `apps/api/src/config/app.config.ts`). Смена модели не требует правок UI или пересборки фронтенда — достаточно обновить `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL` или `NVIDIA_NIM_MODEL` на Render.
+`AiProviderRegistry` (`apps/api/src/modules/ai/adapters/ai-provider-registry.ts`) регистрирует все 5 адаптеров через `createDefaultAdapters()` на основе env-переменных (`DEFAULT_AI_MODELS` в `apps/api/src/config/app.config.ts`). Смена модели не требует правок UI или пересборки фронтенда — достаточно обновить `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL` или `NVIDIA_NIM_MODEL` на Render.
 
 ### Метаданные на первом чанке (`meta-on-first-chunk`)
 
