@@ -142,7 +142,7 @@ export class AiContextBuilderService {
     const guidesSection =
       rankedGuides.length > 0
         ? [
-            '### Matched Public Guides (metadata only)',
+            '### Matched Knowledge Base Guide Summaries (full /knowledge-base articles require free sign-in)',
             ...rankedGuides.map(({ item: guide }) => `- ${guide.title}: ${guide.summary}`),
           ]
         : []

@@ -92,7 +92,7 @@ describe('AiContextBuilderService (MiniSearch BM25, KV-Prefix, Grounding & LLM01
       capabilitiesSummary: 'mode=test',
     })
     const sys = ruCtx.messages[0]?.content ?? ''
-    expect(sys).toContain('Matched Public Guides')
+    expect(sys).toContain('Matched Knowledge Base Guide Summaries')
     expect(sys).toContain('Enterprise Testing Pyramid')
     expect(ruCtx.citations).toContain('/privacy')
     expect(ruCtx.estimatedInputTokens).toBeLessThanOrEqual(1_800)

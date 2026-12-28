@@ -48,7 +48,7 @@ const LOCAL_FALLBACK_COPY: Record<SupportedLocale, LocalFallbackCopy> = {
     exploreFooter: `Explore [Architecture](${AI_PUBLIC_ROUTES.architecture}) (${TECH_RADAR_COUNT} ADRs), [CV](${AI_PUBLIC_ROUTES.cv}), and [Privacy](${AI_PUBLIC_ROUTES.privacy}) for full details.`,
     experienceHeading: 'Relevant commercial experience:',
     adrsHeading: 'Related architecture decisions (ADRs):',
-    guidesHeading: 'Public `this-project` guides:',
+    guidesHeading: 'Related Knowledge Base guides (summaries — full articles available after free sign-in):',
   },
   uk: {
     heading: '**Локальна офлайн-відповідь (Wave 0 Fallback)**',
@@ -68,7 +68,7 @@ const LOCAL_FALLBACK_COPY: Record<SupportedLocale, LocalFallbackCopy> = {
     exploreFooter: `Деталі доступні у [Architecture](${AI_PUBLIC_ROUTES.architecture}) (${TECH_RADAR_COUNT} ADR), [CV](${AI_PUBLIC_ROUTES.cv}) та [Privacy](${AI_PUBLIC_ROUTES.privacy}).`,
     experienceHeading: 'Релевантний комерційний досвід:',
     adrsHeading: 'Пов’язані архітектурні рішення (ADR):',
-    guidesHeading: 'Публічні модулі (`this-project`):',
+    guidesHeading: 'Пов’язані гайди в Базі знань (короткі описи — повні статті після безкоштовного входу):',
   },
   ru: {
     heading: '**Локальный оффлайн-ответ (Wave 0 Fallback)**',
@@ -88,7 +88,7 @@ const LOCAL_FALLBACK_COPY: Record<SupportedLocale, LocalFallbackCopy> = {
     exploreFooter: `Подробности доступны в [Architecture](${AI_PUBLIC_ROUTES.architecture}) (${TECH_RADAR_COUNT} ADR), [CV](${AI_PUBLIC_ROUTES.cv}) и [Privacy](${AI_PUBLIC_ROUTES.privacy}).`,
     experienceHeading: 'Релевантный коммерческий опыт:',
     adrsHeading: 'Связанные архитектурные решения (ADR):',
-    guidesHeading: 'Публичные модули (`this-project`):',
+    guidesHeading: 'Связанные гайды в Базе знаний (краткие описания — полные статьи после бесплатного входа):',
   },
 }
 
