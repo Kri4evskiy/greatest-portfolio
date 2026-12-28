@@ -522,7 +522,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     const popover = await screen.findByTestId('ai-architecture-info-popover')
     expect(popover).toHaveTextContent('Built on a $0/mo production stack')
     expect(popover).toHaveTextContent('250-char input')
-    expect(screen.getByTestId('ai-assistant-sheet').className).toContain('rounded-t-2xl rounded-b-none')
+    expect(screen.getByTestId('ai-assistant-sheet').className).toContain('rounded-t-2xl rounded-br-none rounded-bl-2xl')
 
     fireEvent.click(screen.getByTestId('ai-architecture-article-cta'))
     expect(uiStore.getState().isAuthModalOpen).toBe(true)

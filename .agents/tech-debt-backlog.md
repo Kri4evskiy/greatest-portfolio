@@ -1,6 +1,6 @@
 # 🛠️ Tech Debt & Post-MVP Backlog
 
-## 📌 Текущая база (Production Baseline — `v1.1.0`)
+## 📌 Текущая база (Production Baseline — `v1.2.0`)
 
 Архитектурное ядро, pre-deploy hardening gate, переезд на **Node.js 24 LTS**, живой `$0/мес` EU-деплой, **Full-Stack Production Observability (`Sentry v11` + `PostHog EU` + `Telegram Admin Ops`)**, **Production Redis (`Upstash Redis EU`)**, **Editorial Redesign**, **Admin Cloud FinOps**, **Full Auth + Social OAuth (`Google` & `GitHub` PKCE)**, **Engineering Lab (`/[locale]/lab`, 5 живых стендов)**, **Provider-Agnostic `$0/мес` AI Assistant Gateway (`Groq` / `OpenRouter` / `Cloudflare Workers AI` / `NVIDIA NIM` / `LocalFallback`)** и **Storybook 11 (19/19 компонентов)** завершены и проверены в бою (подробности и 18 ADRs — в `.agents/{frontend,backend,architecture}/*`, `apps/web/src/features/interactive-labs/AGENTS.md` и статьях `this-project/`):
 
@@ -22,7 +22,7 @@
 
 ### Приоритет №1: QA & Self-Verifying Docs (`250+` тестов) + `S3/R2` & Enterprise «Вау-эффекты»
 
-> **Почему сейчас:** ядро `/[locale]/lab` (5 живых стендов) и UI-кит `18/18` завершены в `Baseline v1.1.0` — теперь можно закрыть всю тестовую пирамиду, Self-Verifying Docs и системные фичи за один проход без двойной работы.
+> **Почему сейчас:** ядро `/[locale]/lab` (5 живых стендов), **Provider-Agnostic `$0/мес` AI Assistant** и UI-кит `19/19` завершены в `Baseline v1.2.0` — теперь можно закрыть Self-Verifying Docs и системные фичи за один проход без двойной работы.
 
 - [x] **Provider-Agnostic Free-Tier Workfolio AI Assistant (`$0/мес`, полная спека в `.agents/architecture/ai-assistant-spec.md` — Approved v3):**
   - **Архитектура:** zero-dependency `AiProviderAdapter` Strategy Pattern + `OpenAiCompatibleAdapter` (`Native fetch` Node 24) поверх поэтапно подключаемых бесплатных провайдеров (**Wave 0** `LocalDeterministicAdapter`, **Wave 1** `Groq`, **Wave 2** `OpenRouter :free`, **Wave 3** `Cloudflare Workers AI`, **Wave 4** курируемый `NVIDIA NIM`) с гибкими per-provider профилями (`maxInputChars: 250`, `maxOutputTokens: 800–1,400` под BPE-кириллицу), `(i)` Info Popover, `$0/мес` Architecture Popover и переносом `AUTHOR_PROFILE` в `@repo/shared-schemas` (SSoT + `MiniSearch` BM25 + KV-Prefix Caching `< 1,800` токенов).
