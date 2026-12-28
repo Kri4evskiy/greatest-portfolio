@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AiProviderError } from '../adapters/ai-provider.interface.js'
 import { OpenAiCompatibleAdapter } from '../adapters/openai-compatible.adapter.js'
 import {
+  AI_OPENROUTER_REASONING_BODY,
   buildCloudflareAiChatCompletionsUrl,
   OPENROUTER_APP_TITLE,
   OPENROUTER_CHAT_COMPLETIONS_URL,
@@ -119,6 +120,7 @@ describe('OpenAiCompatibleAdapter (Native fetch SSE + ThinkTagFilter)', () => {
       endpointUrl: OPENROUTER_CHAT_COMPLETIONS_URL,
       apiKey: 'sk-or-v1-testkey123456',
       model: 'openrouter/free',
+      extraBody: AI_OPENROUTER_REASONING_BODY,
       extraHeaders: {
         'HTTP-Referer': 'https://greatest-workfolio.vercel.app',
         'X-Title': OPENROUTER_APP_TITLE,
@@ -143,6 +145,9 @@ describe('OpenAiCompatibleAdapter (Native fetch SSE + ThinkTagFilter)', () => {
       Authorization: 'Bearer sk-or-v1-testkey123456',
       'HTTP-Referer': 'https://greatest-workfolio.vercel.app',
       'X-Title': OPENROUTER_APP_TITLE,
+    })
+    expect(JSON.parse(String(requestInit?.body ?? '{}'))).toMatchObject({
+      reasoning: { effort: 'low', exclude: true },
     })
   })
 

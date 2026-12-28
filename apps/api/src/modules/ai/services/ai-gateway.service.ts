@@ -4,6 +4,7 @@ import {
   AI_CONCRETE_PROVIDERS,
   AI_ERROR_CODE,
   AI_PROVIDER_PROFILES,
+  AI_PROVIDER_UNAVAILABLE_REASON,
   AI_PROVIDERS,
   AI_RESPONSE_SOURCE,
   AI_STARTER_PROMPT_IDS,
@@ -29,6 +30,8 @@ import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
 import { OpenAiCompatibleAdapter } from '../adapters/openai-compatible.adapter.js'
 import {
   AI_HARD_STREAM_TIMEOUT_MS,
+  AI_OPENROUTER_REASONING_BODY,
+  AI_OPENROUTER_TTFT_TIMEOUT_MS,
   AI_PREFERRED_CLOUD_PROVIDER_ORDER,
   AI_PROVIDER_CIRCUIT_COOLDOWN_MS,
   AI_STREAM_CHUNK_BATCH_SIZE,
@@ -131,6 +134,8 @@ function createDefaultAdapters(): Map<AiConcreteProviderId, AiProviderAdapter> {
       endpointUrl: OPENROUTER_CHAT_COMPLETIONS_URL,
       apiKey: appConfig.ai.openRouterApiKey,
       model: appConfig.ai.openRouterModel,
+      ttftTimeoutMs: AI_OPENROUTER_TTFT_TIMEOUT_MS,
+      extraBody: AI_OPENROUTER_REASONING_BODY,
       extraHeaders: {
         'HTTP-Referer': appConfig.publicWebOrigin,
         'X-Title': OPENROUTER_APP_TITLE,
@@ -232,16 +237,21 @@ export class AiGatewayService implements OnModuleDestroy {
     return (this.options.nowMs ?? Date.now)()
   }
 
-  private isCircuitOpen(id: AiConcreteProviderId): boolean {
+  private getCircuitRemainingSeconds(id: AiConcreteProviderId): number | undefined {
     const openUntil = this.circuitOpenUntil.get(id)
     if (openUntil === undefined) {
-      return false
+      return undefined
     }
-    if (openUntil <= this.now()) {
+    const remainingMs = openUntil - this.now()
+    if (remainingMs <= 0) {
       this.circuitOpenUntil.delete(id)
-      return false
+      return undefined
     }
-    return true
+    return Math.max(1, Math.ceil(remainingMs / 1_000))
+  }
+
+  private isCircuitOpen(id: AiConcreteProviderId): boolean {
+    return this.getCircuitRemainingSeconds(id) !== undefined
   }
 
   private tripCircuit(id: AiConcreteProviderId): void {
@@ -286,10 +296,22 @@ export class AiGatewayService implements OnModuleDestroy {
         continue
       }
       const profile = AI_PROVIDER_PROFILES[providerId]
+      const configured = adapter.isConfigured()
+      const cooldownRemainingSeconds =
+        configured && !quota.globalDegraded ? this.getCircuitRemainingSeconds(providerId) : undefined
+      const unavailableReason = !configured
+        ? AI_PROVIDER_UNAVAILABLE_REASON.unconfigured
+        : quota.globalDegraded
+          ? AI_PROVIDER_UNAVAILABLE_REASON.global_degraded
+          : cooldownRemainingSeconds !== undefined
+            ? AI_PROVIDER_UNAVAILABLE_REASON.cooldown
+            : undefined
       providers.push({
         id: providerId,
         label: profile.label,
-        available: adapter.isConfigured() && !quota.globalDegraded && !this.isCircuitOpen(providerId),
+        available: unavailableReason === undefined,
+        ...(unavailableReason ? { unavailableReason } : {}),
+        ...(cooldownRemainingSeconds !== undefined ? { cooldownRemainingSeconds } : {}),
         isDefault: false,
         maxInputChars: profile.maxInputChars,
         maxOutputTokens: profile.maxOutputTokens,

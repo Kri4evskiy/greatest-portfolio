@@ -19,6 +19,7 @@ export interface OpenAiCompatibleAdapterOptions {
   apiKey: string | undefined
   model: string
   extraHeaders?: Record<string, string> | undefined
+  extraBody?: Record<string, unknown> | undefined
   ttftTimeoutMs?: number | undefined
   fetchImpl?: typeof fetch | undefined
 }
@@ -112,6 +113,7 @@ export class OpenAiCompatibleAdapter implements AiProviderAdapter {
   private readonly endpointUrl: string
   private readonly apiKey: string | undefined
   private readonly extraHeaders: Record<string, string>
+  private readonly extraBody: Record<string, unknown> | undefined
   private readonly ttftTimeoutMs: number
   private readonly fetchImpl: typeof fetch
 
@@ -121,6 +123,7 @@ export class OpenAiCompatibleAdapter implements AiProviderAdapter {
     this.apiKey = options.apiKey?.trim() || undefined
     this.model = options.model
     this.extraHeaders = options.extraHeaders ?? {}
+    this.extraBody = options.extraBody
     this.ttftTimeoutMs = options.ttftTimeoutMs ?? AI_TTFT_TIMEOUT_MS
     this.fetchImpl = options.fetchImpl ?? fetch
   }
@@ -180,6 +183,7 @@ export class OpenAiCompatibleAdapter implements AiProviderAdapter {
           stream: true,
           max_tokens: request.maxOutputTokens,
           temperature: AI_OPENAI_DEFAULT_TEMPERATURE,
+          ...(this.extraBody ?? {}),
         }),
         signal: combinedController.signal,
       })

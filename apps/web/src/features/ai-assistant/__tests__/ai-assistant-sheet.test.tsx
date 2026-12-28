@@ -51,8 +51,13 @@ afterAll(() => {
   server.close()
 })
 
-function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live' | 'local-fallback' }) {
+function buildConfigResponse(overrides?: {
+  remainingToday?: number
+  mode?: 'live' | 'local-fallback'
+  openRouterCooldownSeconds?: number
+}) {
   const remainingToday = overrides?.remainingToday ?? 3
+  const openRouterCooldownSeconds = overrides?.openRouterCooldownSeconds
   return {
     enabled: true,
     mode: overrides?.mode ?? 'live',
@@ -85,7 +90,10 @@ function buildConfigResponse(overrides?: { remainingToday?: number; mode?: 'live
       {
         id: 'openrouter' as const,
         label: AI_PROVIDER_PROFILES.openrouter.label,
-        available: true,
+        available: openRouterCooldownSeconds === undefined,
+        ...(openRouterCooldownSeconds !== undefined
+          ? { unavailableReason: 'cooldown' as const, cooldownRemainingSeconds: openRouterCooldownSeconds }
+          : {}),
         isDefault: false,
         maxInputChars: AI_PROVIDER_PROFILES.openrouter.maxInputChars,
         maxOutputTokens: AI_PROVIDER_PROFILES.openrouter.maxOutputTokens,
@@ -568,5 +576,28 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     }
 
     mockUsePathname.mockReturnValue('/')
+  })
+
+  it('distinguishes temporary provider cooldown (with warning badge and info icon) from permanently unconfigured Offline providers', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ai/config', () =>
+        HttpResponse.json(buildConfigResponse({ openRouterCooldownSeconds: 42 })),
+      ),
+    )
+
+    renderSheet()
+    await screen.findByTestId('ai-quota-badge')
+
+    fireEvent.click(screen.getByTestId('ai-provider-select'))
+    const openRouterOption = await screen.findByTestId('ai-provider-option-openrouter')
+    expect(openRouterOption).toBeDisabled()
+    expect(openRouterOption).toHaveTextContent('Cooldown')
+    expect(openRouterOption).toHaveTextContent('Resumes in ~42s')
+    expect(screen.getByTestId('ai-provider-cooldown-info-openrouter')).toBeEnabled()
+
+    const nvidiaOption = screen.getByTestId('ai-provider-option-nvidia-nim')
+    expect(nvidiaOption).toBeDisabled()
+    expect(nvidiaOption).toHaveTextContent('Offline')
+    expect(screen.queryByTestId('ai-provider-cooldown-info-nvidia-nim')).not.toBeInTheDocument()
   })
 })

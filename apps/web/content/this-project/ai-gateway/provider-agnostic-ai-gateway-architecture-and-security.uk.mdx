@@ -130,7 +130,7 @@ class ThinkTagFilter {
 - **Ланцюжок `Auto (Smart Fallback)`:** `Groq → OpenRouter → Cloudflare Workers AI → NVIDIA NIM → LocalFallbackAdapter`.
 - **Урахування circuit breaker у квоті:** `hasAvailableLiveProvider()` перевіряє `!isCircuitOpen(id)` до списання глобального денного ліміту `180/day`.
 - **Ізоляція приватності при явному виборі:** якщо користувач явно обрав `Cloudflare · Edge AI` (через політику no-training) і Cloudflare недоступний, запит відкочується **суворо на `local-fallback`**, ніколи не перенаправляючись до `OpenRouter`.
-- **Capability-gated список:** ненастроєні провайдери залишаються видимими у `GET /api/ai/config` з `available: false` (так `NVIDIA NIM · Deep` відображається вимкненим із бейджем `Офлайн` до додавання `NVIDIA_NIM_API_KEY`), а `AiModelSelector` автоматично повертається до `auto`, якщо збережений у `sessionStorage` провайдер став недоступним.
+- **Capability-gated список і живий статус `Cooldown`:** `GET /api/ai/config` розрізняє причини недоступності (`unavailableReason: 'unconfigured' | 'cooldown' | 'global_degraded'`) і повертає `cooldownRemainingSeconds`. Ненастроєні провайдери (як `NVIDIA NIM` без ключа) показуються із сірим бейджем `Офлайн`, а тимчасово охолоджуваний після таймауту/429 провайдер — із попереджувальним бейджем **`Пауза`**, підказкою *«Відновиться через ~Nс»*, іконкою `(i)` з тултіпом та автооновленням `useAiConfig` кожні `15s` (суворо поки відкрито чат і активний cooldown). Для пулу `openrouter/free` додатково передається `reasoning: { effort: 'low', exclude: true }` та розширений `18s` TTFT-таймаут, щоб reasoning-моделі не спалювали ліміт очікування у прихованому `<think>`.
 
 ---
 

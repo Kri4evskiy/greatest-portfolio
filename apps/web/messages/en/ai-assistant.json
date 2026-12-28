@@ -64,6 +64,10 @@
       "maxOutputValue": "{count} tokens",
       "modelLabel": "Model",
       "unavailableBadge": "Offline",
+      "cooldownBadge": "Cooldown",
+      "cooldownHint": "Resumes in ~{seconds}s",
+      "cooldownTooltip": "Temporary 60s circuit-breaker pause after a slow response or free-tier rate limit — resumes automatically in ~{seconds}s.",
+      "cooldownInfoAria": "Why {provider} is temporarily paused",
       "degradedBadge": "Fallback",
       "speedTiers": {
         "instant": "Instant",

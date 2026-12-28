@@ -2,11 +2,22 @@
 
 import {
   AI_PROVIDER_PROFILES,
+  AI_PROVIDER_UNAVAILABLE_REASON,
   type AiProviderId,
   type AiProviderOption,
   type SupportedLocale,
 } from '@repo/shared-schemas'
-import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
+import {
+  Badge,
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@repo/ui'
 import { Check, ChevronDown, Info } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { type KeyboardEvent, useRef, useState } from 'react'
@@ -98,49 +109,88 @@ export function AiModelSelector({
             />
           </Button>
         </PopoverTrigger>
-        <PopoverContent side="top" align="start" sideOffset={8} className="w-64 p-1">
-          <div
-            ref={listboxRef}
-            role="listbox"
-            aria-label={t('providers.selectorAria')}
-            onKeyDown={handleListboxKeyDown}
-            className="space-y-0.5"
-          >
-            {providers.map((option) => {
-              const isSelected = option.id === selectedProvider
-              return (
-                <Button
-                  key={option.id}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  variant="ghost"
-                  size="sm"
-                  disabled={!option.available}
-                  data-testid={`ai-provider-option-${option.id}`}
-                  onClick={() => handleSelectChange(option.id)}
-                  className={`h-auto w-full justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs font-normal ${
-                    isSelected ? 'bg-accent/60 text-foreground' : 'text-popover-foreground'
-                  }`}
-                >
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-medium">{option.label}</span>
-                      {!option.available ? (
-                        <Badge variant="muted" size="sm" className="shrink-0 font-mono text-[9px]">
-                          {t('providers.unavailableBadge')}
-                        </Badge>
+        <PopoverContent side="top" align="start" sideOffset={8} className="w-68 p-1">
+          <TooltipProvider delayDuration={150}>
+            <div
+              ref={listboxRef}
+              role="listbox"
+              aria-label={t('providers.selectorAria')}
+              onKeyDown={handleListboxKeyDown}
+              className="space-y-0.5"
+            >
+              {providers.map((option) => {
+                const isSelected = option.id === selectedProvider
+                const isCooldown =
+                  !option.available && option.unavailableReason === AI_PROVIDER_UNAVAILABLE_REASON.cooldown
+                const cooldownSeconds = option.cooldownRemainingSeconds ?? 60
+
+                return (
+                  <div key={option.id} className="flex items-center gap-0.5">
+                    <Button
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      variant="ghost"
+                      size="sm"
+                      disabled={!option.available}
+                      data-testid={`ai-provider-option-${option.id}`}
+                      onClick={() => handleSelectChange(option.id)}
+                      className={`h-auto min-w-0 flex-1 justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs font-normal ${
+                        isSelected ? 'bg-accent/60 text-foreground' : 'text-popover-foreground'
+                      }`}
+                    >
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate font-medium">{option.label}</span>
+                          {!option.available ? (
+                            <Badge
+                              variant={isCooldown ? 'warning' : 'muted'}
+                              size="sm"
+                              className="shrink-0 font-mono text-[9px]"
+                            >
+                              {isCooldown ? t('providers.cooldownBadge') : t('providers.unavailableBadge')}
+                            </Badge>
+                          ) : null}
+                        </span>
+                        {isCooldown ? (
+                          <span className="truncate text-[10px] text-muted-foreground">
+                            {t('providers.cooldownHint', { seconds: cooldownSeconds })}
+                          </span>
+                        ) : option.modelHint ? (
+                          <span className="truncate font-mono text-[10px] text-muted-foreground">
+                            {option.modelHint}
+                          </span>
+                        ) : null}
+                      </span>
+                      {isSelected ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-brand-accent" aria-hidden="true" />
                       ) : null}
-                    </span>
-                    {option.modelHint ? (
-                      <span className="truncate font-mono text-[10px] text-muted-foreground">{option.modelHint}</span>
+                    </Button>
+
+                    {isCooldown ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t('providers.cooldownInfoAria', { provider: option.label })}
+                            data-testid={`ai-provider-cooldown-info-${option.id}`}
+                            className="h-6 w-6 shrink-0 text-warning hover:text-warning"
+                          >
+                            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-56 text-[11px] leading-snug">
+                          {t('providers.cooldownTooltip', { seconds: cooldownSeconds })}
+                        </TooltipContent>
+                      </Tooltip>
                     ) : null}
-                  </span>
-                  {isSelected ? <Check className="h-3.5 w-3.5 shrink-0 text-brand-accent" aria-hidden="true" /> : null}
-                </Button>
-              )
-            })}
-          </div>
+                  </div>
+                )
+              })}
+            </div>
+          </TooltipProvider>
         </PopoverContent>
       </Popover>
 

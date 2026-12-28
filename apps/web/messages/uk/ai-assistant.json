@@ -64,6 +64,10 @@
       "maxOutputValue": "{count} токенів",
       "modelLabel": "Модель",
       "unavailableBadge": "Офлайн",
+      "cooldownBadge": "Пауза",
+      "cooldownHint": "Відновиться через ~{seconds}с",
+      "cooldownTooltip": "Тимчасова 60-секундна пауза Circuit Breaker після повільної відповіді або ліміту free-tier — робота відновиться автоматично (~{seconds}с).",
+      "cooldownInfoAria": "Чому {provider} тимчасово на паузі",
       "degradedBadge": "Fallback",
       "speedTiers": {
         "instant": "Миттєво",

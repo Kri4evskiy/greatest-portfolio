@@ -244,13 +244,24 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
       'nvidia-nim',
       'local-fallback',
     ])
-    expect(configWhileOpen.providers.find((p) => p.id === 'groq')?.available).toBe(false)
-    expect(configWhileOpen.providers.find((p) => p.id === 'openrouter')?.available).toBe(false)
+    expect(configWhileOpen.providers.find((p) => p.id === 'groq')).toMatchObject({
+      available: false,
+      unavailableReason: 'cooldown',
+      cooldownRemainingSeconds: 60,
+    })
+    expect(configWhileOpen.providers.find((p) => p.id === 'openrouter')).toMatchObject({
+      available: false,
+      unavailableReason: 'cooldown',
+      cooldownRemainingSeconds: 60,
+    })
     expect(configWhileOpen.providers.find((p) => p.id === 'cloudflare')?.available).toBe(true)
     expect(configWhileOpen.providers.find((p) => p.id === 'cloudflare')?.privacyNoteKey).toBe(
       'providers.cloudflare.privacyNote',
     )
-    expect(configWhileOpen.providers.find((p) => p.id === 'nvidia-nim')?.available).toBe(false)
+    expect(configWhileOpen.providers.find((p) => p.id === 'nvidia-nim')).toMatchObject({
+      available: false,
+      unavailableReason: 'unconfigured',
+    })
     expect(configWhileOpen.providers.find((p) => p.id === 'nvidia-nim')?.privacyNoteKey).toBe(
       'providers.nvidiaNim.privacyNote',
     )

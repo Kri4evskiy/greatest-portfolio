@@ -1,6 +1,14 @@
 import { AI_CONCRETE_PROVIDERS, type AiConcreteProviderId } from '@repo/shared-schemas'
 
 export const AI_TTFT_TIMEOUT_MS = 12_000
+/** OpenRouter `:free` router performs upstream failover & reasoning startup, so give it slightly wider TTFT headroom. */
+export const AI_OPENROUTER_TTFT_TIMEOUT_MS = 18_000
+export const AI_OPENROUTER_REASONING_BODY = {
+  reasoning: {
+    effort: 'low',
+    exclude: true,
+  },
+} as const
 export const AI_HARD_STREAM_TIMEOUT_MS = 30_000
 export const AI_PROVIDER_CIRCUIT_COOLDOWN_MS = 60_000
 export const AI_CACHE_TTL_SECONDS = 86_400

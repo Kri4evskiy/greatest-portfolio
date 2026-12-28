@@ -141,10 +141,17 @@ export const AI_STREAM_EVENT_TYPE = {
   error: 'error',
 } as const
 
+export const AI_PROVIDER_UNAVAILABLE_REASONS = ['unconfigured', 'cooldown', 'global_degraded'] as const
+export const AiProviderUnavailableReasonEnum = z.enum(AI_PROVIDER_UNAVAILABLE_REASONS)
+export const AI_PROVIDER_UNAVAILABLE_REASON = AiProviderUnavailableReasonEnum.enum
+export type AiProviderUnavailableReason = z.infer<typeof AiProviderUnavailableReasonEnum>
+
 export const AiProviderOptionSchema = z.object({
   id: AiProviderIdEnum,
   label: z.string().min(1),
   available: z.boolean(),
+  unavailableReason: AiProviderUnavailableReasonEnum.optional(),
+  cooldownRemainingSeconds: z.number().int().positive().optional(),
   isDefault: z.boolean(),
   maxInputChars: z.number().int().positive(),
   maxOutputTokens: z.number().int().positive(),
