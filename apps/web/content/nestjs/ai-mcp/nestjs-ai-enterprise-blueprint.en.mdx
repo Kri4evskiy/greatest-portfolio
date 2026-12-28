@@ -210,3 +210,19 @@ Because prompt injection can manipulate model intent. By making tools emit typed
 :::qa[How do you control LLM spend inside an automated ingestion pipeline?]
 Deduplicate inputs deterministically by `canonicalUrlHash` before calling the model, cap input text length (`rawText.slice(0, 6_000)`), enforce `maxOutputTokens` and `pricing` tracking in `AiModule`, run curation asynchronously off hot HTTP paths, and discard low-signal items below a strict threshold (e.g., `relevanceScore >= 7`).
 :::
+
+---
+
+## 8. Key Terms Glossary
+
+- **AI Agent:** An execution loop around an LLM that not only generates text, but autonomously selects and invokes server tools, inspects their results, and iterates until a goal is completed.
+- **Tool Calling / `@AgentFunction()`:** Mechanism where the LLM emits a structured function-call request validated against a `Zod` schema, a NestJS DI service executes it safely on the server, and the result is fed back to the model.
+- **Agent Loop & `maxSteps`:** Iterative cycle of *model reasoning → tool invocation → tool observation → next step*. Setting `maxSteps` (e.g., `4`) caps loop depth to prevent runaway retries and billing spikes.
+- **Structured Outputs (`generateObject`):** Generation mode constraining the LLM to return strictly schema-valid JSON matching a `Zod` contract (via JSON Schema / constrained decoding), removing brittle regex parsing.
+- **Human-in-the-Loop (HITL):** Safety pattern for side-effectful mutations (refunds, publishing, emails) where the agent only writes a typed `pending_approval` draft and a deterministic RBAC endpoint executes the change after explicit human approval.
+- **MCP (Model Context Protocol):** Open JSON-RPC standard (over Streamable HTTP/SSE) for **inbound** connections from external AI clients (Cursor, Claude Desktop, IDE agents) into your server — contrasting with `@nestjs/ai`, which handles **outbound** LLM calls.
+- **OWASP LLM06 (Excessive Agency):** Risk arising when an AI agent holds excessive write permissions or unchecked tool access, allowing prompt injection to trigger destructive data or financial side effects.
+- **IDOR / BOLA in AI Tools:** Broken Object Level Authorization caused by trusting `userId` or `tenantId` arguments filled by an LLM. Defense: always read actor identity strictly from the verified server JWT (`ctx.metadata.userId`).
+- **Prompt Caching (Anthropic / OpenAI):** Vendor-side caching of repeated system prompts and tool definitions, cutting `cachedInput` token costs by up to 90% and reducing TTFT.
+- **OpenTelemetry `gen_ai.*` Spans:** Standardized tracing attributes for LLM operations (model ID, input/output token counts, latency, finish reason) enabling cost and performance observability without logging raw PII.
+- **`Idempotency-Key`:** Unique operation token stored in Redis/PostgreSQL ensuring that duplicate "Approve" clicks or network retries never apply a side effect twice.
