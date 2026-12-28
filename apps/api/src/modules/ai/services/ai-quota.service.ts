@@ -54,6 +54,8 @@ export type AiQuotaConsumeResult =
       retryAfterSeconds: number
     }
 
+type AiQuotaRejectedResult = Extract<AiQuotaConsumeResult, { allowed: false }>
+
 interface CounterEntry {
   count: number
   expiresAtMs: number
@@ -64,6 +66,24 @@ interface AiQuotaServiceOptions {
   redis?: RedisService | undefined
   telegram?: TelegramNotifierService | undefined
   nowMs?: (() => number) | undefined
+}
+
+interface QuotaRedisKeys {
+  burstKey: string
+  guestIpKey: string
+  guestCookieKey: string
+  userKey: string
+  ipAllKey: string
+  globalKey: string
+  hasDistinctCookie: boolean
+}
+
+interface InMemoryQuotaSnapshot {
+  effectiveGuestCount: number
+  userCount: number
+  ipAllCount: number
+  burstCount: number
+  globalCount: number
 }
 
 function parseNonNegInt(raw: string | number | null | undefined): number {
@@ -204,37 +224,6 @@ export class AiQuotaService {
       return AI_CHAT_LIMITS.userDailyLimit
     }
     return AI_CHAT_LIMITS.guestDailyLimit
-  }
-
-  private getActorKey(actor: AiQuotaActor): string {
-    if (actor.userId) {
-      return `u:${actor.userId}`
-    }
-    // Always key GUEST burst counters by IP hash (never by freshly minted random cookieIdHash)
-    // so cookieless clients cannot bypass the 10/min curated burst or pollute Redis with orphan keys.
-    return `g:${actor.ipHash}`
-  }
-
-  private getRoleBurstLimit(role: Role): number {
-    return role === ROLES.ADMIN ? AI_CHAT_LIMITS.adminBurstPerMinute : AI_CHAT_LIMITS.burstPerMinute
-  }
-
-  private currentDateKey(): string {
-    return getUtcDateKey(new Date((this.options.nowMs ?? Date.now)()))
-  }
-
-  private buildKeys(actor: AiQuotaActor, dateKey: string) {
-    const actorKey = this.getActorKey(actor)
-    const burstKey = REDIS_KEYS.aiQuotaBurst(actorKey)
-    const guestIpKey = REDIS_KEYS.aiQuotaGuestIpDaily(actor.ipHash, dateKey)
-    const hasDistinctCookie = Boolean(actor.cookieIdHash)
-    const guestCookieKey = actor.cookieIdHash
-      ? REDIS_KEYS.aiQuotaGuestCookieDaily(actor.cookieIdHash, dateKey)
-      : guestIpKey
-    const userKey = actor.userId ? REDIS_KEYS.aiQuotaUserDaily(actor.userId, dateKey) : guestIpKey
-    const ipAllKey = REDIS_KEYS.aiQuotaIpAllDaily(actor.ipHash, dateKey)
-    const globalKey = REDIS_KEYS.aiQuotaGlobal(dateKey)
-    return { burstKey, guestIpKey, guestCookieKey, userKey, ipAllKey, globalKey, hasDistinctCookie }
   }
 
   /** Reads the actor's current daily quota status in a single Redis `MGET` round-trip (or in-memory). */
@@ -397,9 +386,47 @@ export class AiQuotaService {
     return result
   }
 
+  private getActorKey(actor: AiQuotaActor): string {
+    if (actor.userId) {
+      return `u:${actor.userId}`
+    }
+    // Always key GUEST burst counters by IP hash (never by freshly minted random cookieIdHash)
+    // so cookieless clients cannot bypass the 10/min curated burst or pollute Redis with orphan keys.
+    return `g:${actor.ipHash}`
+  }
+
+  private getRoleBurstLimit(role: Role): number {
+    return role === ROLES.ADMIN ? AI_CHAT_LIMITS.adminBurstPerMinute : AI_CHAT_LIMITS.burstPerMinute
+  }
+
+  private currentDateKey(): string {
+    return getUtcDateKey(new Date((this.options.nowMs ?? Date.now)()))
+  }
+
+  private buildKeys(actor: AiQuotaActor, dateKey: string): QuotaRedisKeys {
+    const actorKey = this.getActorKey(actor)
+    const burstKey = REDIS_KEYS.aiQuotaBurst(actorKey)
+    const guestIpKey = REDIS_KEYS.aiQuotaGuestIpDaily(actor.ipHash, dateKey)
+    const hasDistinctCookie = Boolean(actor.cookieIdHash)
+    const guestCookieKey = actor.cookieIdHash
+      ? REDIS_KEYS.aiQuotaGuestCookieDaily(actor.cookieIdHash, dateKey)
+      : guestIpKey
+    const userKey = actor.userId ? REDIS_KEYS.aiQuotaUserDaily(actor.userId, dateKey) : guestIpKey
+    const ipAllKey = REDIS_KEYS.aiQuotaIpAllDaily(actor.ipHash, dateKey)
+    const globalKey = REDIS_KEYS.aiQuotaGlobal(dateKey)
+    return { burstKey, guestIpKey, guestCookieKey, userKey, ipAllKey, globalKey, hasDistinctCookie }
+  }
+
+  /**
+   * Parity invariant: MUST mirror `AI_QUOTA_CONSUME_LUA_SCRIPT` check order and math exactly:
+   * 1) Role daily limit (using `min(effectiveGuestCount, guestDailyLimit)` on `GUEST -> USER` transition)
+   *    and IP umbrella BEFORE burst, so a 4th guest message triggers the login upsell rather than "wait 60s".
+   * 2) Per-minute burst limit.
+   * 3) Global daily circuit breaker (only when `consumeGlobal` is true).
+   */
   private consumeLiveQuotaInMemory(
     actor: AiQuotaActor,
-    keys: ReturnType<AiQuotaService['buildKeys']>,
+    keys: QuotaRedisKeys,
     burstLimit: number,
     dailyLimit: number,
     globalLimit: number,
@@ -407,12 +434,41 @@ export class AiQuotaService {
   ): AiQuotaConsumeResult {
     const guestIpCount = this.localCounters.get(keys.guestIpKey)
     const guestCookieCount = keys.hasDistinctCookie ? this.localCounters.get(keys.guestCookieKey) : 0
-    const effectiveGuestCount = Math.max(guestIpCount, guestCookieCount)
-    const userCount = this.localCounters.get(keys.userKey)
-    const ipAllCount = this.localCounters.get(keys.ipAllKey)
+    const snapshot: InMemoryQuotaSnapshot = {
+      effectiveGuestCount: Math.max(guestIpCount, guestCookieCount),
+      userCount: this.localCounters.get(keys.userKey),
+      ipAllCount: this.localCounters.get(keys.ipAllKey),
+      burstCount: this.localCounters.get(keys.burstKey),
+      globalCount: this.localCounters.get(keys.globalKey),
+    }
 
+    const rejection = this.checkInMemoryQuotaLimits(
+      actor,
+      keys,
+      snapshot,
+      burstLimit,
+      dailyLimit,
+      globalLimit,
+      consumeGlobal,
+    )
+    if (rejection) {
+      return rejection
+    }
+
+    return this.incrementInMemoryQuotaCounters(actor, keys, snapshot, dailyLimit, globalLimit, consumeGlobal)
+  }
+
+  private checkInMemoryQuotaLimits(
+    actor: AiQuotaActor,
+    keys: QuotaRedisKeys,
+    snapshot: InMemoryQuotaSnapshot,
+    burstLimit: number,
+    dailyLimit: number,
+    globalLimit: number,
+    consumeGlobal: boolean,
+  ): AiQuotaRejectedResult | null {
     if (actor.role === ROLES.GUEST) {
-      if (effectiveGuestCount >= AI_CHAT_LIMITS.guestDailyLimit) {
+      if (snapshot.effectiveGuestCount >= AI_CHAT_LIMITS.guestDailyLimit) {
         return {
           allowed: false,
           code: AI_ERROR_CODE.GUEST_DAILY_LIMIT_REACHED,
@@ -425,7 +481,7 @@ export class AiQuotaService {
         }
       }
     } else if (actor.role === ROLES.USER) {
-      const effectiveUsed = userCount + Math.min(effectiveGuestCount, AI_CHAT_LIMITS.guestDailyLimit)
+      const effectiveUsed = snapshot.userCount + Math.min(snapshot.effectiveGuestCount, AI_CHAT_LIMITS.guestDailyLimit)
       if (effectiveUsed >= dailyLimit) {
         return {
           allowed: false,
@@ -437,7 +493,7 @@ export class AiQuotaService {
           ),
         }
       }
-      if (ipAllCount >= AI_CHAT_LIMITS.ipDailyUmbrellaLimit) {
+      if (snapshot.ipAllCount >= AI_CHAT_LIMITS.ipDailyUmbrellaLimit) {
         return {
           allowed: false,
           code: AI_ERROR_CODE.IP_DAILY_UMBRELLA_EXCEEDED,
@@ -448,7 +504,7 @@ export class AiQuotaService {
           ),
         }
       }
-    } else if (userCount >= dailyLimit) {
+    } else if (snapshot.userCount >= dailyLimit) {
       return {
         allowed: false,
         code: AI_ERROR_CODE.USER_DAILY_LIMIT_REACHED,
@@ -460,8 +516,7 @@ export class AiQuotaService {
       }
     }
 
-    const burstCount = this.localCounters.get(keys.burstKey)
-    if (burstCount >= burstLimit) {
+    if (snapshot.burstCount >= burstLimit) {
       return {
         allowed: false,
         code: AI_ERROR_CODE.BURST_EXCEEDED,
@@ -473,8 +528,7 @@ export class AiQuotaService {
       }
     }
 
-    const globalCount = this.localCounters.get(keys.globalKey)
-    if (consumeGlobal && globalCount >= globalLimit) {
+    if (consumeGlobal && snapshot.globalCount >= globalLimit) {
       return {
         allowed: false,
         code: AI_ERROR_CODE.GLOBAL_CIRCUIT_OPEN,
@@ -486,6 +540,17 @@ export class AiQuotaService {
       }
     }
 
+    return null
+  }
+
+  private incrementInMemoryQuotaCounters(
+    actor: AiQuotaActor,
+    keys: QuotaRedisKeys,
+    snapshot: InMemoryQuotaSnapshot,
+    dailyLimit: number,
+    globalLimit: number,
+    consumeGlobal: boolean,
+  ): Extract<AiQuotaConsumeResult, { allowed: true }> {
     this.localCounters.incr(keys.burstKey, AI_BURST_TTL_SECONDS)
     this.localCounters.incr(keys.ipAllKey, AI_DAILY_TTL_SECONDS)
 
@@ -499,7 +564,7 @@ export class AiQuotaService {
     } else if (actor.role === ROLES.USER) {
       const nextUser = this.localCounters.incr(keys.userKey, AI_DAILY_TTL_SECONDS)
       remainingToday = Math.max(
-        dailyLimit - (nextUser + Math.min(effectiveGuestCount, AI_CHAT_LIMITS.guestDailyLimit)),
+        dailyLimit - (nextUser + Math.min(snapshot.effectiveGuestCount, AI_CHAT_LIMITS.guestDailyLimit)),
         0,
       )
     } else {
@@ -507,7 +572,9 @@ export class AiQuotaService {
       remainingToday = Math.max(dailyLimit - nextAdmin, 0)
     }
 
-    const nextGlobal = consumeGlobal ? this.localCounters.incr(keys.globalKey, AI_DAILY_TTL_SECONDS) : globalCount
+    const nextGlobal = consumeGlobal
+      ? this.localCounters.incr(keys.globalKey, AI_DAILY_TTL_SECONDS)
+      : snapshot.globalCount
 
     return {
       allowed: true,

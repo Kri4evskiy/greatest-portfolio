@@ -43,77 +43,6 @@ export class AiController {
     @Inject(AuthService) private readonly authService: AuthService,
   ) {}
 
-  private buildGuestCookieOptions() {
-    return {
-      httpOnly: true,
-      secure: appConfig.isProduction && !appConfig.isDemoMode,
-      sameSite: 'lax' as const,
-      path: KB_AI_GUEST_COOKIE_PATH,
-      maxAge: KB_AI_GUEST_COOKIE_MAX_AGE_MS,
-    }
-  }
-
-  /**
-   * Resolves the optional JWT session cookie; returns `401 ACCESS_TOKEN_EXPIRED` when
-   * `kb_has_refresh=1` is present so the client can transparently call single-flight refresh.
-   */
-  private async resolveOptionalSession(req: Request): Promise<SessionProfile> {
-    const accessToken = extractCookieString(req, KB_ACCESS_COOKIE_NAME)
-    const profile = await this.authService.resolveSessionFromToken(accessToken)
-    if (
-      profile.role === ROLES.GUEST &&
-      extractCookieString(req, KB_HAS_REFRESH_COOKIE_NAME) === KB_HAS_REFRESH_COOKIE_VALUE
-    ) {
-      throw new UnauthorizedException({
-        code: AI_ERROR_CODE.ACCESS_TOKEN_EXPIRED,
-        message: 'Access token expired — refresh required.',
-      })
-    }
-    return profile
-  }
-
-  /**
-   * Builds the HMAC-hashed quota actor from session, client IP, and `kb_ai_guest_id` cookie.
-   * When `mintGuestCookie` is true for an anonymous visitor without a valid cookie, attaches
-   * a fresh `HttpOnly` cookie (`Path=/api/ai`, `24h`, `0 PII`) before headers are flushed.
-   */
-  private resolveActor(req: Request, profile: SessionProfile, mintGuestCookie: boolean, res?: Response): AiQuotaActor {
-    const ipHash = hashClientIpForAi(extractClientIp(req), appConfig.jwtSecret)
-    const existingGuest = verifyAiGuestCookie(extractCookieString(req, KB_AI_GUEST_COOKIE_NAME), appConfig.jwtSecret)
-
-    if (profile.role !== ROLES.GUEST && profile.id) {
-      return {
-        role: profile.role,
-        userId: profile.id,
-        ipHash,
-        ...(existingGuest ? { cookieIdHash: existingGuest.cookieIdHash } : {}),
-      }
-    }
-
-    if (existingGuest) {
-      return {
-        role: ROLES.GUEST,
-        ipHash,
-        cookieIdHash: existingGuest.cookieIdHash,
-      }
-    }
-
-    if (mintGuestCookie && res) {
-      const minted = mintAiGuestCookie(appConfig.jwtSecret)
-      res.cookie(KB_AI_GUEST_COOKIE_NAME, minted.cookieValue, this.buildGuestCookieOptions())
-      return {
-        role: ROLES.GUEST,
-        ipHash,
-        cookieIdHash: minted.cookieIdHash,
-      }
-    }
-
-    return {
-      role: ROLES.GUEST,
-      ipHash,
-    }
-  }
-
   /** Returns live AI Gateway capabilities, provider limits, Turnstile requirement, and quota status. */
   @Get('config')
   async getConfig(
@@ -140,7 +69,7 @@ export class AiController {
   ): Promise<void> {
     const requestId = req.requestId ?? randomUUID()
     const profile = await this.resolveOptionalSession(req)
-    // Attach signed HttpOnly anti-VPN cookie BEFORE any headers are flushed.
+    // Attach signed HttpOnly anti-VPN cookie strictly BEFORE SSE headers are flushed.
     const actor = this.resolveActor(req, profile, profile.role === ROLES.GUEST, res)
     const rawIp = req.ip || req.socket.remoteAddress || undefined
 
@@ -206,6 +135,77 @@ export class AiController {
       throw error
     } finally {
       res.off('close', onResponseClose)
+    }
+  }
+
+  /**
+   * Resolves the optional JWT session cookie; returns `401 ACCESS_TOKEN_EXPIRED` when
+   * `kb_has_refresh=1` is present so the client can transparently call single-flight refresh.
+   */
+  private async resolveOptionalSession(req: Request): Promise<SessionProfile> {
+    const accessToken = extractCookieString(req, KB_ACCESS_COOKIE_NAME)
+    const profile = await this.authService.resolveSessionFromToken(accessToken)
+    if (
+      profile.role === ROLES.GUEST &&
+      extractCookieString(req, KB_HAS_REFRESH_COOKIE_NAME) === KB_HAS_REFRESH_COOKIE_VALUE
+    ) {
+      throw new UnauthorizedException({
+        code: AI_ERROR_CODE.ACCESS_TOKEN_EXPIRED,
+        message: 'Access token expired — refresh required.',
+      })
+    }
+    return profile
+  }
+
+  /**
+   * Builds the HMAC-hashed quota actor from session, client IP, and `kb_ai_guest_id` cookie.
+   * When `mintGuestCookie` is true for an anonymous visitor without a valid cookie, attaches
+   * a fresh `HttpOnly` cookie (`Path=/api/ai`, `24h`, `0 PII`) before headers are flushed.
+   */
+  private resolveActor(req: Request, profile: SessionProfile, mintGuestCookie: boolean, res?: Response): AiQuotaActor {
+    const ipHash = hashClientIpForAi(extractClientIp(req), appConfig.jwtSecret)
+    const existingGuest = verifyAiGuestCookie(extractCookieString(req, KB_AI_GUEST_COOKIE_NAME), appConfig.jwtSecret)
+
+    if (profile.role !== ROLES.GUEST && profile.id) {
+      return {
+        role: profile.role,
+        userId: profile.id,
+        ipHash,
+        ...(existingGuest ? { cookieIdHash: existingGuest.cookieIdHash } : {}),
+      }
+    }
+
+    if (existingGuest) {
+      return {
+        role: ROLES.GUEST,
+        ipHash,
+        cookieIdHash: existingGuest.cookieIdHash,
+      }
+    }
+
+    if (mintGuestCookie && res) {
+      const minted = mintAiGuestCookie(appConfig.jwtSecret)
+      res.cookie(KB_AI_GUEST_COOKIE_NAME, minted.cookieValue, this.buildGuestCookieOptions())
+      return {
+        role: ROLES.GUEST,
+        ipHash,
+        cookieIdHash: minted.cookieIdHash,
+      }
+    }
+
+    return {
+      role: ROLES.GUEST,
+      ipHash,
+    }
+  }
+
+  private buildGuestCookieOptions() {
+    return {
+      httpOnly: true,
+      secure: appConfig.isProduction && !appConfig.isDemoMode,
+      sameSite: 'lax' as const,
+      path: KB_AI_GUEST_COOKIE_PATH,
+      maxAge: KB_AI_GUEST_COOKIE_MAX_AGE_MS,
     }
   }
 }

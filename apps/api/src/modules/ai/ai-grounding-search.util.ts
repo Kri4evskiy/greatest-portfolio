@@ -12,12 +12,27 @@ import MiniSearch, { type SearchResult } from 'minisearch'
 import { AI_RETRIEVAL_LIMITS } from './ai.constants.js'
 
 const TOKEN_SPLIT_REGEX = /[^\p{L}\p{N}]+/u
+
 /**
  * Short 2-character tokens allowed into BM25 indexing/querying: ASCII technical abbreviations
  * (`ai`, `cv`, `d3`, `ui`, `qa`, `db`, `ts`, `js`, `eu`, `ip`, `s3`, `r2`, `k6`, `ci`, `cd`)
  * and Cyrillic `ии`. Excludes 2-letter prepositions/particles without maintaining a stopword dictionary.
  */
 const SHORT_TECH_TOKEN_REGEX = /^(?:[a-z][a-z0-9]|ии)$/
+
+/**
+ * Field-weighted BM25/TF-IDF thresholds calibrated over the 44 public cards (`18 ADRs + 6 employers + 20 guides`):
+ * - `primary` (3.5×) / `tags` (2.5×) matches clear `2.4` easily on concrete tech/company terms (`Redis`, `Superscript`).
+ * - Body-only hits require both a higher BM25 score (`>= 4.2`) AND at least 25% query term coverage on long queries
+ *   (`>= 5` tokens), rejecting off-topic sentences that incidentally share 1 generic word (e.g. "Leonardo da Vinci
+ *   built projects with engineering success").
+ */
+const BM25_FIELD_BOOSTS = { primary: 3.5, tags: 2.5, body: 1 } as const
+const MIN_BM25_CONTEXT_SCORE = 1.6
+const MIN_BM25_FALLBACK_PRIMARY_SCORE = 2.4
+const MIN_BM25_FALLBACK_BODY_SCORE = 4.2
+const MIN_LONG_QUERY_WORD_COUNT = 5
+const MIN_LONG_QUERY_TERM_COVERAGE = 0.25
 
 /**
  * Compact technical cross-lingual aliases so RU/UK queries match English-only `THIS_PROJECT_PUBLIC_GUIDES`
@@ -172,6 +187,17 @@ const AUTHOR_PROFILE_STEMS = [
   'освіт',
 ] as const
 
+const DIRECT_BRAND_OR_AUTHOR_STEMS = [
+  'workfolio',
+  'воркфол',
+  'stanislav',
+  'станислав',
+  'станіслав',
+  'krychevskyi',
+  'кричевск',
+  'кричевськ',
+] as const
+
 const EXPERIENCE_OVERVIEW_STEMS = [
   'experience',
   'career',
@@ -188,9 +214,19 @@ const EXPERIENCE_OVERVIEW_STEMS = [
   'карєр',
 ] as const
 
-const PRIVACY_CITATION_STEMS = ['privacy', 'gdpr', 'cookie', 'compliance', 'приватн', 'конфиденц', 'конфіденц', 'кук']
+const PRIVACY_CITATION_STEMS = [
+  'privacy',
+  'gdpr',
+  'cookie',
+  'compliance',
+  'приватн',
+  'конфиденц',
+  'конфіденц',
+  'кук',
+] as const
 
 type GroundingDocKind = 'adr' | 'experience' | 'guide'
+type FallbackIntent = 'domain_results' | 'project_overview' | 'author_profile' | 'experience_overview' | 'off_topic'
 
 interface GroundingIndexDoc {
   id: string
@@ -207,6 +243,12 @@ interface LocaleGroundingIndex {
   guidesById: ReadonlyMap<string, PublicGuideSummary>
 }
 
+interface BucketedGroundingHits {
+  adrs: ScoredItem<TechRadarItem>[]
+  experience: ScoredItem<CommercialExperienceItem>[]
+  guides: ScoredItem<PublicGuideSummary>[]
+}
+
 export interface ScoredItem<T> {
   item: T
   score: number
@@ -220,14 +262,8 @@ export interface GroundingSearchResult {
   guides: ScoredItem<PublicGuideSummary>[]
   citesCv: boolean
   citesPrivacy: boolean
-  fallbackIntent: 'domain_results' | 'project_overview' | 'author_profile' | 'experience_overview' | 'off_topic'
+  fallbackIntent: FallbackIntent
 }
-
-const MIN_BM25_CONTEXT_SCORE = 1.6
-const MIN_BM25_FALLBACK_PRIMARY_SCORE = 2.4
-const MIN_BM25_FALLBACK_BODY_SCORE = 4.2
-const MIN_LONG_QUERY_WORD_COUNT = 5
-const MIN_LONG_QUERY_TERM_COVERAGE = 0.25
 
 const localeIndexCache = new Map<SupportedLocale, LocaleGroundingIndex>()
 
@@ -242,22 +278,53 @@ export function tokenizeForMiniSearch(text: string): string[] {
     .filter((token) => token.length >= 3 || SHORT_TECH_TOKEN_REGEX.test(token))
 }
 
-function expandCrossLingualTerms(tokens: readonly string[]): string[] {
-  const expanded = new Set<string>()
-  for (const token of tokens) {
-    for (const [stem, aliases] of CROSS_LINGUAL_TECH_ALIASES) {
-      if (token.startsWith(stem)) {
-        for (const alias of aliases) {
-          expanded.add(alias)
-        }
-      }
-    }
-  }
-  return [...expanded]
-}
+/**
+ * Executes unified BM25/TF-IDF search via `MiniSearch` over all public Workfolio grounding items
+ * (`18 ADRs + 6 commercial employers + 20 public guides`) with zero stopword lists and classifies
+ * offline fallback intent (including off-topic rejection such as "Leonardo da Vinci" or "Van Gogh").
+ */
+export function searchPublicGrounding(userQuery: string, locale: SupportedLocale): GroundingSearchResult {
+  const index = getLocaleGroundingIndex(locale)
+  const rawTokens = tokenizeForMiniSearch(userQuery)
+  const crossLingualAliases = expandCrossLingualTerms(rawTokens)
+  const searchTerms = Array.from(new Set([...rawTokens, ...crossLingualAliases]))
 
-function matchesAnyStem(tokens: readonly string[], stems: readonly string[]): boolean {
-  return tokens.some((token) => stems.some((stem) => token.startsWith(stem)))
+  const rawResults: SearchResult[] =
+    searchTerms.length > 0
+      ? index.miniSearch.search(searchTerms.join(' '), {
+          combineWith: 'OR',
+          boost: BM25_FIELD_BOOSTS,
+          prefix: (term) => term.length >= 4,
+          fuzzy: (term) => (term.length >= 5 ? 0.2 : false),
+        })
+      : []
+
+  const hits = bucketSearchResults(rawResults, index)
+  const strongAdrs = hits.adrs.filter((entry) => isStrongFallbackMatch(entry, rawTokens.length))
+  const strongExperience = hits.experience.filter((entry) => isStrongFallbackMatch(entry, rawTokens.length))
+  const strongGuides = hits.guides.filter((entry) => isStrongFallbackMatch(entry, rawTokens.length))
+
+  const hasStrongDomainMatch = strongAdrs.length > 0 || strongExperience.length > 0 || strongGuides.length > 0
+  const classification = classifyFallbackIntent(rawTokens, hasStrongDomainMatch)
+
+  const citesCv =
+    strongExperience.length > 0 ||
+    classification.hasExperienceStem ||
+    (classification.hasAuthorStem && !classification.isLongUnanchoredSentence) ||
+    rawTokens.some((token) => token === 'cv' || token === 'email')
+  const citesPrivacy = matchesAnyStem(searchTerms, PRIVACY_CITATION_STEMS)
+
+  return {
+    adrs: (strongAdrs.length > 0 ? strongAdrs : hits.adrs).slice(0, AI_RETRIEVAL_LIMITS.maxAdrs),
+    experience: (strongExperience.length > 0 ? strongExperience : hits.experience).slice(
+      0,
+      AI_RETRIEVAL_LIMITS.maxExperience,
+    ),
+    guides: (strongGuides.length > 0 ? strongGuides : hits.guides).slice(0, AI_RETRIEVAL_LIMITS.maxGuides),
+    citesCv,
+    citesPrivacy,
+    fallbackIntent: classification.fallbackIntent,
+  }
 }
 
 function getLocaleGroundingIndex(locale: SupportedLocale): LocaleGroundingIndex {
@@ -320,52 +387,21 @@ function getLocaleGroundingIndex(locale: SupportedLocale): LocaleGroundingIndex 
   return index
 }
 
-function hasPrimaryOrTagMatch(result: SearchResult): boolean {
-  for (const fields of Object.values(result.match)) {
-    if (fields.includes('primary') || fields.includes('tags')) {
-      return true
+function expandCrossLingualTerms(tokens: readonly string[]): string[] {
+  const expanded = new Set<string>()
+  for (const token of tokens) {
+    for (const [stem, aliases] of CROSS_LINGUAL_TECH_ALIASES) {
+      if (token.startsWith(stem)) {
+        for (const alias of aliases) {
+          expanded.add(alias)
+        }
+      }
     }
   }
-  return false
+  return [...expanded]
 }
 
-function isStrongFallbackMatch(
-  entry: { score: number; matchedPrimaryOrTags: boolean; matchedTermCount: number },
-  rawTokenCount: number,
-): boolean {
-  if (entry.matchedPrimaryOrTags) {
-    return entry.score >= MIN_BM25_FALLBACK_PRIMARY_SCORE
-  }
-  if (entry.score < MIN_BM25_FALLBACK_BODY_SCORE) {
-    return false
-  }
-  if (rawTokenCount >= MIN_LONG_QUERY_WORD_COUNT) {
-    return entry.matchedTermCount / rawTokenCount >= MIN_LONG_QUERY_TERM_COVERAGE
-  }
-  return true
-}
-
-/**
- * Executes unified BM25/TF-IDF search via `MiniSearch` over all public Workfolio grounding items
- * (`18 ADRs + 6 commercial employers + 20 public guides`) with zero stopword lists and classifies
- * offline fallback intent (including off-topic rejection such as "Leonardo da Vinci" or "Van Gogh").
- */
-export function searchPublicGrounding(userQuery: string, locale: SupportedLocale): GroundingSearchResult {
-  const index = getLocaleGroundingIndex(locale)
-  const rawTokens = tokenizeForMiniSearch(userQuery)
-  const crossLingualAliases = expandCrossLingualTerms(rawTokens)
-  const searchTerms = Array.from(new Set([...rawTokens, ...crossLingualAliases]))
-
-  const rawResults: SearchResult[] =
-    searchTerms.length > 0
-      ? index.miniSearch.search(searchTerms.join(' '), {
-          combineWith: 'OR',
-          boost: { primary: 3.5, tags: 2.5, body: 1 },
-          prefix: (term) => term.length >= 4,
-          fuzzy: (term) => (term.length >= 5 ? 0.2 : false),
-        })
-      : []
-
+function bucketSearchResults(rawResults: readonly SearchResult[], index: LocaleGroundingIndex): BucketedGroundingHits {
   const adrs: ScoredItem<TechRadarItem>[] = []
   const experience: ScoredItem<CommercialExperienceItem>[] = []
   const guides: ScoredItem<PublicGuideSummary>[] = []
@@ -394,31 +430,31 @@ export function searchPublicGrounding(userQuery: string, locale: SupportedLocale
     }
   }
 
+  return { adrs, experience, guides }
+}
+
+/**
+ * Resolves the 5-way offline intent: prefers strong BM25 domain hits first, then short or
+ * self-anchored project/author/experience prompts, and falls back to `off_topic` for long
+ * unanchored sentences unrelated to Workfolio or Stanislav.
+ */
+function classifyFallbackIntent(
+  rawTokens: readonly string[],
+  hasStrongDomainMatch: boolean,
+): {
+  fallbackIntent: FallbackIntent
+  hasExperienceStem: boolean
+  hasAuthorStem: boolean
+  isLongUnanchoredSentence: boolean
+} {
   const hasProjectStem = matchesAnyStem(rawTokens, PROJECT_OVERVIEW_STEMS)
   const hasAuthorStem = matchesAnyStem(rawTokens, AUTHOR_PROFILE_STEMS)
   const hasExperienceStem = matchesAnyStem(rawTokens, EXPERIENCE_OVERVIEW_STEMS)
-  const hasDirectBrandOrAuthorName = rawTokens.some(
-    (token) =>
-      token.startsWith('workfolio') ||
-      token.startsWith('воркфол') ||
-      token.startsWith('stanislav') ||
-      token.startsWith('станислав') ||
-      token.startsWith('станіслав') ||
-      token.startsWith('krychevskyi') ||
-      token.startsWith('кричевск') ||
-      token.startsWith('кричевськ'),
-  )
-
-  const strongAdrs = adrs.filter((entry) => isStrongFallbackMatch(entry, rawTokens.length))
-  const strongExperience = experience.filter((entry) => isStrongFallbackMatch(entry, rawTokens.length))
-  const strongGuides = guides.filter((entry) => isStrongFallbackMatch(entry, rawTokens.length))
-
-  const hasStrongDomainMatch = strongAdrs.length > 0 || strongExperience.length > 0 || strongGuides.length > 0
+  const hasDirectBrandOrAuthorName = matchesAnyStem(rawTokens, DIRECT_BRAND_OR_AUTHOR_STEMS)
   const isLongUnanchoredSentence = rawTokens.length >= MIN_LONG_QUERY_WORD_COUNT && !hasDirectBrandOrAuthorName
-
   const hasSelfProjectAnchor = matchesAnyStem(rawTokens, SELF_PROJECT_REFERENTIAL_STEMS)
 
-  let fallbackIntent: GroundingSearchResult['fallbackIntent']
+  let fallbackIntent: FallbackIntent
   if (hasStrongDomainMatch) {
     fallbackIntent = 'domain_results'
   } else if (hasExperienceStem && !isLongUnanchoredSentence) {
@@ -431,22 +467,34 @@ export function searchPublicGrounding(userQuery: string, locale: SupportedLocale
     fallbackIntent = 'off_topic'
   }
 
-  const citesCv =
-    strongExperience.length > 0 ||
-    hasExperienceStem ||
-    (hasAuthorStem && !isLongUnanchoredSentence) ||
-    rawTokens.some((t) => t === 'cv' || t === 'email')
-  const citesPrivacy = matchesAnyStem(searchTerms, PRIVACY_CITATION_STEMS)
+  return { fallbackIntent, hasExperienceStem, hasAuthorStem, isLongUnanchoredSentence }
+}
 
-  return {
-    adrs: (strongAdrs.length > 0 ? strongAdrs : adrs).slice(0, AI_RETRIEVAL_LIMITS.maxAdrs),
-    experience: (strongExperience.length > 0 ? strongExperience : experience).slice(
-      0,
-      AI_RETRIEVAL_LIMITS.maxExperience,
-    ),
-    guides: (strongGuides.length > 0 ? strongGuides : guides).slice(0, AI_RETRIEVAL_LIMITS.maxGuides),
-    citesCv,
-    citesPrivacy,
-    fallbackIntent,
+function hasPrimaryOrTagMatch(result: SearchResult): boolean {
+  for (const fields of Object.values(result.match)) {
+    if (fields.includes('primary') || fields.includes('tags')) {
+      return true
+    }
   }
+  return false
+}
+
+function isStrongFallbackMatch(
+  entry: { score: number; matchedPrimaryOrTags: boolean; matchedTermCount: number },
+  rawTokenCount: number,
+): boolean {
+  if (entry.matchedPrimaryOrTags) {
+    return entry.score >= MIN_BM25_FALLBACK_PRIMARY_SCORE
+  }
+  if (entry.score < MIN_BM25_FALLBACK_BODY_SCORE) {
+    return false
+  }
+  if (rawTokenCount >= MIN_LONG_QUERY_WORD_COUNT) {
+    return entry.matchedTermCount / rawTokenCount >= MIN_LONG_QUERY_TERM_COVERAGE
+  }
+  return true
+}
+
+function matchesAnyStem(tokens: readonly string[], stems: readonly string[]): boolean {
+  return tokens.some((token) => stems.some((stem) => token.startsWith(stem)))
 }

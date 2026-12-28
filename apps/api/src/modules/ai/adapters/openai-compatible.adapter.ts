@@ -13,6 +13,9 @@ import {
   type AiStreamRequest,
 } from './ai-provider.interface.js'
 
+const THINK_OPEN = '<think>'
+const THINK_CLOSE = '</think>'
+
 export interface OpenAiCompatibleAdapterOptions {
   id: AiConcreteProviderId
   endpointUrl: string
@@ -35,9 +38,13 @@ interface OpenAiSsePayload {
   choices?: OpenAiDeltaChoice[] | undefined
 }
 
-const THINK_OPEN = '<think>'
-const THINK_CLOSE = '</think>'
+type ParsedOpenAiSseLine = { kind: 'done' } | { kind: 'delta'; content: string } | { kind: 'ignore' }
 
+/**
+ * Finds the longest suffix of `buffer` that could be the start of `tag` split across
+ * consecutive TCP chunks (e.g. chunk 1 ends with `"</thi"`, chunk 2 starts with `"nk>Hello"`).
+ * Holds back at most `tag.length - 1` characters until the next chunk confirms or disproves the tag.
+ */
 function findPotentialTagPrefixLength(buffer: string, tag: string): number {
   const maxCheck = Math.min(buffer.length, tag.length - 1)
   for (let len = maxCheck; len > 0; len -= 1) {
@@ -48,9 +55,31 @@ function findPotentialTagPrefixLength(buffer: string, tag: string): number {
   return 0
 }
 
+/** Parses one SSE line from an OpenAI-compatible stream, suppressing `reasoning_content` and keep-alives. */
+function parseOpenAiSseLine(rawLine: string): ParsedOpenAiSseLine {
+  const line = rawLine.trim()
+  if (!line || line.startsWith(':') || !line.startsWith(AI_SSE_DATA_PREFIX)) {
+    return { kind: 'ignore' }
+  }
+  const payloadStr = line.slice(AI_SSE_DATA_PREFIX.length).trim()
+  if (payloadStr === AI_SSE_DONE_SENTINEL) {
+    return { kind: 'done' }
+  }
+  try {
+    const parsed = JSON.parse(payloadStr) as OpenAiSsePayload
+    const content = parsed.choices?.[0]?.delta?.content
+    if (typeof content === 'string' && content.length > 0) {
+      return { kind: 'delta', content }
+    }
+  } catch {
+    // Ignore malformed or partial JSON frames from upstream keep-alives.
+  }
+  return { kind: 'ignore' }
+}
+
 /**
- * Stateful filter that removes `<think>...</think>` reasoning blocks emitted by
- * Qwen / DeepSeek-style models across arbitrary TCP chunk boundaries.
+ * Stateful streaming filter that removes `<think>...</think>` reasoning blocks emitted by
+ * Qwen / DeepSeek-style models even when opening or closing tags span arbitrary TCP chunks.
  */
 class ThinkTagFilter {
   private insideThink = false
@@ -134,7 +163,7 @@ export class OpenAiCompatibleAdapter implements AiProviderAdapter {
 
   /**
    * Streams completion deltas from the upstream SSE endpoint with:
-   * - a 12s TTFT timer cleared as soon as the first visible token arrives,
+   * - a configurable TTFT timer (default 12s, 18s for OpenRouter) cleared on the first visible token,
    * - cross-chunk `<think>...</think>` stripping & `reasoning_content` suppression,
    * - credential/token redaction on any thrown `AiProviderError`.
    */
@@ -222,12 +251,11 @@ export class OpenAiCompatibleAdapter implements AiProviderAdapter {
         buffer = lines.pop() ?? ''
 
         for (const rawLine of lines) {
-          const line = rawLine.trim()
-          if (!line || line.startsWith(':') || !line.startsWith(AI_SSE_DATA_PREFIX)) {
+          const parsed = parseOpenAiSseLine(rawLine)
+          if (parsed.kind === 'ignore') {
             continue
           }
-          const payloadStr = line.slice(AI_SSE_DATA_PREFIX.length).trim()
-          if (payloadStr === AI_SSE_DONE_SENTINEL) {
+          if (parsed.kind === 'done') {
             const tail = thinkFilter.flush()
             if (tail.length > 0) {
               clearTtftTimer()
@@ -236,19 +264,7 @@ export class OpenAiCompatibleAdapter implements AiProviderAdapter {
             return
           }
 
-          let parsed: OpenAiSsePayload | null = null
-          try {
-            parsed = JSON.parse(payloadStr) as OpenAiSsePayload
-          } catch {
-            continue
-          }
-
-          const content = parsed.choices?.[0]?.delta?.content
-          if (typeof content !== 'string' || content.length === 0) {
-            continue
-          }
-
-          const filtered = thinkFilter.push(content)
+          const filtered = thinkFilter.push(parsed.content)
           if (filtered.length > 0) {
             if (!receivedFirstChunk) {
               receivedFirstChunk = true

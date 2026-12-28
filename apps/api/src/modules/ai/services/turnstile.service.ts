@@ -106,39 +106,6 @@ export class TurnstileService {
     return role === ROLES.GUEST && this.isConfigured()
   }
 
-  private async claimReplayKey(tokenHash: string): Promise<boolean> {
-    const key = REDIS_KEYS.aiTurnstileUsed(tokenHash)
-    const redisResult = await this.options.redis?.setIfNotExists(key, '1', TURNSTILE_REPLAY_TTL_SECONDS)
-    if (redisResult !== undefined && redisResult !== null) {
-      return redisResult
-    }
-    return this.localReplayStore.claim(tokenHash, TURNSTILE_REPLAY_TTL_SECONDS * 1_000)
-  }
-
-  private async callSiteVerify(
-    secret: string,
-    token: string,
-    remoteIp: string | undefined,
-    idempotencyKey: string,
-  ): Promise<Response> {
-    const fetchFn = this.options.fetchImpl ?? fetch
-    const body: Record<string, string> = {
-      secret,
-      response: token,
-      idempotency_key: idempotencyKey,
-    }
-    if (remoteIp && remoteIp !== 'unknown') {
-      body.remoteip = remoteIp
-    }
-
-    return fetchFn(TURNSTILE_VERIFY_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
-    })
-  }
-
   /** Verifies a client Turnstile token against Cloudflare `siteverify` and blocks replays. */
   async verifyToken(token: string | undefined, remoteIp?: string | undefined): Promise<TurnstileVerifyResult> {
     const secret = this.options.secretKey
@@ -203,5 +170,38 @@ export class TurnstileService {
     }
 
     return { ok: true }
+  }
+
+  private async claimReplayKey(tokenHash: string): Promise<boolean> {
+    const key = REDIS_KEYS.aiTurnstileUsed(tokenHash)
+    const redisResult = await this.options.redis?.setIfNotExists(key, '1', TURNSTILE_REPLAY_TTL_SECONDS)
+    if (redisResult !== undefined && redisResult !== null) {
+      return redisResult
+    }
+    return this.localReplayStore.claim(tokenHash, TURNSTILE_REPLAY_TTL_SECONDS * 1_000)
+  }
+
+  private async callSiteVerify(
+    secret: string,
+    token: string,
+    remoteIp: string | undefined,
+    idempotencyKey: string,
+  ): Promise<Response> {
+    const fetchFn = this.options.fetchImpl ?? fetch
+    const body: Record<string, string> = {
+      secret,
+      response: token,
+      idempotency_key: idempotencyKey,
+    }
+    if (remoteIp && remoteIp !== 'unknown') {
+      body.remoteip = remoteIp
+    }
+
+    return fetchFn(TURNSTILE_VERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
+    })
   }
 }

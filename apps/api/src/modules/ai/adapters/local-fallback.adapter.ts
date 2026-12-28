@@ -13,7 +13,7 @@ import {
   AI_STREAM_CHUNK_BATCH_SIZE,
   LOCAL_FALLBACK_MODEL_ID,
 } from '../ai.constants.js'
-import { searchPublicGrounding } from '../ai-grounding-search.util.js'
+import { type GroundingSearchResult, searchPublicGrounding } from '../ai-grounding-search.util.js'
 import { chunkTextForSse } from '../ai-text.util.js'
 import type { AiProviderAdapter, AiStreamChunk, AiStreamRequest } from './ai-provider.interface.js'
 
@@ -104,6 +104,20 @@ export class LocalFallbackAdapter implements AiProviderAdapter {
     return true
   }
 
+  /** Emits BM25-matched public portfolio facts as incremental word-preserving SSE chunks. */
+  async *stream(request: AiStreamRequest): AsyncIterable<AiStreamChunk> {
+    if (request.signal.aborted) {
+      return
+    }
+    const text = this.buildDeterministicText(request.userQuery, request.locale)
+    for (const chunk of chunkTextForSse(text, AI_STREAM_CHUNK_BATCH_SIZE.localFallback)) {
+      if (request.signal.aborted) {
+        return
+      }
+      yield { text: chunk }
+    }
+  }
+
   private buildDeterministicText(userQuery: string, locale: SupportedLocale): string {
     const copy = LOCAL_FALLBACK_COPY[locale]
     const search = searchPublicGrounding(userQuery, locale)
@@ -138,6 +152,10 @@ export class LocalFallbackAdapter implements AiProviderAdapter {
         .trim()
     }
 
+    return this.formatDomainResults(search, copy, locale)
+  }
+
+  private formatDomainResults(search: GroundingSearchResult, copy: LocalFallbackCopy, locale: SupportedLocale): string {
     const lines: string[] = [copy.heading, '']
 
     const experienceItems =
@@ -176,19 +194,5 @@ export class LocalFallbackAdapter implements AiProviderAdapter {
 
     lines.push(copy.exploreFooter)
     return lines.join('\n').trim()
-  }
-
-  /** Emits BM25-matched public portfolio facts as incremental word-preserving SSE chunks. */
-  async *stream(request: AiStreamRequest): AsyncIterable<AiStreamChunk> {
-    if (request.signal.aborted) {
-      return
-    }
-    const text = this.buildDeterministicText(request.userQuery, request.locale)
-    for (const chunk of chunkTextForSse(text, AI_STREAM_CHUNK_BATCH_SIZE.localFallback)) {
-      if (request.signal.aborted) {
-        return
-      }
-      yield { text: chunk }
-    }
   }
 }

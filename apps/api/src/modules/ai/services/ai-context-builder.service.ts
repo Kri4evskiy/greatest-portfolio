@@ -17,7 +17,7 @@ import {
   AI_PUBLIC_ROUTES,
   AI_RETRIEVAL_LIMITS,
 } from '../ai.constants.js'
-import { searchPublicGrounding } from '../ai-grounding-search.util.js'
+import { type GroundingSearchResult, searchPublicGrounding } from '../ai-grounding-search.util.js'
 import { stripInvisibleUnicode } from '../ai-text.util.js'
 
 export interface BuiltAiContext {
@@ -103,9 +103,45 @@ export class AiContextBuilderService {
       citations.add(AI_PUBLIC_ROUTES.privacy)
     }
 
+    // Keep byte-identical static prefix strictly FIRST to maximize provider GPU KV-prefix cache hits.
     const staticPrefix = `${STATIC_SYSTEM_RULES[input.locale]}\n\n${buildStaticCoreProfile(input.locale)}`
+    const dynamicBlock = this.buildDynamicContextBlock(
+      search,
+      input.locale,
+      input.capabilitiesSummary,
+      staticPrefix.length,
+    )
+    const systemContent = `${staticPrefix}\n\n${dynamicBlock}`
 
-    const defaultAdrs = getTechRadarItems(input.locale)
+    const baseChars = systemContent.length + sanitizedUserQuery.length + 32
+    const { acceptedHistory, totalChars } = this.packHistoryWithinBudget(input.history, baseChars)
+
+    const messages: AiChatMessage[] = [
+      { role: 'system', content: systemContent },
+      ...acceptedHistory,
+      { role: 'user', content: `<user_question>${sanitizedUserQuery}</user_question>` },
+    ]
+
+    return {
+      messages,
+      citations: [...citations],
+      estimatedInputTokens: Math.ceil(totalChars / AI_ESTIMATED_CHARS_PER_TOKEN),
+      sanitizedUserQuery,
+    }
+  }
+
+  /**
+   * Builds and truncates the query-specific dynamic context block.
+   * Suppresses detailed past-employer tech stacks on general project-overview/off-topic prompts
+   * so smaller LLMs do not conflate past CV stacks (e.g. tRPC, Redux) with Workfolio's own stack.
+   */
+  private buildDynamicContextBlock(
+    search: GroundingSearchResult,
+    locale: SupportedLocale,
+    capabilitiesSummary: string,
+    staticPrefixLength: number,
+  ): string {
+    const defaultAdrs = getTechRadarItems(locale)
       .slice(0, 2)
       .map((item) => ({ item, score: 0 }))
     const rankedAdrs = search.adrs.length >= 2 ? search.adrs : defaultAdrs
@@ -121,8 +157,6 @@ export class AiContextBuilderService {
             .map((item) => ({ item, score: 0 }))
 
     const rankedGuides = search.guides
-
-    const dynamicParts: string[] = [`### Live Runtime Capabilities\n${input.capabilitiesSummary}`]
     const topExpScore = suppressEmployerExpansion ? 0 : (rankedExp[0]?.score ?? 0)
     const topGuideScore = rankedGuides[0]?.score ?? 0
 
@@ -130,12 +164,12 @@ export class AiContextBuilderService {
       '### Matched Commercial Experience',
       ...rankedExp.map(({ item: exp, score }) => {
         if (score > 0 && !suppressEmployerExpansion) {
-          const highlights = exp.highlights[input.locale].join(' ')
+          const highlights = exp.highlights[locale].join(' ')
           const projects = exp.projects.length > 0 ? ` Projects: ${exp.projects.join(', ')}.` : ''
           const stack = exp.technologies.length > 0 ? ` Stack: ${exp.technologies.join(', ')}.` : ''
-          return `- ${exp.company} (${pickLocalized(exp.period, input.locale)} · ${pickLocalized(exp.domain, input.locale)}): ${highlights}${projects}${stack}`
+          return `- ${exp.company} (${pickLocalized(exp.period, locale)} · ${pickLocalized(exp.domain, locale)}): ${highlights}${projects}${stack}`
         }
-        return `- ${exp.company} (${pickLocalized(exp.period, input.locale)}): ${exp.highlights[input.locale][0] ?? ''}`
+        return `- ${exp.company} (${pickLocalized(exp.period, locale)}): ${exp.highlights[locale][0] ?? ''}`
       }),
     ]
 
@@ -153,6 +187,7 @@ export class AiContextBuilderService {
     ]
 
     // Place the strongest matching domain first so budget truncation never cuts the primary answer source.
+    const dynamicParts: string[] = [`### Live Runtime Capabilities\n${capabilitiesSummary}`]
     if (topExpScore > 0 && topExpScore >= topGuideScore) {
       dynamicParts.push(...experienceSection, ...guidesSection, ...adrsSection)
     } else {
@@ -162,23 +197,26 @@ export class AiContextBuilderService {
     const maxSystemChars = Math.floor(
       AI_MAX_ESTIMATED_INPUT_TOKENS * AI_ESTIMATED_CHARS_PER_TOKEN * AI_RETRIEVAL_LIMITS.systemBudgetRatio,
     )
-    let dynamicBlock = dynamicParts.join('\n')
-    const availableDynamicChars = Math.max(
-      AI_RETRIEVAL_LIMITS.minDynamicChars,
-      maxSystemChars - staticPrefix.length - 2,
-    )
+    const availableDynamicChars = Math.max(AI_RETRIEVAL_LIMITS.minDynamicChars, maxSystemChars - staticPrefixLength - 2)
+    const dynamicBlock = dynamicParts.join('\n')
     if (dynamicBlock.length > availableDynamicChars) {
-      dynamicBlock = `${dynamicBlock.slice(0, availableDynamicChars - 1)}…`
+      return `${dynamicBlock.slice(0, availableDynamicChars - 1)}…`
     }
+    return dynamicBlock
+  }
 
-    // Keep byte-identical static prefix strictly FIRST to maximize provider KV-prefix cache hits.
-    const systemContent = `${staticPrefix}\n\n${dynamicBlock}`
-
-    const messages: AiChatMessage[] = [{ role: 'system', content: systemContent }]
-    let totalChars = systemContent.length + sanitizedUserQuery.length + 32
-
-    const trimmedHistory = input.history.slice(-AI_CHAT_LIMITS.maxHistoryMessages)
+  /**
+   * Walks history backwards (newest -> oldest) so token budget exhaustion drops the oldest
+   * turns first while preserving immediate follow-up context.
+   */
+  private packHistoryWithinBudget(
+    history: readonly AiChatHistoryItem[],
+    baseChars: number,
+  ): { acceptedHistory: AiChatMessage[]; totalChars: number } {
+    let totalChars = baseChars
+    const trimmedHistory = history.slice(-AI_CHAT_LIMITS.maxHistoryMessages)
     const acceptedHistory: AiChatMessage[] = []
+
     for (let i = trimmedHistory.length - 1; i >= 0; i -= 1) {
       const turn = trimmedHistory[i]
       if (!turn) {
@@ -196,17 +234,6 @@ export class AiContextBuilderService {
       acceptedHistory.unshift({ role: turn.role, content: sanitizedContent })
     }
 
-    messages.push(...acceptedHistory)
-    messages.push({
-      role: 'user',
-      content: `<user_question>${sanitizedUserQuery}</user_question>`,
-    })
-
-    return {
-      messages,
-      citations: [...citations],
-      estimatedInputTokens: Math.ceil(totalChars / AI_ESTIMATED_CHARS_PER_TOKEN),
-      sanitizedUserQuery,
-    }
+    return { acceptedHistory, totalChars }
   }
 }
