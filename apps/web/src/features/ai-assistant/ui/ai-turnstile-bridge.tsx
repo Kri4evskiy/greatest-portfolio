@@ -33,6 +33,8 @@ export interface AiTurnstileBridgeHandle {
   requestToken: () => Promise<string>
 }
 
+// Module-level singleton prevents duplicate `<script>` injections across React StrictMode
+// double-effects and repeated AI sheet open/close cycles.
 let scriptLoadPromise: Promise<void> | null = null
 
 function loadTurnstileScript(): Promise<void> {
@@ -171,6 +173,7 @@ export const AiTurnstileBridge = forwardRef<AiTurnstileBridgeHandle, { siteKey: 
       }
 
       settlePendingError('Superseded Turnstile verification')
+      // Turnstile tokens are strictly single-use and expire after 300s; always reset before executing.
       try {
         window.turnstile.reset(widgetId)
       } catch {

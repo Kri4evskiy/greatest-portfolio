@@ -23,13 +23,13 @@ import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import {
   type AiErrorTranslationSpec,
   applyStreamEventToMessages,
+  type BufferedInstantReply,
   buildFallbackProviders,
   buildRequestHistory,
   createMessageId,
-  INSTANT_REPLY_PACING,
   mapAiErrorToTranslationSpec,
+  paceBufferedStreamReply,
   prefersReducedMotion,
-  sleepAbortable,
 } from '../lib/ai-chat-helpers'
 import {
   clearAiChatSessionState,
@@ -45,6 +45,14 @@ import type { AiTurnstileBridgeHandle } from '../ui/ai-turnstile-bridge'
 interface UseAiChatControllerParams {
   locale: SupportedLocale
   isOpen: boolean
+}
+
+interface PendingTurnTracker {
+  userId: string
+  assistantId: string
+  promptText: string
+  isStarter: boolean
+  hasVisibleText: boolean
 }
 
 export function useAiChatController({ locale, isOpen }: UseAiChatControllerParams) {
@@ -64,18 +72,21 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
 
   const abortRef = useRef<AbortController | null>(null)
   const turnstileRef = useRef<AiTurnstileBridgeHandle | null>(null)
-  const pendingTurnRef = useRef<{
-    userId: string
-    assistantId: string
-    promptText: string
-    isStarter: boolean
-    hasVisibleText: boolean
-  } | null>(null)
+  const pendingTurnRef = useRef<PendingTurnTracker | null>(null)
 
   const turnstileSiteKey = resolveTurnstileSiteKey()
   const shouldMountTurnstile = Boolean(config?.turnstileRequired && turnstileSiteKey && !isUnlocked)
 
   const providers = useMemo(() => config?.providers ?? buildFallbackProviders(), [config?.providers])
+  const usedStarterIds = useMemo(() => {
+    const ids = new Set<AiStarterPromptId>()
+    for (const msg of messages) {
+      if (msg.role === 'user' && msg.starterId) {
+        ids.add(msg.starterId)
+      }
+    }
+    return ids
+  }, [messages])
 
   // Derive active provider during render instead of syncing via useEffect.
   const effectiveProvider: AiProviderId =
@@ -119,16 +130,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
     }
   }, [])
 
-  const usedStarterIds = useMemo(() => {
-    const ids = new Set<AiStarterPromptId>()
-    for (const msg of messages) {
-      if (msg.role === 'user' && msg.starterId) {
-        ids.add(msg.starterId)
-      }
-    }
-    return ids
-  }, [messages])
-
+  /** Removes an unanswered optimistic turn and restores typed drafts on abort or pre-stream error. */
   const rollbackUnansweredTurn = useCallback(() => {
     const pending = pendingTurnRef.current
     pendingTurnRef.current = null
@@ -161,6 +163,48 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
     clearAiChatSessionState()
   }, [stopStream])
 
+  const acquireTurnstileToken = useCallback(async (): Promise<{ ok: true; token?: string } | { ok: false }> => {
+    if (!shouldMountTurnstile) {
+      return { ok: true }
+    }
+    if (!turnstileRef.current) {
+      setErrorSpec({ key: 'turnstile.unavailable' })
+      return { ok: false }
+    }
+    setIsVerifyingTurnstile(true)
+    try {
+      const token = await turnstileRef.current.requestToken()
+      return { ok: true, token }
+    } catch {
+      setErrorSpec({ key: 'turnstile.failed' })
+      return { ok: false }
+    } finally {
+      setIsVerifyingTurnstile(false)
+    }
+  }, [shouldMountTurnstile])
+
+  const handleStreamFailure = useCallback(
+    (error: unknown) => {
+      if (error instanceof AiStreamClientError) {
+        if (error.code === AI_ERROR_CODE.GUEST_DAILY_LIMIT_REACHED) {
+          setShowGuestUpsell(true)
+          rollbackUnansweredTurn()
+          trackEvent(CLIENT_ANALYTICS_EVENTS.aiAssistantQuotaUpsellShown, {
+            reason: error.code,
+            locale,
+          })
+          return
+        }
+        rollbackUnansweredTurn()
+        setErrorSpec(mapAiErrorToTranslationSpec(error, maxInputChars))
+        return
+      }
+      rollbackUnansweredTurn()
+      setErrorSpec({ key: 'errors.generic' })
+    },
+    [locale, maxInputChars, rollbackUnansweredTurn],
+  )
+
   const submitPrompt = useCallback(
     async (rawText: string, starterId?: AiStarterPromptId) => {
       const trimmed = rawText.trim()
@@ -173,22 +217,9 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
       }
 
       setErrorSpec(null)
-      let turnstileToken: string | undefined
-
-      if (shouldMountTurnstile) {
-        if (!turnstileRef.current) {
-          setErrorSpec({ key: 'turnstile.unavailable' })
-          return
-        }
-        setIsVerifyingTurnstile(true)
-        try {
-          turnstileToken = await turnstileRef.current.requestToken()
-        } catch {
-          setErrorSpec({ key: 'turnstile.failed' })
-          setIsVerifyingTurnstile(false)
-          return
-        }
-        setIsVerifyingTurnstile(false)
+      const turnstile = await acquireTurnstileToken()
+      if (!turnstile.ok) {
+        return
       }
 
       const historySnapshot = buildRequestHistory(messages)
@@ -199,7 +230,6 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
         ...(starterId ? { starterId } : {}),
       }
       const assistantId = createMessageId('a')
-      const assistantStub = createAssistantMessageStub(assistantId)
       pendingTurnRef.current = {
         userId: userMessage.id,
         assistantId,
@@ -208,9 +238,14 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
         hasVisibleText: false,
       }
 
-      setDraft('')
-      setMessages((prev) => [...prev, userMessage, assistantStub].slice(-AI_CHAT_LIMITS.maxHistoryMessages))
       const requestStartedAt = Date.now()
+      const controller = new AbortController()
+      abortRef.current = controller
+
+      setDraft('')
+      setMessages((prev) =>
+        [...prev, userMessage, createAssistantMessageStub(assistantId)].slice(-AI_CHAT_LIMITS.maxHistoryMessages),
+      )
       setThinkingStartedAt(requestStartedAt)
       setIsStreaming(true)
 
@@ -221,14 +256,15 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
         hasHistory: historySnapshot.length > 0,
       })
 
-      const controller = new AbortController()
-      abortRef.current = controller
-
+      // Buffer non-live replies (`curated`, `cache`, `local-fallback`) for smooth frontend-only pacing;
+      // real `live` LLM tokens always stream straight to state with zero artificial delay.
       const shouldPaceInstant = !prefersReducedMotion()
       let bufferedSource: AiResponseSource | null = null
-      let bufferedMeta: AiStreamEvent | null = null
-      let bufferedDone: AiStreamEvent | null = null
-      let bufferedText = ''
+      const bufferedReply: BufferedInstantReply = { meta: null, done: null, text: '' }
+
+      const applyAssistantEvent = (event: AiStreamEvent) => {
+        setMessages((prev) => applyStreamEventToMessages(prev, assistantId, event))
+      }
 
       try {
         await streamAiChat(
@@ -238,7 +274,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
             provider: effectiveProvider,
             history: historySnapshot,
             ...(starterId ? { starterId } : {}),
-            ...(turnstileToken ? { turnstileToken } : {}),
+            ...(turnstile.token ? { turnstileToken: turnstile.token } : {}),
           },
           {
             signal: controller.signal,
@@ -253,59 +289,42 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
               if (event.type === AI_STREAM_EVENT_TYPE.meta) {
                 if (shouldPaceInstant && event.source !== AI_RESPONSE_SOURCE.live) {
                   bufferedSource = event.source
-                  bufferedMeta = event
+                  bufferedReply.meta = event
                   return
                 }
-                setMessages((prev) => applyStreamEventToMessages(prev, assistantId, event))
+                applyAssistantEvent(event)
                 return
               }
               if (event.type === AI_STREAM_EVENT_TYPE.delta && bufferedSource !== null) {
-                bufferedText += event.text
+                bufferedReply.text += event.text
                 return
               }
               if (event.type === AI_STREAM_EVENT_TYPE.done && bufferedSource !== null) {
-                bufferedDone = event
+                bufferedReply.done = event
                 return
               }
               if (event.type === AI_STREAM_EVENT_TYPE.delta && event.text.length > 0 && pendingTurnRef.current) {
                 pendingTurnRef.current.hasVisibleText = true
               }
-              setMessages((prev) => applyStreamEventToMessages(prev, assistantId, event))
+              applyAssistantEvent(event)
             },
           },
         )
 
         if (bufferedSource !== null && !controller.signal.aborted) {
-          const remainingThinkMs = Math.max(0, INSTANT_REPLY_PACING.minThinkingMs - (Date.now() - requestStartedAt))
-          await sleepAbortable(remainingThinkMs, controller.signal)
-          if (controller.signal.aborted) {
-            rollbackUnansweredTurn()
-            return
-          }
-          if (bufferedMeta) {
-            const metaEvent = bufferedMeta
-            setMessages((prev) => applyStreamEventToMessages(prev, assistantId, metaEvent))
-          }
-          for (let offset = 0; offset < bufferedText.length; offset += INSTANT_REPLY_PACING.charsPerTick) {
-            const slice = bufferedText.slice(offset, offset + INSTANT_REPLY_PACING.charsPerTick)
-            if (slice.length > 0 && pendingTurnRef.current) {
-              pendingTurnRef.current.hasVisibleText = true
-            }
-            setMessages((prev) =>
-              applyStreamEventToMessages(prev, assistantId, { type: AI_STREAM_EVENT_TYPE.delta, text: slice }),
-            )
-            if (offset + INSTANT_REPLY_PACING.charsPerTick < bufferedText.length) {
-              await sleepAbortable(INSTANT_REPLY_PACING.tickMs, controller.signal)
-              if (controller.signal.aborted) {
-                break
+          await paceBufferedStreamReply({
+            reply: bufferedReply,
+            requestStartedAt,
+            signal: controller.signal,
+            onEvent: applyAssistantEvent,
+            onVisibleChunk: () => {
+              if (pendingTurnRef.current) {
+                pendingTurnRef.current.hasVisibleText = true
               }
-            }
-          }
-          if (!controller.signal.aborted && bufferedDone) {
-            const doneEvent = bufferedDone
-            setMessages((prev) => applyStreamEventToMessages(prev, assistantId, doneEvent))
-          }
+            },
+          })
         }
+
         if (pendingTurnRef.current?.assistantId === assistantId && !pendingTurnRef.current.hasVisibleText) {
           rollbackUnansweredTurn()
         } else {
@@ -316,22 +335,7 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
           rollbackUnansweredTurn()
           return
         }
-        if (error instanceof AiStreamClientError) {
-          if (error.code === AI_ERROR_CODE.GUEST_DAILY_LIMIT_REACHED) {
-            setShowGuestUpsell(true)
-            rollbackUnansweredTurn()
-            trackEvent(CLIENT_ANALYTICS_EVENTS.aiAssistantQuotaUpsellShown, {
-              reason: error.code,
-              locale,
-            })
-            return
-          }
-          rollbackUnansweredTurn()
-          setErrorSpec(mapAiErrorToTranslationSpec(error, maxInputChars))
-        } else {
-          rollbackUnansweredTurn()
-          setErrorSpec({ key: 'errors.generic' })
-        }
+        handleStreamFailure(error)
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null
@@ -345,7 +349,9 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
       }
     },
     [
+      acquireTurnstileToken,
       effectiveProvider,
+      handleStreamFailure,
       isStreaming,
       isUnlocked,
       isVerifyingTurnstile,
@@ -354,7 +360,6 @@ export function useAiChatController({ locale, isOpen }: UseAiChatControllerParam
       messages,
       queryClient,
       rollbackUnansweredTurn,
-      shouldMountTurnstile,
     ],
   )
 

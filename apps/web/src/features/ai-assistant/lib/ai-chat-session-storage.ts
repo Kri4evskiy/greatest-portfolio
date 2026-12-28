@@ -25,32 +25,12 @@ const StoredAiMessageSchema = z.object({
 })
 export type StoredAiMessage = z.infer<typeof StoredAiMessageSchema>
 
-/**
- * Strips empty assistant stubs and any trailing unanswered user turn left over
- * from a mid-stream tab reload or aborted request so orphan bubbles never persist.
- */
-function sanitizeStoredMessages(messages: readonly StoredAiMessage[]): StoredAiMessage[] {
-  const filtered = messages.filter((item) => item.role !== 'assistant' || item.content.trim().length > 0)
-  while (filtered.length > 0 && filtered[filtered.length - 1]?.role === 'user') {
-    filtered.pop()
-  }
-  return filtered.slice(-AI_CHAT_LIMITS.maxHistoryMessages)
-}
-
 const StoredAiChatStateSchema = z.object({
   messages: z.array(StoredAiMessageSchema).max(AI_CHAT_LIMITS.maxHistoryMessages),
   draft: z.string().max(AI_CHAT_LIMITS.absoluteMaxMessageLength),
   provider: AiProviderIdEnum,
 })
 type StoredAiChatState = z.infer<typeof StoredAiChatStateSchema>
-
-function createEmptyStoredAiChatState(): StoredAiChatState {
-  return {
-    messages: [],
-    draft: '',
-    provider: AI_PROVIDERS.auto,
-  }
-}
 
 export function readAiChatSessionState(): StoredAiChatState {
   if (typeof window === 'undefined') {
@@ -130,5 +110,25 @@ export function createAssistantMessageStub(id: string): StoredAiMessage {
     id,
     role: 'assistant',
     content: '',
+  }
+}
+
+/**
+ * Strips empty assistant stubs and any trailing unanswered user turn left over
+ * from a mid-stream tab reload or aborted request so orphan bubbles never persist.
+ */
+function sanitizeStoredMessages(messages: readonly StoredAiMessage[]): StoredAiMessage[] {
+  const filtered = messages.filter((item) => item.role !== 'assistant' || item.content.trim().length > 0)
+  while (filtered.length > 0 && filtered[filtered.length - 1]?.role === 'user') {
+    filtered.pop()
+  }
+  return filtered.slice(-AI_CHAT_LIMITS.maxHistoryMessages)
+}
+
+function createEmptyStoredAiChatState(): StoredAiChatState {
+  return {
+    messages: [],
+    draft: '',
+    provider: AI_PROVIDERS.auto,
   }
 }

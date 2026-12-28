@@ -14,11 +14,38 @@ import type { AiStreamClientError } from './ai-stream-client'
 const SAFE_RELATIVE_ROUTE_REGEX = /^\/[a-z0-9/_-]*$/
 const DEFAULT_BURST_RETRY_SECONDS = 60
 
+const FALLBACK_MODEL_HINTS = {
+  auto: 'smart-fallback',
+  localFallback: 'local-deterministic',
+} as const
+
 export const INSTANT_REPLY_PACING = {
   minThinkingMs: 380,
   charsPerTick: 48,
   tickMs: 18,
 } as const
+
+export interface BufferedInstantReply {
+  meta: AiStreamEvent | null
+  done: AiStreamEvent | null
+  text: string
+}
+
+export interface AiErrorTranslationSpec {
+  key:
+    | 'errors.tooLongForProvider'
+    | 'errors.burstExceeded'
+    | 'errors.userDailyLimit'
+    | 'errors.ipUmbrellaLimit'
+    | 'errors.turnstileRequired'
+    | 'errors.turnstileFailed'
+    | 'errors.providerUnavailable'
+    | 'errors.upstreamTimeout'
+    | 'errors.generic'
+    | 'turnstile.unavailable'
+    | 'turnstile.failed'
+  values?: Record<string, string | number> | undefined
+}
 
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -48,25 +75,46 @@ export function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-const FALLBACK_MODEL_HINTS = {
-  auto: 'smart-fallback',
-  localFallback: 'local-deterministic',
-} as const
+/**
+ * Replays an already-buffered non-live reply (`curated`, `cache`, or `local-fallback`)
+ * with a brief abortable thinking beat and smooth character-slice pacing so instant answers
+ * feel natural without adding any delay to real `live` LLM streams.
+ */
+export async function paceBufferedStreamReply(params: {
+  reply: BufferedInstantReply
+  requestStartedAt: number
+  signal: AbortSignal
+  onEvent: (event: AiStreamEvent) => void
+  onVisibleChunk: () => void
+}): Promise<void> {
+  const { reply, requestStartedAt, signal, onEvent, onVisibleChunk } = params
+  const remainingThinkMs = Math.max(0, INSTANT_REPLY_PACING.minThinkingMs - (Date.now() - requestStartedAt))
+  await sleepAbortable(remainingThinkMs, signal)
+  if (signal.aborted) {
+    return
+  }
 
-export interface AiErrorTranslationSpec {
-  key:
-    | 'errors.tooLongForProvider'
-    | 'errors.burstExceeded'
-    | 'errors.userDailyLimit'
-    | 'errors.ipUmbrellaLimit'
-    | 'errors.turnstileRequired'
-    | 'errors.turnstileFailed'
-    | 'errors.providerUnavailable'
-    | 'errors.upstreamTimeout'
-    | 'errors.generic'
-    | 'turnstile.unavailable'
-    | 'turnstile.failed'
-  values?: Record<string, string | number> | undefined
+  if (reply.meta) {
+    onEvent(reply.meta)
+  }
+
+  for (let offset = 0; offset < reply.text.length; offset += INSTANT_REPLY_PACING.charsPerTick) {
+    const slice = reply.text.slice(offset, offset + INSTANT_REPLY_PACING.charsPerTick)
+    if (slice.length > 0) {
+      onVisibleChunk()
+    }
+    onEvent({ type: AI_STREAM_EVENT_TYPE.delta, text: slice })
+    if (offset + INSTANT_REPLY_PACING.charsPerTick < reply.text.length) {
+      await sleepAbortable(INSTANT_REPLY_PACING.tickMs, signal)
+      if (signal.aborted) {
+        break
+      }
+    }
+  }
+
+  if (!signal.aborted && reply.done) {
+    onEvent(reply.done)
+  }
 }
 
 export function isSafeRelativeRoute(path: string): boolean {

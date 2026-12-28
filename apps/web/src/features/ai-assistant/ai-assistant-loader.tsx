@@ -12,6 +12,8 @@ import { usePathname } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { hasSeenAiIntroTooltip, markAiIntroTooltipSeen } from './lib/ai-chat-session-storage'
 
+// Mount strictly on public routes: the read-only AI assistant has zero access to
+// authenticated `/knowledge-base/**` MDX articles, avoiding misleading expectations inside Workspace.
 const PUBLIC_AI_ASSISTANT_ROUTES = new Set<string>([
   APP_ROUTES.home,
   APP_ROUTES.architecture,
