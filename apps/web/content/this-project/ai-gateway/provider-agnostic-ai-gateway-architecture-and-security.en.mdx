@@ -163,11 +163,9 @@ Originally, `AUTHOR_PROFILE`, `AUTHOR_SKILL_GROUPS`, and `COMMERCIAL_EXPERIENCE`
 
 **Solution:** Move all pure public portfolio data plus curated `THIS_PROJECT_PUBLIC_GUIDES` summaries into `packages/shared-schemas/src/workfolio-profile.schema.ts` and re-export from `apps/web`. Now both `apps/web` and `apps/api` consume one typed Single Source of Truth with **zero leakage of JWT-protected `/knowledge-base/**` MDX bodies** for `GUEST` users.
 
-### Replacing Manual Stopwords with `MiniSearch` BM25/TF-IDF (`< 1,800` Input Tokens)
+### Retrieval with `MiniSearch` BM25/TF-IDF (`< 1,800` Input Tokens)
 
-The first iteration used a custom substring scorer paired with a ~150-word `RETRIEVAL_STOPWORDS` list. In live usage that quickly exposed itself as a brittle anti-pattern: Slavic inflections (`этот/этого/этом`), conversational fillers, and accidental mid-word substring matches (e.g., Cyrillic `проект` matching `спроектировал`) demanded endless manual patching.
-
-We replaced the hand-rolled scorer with **`MiniSearch` (`^7.3.0`)** — the same battle-tested zero-dependency BM25/TF-IDF library already used by `apps/web` for `Cmd+K`:
+Instead of maintaining brittle keyword heuristics or pulling a heavy ML stack into a `512 MB` container, public context retrieval runs on **`MiniSearch`** — the same battle-tested zero-dependency BM25/TF-IDF engine already used by `apps/web` for `Cmd+K`:
 
 1. **Unified 45-document per-locale RAM index (`~1 MB`, `~0.1 ms`):** `apps/api/src/modules/ai/ai-grounding-search.util.ts` lazily indexes all `19 ADRs + 6 employers + 20 public guides` with field boosts (`primary: 3.5`, `tags: 2.5`, `body: 1`), `prefix` matching restricted to `>= 4` chars (preventing short prepositions from prefix-matching unrelated words), and `fuzzy: 0.2` on `>= 5` chars (tolerating typos like `Supercript` or `Trunstile`).
 2. **Zero manual stopword lists:** A structural tokenizer (`length >= 3` plus recognized 2-char tech abbreviations like `ai`, `cv`, `d3`, `ui`, `qa`, `ии`) paired with native BM25/IDF term weighting eliminates stopword maintenance. A compact table of strictly technical cross-lingual aliases maps RU/UK subsystem terms to English-only `THIS_PROJECT_PUBLIC_GUIDES` metadata without polluting generic words like "project" or "engineer".
@@ -179,7 +177,7 @@ Before landing on `MiniSearch` + Single-Pass Scope Guard, we evaluated six appro
 
 | Evaluated Option | How It Works | Cost in Code, RAM, Latency & Services | Why Rejected Here |
 | :--- | :--- | :--- | :--- |
-| **Hand-rolled keyword scorer + `RETRIEVAL_STOPWORDS`** | ~150 manual stopwords + `includes`/`startsWith` | `~400` lines of fragile heuristics, `$0` | Anti-pattern: endlessly expands for RU/UK inflections & conversational wording, zero typo tolerance, mid-word false positives |
+| **Hand-rolled keyword & stopword scorer** | Manual stopword list + substring matching (`includes`/`startsWith`) | `~300–400` lines of custom heuristics, `$0` | Scales poorly across Slavic inflections and colloquial wording, lacks typo tolerance, and causes mid-word false positives |
 | **2-Stage LLM Router / Input Guardrail (separate fast LLM)** | Cheap classifier model filters off-topic & rewrites query before the main LLM | **2× free-tier quota burn** (RPM/RPD/Neurons), **`+0.5–3s` TTFT**, JSON parser pipeline | Great enterprise pattern in front of `$5–$15/1M tok` frontier models, but on `$0` it halves quotas, breaks explicit provider privacy isolation, and adds a single point of failure (8B routers over-refuse) |
 | **Local ML/ONNX in Node.js (`@huggingface/transformers` + `multilingual-e5-small`)** | Quantized multilingual model computes embeddings inside `apps/api` | **`+150–220 MB` native C++ RAM** outside V8 heap (`384 MB`), `~600+ MB` Docker image, heavy cold start | Guaranteed **OOM Kill (`Exit 137`)** inside a `512 MB` Render Free container |
 | **Dedicated Python NLP/ML Microservice (`FastAPI` + `spaCy` / `sentence-transformers`)** | Separate semantic retrieval & intent-classification service | Second runtime, extra Dockerfile/CI, network hop, competing for `750h/mo` pool | Render Hobby allows up to 25 services, but shares **750 Free Instance Hours/mo across the entire workspace**: one always-on `apps/api` via `cron-job.org` uses `720–744h`. A second warm service suspends both mid-month; a sleeping service adds `~50–60s` cold starts + OOM on `0.1 CPU / 512 MB RAM`. Justified only on a paid VPS (`Hetzner €4/mo`) and `1,000+` docs |
