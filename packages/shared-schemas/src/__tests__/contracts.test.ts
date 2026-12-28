@@ -272,7 +272,7 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
 
   it('maintains complete locale metadata and valid localized ADR Tech Radar arrays across EN/UK/RU', () => {
     expect(DEFAULT_LOCALE).toBe('en')
-    expect(TECH_RADAR_COUNT).toBe(18)
+    expect(TECH_RADAR_COUNT).toBe(19)
     for (const locale of SUPPORTED_LOCALES) {
       expect(LOCALE_METADATA[locale].code).toBe(locale)
       expect(getKnowledgeCategoryLabel('this-project', locale).length).toBeGreaterThan(0)
@@ -285,7 +285,8 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
       })
       expect(items[0]?.id).toBe('pnpm-turborepo')
       expect(items[1]?.id).toBe('jwt-httponly-rbac')
-      expect(items[TECH_RADAR_COUNT - 1]?.id).toBe('ai-native-context-governance')
+      expect(items[TECH_RADAR_COUNT - 1]?.id).toBe('ai-gateway-multi-llm')
+      expect(items.some((item) => item.id === 'ai-native-context-governance')).toBe(true)
       expect(items.some((item) => item.id === 'tanstack-table-compiler')).toBe(true)
       expect(items.some((item) => item.id === 'redis-upstash-ioredis')).toBe(true)
     }

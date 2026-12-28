@@ -4,7 +4,7 @@
       "label": "Спросить AI",
       "openAria": "Открыть Workfolio AI-ассистент",
       "closeAria": "Закрыть Workfolio AI-ассистент",
-      "tooltipText": "Спросите про стек, 18 ADR или $0-облако",
+      "tooltipText": "Спросите про стек, {count} ADR или $0-облако",
       "dismissTooltipAria": "Скрыть подсказку"
     },
     "sheet": {
@@ -14,7 +14,7 @@
       "quotaBadge": "{remaining} / {limit} сегодня",
       "degradedBanner": "Активен локальный офлайн-режим.",
       "emptyHeading": "Спросите об архитектуре или опыте Станислава",
-      "emptyDescription": "Ответы строго read-only и опираются на публичные страницы (CV, 18 ADR, Privacy) и текущие возможности системы.",
+      "emptyDescription": "Ответы строго read-only и опираются на публичные страницы (CV, {count} ADR, Privacy) и текущие возможности системы.",
       "inputPlaceholder": "Спросите про стек, архитектуру или опыт...",
       "inputAria": "Сообщение для Workfolio AI-ассистента",
       "sendAria": "Отправить сообщение",
@@ -38,8 +38,8 @@
       "followUpHeading": "Ещё быстрые вопросы",
       "zeroQuotaBadge": "0 квоты",
       "stack_overview": {
-        "label": "Стек и 18 ADR",
-        "prompt": "Кратко опиши технологический стек Workfolio и 18 ADR."
+        "label": "Стек и {count} ADR",
+        "prompt": "Кратко опиши технологический стек Workfolio и {count} ADR."
       },
       "zero_dollar_cloud": {
         "label": "Облако за $0/мес",

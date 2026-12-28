@@ -1,6 +1,6 @@
 'use client'
 
-import { ROLES, type SupportedLocale } from '@repo/shared-schemas'
+import { ROLES, type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { Button } from '@repo/ui'
 import { Sparkles, X } from 'lucide-react'
 import dynamic from 'next/dynamic'
@@ -96,7 +96,7 @@ export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
             data-testid="ai-fab-tooltip"
             className="hidden items-center gap-1.5 rounded-full border border-border bg-card py-1 pl-3 pr-1.5 text-[11px] font-medium text-foreground shadow-md md:flex"
           >
-            <span>{t('tooltipText')}</span>
+            <span>{t('tooltipText', { count: TECH_RADAR_COUNT })}</span>
             <Button
               type="button"
               variant="ghost"

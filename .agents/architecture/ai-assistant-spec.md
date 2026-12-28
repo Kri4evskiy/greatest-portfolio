@@ -33,7 +33,7 @@ Browser (Guest / User)
 
 ### In-Scope vs Out-of-Scope
 
-- **In-Scope:** Public SSoT grounding (CV, experience, 18 ADRs, public `this-project` summaries, live capabilities); Zero-DB Keyword Retriever + Provider Prompt Prefix KV-Caching (`< 1,800` input tokens); Tier 0 Curated Starters + Tier 1 Normalized Redis Cache + Single-Flight; 100% Read-Only Q&A (zero tool calling, zero DB writes); 4–6 curated providers with per-provider input/output limits + mobile-friendly `(i)` Info Popover; ephemeral `sessionStorage` chat draft (max 6 turns, survives OAuth redirect).
+- **In-Scope:** Public SSoT grounding (CV, experience, 19 ADRs, public `this-project` summaries, live capabilities); Zero-DB Keyword Retriever + Provider Prompt Prefix KV-Caching (`< 1,800` input tokens); Tier 0 Curated Starters + Tier 1 Normalized Redis Cache + Single-Flight; 100% Read-Only Q&A (zero tool calling, zero DB writes); 4–6 curated providers with per-provider input/output limits + mobile-friendly `(i)` Info Popover; ephemeral `sessionStorage` chat draft (max 6 turns, survives OAuth redirect).
 - **Consciously Out-of-Scope:** Protected KB notes for `GUEST`; `pgvector` / Embeddings RAG (wakes Neon Scale-to-Zero); `RedisVL` Semantic Cache (unsupported on Upstash Free); Agentic Tool Calling (OWASP LLM06); raw 80-model dropdowns; direct CN cloud APIs; Gemini Free Tier (EU/EEA consumer ToS restriction); Mistral API (`HTTP 402`); DB persistence of guest chats.
 
 ---
@@ -65,7 +65,7 @@ Russian/Ukrainian BPE tokenization consumes `1.6×–2.0×` more tokens per word
 
 ### 2.3. Single Source of Truth (Fixing `turbo prune` Docker Isolation) & KV-Prefix Caching
 
-- `packages/shared-schemas/src/tech-radar.schema.ts` already holds all 18 localized ADRs, whereas `apps/web/src/entities/workfolio-profile/author-profile.ts` currently holds `AUTHOR_PROFILE`, `COMMERCIAL_EXPERIENCE`, and `AUTHOR_SKILL_GROUPS` (invisible inside `turbo prune @repo/api --docker`!).
+- `packages/shared-schemas/src/tech-radar.schema.ts` already holds all 19 localized ADRs, whereas `apps/web/src/entities/workfolio-profile/author-profile.ts` currently holds `AUTHOR_PROFILE`, `COMMERCIAL_EXPERIENCE`, and `AUTHOR_SKILL_GROUPS` (invisible inside `turbo prune @repo/api --docker`!).
 - **Fix:** Extract pure profile data + curated `THIS_PROJECT_PUBLIC_GUIDES` summaries into `workfolio-profile.schema.ts` inside `packages/shared-schemas/src/` and re-export from `apps/web/src/entities/workfolio-profile/author-profile.ts`.
 - **Provider KV-Prefix Caching:** Place `STATIC_SYSTEM_RULES` + `STATIC_CORE_PROFILE` (~550 tokens, byte-identical per locale) strictly FIRST in the system message, followed by dynamic keyword-matched Top-4 ADRs / Top-2 projects / Top-3 guides / live capabilities (~700–1,100 tokens). Total input stays `< 1,800` tokens (safe under Groq's `8k TPM`).
 

@@ -1,6 +1,6 @@
 ---
-title: "Полный каталог 18 ADR: Монорепозиторий, Biome.js и End-to-End Архитектура"
-sidebarLabel: "18 ADR монорепо (D3 граф)"
+title: "Полный каталог 19 ADR: Монорепозиторий, Biome.js и End-to-End Архитектура"
+sidebarLabel: "19 ADR монорепо (D3 граф)"
 metricSlug: "adr-full-stack-catalog"
 summary: "Почему мы выбрали pnpm + Turborepo, Biome.js на Rust, Lefthook и единый пакет Zod-контрактов вместо дублирования интерфейсов."
 category: "typescript"
@@ -54,3 +54,10 @@ export type LoginInput = z.infer<typeof LoginSchema>
 
 - **Корневой роутер (`AGENTS.md` <= `10.5 KB`):** фиксирует глобальные инварианты и отправляет агента строго в 1 доменный файл внутри `.agents/` (1 домен = 1 источник правды).
 - **Автоматический CI-гард (`agents-docs-hygiene.test.ts`):** запускается в Vitest (и срабатывает на PR через scoped `apps/web/turbo.json`), проверяя существование путей, бюджет размера и запрет возврата удалённых legacy-сущностей.
+
+## 5. Provider-Agnostic AI Gateway за `$0/мес` (ADR #19)
+
+Публичный AI-консьерж портфолио построен на zero-dependency Strategy Pattern (`apps/api/src/modules/ai/*`) поверх бесплатных OpenAI-совместимых провайдеров (`Groq`, `OpenRouter :free`, `Cloudflare Workers AI`, опционально `NVIDIA NIM`) и офлайн-адаптера `LocalFallbackAdapter`:
+
+- **Anti-Abuse и `$0/мес` FinOps:** capability-gated CSP для Cloudflare Turnstile, `HttpOnly` HMAC-кука `kb_ai_guest_id`, атомарная 6-ключевая Redis Lua-квота (`3/мин`, `3/день` гость ➔ `10/день` после входа, `180/день` глобальный circuit breaker) и кэш Tier 0/1 с Single-Flight дедупликацией.
+- **Zero-DB Grounding и ленивый UI:** `MiniSearch` BM25/TF-IDF + Off-Topic Scope Guard по 45 публичным SSoT-карточкам (`19 ADR + 6 компаний + 20 гайдов`), статический KV-prefix кэш (`< 1 800` входных токенов) и ленивый виджет (`0 KB` в initial bundle) строго на публичных роутах.

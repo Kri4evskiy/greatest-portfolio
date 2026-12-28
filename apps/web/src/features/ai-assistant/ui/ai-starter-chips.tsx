@@ -6,6 +6,7 @@ import {
   type AiProviderId,
   type AiStarterPromptId,
   type SupportedLocale,
+  TECH_RADAR_COUNT,
 } from '@repo/shared-schemas'
 import { Badge, Button } from '@repo/ui'
 import { useTranslations } from 'next-intl'
@@ -66,7 +67,7 @@ export function AiStarterChips({
                 starterId,
                 locale,
               })
-              onSelect(starterId, t(`${starterId}.prompt`))
+              onSelect(starterId, t(`${starterId}.prompt`, { count: TECH_RADAR_COUNT }))
             }}
             className={
               compact
@@ -74,7 +75,7 @@ export function AiStarterChips({
                 : 'h-auto whitespace-normal px-2.5 py-1.5 text-left text-xs leading-snug'
             }
           >
-            {t(`${starterId}.label`)}
+            {t(`${starterId}.label`, { count: TECH_RADAR_COUNT })}
           </Button>
         ))}
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import type { SupportedLocale } from '@repo/shared-schemas'
+import { type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { Badge, Button, Skeleton } from '@repo/ui'
 import { Trash2, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -121,7 +121,9 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
             <div className="space-y-4">
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-foreground">{t('sheet.emptyHeading')}</p>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">{t('sheet.emptyDescription')}</p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {t('sheet.emptyDescription', { count: TECH_RADAR_COUNT })}
+                </p>
               </div>
               <AiStarterChips
                 selectedProvider={chat.selectedProvider}

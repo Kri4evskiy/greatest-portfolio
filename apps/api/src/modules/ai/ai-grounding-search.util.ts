@@ -21,7 +21,7 @@ const TOKEN_SPLIT_REGEX = /[^\p{L}\p{N}]+/u
 const SHORT_TECH_TOKEN_REGEX = /^(?:[a-z][a-z0-9]|ии)$/
 
 /**
- * Field-weighted BM25/TF-IDF thresholds calibrated over the 44 public cards (`18 ADRs + 6 employers + 20 guides`):
+ * Field-weighted BM25/TF-IDF thresholds calibrated over the 45 public cards (`19 ADRs + 6 employers + 20 guides`):
  * - `primary` (3.5×) / `tags` (2.5×) matches clear `2.4` easily on concrete tech/company terms (`Redis`, `Superscript`).
  * - Body-only hits require both a higher BM25 score (`>= 4.2`) AND at least 25% query term coverage on long queries
  *   (`>= 5` tokens), rejecting off-topic sentences that incidentally share 1 generic word (e.g. "Leonardo da Vinci
@@ -280,7 +280,7 @@ export function tokenizeForMiniSearch(text: string): string[] {
 
 /**
  * Executes unified BM25/TF-IDF search via `MiniSearch` over all public Workfolio grounding items
- * (`18 ADRs + 6 commercial employers + 20 public guides`) with zero stopword lists and classifies
+ * (`19 ADRs + 6 commercial employers + 20 public guides`) with zero stopword lists and classifies
  * offline fallback intent (including off-topic rejection such as "Leonardo da Vinci" or "Van Gogh").
  */
 export function searchPublicGrounding(userQuery: string, locale: SupportedLocale): GroundingSearchResult {

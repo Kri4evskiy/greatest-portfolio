@@ -185,7 +185,7 @@ export class PortfolioMcpProvider {
 
   @McpTool({
     name: 'query_portfolio_adrs',
-    description: 'Inspect the 18 Architectural Decision Records (ADRs) powering this monorepo',
+    description: 'Inspect the 19 Architectural Decision Records (ADRs) powering this monorepo',
     parameters: AdrQuerySchema,
   })
   queryAdrs(params: z.infer<typeof AdrQuerySchema>) {
@@ -205,9 +205,9 @@ export class PortfolioMcpProvider {
 > [!WARNING] Never Expose an Unrestricted MCP Endpoint to the Public Internet
 > Even without LLM token costs, a public MCP server is still an HTTP/SSE surface on your container. Before shipping `@nestjs/mcp` in `apps/api`, four strict engineering constraints are mandatory:
 
-- [x] **1. Strictly Read-Only Capability Scope:** Expose only curated public/guest snapshots (`18 ADRs`, `CV timeline`, `MDX frontmatter & TL;DRs`). Never register database mutation tools, filesystem writers, or internal container diagnostics.
+- [x] **1. Strictly Read-Only Capability Scope:** Expose only curated public/guest snapshots (`19 ADRs`, `CV timeline`, `MDX frontmatter & TL;DRs`). Never register database mutation tools, filesystem writers, or internal container diagnostics.
 - [x] **2. Hard IP Rate Limiting (`@nestjs/throttler`):** Enforce strict per-IP quotas (e.g., `20 req/min`) and cap concurrent `SSE` / `Streamable HTTP` connections so automated scanners cannot exhaust free-tier container RAM (`512 MB` on Render Free).
-- [x] **3. Bounded `Zod` Input & Payload Ceilings:** Cap string lengths (`.max(60)`), array sizes, and `limit <= 18` on every `@McpTool` schema to prevent oversized serialization spikes.
+- [x] **3. Bounded `Zod` Input & Payload Ceilings:** Cap string lengths (`.max(60)`), array sizes, and `limit <= 19` on every `@McpTool` schema to prevent oversized serialization spikes.
 - [x] **4. NDA Boundary Preservation:** Public MCP responses must strip `ADMIN`-only commercial metrics, preserving strict separation between public snapshots and private data.
 
 ---
@@ -224,5 +224,5 @@ export class PortfolioMcpProvider {
 
 > [!TIP] Our Pragmatic Engineering Verdict & Companion Blueprints
 > 1. **Shipped `$0/mo` Read-Only AI Concierge (Zero-Dep `Native fetch`):** For the public portfolio widget, we implemented a provider-agnostic free-tier gateway without extra SDK churn — see [AI Gateway Blueprint](/knowledge-base/this-project/ai-gateway/provider-agnostic-ai-gateway-architecture-and-security).
-> 2. **Keep `@nestjs/mcp` in the Backend Roadmap (`$0` Showcase):** Exposing a read-only `@nestjs/mcp` endpoint for our 18 ADRs and CV remains a high-signal showcase with zero server LLM bills.
+> 2. **Keep `@nestjs/mcp` in the Backend Roadmap (`$0` Showcase):** Exposing a read-only `@nestjs/mcp` endpoint for our 19 ADRs and CV remains a high-signal showcase with zero server LLM bills.
 > 3. **Keep Paid `@nestjs/ai` Agents Ready for Enterprise Use Cases:** See the companion guide [Enterprise @nestjs/ai Blueprint](/knowledge-base/nestjs/ai-mcp/nestjs-ai-enterprise-blueprint) for structured output pipelines, `@AgentFunction()` SaaS copilots, and multi-vendor proprietary stacks.

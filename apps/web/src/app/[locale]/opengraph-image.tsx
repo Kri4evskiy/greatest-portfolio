@@ -16,8 +16,8 @@ export const size = {
 
 export const contentType = 'image/png'
 
-const STACK_ROW_1 = ['Next.js 16 (App Router)', 'React 19 Compiler', 'NestJS 12 ESM', 'TypeScript 7.0'] as const
-const STACK_ROW_2 = ['Prisma 7 ORM (Wasm)', 'Tailwind CSS v4', 'XYFlow & D3.js', 'TCP Microservice + SSE'] as const
+const STACK_ROW_1 = ['Next.js 16 (App Router)', 'React 19 Compiler', 'NestJS 12 ESM', 'TypeScript 7.1'] as const
+const STACK_ROW_2 = ['Prisma 7 + Redis', 'Tailwind CSS v4', 'XYFlow & D3.js', '$0/mo AI Gateway + SSE'] as const
 
 interface OgLocaleCopy {
   editionLabel: string
@@ -34,7 +34,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
     statusPill: `${TECH_RADAR_COUNT} ADRs • Engineering Knowledge Base`,
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ENGINEER • 5+ YEARS',
     fullName: 'Stanislav Krychevskyi',
-    tagline: 'Interactive Editorial Workfolio, Architecture Case Studies & Engineering Knowledge Base',
+    tagline: 'Editorial Workfolio, 5 Live Labs, $0/mo AI Assistant & Knowledge Base',
     footerBadge: 'Node 24 • pnpm + Turborepo',
   },
   uk: {
@@ -42,7 +42,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
     statusPill: `${TECH_RADAR_COUNT} ADR • Інженерна База Знань`,
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ІНЖЕНЕР • 5+ РОКІВ',
     fullName: 'Станіслав Кричевський',
-    tagline: 'Інтерактивне Workfolio-резюме, архітектурні кейси та інженерна База Знань',
+    tagline: 'Workfolio-резюме, 5 інтерактивних лабораторій, AI-асистент та База Знань',
     footerBadge: 'Node 24 • pnpm + Turborepo',
   },
   ru: {
@@ -50,7 +50,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
     statusPill: `${TECH_RADAR_COUNT} ADR • Инженерная База Знаний`,
     roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ИНЖЕНЕР • 5+ ЛЕТ',
     fullName: 'Станислав Кричевский',
-    tagline: 'Интерактивное Workfolio-резюме, архитектурные кейсы и инженерная База Знаний',
+    tagline: 'Workfolio-резюме, 5 интерактивных лабораторий, AI-ассистент и База Знаний',
     footerBadge: 'Node 24 • pnpm + Turborepo',
   },
 }

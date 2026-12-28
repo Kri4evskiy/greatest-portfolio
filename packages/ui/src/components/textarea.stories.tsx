@@ -12,7 +12,7 @@ type Story = StoryObj<typeof Textarea>
 
 export const Default: Story = {
   args: {
-    placeholder: 'Ask about stack, 18 ADRs, commercial experience, or $0 cloud architecture...',
+    placeholder: 'Ask about stack, 19 ADRs, commercial experience, or $0 cloud architecture...',
     variant: 'default',
     rows: 3,
   },

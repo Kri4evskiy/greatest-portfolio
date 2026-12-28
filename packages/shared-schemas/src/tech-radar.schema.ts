@@ -83,7 +83,7 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
       'API Routes в Next.js быстро теряют границы ответственности при росте домена. NestJS 12 даёт предсказуемый пайплайн запроса (Middleware ➔ Guards ➔ Interceptors ➔ Pipes ➔ Exception Filters), строгий DI и изолированное тестирование через Supertest.',
     adrWhere: 'Приложение apps/api и TCP-воркер apps/telemetry-ms.',
     adrHow:
-      'Изолированные доменные модули (Auth, Knowledge, Lab, Telemetry, Admin FinOps, Signed Webhooks) поверх глобальных ConfigurableModuleBuilder-адаптеров (Prisma, Redis, HTTPS Mail), Helmet + CSRF Origin Guard, ZodValidationPipe, 15s TimeoutInterceptor и enableShutdownHooks().',
+      'Изолированные доменные модули (AI Gateway, Auth, Knowledge, Lab, Telemetry, Admin FinOps, Signed Webhooks) поверх глобальных ConfigurableModuleBuilder-адаптеров (Prisma, Redis, HTTPS Mail), Helmet + CSRF Origin Guard, ZodValidationPipe, 15s TimeoutInterceptor и enableShutdownHooks().',
   },
   {
     id: 'postgresql-neon-prisma',
@@ -289,6 +289,22 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
     adrHow:
       'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> загрузка строго 1 доменного файла), 1 домен = 1 источник правды, Single-Locale First Audit для MDX, автоматический CI-гард путей/бюджета/legacy-терминов со scoped apps/web/turbo.json и явные границы Stop & Ask.',
   },
+  {
+    id: 'ai-gateway-multi-llm',
+    adrNumber: 19,
+    name: 'Provider-Agnostic AI Gateway ($0/mo Multi-LLM & Anti-Abuse)',
+    category: 'Architecture',
+    scope: 'Web ↔ API',
+    level: 'Production',
+    summary:
+      'Zero-dependency AI-консьерж на нативном fetch с Multi-LLM failover, защитой от ботов/VPN, 6-ключевыми Lua-квотами и BM25-граундингом.',
+    adrWhy:
+      'Внешние AI SDK добавляют тяжелые зависимости и риски конфликтов с NestJS 12 ESM, а платный Vector RAG будит Neon Scale-to-Zero и пробивает бюджет $0/мес. Свой Strategy Pattern над OpenAI-совместимыми провайдерами дает полный контроль над SSE-стримингом, квотами, приватностью и деградацией.',
+    adrWhere:
+      'Модуль apps/api/src/modules/ai/* (AiGatewayService + AiProviderRegistry), SSoT в packages/shared-schemas/src/ai.schema.ts и ленивый UI apps/web/src/features/ai-assistant/*.',
+    adrHow:
+      'Нативный Node 24 fetch + OpenAiCompatibleAdapter (Groq, OpenRouter :free, Cloudflare Workers AI, опц. NVIDIA NIM) + LocalFallback с 60s circuit breaker и deferred SSE failover; Cloudflare Turnstile (capability-gated CSP) + HttpOnly HMAC kb_ai_guest_id + 6-key Redis Lua (3/min, 3/day guest -> 10/day user, 180/day global); MiniSearch BM25 + Off-Topic Guard, KV-Prefix caching, Tier 0/1 кэш, 0 KB initial bundle и Sentry scrubbing.',
+  },
 ] as const
 
 export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
@@ -350,7 +366,7 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
       'Next.js API Routes lose clear boundaries as domains grow. NestJS 12 enforces a predictable request lifecycle (Middleware ➔ Guards ➔ Interceptors ➔ Pipes ➔ Exception Filters), strict DI, and isolated Supertest HTTP E2E verification.',
     adrWhere: 'Backend application apps/api and TCP worker apps/telemetry-ms.',
     adrHow:
-      'Isolated domain modules (Auth, Knowledge, Lab, Telemetry, Admin FinOps, Signed Webhooks) over global ConfigurableModuleBuilder adapters (Prisma, Redis, HTTPS Mail), Helmet + CSRF Origin guard, ZodValidationPipe, 15s TimeoutInterceptor, and enableShutdownHooks().',
+      'Isolated domain modules (AI Gateway, Auth, Knowledge, Lab, Telemetry, Admin FinOps, Signed Webhooks) over global ConfigurableModuleBuilder adapters (Prisma, Redis, HTTPS Mail), Helmet + CSRF Origin guard, ZodValidationPipe, 15s TimeoutInterceptor, and enableShutdownHooks().',
   },
   {
     id: 'postgresql-neon-prisma',
@@ -557,6 +573,22 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     adrHow:
       'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> load 1 domain doc per task), 1 domain = 1 source of truth, Single-Locale First Audit for MDX, automated CI path/budget/legacy-term checks with scoped apps/web/turbo.json, and Stop & Ask boundaries.',
   },
+  {
+    id: 'ai-gateway-multi-llm',
+    adrNumber: 19,
+    name: 'Provider-Agnostic AI Gateway ($0/mo Multi-LLM & Anti-Abuse)',
+    category: 'Architecture',
+    scope: 'Web ↔ API',
+    level: 'Production',
+    summary:
+      'Zero-dependency native-fetch AI concierge with multi-LLM failover, Turnstile & anti-VPN protection, 6-key Redis Lua quotas, and BM25 grounding.',
+    adrWhy:
+      'Heavy AI SDKs add NestJS 12 ESM friction while paid vector RAG wakes Neon Scale-to-Zero and breaks $0/mo limits. Owning a thin Strategy Pattern gateway over OpenAI-compatible free tiers gives deterministic control over SSE streaming, failover, privacy isolation, and FinOps caps.',
+    adrWhere:
+      'Backend apps/api/src/modules/ai/* (AiGatewayService + AiProviderRegistry), shared contracts in packages/shared-schemas/src/ai.schema.ts, and lazy UI in apps/web/src/features/ai-assistant/*.',
+    adrHow:
+      'Node 24 native fetch + OpenAiCompatibleAdapter (Groq, OpenRouter :free, Cloudflare Workers AI, optional NVIDIA NIM) + LocalFallback with 60s circuit breakers and deferred SSE failover; capability-gated Cloudflare Turnstile CSP + HttpOnly HMAC kb_ai_guest_id + 6-key Redis Lua (3/min, 3/day guest -> 10/day user, 180/day global); MiniSearch BM25 + Off-Topic Guard, KV-prefix caching, Tier 0/1 cache, 0 KB initial bundle, and Sentry scrubbing.',
+  },
 ] as const
 
 export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
@@ -618,7 +650,7 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
       'API Routes у Next.js швидко втрачають межі відповідальності при зростанні домену. NestJS 12 дає передбачуваний пайплайн запиту (Middleware ➔ Guards ➔ Interceptors ➔ Pipes ➔ Exception Filters), суворий DI та ізольоване тестування через Supertest.',
     adrWhere: 'Застосунок apps/api та TCP-воркер apps/telemetry-ms.',
     adrHow:
-      'Ізольовані доменні модулі (Auth, Knowledge, Lab, Telemetry, Admin FinOps, Signed Webhooks) поверх глобальних ConfigurableModuleBuilder-адаптерів (Prisma, Redis, HTTPS Mail), Helmet + CSRF Origin Guard, ZodValidationPipe, 15s TimeoutInterceptor та enableShutdownHooks().',
+      'Ізольовані доменні модулі (AI Gateway, Auth, Knowledge, Lab, Telemetry, Admin FinOps, Signed Webhooks) поверх глобальних ConfigurableModuleBuilder-адаптерів (Prisma, Redis, HTTPS Mail), Helmet + CSRF Origin Guard, ZodValidationPipe, 15s TimeoutInterceptor та enableShutdownHooks().',
   },
   {
     id: 'postgresql-neon-prisma',
@@ -823,6 +855,22 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
       'Кореневий AGENTS.md, доменні спеки .agents/, локальні плейбуки (messages/AGENTS.md, interactive-labs/AGENTS.md), /llms.txt та Vitest-гард agents-docs-hygiene.test.ts.',
     adrHow:
       'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> завантаження лише 1 доменного файлу), 1 домен = 1 джерело правди, Single-Locale First Audit для MDX, автоматичний CI-гард шляхів/бюджету/legacy-термінів зі scoped apps/web/turbo.json та явні межі Stop & Ask.',
+  },
+  {
+    id: 'ai-gateway-multi-llm',
+    adrNumber: 19,
+    name: 'Provider-Agnostic AI Gateway ($0/mo Multi-LLM & Anti-Abuse)',
+    category: 'Architecture',
+    scope: 'Web ↔ API',
+    level: 'Production',
+    summary:
+      'Zero-dependency AI-консьєрж на нативному fetch із Multi-LLM failover, захистом від ботів/VPN, 6-ключовими Lua-квотами та BM25-граундингом.',
+    adrWhy:
+      'Важкі AI SDK додають ризики конфліктів із NestJS 12 ESM, а платний Vector RAG будить Neon Scale-to-Zero й порушує бюджет $0/міс. Власний Strategy Pattern поверх OpenAI-сумісних провайдерів дає повний контроль над SSE-стримінгом, квотами, приватністю та деградацією.',
+    adrWhere:
+      'Модуль apps/api/src/modules/ai/* (AiGatewayService + AiProviderRegistry), SSoT у packages/shared-schemas/src/ai.schema.ts та лінивий UI apps/web/src/features/ai-assistant/*.',
+    adrHow:
+      'Нативний Node 24 fetch + OpenAiCompatibleAdapter (Groq, OpenRouter :free, Cloudflare Workers AI, опц. NVIDIA NIM) + LocalFallback із 60s circuit breaker та deferred SSE failover; Cloudflare Turnstile (capability-gated CSP) + HttpOnly HMAC kb_ai_guest_id + 6-key Redis Lua (3/min, 3/day guest -> 10/day user, 180/day global); MiniSearch BM25 + Off-Topic Guard, KV-Prefix caching, Tier 0/1 кеш, 0 KB initial bundle і Sentry scrubbing.',
   },
 ] as const
 

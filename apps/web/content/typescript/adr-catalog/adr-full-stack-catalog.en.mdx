@@ -1,6 +1,6 @@
 ---
-title: "Full Catalog of 18 ADRs: Monorepo, Biome.js & End-to-End Architecture"
-sidebarLabel: "18 Monorepo ADRs (D3)"
+title: "Full Catalog of 19 ADRs: Monorepo, Biome.js & End-to-End Architecture"
+sidebarLabel: "19 Monorepo ADRs (D3)"
 metricSlug: "adr-full-stack-catalog"
 summary: "Why we chose pnpm + Turborepo, Rust-powered Biome.js, Lefthook, and a shared Zod contract package over duplicated DTO interfaces."
 category: "typescript"
@@ -54,3 +54,10 @@ To prevent LLM hallucinations and context bloat without slowing down delivery, A
 
 - **Root router (`AGENTS.md` <= `10.5 KB`):** holds global invariants and routes agents to a single domain doc inside `.agents/` (1 domain = 1 source of truth).
 - **Automated CI Guard (`agents-docs-hygiene.test.ts`):** runs in Vitest (and triggers on PRs via scoped `apps/web/turbo.json`) to verify concrete file paths, enforce size budgets, and block removed legacy identifiers from reappearing.
+
+## 5. Provider-Agnostic `$0/mo` AI Gateway (ADR #19)
+
+Public portfolio Q&A runs as a zero-dependency NestJS Strategy Pattern gateway (`apps/api/src/modules/ai/*`) over free-tier OpenAI-compatible providers (`Groq`, `OpenRouter :free`, `Cloudflare Workers AI`, optional `NVIDIA NIM`) plus an always-on offline `LocalFallbackAdapter`:
+
+- **Anti-Abuse & `$0/mo` FinOps:** capability-gated Cloudflare Turnstile CSP, `HttpOnly` HMAC `kb_ai_guest_id` cookie, atomic 6-key Redis Lua quotas (`3/min`, `3/day` guest ➔ `10/day` signed-in, `180/day` global circuit breaker), and Tier 0/1 caching with Single-Flight coalescing.
+- **Zero-DB Grounding & Lazy UI:** `MiniSearch` BM25/TF-IDF + Off-Topic Scope Guard over 45 public SSoT cards (`19 ADRs + 6 employers + 20 guides`), static KV-prefix caching (`< 1,800` input tokens), and a `0 KB` initial-bundle lazy drawer mounted strictly on public routes.

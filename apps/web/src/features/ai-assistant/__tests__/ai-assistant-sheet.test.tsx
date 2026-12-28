@@ -203,7 +203,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
             remainingToday: 3,
             dailyLimit: 3,
           },
-          { type: 'delta', text: 'Grounded **18 ADRs** summary.' },
+          { type: 'delta', text: 'Grounded **19 ADRs** summary.' },
           {
             type: 'done',
             provider: 'local-fallback',
@@ -235,7 +235,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     fireEvent.click(screen.getByTestId('ai-starter-stack_overview'))
     expect(await screen.findByTestId('ai-thinking-indicator')).toHaveTextContent(/Thinking · 0\./)
     expect(screen.queryByText(enMessages.AiAssistant.sources.localFallback)).not.toBeInTheDocument()
-    expect(await screen.findByText(/18 ADRs/)).toBeInTheDocument()
+    expect(await screen.findByText(/19 ADRs/)).toBeInTheDocument()
     expect(screen.getByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
 
     // Remaining unclicked quick prompts stay available inline below the answer (already-clicked starter is hidden)

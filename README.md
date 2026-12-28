@@ -9,7 +9,7 @@
 <p>
   <a href="https://greatest-workfolio.vercel.app"><strong>Live Production App</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://greatest-workfolio.vercel.app/architecture">Architecture &amp; 18 ADRs</a>
+  <a href="https://greatest-workfolio.vercel.app/architecture">Architecture &amp; 19 ADRs</a>
   &nbsp;·&nbsp;
   <a href="https://greatest-workfolio.vercel.app/cv">Interactive CV</a>
   &nbsp;·&nbsp;
@@ -52,7 +52,7 @@
 
 This repository intentionally ships [`AGENTS.md`](./AGENTS.md) and domain-scoped specifications under [`.agents/`](./.agents/) as part of a disciplined **Spec-Driven, AI-Native Engineering Workflow**:
 
-- **Human Architect Ownership:** All architectural decisions (18 ADRs), `FSD-Modular` & 4-tier `NestJS` boundaries, Zero-Trust security invariants, `$0/mo` EU FinOps capacity limits, and release verifications are designed, reviewed, and owned by the author.
+- **Human Architect Ownership:** All architectural decisions (19 ADRs), `FSD-Modular` & 4-tier `NestJS` boundaries, Zero-Trust security invariants, `$0/mo` EU FinOps capacity limits, and release verifications are designed, reviewed, and owned by the author.
 - **Bounded Context Routing:** Instead of ad-hoc prompting, [`AGENTS.md`](./AGENTS.md) routes AI agents to narrow domain specs (`.agents/{frontend,backend,architecture,testing}/*`), preventing architectural drift, circular imports, and token waste.
 - **Mechanical Quality Gates:** Every change is enforced by strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, `actionlint`, and a 4-tier automated test pyramid (`Vitest` + `Supertest` + live Postgres/Redis `db-integration` + `Playwright`) in GitHub Actions.
 
@@ -309,4 +309,4 @@ greatest-portfolio/
 - [NestJS Enterprise Modular Backend Architecture (`.agents/backend/development.md`)](./.agents/backend/development.md)
 - [Tech Debt & Post-MVP Roadmap (`.agents/tech-debt-backlog.md`)](./.agents/tech-debt-backlog.md)
 - [Testing Strategy & Enterprise Testing Guide (`.agents/testing/testing-strategy.md`)](./.agents/testing/testing-strategy.md)
-- [Full Catalog of 18 ADRs: Why, Where & How (`.agents/architecture/adr-stack.md`)](./.agents/architecture/adr-stack.md)
+- [Full Catalog of 19 ADRs: Why, Where & How (`.agents/architecture/adr-stack.md`)](./.agents/architecture/adr-stack.md)

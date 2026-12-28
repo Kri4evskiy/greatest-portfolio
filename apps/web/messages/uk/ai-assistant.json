@@ -4,7 +4,7 @@
       "label": "Запитати AI",
       "openAria": "Відкрити Workfolio AI-асистент",
       "closeAria": "Закрити Workfolio AI-асистент",
-      "tooltipText": "Запитайте про стек, 18 ADR або $0-хмару",
+      "tooltipText": "Запитайте про стек, {count} ADR або $0-хмару",
       "dismissTooltipAria": "Приховати підказку"
     },
     "sheet": {
@@ -14,7 +14,7 @@
       "quotaBadge": "{remaining} / {limit} сьогодні",
       "degradedBanner": "Активний локальний офлайн-режим.",
       "emptyHeading": "Запитайте про архітектуру або досвід Станіслава",
-      "emptyDescription": "Відповіді суворо read-only та спираються на публічні сторінки (CV, 18 ADR, Privacy) і поточні можливості системи.",
+      "emptyDescription": "Відповіді суворо read-only та спираються на публічні сторінки (CV, {count} ADR, Privacy) і поточні можливості системи.",
       "inputPlaceholder": "Запитайте про стек, архітектуру чи досвід...",
       "inputAria": "Повідомлення для Workfolio AI-асистента",
       "sendAria": "Надіслати повідомлення",
@@ -38,8 +38,8 @@
       "followUpHeading": "Ще швидкі питання",
       "zeroQuotaBadge": "0 квоти",
       "stack_overview": {
-        "label": "Стек і 18 ADR",
-        "prompt": "Стисло опиши технологічний стек Workfolio та 18 ADR."
+        "label": "Стек і {count} ADR",
+        "prompt": "Стисло опиши технологічний стек Workfolio та {count} ADR."
       },
       "zero_dollar_cloud": {
         "label": "Хмара за $0/міс",

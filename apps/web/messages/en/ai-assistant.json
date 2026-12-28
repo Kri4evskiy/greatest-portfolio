@@ -4,7 +4,7 @@
       "label": "Ask AI",
       "openAria": "Open Workfolio AI Assistant",
       "closeAria": "Close Workfolio AI Assistant",
-      "tooltipText": "Ask about the stack, 18 ADRs, or $0 cloud math",
+      "tooltipText": "Ask about the stack, {count} ADRs, or $0 cloud math",
       "dismissTooltipAria": "Dismiss assistant hint"
     },
     "sheet": {
@@ -14,7 +14,7 @@
       "quotaBadge": "{remaining} / {limit} today",
       "degradedBanner": "Offline fallback active — answering locally.",
       "emptyHeading": "Ask anything about Stanislav's architecture or experience",
-      "emptyDescription": "Responses are strictly read-only and grounded in public pages (CV, 18 ADRs, Privacy) and live system capabilities.",
+      "emptyDescription": "Responses are strictly read-only and grounded in public pages (CV, {count} ADRs, Privacy) and live system capabilities.",
       "inputPlaceholder": "Ask about architecture, stack, or experience...",
       "inputAria": "Message to Workfolio AI Assistant",
       "sendAria": "Send message",
@@ -38,8 +38,8 @@
       "followUpHeading": "More quick prompts",
       "zeroQuotaBadge": "0 quota",
       "stack_overview": {
-        "label": "Stack & 18 ADRs",
-        "prompt": "Give me a concise overview of the Workfolio tech stack and 18 ADRs."
+        "label": "Stack & {count} ADRs",
+        "prompt": "Give me a concise overview of the Workfolio tech stack and {count} ADRs."
       },
       "zero_dollar_cloud": {
         "label": "$0/mo Cloud Math",

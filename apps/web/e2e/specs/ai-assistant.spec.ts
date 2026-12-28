@@ -33,7 +33,7 @@ test.describe('Workfolio AI Assistant (Desktop 1280x800 & Mobile 360x800)', () =
 
     // Tier 0 curated starter consumes 0 quota
     await page.getByTestId('ai-starter-stack_overview').click()
-    await expect(sheet).toContainText('18 ADR')
+    await expect(sheet).toContainText('19 ADR')
     await expect(page.getByTestId('ai-quota-badge')).toContainText('3 / 3')
 
     const input = page.getByTestId('ai-chat-input')
