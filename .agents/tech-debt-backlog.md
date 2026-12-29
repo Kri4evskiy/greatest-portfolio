@@ -174,6 +174,40 @@
 - [ ] **Colleague & Manager Recommendations (Social Proof с ссылками на LinkedIn):**
   - Добавить типизированный блок реальных рекомендаций от коллег и лидов (данные и ссылки на LinkedIn уже есть у автора; хранить в `entities/workfolio-profile` / `@repo/shared-schemas` с поддержкой `EN / RU / UK`) на главную (`/`) и/или `/cv`.
   - Компоновка на примитивах `@repo/ui`: компактная сетка карточек (имя, должность/компания, ключевая цитата с раскрытием `More / Less` и верифицируемой внешней ссылкой на LinkedIn `rel="noopener noreferrer"`), без перегруза мобильной вёрстки.
+- [ ] **Экспериментальный Scroll-Reveal на главной странице (Implementation Spec — выполнять СТРОГО ПОСЛЕ двух задач выше):**
+  - **Порядок выполнения:** приступать только **после** завершения _First-Impression «Self-Selling» Hero_ и _Colleague & Manager Recommendations_, так как эти задачи изменят структуру и ритм `apps/web/src/entities/workfolio-profile/workfolio-sections.tsx`.
+  - **Размещение и точный скоуп файлов (`0` новых npm-зависимостей, без `framer-motion` / GSAP / AOS):**
+    - **Создать:** `apps/web/src/shared/ui/scroll-reveal.tsx` (`'use client'`) и `apps/web/src/shared/ui/__tests__/scroll-reveal.test.tsx` (Vitest + RTL).
+    - **Почему `apps/web/src/shared/ui/`, а НЕ `packages/ui`:** для `@repo/ui` действует правило 100% покрытия Storybook 11 (`19/19`) и запрет экспериментальных/странично-специфичных компонентов (см. `.agents/frontend/ui-storybook.md` §3). Переносить в `@repo/ui` только если паттерн приживётся за пределами главной. Компонент рендерит обычный `<div>` (без raw `<button>`/`<input>`/`<select>`/`<textarea>`), поэтому свободно проходит `apps/web/src/shared/ui/__tests__/ui-kit-hygiene.test.ts`.
+    - **Изменить:**
+      1. `packages/ui/src/styles/theme.css`: добавить стили `[data-scroll-reveal]` внутри `@layer components`, а также **unlayered** переопределения `@media print` и `@media (prefers-reduced-motion: reduce)` со сбросом `opacity: 1; transform: none; transition: none;` **без `!important`**. _(Важно: текущий блок `@media (prefers-reduced-motion: reduce)` в `theme.css` обнуляет только `duration: 0.01ms` и не возвращает `opacity: 1`, а блока `@media print` сейчас нет вообще.)_
+      2. `apps/web/src/entities/workfolio-profile/workfolio-sections.tsx`: обернуть только нижеэкранные (below-the-fold) блоки главной страницы в `WorkfolioExperienceSection` (3 позиции `featuredRoles` + нижний блок `Education & Spoken Languages`) и новую секцию рекомендаций, если она окажется ниже первого экрана.
+    - **Явно НЕ трогать:**
+      - `apps/web/src/app/[locale]/page.tsx` (изменения не требуются; `Hero`, `LiveSystemBentoCard` и `WorkfolioClosingCta` остаются 100% статичными).
+      - `WorkfolioProjectsSection` внутри `workfolio-sections.tsx` (используется на `/architecture`, а не на `/`).
+      - `WorkfolioHeroSection`: Hero, `LiveSystemBentoCard`, `EditorialSectionHeader` и секцию `01 / Capabilities` (`HairlineList` из 4 строк — на десктопе часто лежит прямо на границе первого экрана, поэтому построчный каскад даст рваный эффект; оставить статичной для мгновенного рекрутерского скимминга, максимум — обернуть весь список целиком без каскада).
+      - Дочерние роли внутри `EarlierRolesDisclosure` (у них уже есть собственная анимация Radix `Collapsible`).
+      - `WorkfolioClosingCta` (остаётся 100% статичным ради мгновенной видимости и кликабельности финального CTA).
+  - **Архитектура, сохранение RSC и механика (Zero-FOUC / SEO / CWV / PostHog Replay):**
+    - **Server Components:** все секции главной остаются Server Components; серверный контент и переводы прокидываются в `<ScrollReveal>` через `children`, чтобы тексты и i18n-данные не попадали в клиентский JS-бандл.
+    - **SSR, Hydration и безопасность Next.js 16:**
+      - В SSR-HTML контент всегда видим (`opacity: 1`, без `display: none` / `visibility: hidden` / `content-visibility: hidden`) — 100% доступно Googlebot, `curl` и клиентам без JS, нулевой hydration mismatch.
+      - Использовать **`useEffect` (НЕ голый `useLayoutEffect`)**, чтобы избежать SSR dev-warning в Next.js на `'use client'` компонентах. Поскольку скрываются **только** элементы строго **ниже** viewport (`rect.top >= window.innerHeight`), `useEffect` не даёт вспышки (FOUC); если пользователь успел проскроллить вниз до гидрации, проверка вернёт `false` и блок останется видимым.
+      - **НЕ** проверять `rect.bottom > window.innerHeight` — это ошибочно скроет высокие блоки, чей верхний край уже виден на экране.
+      - Сразу выходить (оставлять видимым), если `window.matchMedia('(prefers-reduced-motion: reduce)').matches === true` или `typeof IntersectionObserver === 'undefined'`.
+    - **Состояние, CSS и параметры анимации (совместимо с React 19 Compiler и PostHog Session Replay):**
+      - Управлять состоянием через атрибут `data-scroll-reveal="hidden" | "visible"` (без inline `style` с `opacity`/`transform` и без `requestAnimationFrame`-циклов) — так unlayered CSS `@media print` / `prefers-reduced-motion` работают без `!important`, а rrweb-запись в PostHog остаётся чистой.
+      - Параметры под _Editorial Craft × Linear Precision_: `opacity: 0 -> 1`, `translateY(8px–10px) -> 0` (без `blur`, `scale` и горизонтальных сдвигов), длительность **`320–400ms`** (не `500ms`, чтобы не тормозить скимминг), кривая `cubic-bezier(0.22, 1, 0.36, 1)`, строго однократное срабатывание (**`once: true`**, не скрывать при скролле вверх), **без `delayMs`/каскада** для 3–4 крупных блоков.
+    - **Мобильный `360px`, быстрый скролл, `Ctrl+F` и якорь `#experience`:**
+      - Использовать **`threshold: 0`** и **`rootMargin: '0px'`** (никаких отрицательных нижних `rootMargin` вроде `-60px` и `threshold: 0.2`): на экране `360×640` карточка вроде `Superscript Systems` занимает почти весь viewport, поэтому урезанная зона пересечения вызывает «пустые дыры», ломает проявление найденного текста по `Ctrl+F` у нижнего края и задерживает показ при переходе по `/#experience` (с учётом `html { scroll-behavior: smooth }`).
+      - Fallback-проявление, если элемент уже проскроллен выше viewport (`entry.boundingClientRect.top < 0` или `entry.isIntersecting`).
+      - Обязательный `observer.disconnect()` сразу после проявления и при размонтировании.
+    - **Ловушка `divide-y` в `Experience`:**
+      - `WorkfolioExperienceSection` использует `<div className="divide-y divide-border/60 border-y border-border/60">`. **Нельзя** вешать `opacity`/`transform` на прямой дочерний элемент контейнера `divide-y` — иначе разделительная линия `border-t` будет «плыть» вверх и бледнеть вместе с контентом. Решение: оставить статичную строку-обёртку `<div>` прямым потомком `divide-y`, а `<ScrollReveal>` рендерить **внутри** неё (оборачивая `ExperienceTimelineRow`), чтобы hairline-сетка оставалась жёсткой.
+  - **Чек-лист верификации и Docs Sync (при будущей реализации):**
+    - Unit-тесты в `apps/web/src/shared/ui/__tests__/scroll-reveal.test.tsx`: (1) SSR / первый рендер видим; (2) уважает `prefers-reduced-motion: reduce` (не скрывает и не создаёт наблюдатель); (3) не скрывает элементы, уже находящиеся в viewport или выше него (`rect.top < window.innerHeight`); (4) скрывает элемент строго ниже viewport (`rect.top >= window.innerHeight`), один раз проявляет при `isIntersecting: true` или `top < 0` и вызывает `disconnect()`; (5) вызывает `disconnect()` при размонтировании.
+    - Проверки из корня монорепы: `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`.
+    - Docs Sync (`AGENTS.md` §3): после добавления нового тест-файла обновить счётчики файлов/тестов Vitest в `apps/web/src/app/llms.txt/route.ts` и `.agents/tech-debt-backlog.md`.
 
 ---
 

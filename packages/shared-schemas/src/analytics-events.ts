@@ -18,6 +18,8 @@ export const CLIENT_ANALYTICS_EVENTS = {
   commandPaletteArticleSelected: 'command_palette_article_selected',
   cvPdfDownloaded: 'cv_pdf_downloaded',
   externalContactClicked: 'external_contact_clicked',
+  recommendationLinkClicked: 'recommendation_link_clicked',
+  certificationLinkClicked: 'certification_link_clicked',
   onboardingMilestoneReached: 'onboarding_milestone_reached',
   languageSwitched: 'language_switched',
   themeToggled: 'theme_toggled',
@@ -94,6 +96,16 @@ export interface ClientAnalyticsEventPayloads {
   [CLIENT_ANALYTICS_EVENTS.commandPaletteArticleSelected]: { routePath: string; query: string }
   [CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded]: { source: string; fileName: string }
   [CLIENT_ANALYTICS_EVENTS.externalContactClicked]: { channel: ExternalContactChannel; source: string }
+  [CLIENT_ANALYTICS_EVENTS.recommendationLinkClicked]: {
+    source: 'home_endorsements' | 'cv_endorsements'
+    target: 'linkedin_recommendations'
+  }
+  [CLIENT_ANALYTICS_EVENTS.certificationLinkClicked]: {
+    certificationId: string
+    issuer: string
+    action: 'verify' | 'preview' | 'linkedin_all'
+    source: 'home_credentials' | 'cv_certifications'
+  }
   [CLIENT_ANALYTICS_EVENTS.onboardingMilestoneReached]: { step: ExplorationMilestone }
   [CLIENT_ANALYTICS_EVENTS.languageSwitched]: { from: string; to: string; pathname: string }
   [CLIENT_ANALYTICS_EVENTS.themeToggled]: { theme: string }

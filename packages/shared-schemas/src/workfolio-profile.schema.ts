@@ -13,6 +13,8 @@ export const AuthorContactsSchema = z.object({
   telegramHandle: z.string().min(1),
   linkedinUrl: z.url(),
   linkedinHandle: z.string().min(1),
+  linkedinRecommendationsUrl: z.url(),
+  linkedinCertificationsUrl: z.url(),
   githubUrl: z.url(),
   githubHandle: z.string().min(1),
   repoUrl: z.url(),
@@ -25,11 +27,21 @@ export const AUTHOR_CONTACTS = {
   telegramHandle: '@Kri4evskiy',
   linkedinUrl: 'https://linkedin.com/in/kri4evskiy',
   linkedinHandle: 'in/kri4evskiy',
+  linkedinRecommendationsUrl: 'https://www.linkedin.com/in/kri4evskiy/details/recommendations/?detailScreenTabIndex=0',
+  linkedinCertificationsUrl: 'https://www.linkedin.com/in/kri4evskiy/details/certifications/',
   githubUrl: 'https://github.com/Kri4evskiy',
   githubHandle: 'github.com/Kri4evskiy',
   repoUrl: 'https://github.com/Kri4evskiy/greatest-portfolio',
   email: 'kri4evskiy@gmail.com',
 } as const satisfies AuthorContacts
+
+export const AuthorImpactMetricSchema = z.object({
+  id: z.string().min(1),
+  value: z.string().min(1),
+  label: LocalizedTextSchema,
+  context: LocalizedTextSchema,
+})
+export type AuthorImpactMetric = z.infer<typeof AuthorImpactMetricSchema>
 
 export const AuthorSkillGroupSchema = z.object({
   id: z.string().min(1),
@@ -42,14 +54,21 @@ export interface AuthorSkillGroup {
   skills: readonly string[]
 }
 
+export const ExperienceDomainGroupEnum = z.enum(['saas-automation', 'crypto-rwa', 'ecommerce', 'b2b-product'])
+export type ExperienceDomainGroup = z.infer<typeof ExperienceDomainGroupEnum>
+
 export const CommercialExperienceItemSchema = z.object({
   id: z.string().min(1),
   company: z.string().min(1),
   domain: LocalizedTextSchema,
+  domainGroup: ExperienceDomainGroupEnum,
   engagement: LocalizedTextSchema,
   period: LocalizedTextSchema,
+  startMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  endMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   projects: z.array(z.string().min(1)),
   featured: z.boolean(),
+  impactOutcome: LocalizedTextSchema.optional(),
   highlights: z.object({
     en: z.array(z.string().min(1)),
     uk: z.array(z.string().min(1)),
@@ -61,16 +80,75 @@ export interface CommercialExperienceItem {
   id: string
   company: string
   domain: LocalizedText
+  domainGroup: ExperienceDomainGroup
   engagement: LocalizedText
   period: LocalizedText
+  startMonth: string
+  endMonth: string
   projects: readonly string[]
   featured: boolean
+  impactOutcome?: LocalizedText | undefined
   highlights: {
     en: readonly string[]
     uk: readonly string[]
     ru: readonly string[]
   }
   technologies: readonly string[]
+}
+
+export const RecommendationRelationshipEnum = z.enum(['direct_manager', 'same_team'])
+export type RecommendationRelationship = z.infer<typeof RecommendationRelationshipEnum>
+
+export const AuthorRecommendationSchema = z.object({
+  id: z.string().min(1),
+  authorName: z.string().min(1),
+  authorRole: z.string().min(1),
+  company: z.string().min(1).optional(),
+  relationship: RecommendationRelationshipEnum,
+  issuedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dateLabel: LocalizedTextSchema,
+  featured: z.boolean(),
+  quote: z.string().min(1),
+})
+export interface AuthorRecommendation {
+  id: string
+  authorName: string
+  authorRole: string
+  company?: string | undefined
+  relationship: RecommendationRelationship
+  issuedAt: string
+  dateLabel: LocalizedText
+  featured: boolean
+  quote: string
+}
+
+export const CertificationCategoryEnum = z.enum(['backend', 'ai', 'devops'])
+export type CertificationCategory = z.infer<typeof CertificationCategoryEnum>
+
+export const AuthorCertificationSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  issuer: z.string().min(1),
+  category: CertificationCategoryEnum,
+  issuedAt: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  dateLabel: LocalizedTextSchema,
+  credentialId: z.string().min(1),
+  verifyUrl: z.url().optional(),
+  previewImagePath: z
+    .string()
+    .regex(/^\/certificates\/[a-z0-9-]+\.(?:webp|png|jpg)$/)
+    .optional(),
+})
+export interface AuthorCertification {
+  id: string
+  title: string
+  issuer: string
+  category: CertificationCategory
+  issuedAt: string
+  dateLabel: LocalizedText
+  credentialId: string
+  verifyUrl?: string | undefined
+  previewImagePath?: string | undefined
 }
 
 export const PublicGuideSummarySchema = z.object({
@@ -108,7 +186,7 @@ export const AUTHOR_PROFILE = {
     uk: 'Київ, Україна (Remote / Hybrid)',
     ru: 'Киев, Украина (Remote / Hybrid)',
   } satisfies LocalizedText,
-  yearsOfExperience: '5+',
+  yearsOfExperience: '6+',
   contacts: AUTHOR_CONTACTS,
   education: {
     institution: {
@@ -132,6 +210,65 @@ export const AUTHOR_PROFILE = {
     ru: 'English — Upper-Intermediate (B2) • Украинский — Родной',
   } satisfies LocalizedText,
 } as const
+
+export const AUTHOR_IMPACT_METRICS: readonly AuthorImpactMetric[] = [
+  {
+    id: 'years-production',
+    value: '6+',
+    label: {
+      en: 'Years in Production',
+      uk: 'Років у продакшені',
+      ru: 'Лет в продакшене',
+    },
+    context: {
+      en: 'React · Next.js · TypeScript · NestJS',
+      uk: 'React · Next.js · TypeScript · NestJS',
+      ru: 'React · Next.js · TypeScript · NestJS',
+    },
+  },
+  {
+    id: 'perf-gains',
+    value: '-15–40%',
+    label: {
+      en: 'LCP / TTI Improvement',
+      uk: 'Прискорення LCP / TTI',
+      ru: 'Ускорение LCP / TTI',
+    },
+    context: {
+      en: 'Memory & render optimization',
+      uk: 'Оптимізація пам’яті та рендеру',
+      ru: 'Оптимизация памяти и рендера',
+    },
+  },
+  {
+    id: 'high-load-scale',
+    value: '50k+',
+    label: {
+      en: 'Daily Active Users',
+      uk: 'Щоденна аудиторія (DAU)',
+      ru: 'Ежедневная аудитория (DAU)',
+    },
+    context: {
+      en: 'High-load e-commerce · 10k+ SKUs',
+      uk: 'High-load e-commerce · 10k+ SKU',
+      ru: 'High-load e-commerce · 10k+ SKU',
+    },
+  },
+  {
+    id: 'visual-systems',
+    value: '8+',
+    label: {
+      en: 'Interactive Visual UIs',
+      uk: 'Інтерактивні візуальні UI',
+      ru: 'Интерактивные визуальные UI',
+    },
+    context: {
+      en: 'XYFlow builders, D3.js & Stripe',
+      uk: 'XYFlow-білдери, D3.js і Stripe',
+      ru: 'XYFlow-билдеры, D3.js и Stripe',
+    },
+  },
+]
 
 export const AUTHOR_SKILL_GROUPS: readonly AuthorSkillGroup[] = [
   {
@@ -206,6 +343,7 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'E-Commerce та Automation SaaS',
       ru: 'E-Commerce и Automation SaaS',
     },
+    domainGroup: 'saas-automation',
     engagement: {
       en: 'Senior Frontend / Fullstack • Outstaff',
       uk: 'Senior Frontend / Fullstack • Outstaff',
@@ -216,8 +354,15 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Бер 2024 – Лип 2026',
       ru: 'Мар 2024 – Июл 2026',
     },
+    startMonth: '2024-03',
+    endMonth: '2026-07',
     projects: ['titlepool.com', 'firsttouch.com', 'wallet.niftybridge.io', 'superscriptsystems.com'],
     featured: true,
+    impactOutcome: {
+      en: 'Cut LCP/TTI by 15–40%, sped up frontend incident triage by 30%, and powered 100% of checkout payments via Stripe Embedded.',
+      uk: 'Знизив LCP/TTI на 15–40%, прискорив діагностику продакшен-помилок на 30% і забезпечив 100% чекаут-транзакцій через Stripe Embedded.',
+      ru: 'Снизил LCP/TTI на 15–40%, ускорил диагностику продакшен-ошибок на 30% и обеспечил 100% чекаут-транзакций через Stripe Embedded.',
+    },
     highlights: {
       en: [
         'Spearheaded performance optimization, reducing LCP/TTI by 15–40% and cutting memory footprint via memoization and virtualization across 2 production platforms.',
@@ -260,6 +405,7 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Crypto • Токенізація реальних активів (RWA)',
       ru: 'Crypto • Токенизация реальных активов (RWA)',
     },
+    domainGroup: 'crypto-rwa',
     engagement: {
       en: 'Fullstack / Frontend Engineer • Contract',
       uk: 'Fullstack / Frontend Engineer • Contract',
@@ -270,8 +416,15 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Гру 2023 – Бер 2024',
       ru: 'Дек 2023 – Мар 2024',
     },
+    startMonth: '2023-12',
+    endMonth: '2024-03',
     projects: ['RWA Tokenization Platform'],
     featured: true,
+    impactOutcome: {
+      en: 'Accelerated contract-to-UI delivery by ~15% via end-to-end T3 type safety and shipped 8+ real-time D3.js financial dashboards.',
+      uk: 'Прискорив доставку фіч приблизно на 15% завдяки наскрізній типізації T3 Stack і випустив 8+ real-time фінансових дашбордів на D3.js.',
+      ru: 'Ускорил поставку фич примерно на 15% за счёт сквозной типизации T3 Stack и выпустил 8+ real-time финансовых дашбордов на D3.js.',
+    },
     highlights: {
       en: [
         'Built end-to-end typesafe API layers using the T3 Stack (Next.js, tRPC, Prisma), eliminating runtime type errors and accelerating contract-to-UI delivery by ~15%.',
@@ -310,6 +463,7 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'High-Load E-Commerce',
       ru: 'High-Load E-Commerce',
     },
+    domainGroup: 'ecommerce',
     engagement: {
       en: 'Frontend Engineer • Outsource / Outstaff',
       uk: 'Frontend Engineer • Outsource / Outstaff',
@@ -320,8 +474,15 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Гру 2022 – Жов 2023',
       ru: 'Дек 2022 – Окт 2023',
     },
+    startMonth: '2022-12',
+    endMonth: '2023-10',
     projects: ['shop.kyivstar.ua', 'businessadmin.a1st.app'],
     featured: true,
+    impactOutcome: {
+      en: 'Scaled storefront flows for 50,000+ DAU / 10,000+ SKUs, shipped an e-commerce MVP in 4 months, and mentored 2 engineers.',
+      uk: 'Масштабував вітрину під 50 000+ DAU / 10 000+ SKU, випустив e-commerce MVP за 4 місяці та провів менторинг 2 інженерів.',
+      ru: 'Масштабировал витрину под 50 000+ DAU / 10 000+ SKU, выпустил e-commerce MVP за 4 месяца и вырастил 2 junior-разработчиков.',
+    },
     highlights: {
       en: [
         'Contributed to high-load e-commerce platforms (including shop.kyivstar.ua), building catalog, product, and checkout flows optimized for 50,000+ DAU and 10,000+ SKUs.',
@@ -358,6 +519,7 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'E-Commerce та Well-Being',
       ru: 'E-Commerce и Well-Being',
     },
+    domainGroup: 'ecommerce',
     engagement: {
       en: 'Frontend Engineer • Contract',
       uk: 'Frontend Engineer • Contract',
@@ -368,6 +530,8 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Лип 2022 – Лис 2022',
       ru: 'Июл 2022 – Ноя 2022',
     },
+    startMonth: '2022-07',
+    endMonth: '2022-11',
     projects: ['happylemonusa.com', 'Fitness Web Platform'],
     featured: false,
     highlights: {
@@ -394,6 +558,7 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'B2B E-Commerce Продукт',
       ru: 'B2B E-Commerce Продукт',
     },
+    domainGroup: 'b2b-product',
     engagement: {
       en: 'Frontend Engineer • Product',
       uk: 'Frontend Engineer • Product',
@@ -404,6 +569,8 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Лют 2021 – Тра 2022',
       ru: 'Фев 2021 – Май 2022',
     },
+    startMonth: '2021-02',
+    endMonth: '2022-05',
     projects: ['suplery.com'],
     featured: false,
     highlights: {
@@ -430,6 +597,7 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Crypto / Blockchain Продукт',
       ru: 'Crypto / Blockchain Продукт',
     },
+    domainGroup: 'crypto-rwa',
     engagement: {
       en: 'Frontend Developer • Product',
       uk: 'Frontend Developer • Product',
@@ -440,6 +608,8 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       uk: 'Тра 2020 – Жов 2020',
       ru: 'Май 2020 – Окт 2020',
     },
+    startMonth: '2020-05',
+    endMonth: '2020-10',
     projects: ['velas.com'],
     featured: false,
     highlights: {
@@ -448,6 +618,213 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
       ru: ['Реализовал адаптивные UI-компоненты и продуктовые страницы для velas.com на React, Redux и Material UI.'],
     },
     technologies: ['React', 'Redux', 'Material UI', 'Styled Components'],
+  },
+]
+
+/**
+ * Verbatim English LinkedIn recommendations for authentic social proof.
+ * Only chrome/labels and dates are localized; quotes stay in original English.
+ */
+export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
+  {
+    id: 'michael-shmulevich',
+    authorName: 'Michael Shmulevich',
+    authorRole: 'CEO, Superscript Systems | CTO & Co-Founder, FirstTouch',
+    company: 'Superscript Systems',
+    relationship: 'direct_manager',
+    issuedAt: '2026-05-22',
+    dateLabel: {
+      en: 'May 2026',
+      uk: 'Травень 2026',
+      ru: 'Май 2026',
+    },
+    featured: true,
+    quote:
+      'Really enjoyed working with Stanislav. Beyond being a strong developer, he is someone the team could always rely on. Dedicated, professional, and easy to work with, he consistently brought a positive attitude and genuine commitment to getting things done right. He cared not only about the technical side of the work, but also about supporting the people around. Any team would be lucky to have Stanislav.',
+  },
+  {
+    id: 'dmitry-mazurenko',
+    authorName: 'Dmitry Mazurenko',
+    authorRole: 'QA Engineer (Manual & Automation) | QA Lead',
+    company: 'Superscript Systems',
+    relationship: 'same_team',
+    issuedAt: '2025-12-04',
+    dateLabel: {
+      en: 'Dec 2025',
+      uk: 'Грудень 2025',
+      ru: 'Декабрь 2025',
+    },
+    featured: true,
+    quote:
+      'I worked with Stanislav at Superscript Systems for about a year and a half, and throughout this time he proved himself as a very strong frontend developer and a reliable team player.\n\nFrom a QA perspective, I especially appreciate his quality-first mindset: Stanislav pays close attention to details, quickly identifies the root cause of issues, stays calm and constructive during bug discussions, and always delivers clean, polished results. He knows how to balance development speed with product stability — it’s easy to build a transparent workflow with him from reproducing a problem to fixing it and validating the solution.\n\nI’d also like to highlight his communication skills: Stanislav explains solutions clearly, assesses risks realistically, suggests improvements, and helps the team move forward. I confidently recommend Stanislav as a frontend engineer who is both a pleasure and highly effective to work with.',
+  },
+  {
+    id: 'yurii-potsipukh',
+    authorName: 'Yurii Potsipukh',
+    authorRole: 'IT Project Manager',
+    relationship: 'direct_manager',
+    issuedAt: '2022-11-11',
+    dateLabel: {
+      en: 'Nov 2022',
+      uk: 'Листопад 2022',
+      ru: 'Ноябрь 2022',
+    },
+    featured: true,
+    quote:
+      'It was a pleasure to work with Stas. He was one of the important parts of the successful functioning of the entire team, not only as a productive employee but also as the soul of the team. On the one hand, he is a developer who can complete the assigned tasks with high quality and on time, on the other hand, he is an open, kind person who is always ready to help his colleagues. During the joint work, Stas grew a lot as a specialist and performed tasks that required in-depth knowledge. Stas also had no problems learning new instruments.\n\nI highly recommend such a specialist, and if there is an opportunity to work in the same team, I will be very happy.',
+  },
+  {
+    id: 'alexander-prokaziuk',
+    authorName: 'Alexander Prokaziuk',
+    authorRole: 'Frontend Engineer | React, TypeScript, Redux, MobX',
+    relationship: 'same_team',
+    issuedAt: '2024-02-28',
+    dateLabel: {
+      en: 'Feb 2024',
+      uk: 'Лютий 2024',
+      ru: 'Февраль 2024',
+    },
+    featured: false,
+    quote:
+      'For almost two years, I worked alongside Stanislav, who is one of the best frontend developers I have ever encountered. We were involved in different projects, but sometimes we had to step in for each other or offer mutual assistance. Stanislav was always willing to lend a hand and share his insights and experience. He has superb communication skills and can easily build rapport with colleagues and clients.\n\nStanislav exhibits a high level of professionalism and proficiency in his field. He is meticulous, writes neat and efficient code, uses state-of-the-art technologies and best practices. He is also adept at solving complex problems and working under pressure of deadlines. He contributed significantly to the success of our projects and the quality of our products.\n\nI respect Stanislav as a specialist and as a person. He is a dependable, responsible and amiable colleague, who creates a positive and cozy work atmosphere. I am certain that he will be a benefit for any company that is looking for a talented and experienced frontend developer.',
+  },
+  {
+    id: 'kostya-kravtsov',
+    authorName: 'Kostya Kravtsov',
+    authorRole: 'Senior Quality Assurance Engineer',
+    relationship: 'same_team',
+    issuedAt: '2023-08-10',
+    dateLabel: {
+      en: 'Aug 2023',
+      uk: 'Серпень 2023',
+      ru: 'Август 2023',
+    },
+    featured: false,
+    quote:
+      "I am pleased to provide a positive recommendation for our Front-End React developer, Stanislav. He has proven himself to be an exceptional professional and a valuable member of our team.\n\nStanislav possesses a deep understanding of Front-End, React, and modern web technologies. His ability to create complex user interfaces through effective utilization of components and hooks is impressive. He consistently finds elegant and efficient solutions to technical challenges.\n\nOne of the key aspects that makes Stanislav outstanding is his ability to collaborate effectively within the team. He actively exchanges ideas, proposes constructive solutions, and is always ready to support colleagues. His communication skills contribute to improving the development process and further the team's overall goals.\n\nI would also like to highlight Stanislav's quick adaptation to new technologies and changes in the industry. His commitment to self-improvement and exploration of new approaches makes him an invaluable asset to our team.",
+  },
+  {
+    id: 'oleksandr-levkin',
+    authorName: 'Oleksandr Levkin',
+    authorRole: 'Software Engineer',
+    relationship: 'same_team',
+    issuedAt: '2023-08-11',
+    dateLabel: {
+      en: 'Aug 2023',
+      uk: 'Серпень 2023',
+      ru: 'Август 2023',
+    },
+    featured: false,
+    quote:
+      'I worked with Stanislav together and have a good experience. Api discussion, solving issues was easy and not boring. He is always ready to help. Create features quickly and robust. Despite the fact that the project is very complex. I recommend this guy!',
+  },
+  {
+    id: 'volodymyr-tymoshenko',
+    authorName: 'Volodymyr Tymoshenko',
+    authorRole: 'Back-end Developer | PHP/Symfony | Occasional Full-Stack / QA Automation',
+    relationship: 'same_team',
+    issuedAt: '2023-08-06',
+    dateLabel: {
+      en: 'Aug 2023',
+      uk: 'Серпень 2023',
+      ru: 'Август 2023',
+    },
+    featured: false,
+    quote:
+      "Stanislav one of most friendly member of a team I've ever meet! It was nice to work with him side by side.\nHe is attentive to details and business requirements. Performs tasks quickly, treats criticism adequately, works conscientiously.",
+  },
+  {
+    id: 'andrey-hantya',
+    authorName: 'Andrey Hantya',
+    authorRole: 'Front End Developer (React)',
+    relationship: 'same_team',
+    issuedAt: '2023-08-06',
+    dateLabel: {
+      en: 'Aug 2023',
+      uk: 'Серпень 2023',
+      ru: 'Август 2023',
+    },
+    featured: false,
+    quote:
+      "I am delighted to provide a heartfelt recommendation for Stanislav, who has been an outstanding Middle Frontend Developer. Throughout our time working together, I have witnessed firsthand his dedication, diligence, and exceptional communication skills.\n\nStanislav is an incredibly hardworking individual, always going the extra mile to deliver high-quality results. His passion for web development is evident in every project he undertakes. He has a natural talent for mentoring and guiding others, making him an invaluable asset to the team. As a mentor, he is patient, encouraging, and always eager to share his knowledge and expertise.\n\nOne of Stanislav's most impressive qualities is his genuine interest in professional growth. He consistently seeks opportunities to learn and stay updated with the latest trends and technologies in the frontend development field. His willingness to explore new concepts and tackle challenges head-on sets him apart as a true enthusiast in his craft.\n\nFurthermore, Stanislav has a positive attitude that fosters a collaborative and motivating work environment. He is always approachable and open to feedback, making him a pleasure to work with.\n\nIn conclusion, I wholeheartedly recommend Stanislav as a Strong Developer. His enthusiasm, work ethic, and mentoring abilities make him an invaluable asset to any team. I am confident that he will continue to excel in his career and achieve remarkable heights in the field of frontend development.",
+  },
+]
+
+/**
+ * Curated high-signal Licenses & Certifications ranked by engineering relevance.
+ * Official NestJS credentials have no public verify URL and use optimized local WebP previews;
+ * Anthropic, Google/Coursera, and Udemy Docker link straight to official verification URLs.
+ */
+export const AUTHOR_CERTIFICATIONS: readonly AuthorCertification[] = [
+  {
+    id: 'nestjs-advanced-concepts',
+    title: 'NestJS Advanced Concepts',
+    issuer: 'NestJS (Official)',
+    category: 'backend',
+    issuedAt: '2026-10',
+    dateLabel: {
+      en: 'Oct 2026',
+      uk: 'Жовтень 2026',
+      ru: 'Октябрь 2026',
+    },
+    credentialId: 'cert_1t688m7q',
+    previewImagePath: '/certificates/nestjs-advanced-concepts.webp',
+  },
+  {
+    id: 'nestjs-fundamentals',
+    title: 'NestJS Fundamentals',
+    issuer: 'NestJS (Official)',
+    category: 'backend',
+    issuedAt: '2026-09',
+    dateLabel: {
+      en: 'Sep 2026',
+      uk: 'Вересень 2026',
+      ru: 'Сентябрь 2026',
+    },
+    credentialId: 'cert_3mrs4nn5',
+    previewImagePath: '/certificates/nestjs-fundamentals.webp',
+  },
+  {
+    id: 'anthropic-claude-code',
+    title: 'Claude Code in Action',
+    issuer: 'Anthropic',
+    category: 'ai',
+    issuedAt: '2026-07',
+    dateLabel: {
+      en: 'Jul 2026',
+      uk: 'Липень 2026',
+      ru: 'Июль 2026',
+    },
+    credentialId: 'cirfruw735en',
+    verifyUrl: 'https://verify.skilljar.com/c/cirfruw735en',
+  },
+  {
+    id: 'google-ai-app-building',
+    title: 'AI for App Building',
+    issuer: 'Google (via Coursera)',
+    category: 'ai',
+    issuedAt: '2026-06',
+    dateLabel: {
+      en: 'Jun 2026',
+      uk: 'Червень 2026',
+      ru: 'Июнь 2026',
+    },
+    credentialId: '9YSSAPK599B5',
+    verifyUrl: 'https://www.coursera.org/account/accomplishments/verify/9YSSAPK599B5',
+  },
+  {
+    id: 'udemy-docker-complete',
+    title: 'Docker — Complete Docker Course',
+    issuer: 'Udemy',
+    category: 'devops',
+    issuedAt: '2026-09',
+    dateLabel: {
+      en: 'Sep 2026',
+      uk: 'Вересень 2026',
+      ru: 'Сентябрь 2026',
+    },
+    credentialId: 'UC-12f95ff9-ca00-4264-b556-a2feeb673294',
+    verifyUrl: 'https://ude.my/UC-12f95ff9-ca00-4264-b556-a2feeb673294',
   },
 ]
 

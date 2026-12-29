@@ -12,11 +12,19 @@ import {
   ArticleReactionInputSchema,
   AUTH_MODAL_SOURCES,
   AUTH_TOKEN_TYPES,
+  AUTHOR_CERTIFICATIONS,
   AUTHOR_CONTACTS,
+  AUTHOR_IMPACT_METRICS,
   AUTHOR_PROFILE,
+  AUTHOR_RECOMMENDATIONS,
   AUTHOR_SKILL_GROUPS,
+  AuthorCertificationSchema,
+  AuthorContactsSchema,
+  AuthorImpactMetricSchema,
+  AuthorRecommendationSchema,
   CLIENT_ANALYTICS_EVENTS,
   COMMERCIAL_EXPERIENCE,
+  CommercialExperienceItemSchema,
   DEFAULT_DEV_JWT_SECRET,
   DEFAULT_LOCALE,
   EXPLORATION_MILESTONES,
@@ -409,10 +417,33 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
 })
 
 describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
-  it('exports AUTHOR_PROFILE, contacts, skills, experience, and 20 public this-project guides', () => {
+  it('exports AUTHOR_PROFILE (6+ yrs), contacts, impact metrics, experience, recommendations, certifications, and 20 public this-project guides', () => {
+    expect(AUTHOR_PROFILE.yearsOfExperience).toBe('6+')
     expect(AUTHOR_PROFILE.contacts).toEqual(AUTHOR_CONTACTS)
+    expect(AuthorContactsSchema.parse(AUTHOR_CONTACTS)).toEqual(AUTHOR_CONTACTS)
+    expect(AUTHOR_IMPACT_METRICS).toHaveLength(4)
+    for (const metric of AUTHOR_IMPACT_METRICS) {
+      expect(AuthorImpactMetricSchema.safeParse(metric).success).toBe(true)
+    }
     expect(AUTHOR_SKILL_GROUPS.length).toBe(4)
-    expect(COMMERCIAL_EXPERIENCE.length).toBe(6)
+    expect(COMMERCIAL_EXPERIENCE).toHaveLength(6)
+    for (const role of COMMERCIAL_EXPERIENCE) {
+      expect(CommercialExperienceItemSchema.safeParse(role).success).toBe(true)
+      if (role.featured) {
+        expect(role.impactOutcome).toBeDefined()
+      }
+    }
+    expect(AUTHOR_RECOMMENDATIONS).toHaveLength(8)
+    expect(AUTHOR_RECOMMENDATIONS.filter((rec) => rec.featured)).toHaveLength(3)
+    expect(AUTHOR_RECOMMENDATIONS.filter((rec) => !rec.featured)).toHaveLength(5)
+    for (const rec of AUTHOR_RECOMMENDATIONS) {
+      expect(AuthorRecommendationSchema.safeParse(rec).success).toBe(true)
+    }
+    expect(AUTHOR_CERTIFICATIONS).toHaveLength(5)
+    for (const cert of AUTHOR_CERTIFICATIONS) {
+      expect(AuthorCertificationSchema.safeParse(cert).success).toBe(true)
+      expect(Boolean(cert.verifyUrl) || Boolean(cert.previewImagePath)).toBe(true)
+    }
     expect(THIS_PROJECT_PUBLIC_GUIDES).toHaveLength(20)
     expect(pickLocalized(AUTHOR_PROFILE.fullName, 'en')).toBe('Stanislav Krychevskyi')
     expect(pickLocalized(AUTHOR_PROFILE.fullName, 'ru')).toBe('Станислав Кричевский')
@@ -423,12 +454,14 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
     }
   })
 
-  it('localizes the ai-gateway subtopic label across en/uk/ru and exposes aiAssistantQuota source', () => {
+  it('localizes the ai-gateway subtopic label across en/uk/ru and exposes new social proof analytics events', () => {
     expect(formatKnowledgeSegmentLabel('ai-gateway', 'en')).toBe('AI Assistant & LLM Gateway')
     expect(formatKnowledgeSegmentLabel('ai-gateway', 'uk')).toBe('AI-асистент та LLM Gateway')
     expect(formatKnowledgeSegmentLabel('ai-gateway', 'ru')).toBe('AI-ассистент и LLM Gateway')
     expect(AUTH_MODAL_SOURCES.aiAssistantQuota).toBe('ai_assistant_quota')
     expect(CLIENT_ANALYTICS_EVENTS.aiAssistantOpened).toBe('ai_assistant_opened')
+    expect(CLIENT_ANALYTICS_EVENTS.recommendationLinkClicked).toBe('recommendation_link_clicked')
+    expect(CLIENT_ANALYTICS_EVENTS.certificationLinkClicked).toBe('certification_link_clicked')
     expect(SERVER_ANALYTICS_EVENTS.aiChatCompleted).toBe('ai_chat_completed')
   })
 
