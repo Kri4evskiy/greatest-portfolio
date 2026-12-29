@@ -21,6 +21,10 @@ import {
   SERVER_ANALYTICS_EVENTS,
 } from '@repo/shared-schemas'
 import { PostHogService } from '../../../common/observability/posthog.service.js'
+import { escapeTelegramHtml, TelegramNotifierService } from '../../../common/observability/telegram-notifier.service.js'
+import { BoundedTtlStore } from '../../../common/utils/bounded-ttl-store.util.js'
+import { RedisService } from '../../../redis/redis.service.js'
+import { REDIS_KEYS } from '../../../redis/redis-keys.js'
 import { type AiProviderAdapter, AiProviderError } from '../adapters/ai-provider.interface.js'
 import {
   AiProviderRegistry,
@@ -30,6 +34,11 @@ import {
 import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
 import {
   AI_HARD_STREAM_TIMEOUT_MS,
+  AI_LOCAL_ALERT_STORE_MAX_ENTRIES,
+  AI_PROVIDER_ENV_HINT,
+  AI_PROVIDER_FATAL_ALERT_TTL_SECONDS,
+  AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS,
+  AI_PROVIDER_FATAL_HTTP_STATUSES,
   AI_STREAM_CHUNK_BATCH_SIZE,
   CURATED_STARTER_MODEL_ID,
   LOCAL_FALLBACK_MODEL_ID,
@@ -119,6 +128,15 @@ type FailoverStreamOutcome =
     }
   | { completed: false }
 
+/** Detects non-transient config/deprecation HTTP errors (400/401/403/404) distinct from 429/5xx load noise. */
+function isFatalProviderHttpError(error: unknown): error is AiProviderError & { statusCode: number } {
+  return (
+    error instanceof AiProviderError &&
+    error.statusCode !== undefined &&
+    AI_PROVIDER_FATAL_HTTP_STATUSES.has(error.statusCode)
+  )
+}
+
 /**
  * Orchestrates the read-only AI Assistant pipeline:
  * per-provider limits -> Turnstile -> Tier 0 Curated -> Tier 1 Cache -> 6-key Lua Quota
@@ -128,6 +146,7 @@ type FailoverStreamOutcome =
 export class AiGatewayService implements OnModuleDestroy {
   private readonly logger = new Logger(AiGatewayService.name)
   private readonly activeControllers = new Set<AbortController>()
+  private readonly localFatalAlertStore: BoundedTtlStore
   private registry: AiProviderRegistry
   private options: AiGatewayServiceOptions
 
@@ -137,11 +156,14 @@ export class AiGatewayService implements OnModuleDestroy {
     @Inject(AiContextBuilderService) private readonly contextBuilder: AiContextBuilderService,
     @Inject(TurnstileService) private readonly turnstileService: TurnstileService,
     @Optional() @Inject(PostHogService) private readonly posthog?: PostHogService,
+    @Optional() @Inject(RedisService) private readonly redis?: RedisService,
+    @Optional() @Inject(TelegramNotifierService) private readonly telegram?: TelegramNotifierService,
   ) {
     this.registry = new AiProviderRegistry({ adapters: createDefaultAdapters() })
     this.options = {
       capabilitiesSummary: buildDefaultCapabilitiesSummary(),
     }
+    this.localFatalAlertStore = new BoundedTtlStore(AI_LOCAL_ALERT_STORE_MAX_ENTRIES, () => this.now())
   }
 
   static createForTesting(deps: {
@@ -150,10 +172,13 @@ export class AiGatewayService implements OnModuleDestroy {
     contextBuilder: AiContextBuilderService
     turnstileService: TurnstileService
     posthog?: PostHogService | undefined
+    redis?: RedisService | undefined
+    telegram?: TelegramNotifierService | undefined
     adapters?: ReadonlyMap<AiConcreteProviderId, AiProviderAdapter> | undefined
     nowMs?: (() => number) | undefined
     hardStreamTimeoutMs?: number | undefined
     circuitCooldownMs?: number | undefined
+    fatalCircuitCooldownMs?: number | undefined
     capabilitiesSummary?: string | undefined
   }): AiGatewayService {
     const instance = new AiGatewayService(
@@ -162,6 +187,8 @@ export class AiGatewayService implements OnModuleDestroy {
       deps.contextBuilder,
       deps.turnstileService,
       deps.posthog,
+      deps.redis,
+      deps.telegram,
     )
     const adapters =
       deps.adapters ??
@@ -172,6 +199,7 @@ export class AiGatewayService implements OnModuleDestroy {
       adapters,
       nowMs: deps.nowMs,
       circuitCooldownMs: deps.circuitCooldownMs,
+      fatalCircuitCooldownMs: deps.fatalCircuitCooldownMs,
     })
     instance.options = {
       nowMs: deps.nowMs,
@@ -707,7 +735,12 @@ export class AiGatewayService implements OnModuleDestroy {
           flight?.reject(error)
           return { completed: false }
         }
+        const fatalHttpError = !emittedFromAdapter && isFatalProviderHttpError(error) ? error : undefined
         if (emittedFromAdapter || isLastCandidate) {
+          if (fatalHttpError) {
+            this.registry.tripCircuit(adapter.id, { fatal: true })
+            void this.maybeSendFatalProviderAlert(adapter.id, adapter.model, fatalHttpError.statusCode)
+          }
           const errorCode =
             isHardTimedOut() || (error instanceof AiProviderError && error.code === AI_ERROR_CODE.UPSTREAM_TIMEOUT)
               ? AI_ERROR_CODE.UPSTREAM_TIMEOUT
@@ -731,6 +764,11 @@ export class AiGatewayService implements OnModuleDestroy {
           input.body.locale,
           failoverReason,
           `AI provider "${adapter.id}" failed pre-stream; failing over to "${candidates[i + 1]?.id ?? 'none'}": ${error instanceof Error ? error.message : String(error)}`,
+          {
+            model: adapter.model,
+            statusCode: error instanceof AiProviderError ? error.statusCode : undefined,
+            fatal: Boolean(fatalHttpError),
+          },
         )
       }
     }
@@ -793,15 +831,67 @@ export class AiGatewayService implements OnModuleDestroy {
     locale: string,
     reason: AiErrorCode,
     logMessage: string,
+    details?: {
+      model?: string | undefined
+      statusCode?: number | undefined
+      fatal?: boolean | undefined
+    },
   ): void {
-    this.registry.tripCircuit(fromProvider)
+    const isFatal = Boolean(details?.fatal)
+    this.registry.tripCircuit(fromProvider, { fatal: isFatal })
     this.posthog?.captureAnonymous(SERVER_ANALYTICS_EVENTS.aiChatProviderFailover, {
       fromProvider,
       toProvider: toProvider ?? AI_CONCRETE_PROVIDERS['local-fallback'],
       locale,
       reason,
+      ...(details?.statusCode !== undefined ? { statusCode: details.statusCode } : {}),
     })
     this.logger.warn(logMessage)
+    if (isFatal && details?.statusCode !== undefined && details.model) {
+      void this.maybeSendFatalProviderAlert(fromProvider, details.model, details.statusCode)
+    }
+  }
+
+  /**
+   * Sends a one-shot daily Telegram `#alerts` warning on non-transient HTTP 400/401/403/404 errors
+   * (deprecated model slug, broken permissions, or revoked API key) hidden behind `Auto` failover.
+   */
+  private async maybeSendFatalProviderAlert(
+    provider: AiConcreteProviderId,
+    model: string,
+    statusCode: number,
+  ): Promise<void> {
+    if (provider === AI_CONCRETE_PROVIDERS['local-fallback'] || !this.telegram) {
+      return
+    }
+    try {
+      const alertKey = REDIS_KEYS.aiProviderFatalAlertSent(provider, statusCode)
+      const redisClaim = await this.redis?.setIfNotExists(alertKey, '1', AI_PROVIDER_FATAL_ALERT_TTL_SECONDS)
+      const shouldAlert =
+        redisClaim !== undefined && redisClaim !== null
+          ? redisClaim
+          : this.localFatalAlertStore.claim(alertKey, AI_PROVIDER_FATAL_ALERT_TTL_SECONDS * 1_000)
+
+      if (!shouldAlert) {
+        return
+      }
+
+      const cooldownMinutes = Math.max(1, Math.round(AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS / 60_000))
+      const envHint = AI_PROVIDER_ENV_HINT[provider]
+      await this.telegram.sendNotification({
+        topic: 'alerts',
+        dedupKey: alertKey,
+        cooldownMs: AI_PROVIDER_FATAL_ALERT_TTL_SECONDS * 1_000,
+        html: [
+          `<b>AI Provider Fatal Error (HTTP ${statusCode})</b>`,
+          `Provider: <code>${escapeTelegramHtml(provider)}</code> · Model: <code>${escapeTelegramHtml(model)}</code>`,
+          `Circuit breaker opened for <b>${cooldownMinutes}m</b>; <code>Auto</code> is failing over to healthy providers.`,
+          `Action: Check <code>${escapeTelegramHtml(envHint)}</code> in Render env (model deprecated, slug changed, or key invalid).`,
+        ].join('\n'),
+      })
+    } catch (error: unknown) {
+      this.logger.warn(`Failed to dispatch fatal AI provider alert (${provider}/${statusCode}): ${String(error)}`)
+    }
   }
 
   private now(): number {

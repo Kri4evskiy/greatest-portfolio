@@ -119,7 +119,7 @@ Key invariants inside `OpenAiCompatibleAdapter.stream()`:
 
 ---
 
-## 3. Failover Chain, 60s Circuit Breaker & Per-Provider Privacy Isolation
+## 3. Failover Chain, Two-Speed (`60s` vs `15m`) Circuit Breaker & Per-Provider Privacy Isolation
 
 In `AiProviderRegistry` (`apps/api/src/modules/ai/adapters/ai-provider-registry.ts`), `createDefaultAdapters()` registers all five concrete adapters once using env-driven defaults (`DEFAULT_AI_MODELS` in `apps/api/src/config/app.config.ts`). Model rotation never requires UI edits or redeployments — update `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL`, or `NVIDIA_NIM_MODEL` on Render and restart.
 
@@ -131,6 +131,19 @@ The SSE `meta` event is emitted **only after the first visible chunk arrives** f
 - **Circuit-aware quota accounting:** `hasAvailableLiveProvider()` checks `!isCircuitOpen(id)` before reserving global daily quota (`180/day`), so requests never burn global budget when every cloud circuit is open.
 - **Explicit provider privacy isolation:** If a visitor explicitly selects `Cloudflare · Edge AI` (choosing its no-training policy) and Cloudflare fails or its circuit is open, the candidate chain degrades **strictly to `local-fallback`** — it never silently forwards that prompt to `OpenRouter` or another third party.
 - **Capability-gated visibility & live `Cooldown` status:** `GET /api/ai/config` distinguishes why a provider is disabled (`unavailableReason: 'unconfigured' | 'cooldown' | 'global_degraded'`) alongside `cooldownRemainingSeconds`. Unconfigured providers (like `NVIDIA NIM` before adding a key) show a muted `Offline` badge, while a provider cooling down after a timeout or `429` shows a warning **`Cooldown`** badge, a `Resumes in ~Ns` subtitle, an `(i)` tooltip icon, and `15s` auto-refetch in `useAiConfig` strictly while the sheet is open and a cooldown is active. For `openrouter/free`, the adapter also sends `reasoning: { effort: 'low', exclude: true }` with an `18s` TTFT ceiling so free reasoning models do not exhaust the timer inside hidden `<think>` blocks.
+
+### Silent Model Deprecation Guard (`15m` Fatal Circuit & One-Shot Telegram Alerts)
+
+Resilient `Auto` failover creates a subtle operational blind spot: if Groq or Cloudflare deprecates a pinned model slug (`HTTP 404` / `400`) or an API key expires (`401` / `403`), `Auto` silently recovers via the next provider and returns `200 OK` to the browser — so `Sentry` (5xx-only) never fires. Left unmonitored, the dead provider would probe and fail every `60s` for weeks, adding wasted round-trip latency before every failover and breaking manual selection of that provider.
+
+*(Note: env vars like `GROQ_MODEL` or `CLOUDFLARE_AI_MODEL` let you hot-swap a slug in Render in 30 seconds without rebuilding Docker, **not** auto-upgrade models — only `openrouter/free` dynamically routes across live free models.)*
+
+To eliminate daily news-watching while catching silent breakages immediately at `$0`:
+
+1. **Defensive SSE Parsing (`parseOpenAiSseLine`):** Reads strictly `parsed.choices?.[0]?.delta?.content`, safely ignoring unannounced upstream JSON fields, new enum values, `reasoning_content`, and keep-alives.
+2. **Two-Speed Circuit Breaker (`60s` vs `15m`):** Transient free-tier pressure (`429`, `408`, `5xx`, TTFT timeout) opens the standard **`60s`** circuit; non-transient config/deprecation statuses (`HTTP 400 / 401 / 403 / 404`) trip a **`15m`** fatal circuit (`AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS`) so a decommissioned slug is not hammered every minute.
+3. **One-Shot Daily Telegram `#alerts` Latch:** Strictly on `400/401/403/404` (never on noisy `429`/`503` spikes), `AiGatewayService.maybeSendFatalProviderAlert()` claims `ai:provider:fatal-alert:<provider>:<status>` via Redis `SET NX EX 86400` (with `BoundedTtlStore` fallback) and sends **at most one actionable alert per 24h** naming the provider, model slug, HTTP status, and exact Render env var (`GROQ_MODEL / GROQ_API_KEY`, etc.), while PostHog `ai_chat_provider_failover` also tags `statusCode`.
+4. **30-Day Maintenance Runbook:** A lightweight monthly review checklist lives in `.agents/dependency-maintenance.md` (Groq Deprecations, OpenRouter `Breaking` changelog, Cloudflare Workers AI models, and PostHog failover breakdown).
 
 ---
 

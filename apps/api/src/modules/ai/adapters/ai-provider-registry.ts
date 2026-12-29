@@ -13,6 +13,7 @@ import {
   AI_OPENROUTER_TTFT_TIMEOUT_MS,
   AI_PREFERRED_CLOUD_PROVIDER_ORDER,
   AI_PROVIDER_CIRCUIT_COOLDOWN_MS,
+  AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS,
   AUTO_PROVIDER_MODEL_HINT,
   buildCloudflareAiChatCompletionsUrl,
   CLOUDFLARE_AI_UNCONFIGURED_URL,
@@ -30,6 +31,7 @@ export interface AiProviderRegistryOptions {
   adapters: ReadonlyMap<AiConcreteProviderId, AiProviderAdapter>
   nowMs?: (() => number) | undefined
   circuitCooldownMs?: number | undefined
+  fatalCircuitCooldownMs?: number | undefined
 }
 
 /** Summarizes runtime mode, Redis presence, and configured cloud LLM providers for grounding context. */
@@ -98,19 +100,22 @@ export function createDefaultAdapters(): Map<AiConcreteProviderId, AiProviderAda
 }
 
 /**
- * Owns the configured LLM adapter map, per-provider 60s circuit breaker cooldowns,
- * failover candidate chain resolution, and public `/api/ai/config` provider projection.
+ * Owns the configured LLM adapter map, per-provider circuit breaker cooldowns
+ * (`60s` transient / `15m` fatal HTTP 400/401/403/404), failover candidate chain resolution,
+ * and public `/api/ai/config` provider projection.
  */
 export class AiProviderRegistry {
   private readonly circuitOpenUntil = new Map<AiConcreteProviderId, number>()
   private readonly adapters: ReadonlyMap<AiConcreteProviderId, AiProviderAdapter>
   private readonly nowMs: () => number
   private readonly circuitCooldownMs: number
+  private readonly fatalCircuitCooldownMs: number
 
   constructor(options: AiProviderRegistryOptions) {
     this.adapters = options.adapters
     this.nowMs = options.nowMs ?? Date.now
     this.circuitCooldownMs = options.circuitCooldownMs ?? AI_PROVIDER_CIRCUIT_COOLDOWN_MS
+    this.fatalCircuitCooldownMs = options.fatalCircuitCooldownMs ?? AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS
   }
 
   getAdapter(id: AiConcreteProviderId): AiProviderAdapter | undefined {
@@ -235,11 +240,12 @@ export class AiProviderRegistry {
   }
 
   /** Opens the circuit breaker for a failing cloud provider (`local-fallback` never trips). */
-  tripCircuit(id: AiConcreteProviderId): void {
+  tripCircuit(id: AiConcreteProviderId, options?: { fatal?: boolean | undefined }): void {
     if (id === AI_CONCRETE_PROVIDERS['local-fallback']) {
       return
     }
-    this.circuitOpenUntil.set(id, this.nowMs() + this.circuitCooldownMs)
+    const cooldownMs = options?.fatal ? this.fatalCircuitCooldownMs : this.circuitCooldownMs
+    this.circuitOpenUntil.set(id, this.nowMs() + cooldownMs)
   }
 
   isCircuitOpen(id: AiConcreteProviderId): boolean {

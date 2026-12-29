@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common'
 import { type AiStreamEvent, ROLES } from '@repo/shared-schemas'
 import { describe, expect, it, vi } from 'vitest'
+import type { TelegramNotifierService } from '../../../common/observability/telegram-notifier.service.js'
 import { type AiProviderAdapter, AiProviderError } from '../adapters/ai-provider.interface.js'
 import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
 import { AiGatewayHttpException } from '../ai-gateway.exception.js'
@@ -512,5 +513,154 @@ describe('AiGatewayService (Failover, Circuit Breaker, Tier 0/1 & Global Degrada
     if (key) {
       expect(await cacheService.getCachedResponse(key)).toBeNull()
     }
+  })
+
+  it('opens a 15m fatal circuit breaker and dispatches one daily Telegram #alerts notice on HTTP 404 (deprecated model)', async () => {
+    let currentTime = 1_000_000
+    const sendNotification = vi.fn().mockResolvedValue(true)
+    const telegramMock = { sendNotification } as unknown as TelegramNotifierService
+
+    const deprecatedGroq: AiProviderAdapter = {
+      id: 'groq',
+      model: 'qwen/qwen3.8-27b',
+      isConfigured: () => true,
+      stream() {
+        return {
+          [Symbol.asyncIterator]() {
+            return {
+              async next() {
+                throw new AiProviderError('Provider "groq" returned HTTP 404', 'PROVIDER_UNAVAILABLE', false, 404)
+              },
+            }
+          },
+        }
+      },
+    }
+
+    const healthyCloudflare: AiProviderAdapter = {
+      id: 'cloudflare',
+      model: '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+      isConfigured: () => true,
+      async *stream() {
+        yield { text: 'Served via Cloudflare failover.' }
+      },
+    }
+
+    const gateway = AiGatewayService.createForTesting({
+      quotaService: AiQuotaService.createForTesting({ globalDailyLimit: 180 }),
+      cacheService: AiCacheService.createForTesting(),
+      contextBuilder: new AiContextBuilderService(),
+      turnstileService: TurnstileService.createForTesting({ secretKey: undefined }),
+      telegram: telegramMock,
+      nowMs: () => currentTime,
+      adapters: new Map([
+        ['groq', deprecatedGroq],
+        ['cloudflare', healthyCloudflare],
+        ['local-fallback', new LocalFallbackAdapter()],
+      ]),
+    })
+
+    const events: AiStreamEvent[] = []
+    await gateway.handleChatStream({
+      requestId: 'fatal-404-1',
+      body: { message: 'Tell me about Prisma 7', locale: 'en', provider: 'auto', history: [] },
+      actor: { role: ROLES.USER, userId: 'u-fatal', ipHash: 'ip-fatal', cookieIdHash: 'cid-fatal' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: (ev) => events.push(ev),
+    })
+
+    expect(events[0]).toMatchObject({ type: 'meta', provider: 'cloudflare', source: 'live', degraded: false })
+
+    const configAfter = await gateway.getPublicConfig(
+      { role: ROLES.USER, userId: 'u-fatal', ipHash: 'ip-fatal', cookieIdHash: 'cid-fatal' },
+      ROLES.USER,
+    )
+    expect(configAfter.providers.find((p) => p.id === 'groq')).toMatchObject({
+      available: false,
+      unavailableReason: 'cooldown',
+      cooldownRemainingSeconds: 900,
+    })
+
+    await vi.waitFor(() => expect(sendNotification).toHaveBeenCalledTimes(1))
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        topic: 'alerts',
+        dedupKey: 'ai:provider:fatal-alert:groq:404',
+        html: expect.stringContaining('HTTP 404'),
+      }),
+    )
+    const sentHtml = String(sendNotification.mock.calls[0]?.[0]?.html ?? '')
+    expect(sentHtml).toContain('qwen/qwen3.8-27b')
+    expect(sentHtml).toContain('GROQ_MODEL / GROQ_API_KEY')
+
+    // After 15m cooldown expires within the same 24h window, circuit re-trips cleanly without spamming Telegram
+    currentTime += 16 * 60 * 1_000
+    await gateway.handleChatStream({
+      requestId: 'fatal-404-2',
+      body: { message: 'Tell me about Redis ZSET', locale: 'en', provider: 'auto', history: [] },
+      actor: { role: ROLES.USER, userId: 'u-fatal', ipHash: 'ip-fatal', cookieIdHash: 'cid-fatal' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: vi.fn(),
+    })
+    await Promise.resolve()
+    expect(sendNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps standard 60s circuit breaker and sends zero Telegram alerts on transient HTTP 429 / 503 errors', async () => {
+    const sendNotification = vi.fn().mockResolvedValue(true)
+    const telegramMock = { sendNotification } as unknown as TelegramNotifierService
+
+    const throttledGroq: AiProviderAdapter = {
+      id: 'groq',
+      model: 'qwen/qwen3.8-27b',
+      isConfigured: () => true,
+      stream() {
+        return {
+          [Symbol.asyncIterator]() {
+            return {
+              async next() {
+                throw new AiProviderError('Provider "groq" returned HTTP 429', 'PROVIDER_UNAVAILABLE', true, 429)
+              },
+            }
+          },
+        }
+      },
+    }
+
+    const gateway = AiGatewayService.createForTesting({
+      quotaService: AiQuotaService.createForTesting({ globalDailyLimit: 180 }),
+      cacheService: AiCacheService.createForTesting(),
+      contextBuilder: new AiContextBuilderService(),
+      turnstileService: TurnstileService.createForTesting({ secretKey: undefined }),
+      telegram: telegramMock,
+      nowMs: () => 2_000_000,
+      adapters: new Map([
+        ['groq', throttledGroq],
+        ['local-fallback', new LocalFallbackAdapter()],
+      ]),
+    })
+
+    await gateway.handleChatStream({
+      requestId: 'transient-429-1',
+      body: { message: 'Tell me about Next.js 16', locale: 'en', provider: 'auto', history: [] },
+      actor: { role: ROLES.GUEST, ipHash: 'ip-429', cookieIdHash: 'cid-429' },
+      signal: new AbortController().signal,
+      onPrepareHeaders: vi.fn(),
+      onEvent: vi.fn(),
+    })
+
+    const configAfter = await gateway.getPublicConfig(
+      { role: ROLES.GUEST, ipHash: 'ip-429', cookieIdHash: 'cid-429' },
+      ROLES.GUEST,
+    )
+    expect(configAfter.providers.find((p) => p.id === 'groq')).toMatchObject({
+      available: false,
+      unavailableReason: 'cooldown',
+      cooldownRemainingSeconds: 60,
+    })
+    await Promise.resolve()
+    expect(sendNotification).not.toHaveBeenCalled()
   })
 })

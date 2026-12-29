@@ -47,7 +47,7 @@ export const REDIS_KEYS = {
 
   // AI Assistant Gateway (`modules/ai`):
   // - 6-key anti-VPN quota counters (burst, guest IP/cookie daily, user daily, IP umbrella, global daily)
-  // - One-shot 80% global threshold Telegram alert latch (`aiQuotaGlobalAlertSent`)
+  // - One-shot 80% global threshold & fatal provider HTTP 400/401/403/404 Telegram alert latches (`aiQuotaGlobalAlertSent`, `aiProviderFatalAlertSent`)
   // - Cloudflare Turnstile replay shield (`aiTurnstileUsed`) & Tier 1 normalized response cache (`aiResponseCache`)
   aiQuotaBurst: (actorKey: string): string => `ai:quota:burst:${actorKey}`,
   aiQuotaGuestIpDaily: (ipHash: string, dateKey: string): string => `ai:quota:guest:ip:${ipHash}:${dateKey}`,
@@ -57,6 +57,8 @@ export const REDIS_KEYS = {
   aiQuotaIpAllDaily: (ipHash: string, dateKey: string): string => `ai:quota:ip-all:${ipHash}:${dateKey}`,
   aiQuotaGlobal: (dateKey: string): string => `ai:quota:global:${dateKey}`,
   aiQuotaGlobalAlertSent: (dateKey: string): string => `ai:quota:global:alert:${dateKey}`,
+  aiProviderFatalAlertSent: (provider: string, statusCode: number): string =>
+    `ai:provider:fatal-alert:${provider}:${statusCode}`,
   aiTurnstileUsed: (tokenHash: string): string => `ai:turnstile:used:${tokenHash}`,
   aiResponseCache: (locale: string, provider: string, questionHash: string): string =>
     `ai:cache:${locale}:${provider}:${questionHash}`,

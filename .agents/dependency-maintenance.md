@@ -64,6 +64,24 @@ Registry of temporary patches, security overrides, upstream workarounds, and def
 
 ---
 
+## Monthly AI Models & Free-Tier Check
+
+Review every **30–60 days** (or immediately whenever a one-shot Telegram `#alerts` notice fires for `HTTP 400/401/403/404`):
+
+- **Added:** `2026-12-29` | **Last Reviewed:** `2026-12-29`
+- **Locations:**
+  1. `apps/api/src/config/app.config.ts` (`DEFAULT_AI_MODELS`: `groq`, `openRouter`, `cloudflare`, `nvidiaNim`)
+  2. `apps/api/src/modules/ai/ai.constants.ts` (`AI_PROVIDER_FATAL_HTTP_STATUSES`, `AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS`, `AI_PROVIDER_ENV_HINT`)
+  3. `apps/api/src/modules/ai/services/ai-gateway.service.ts` (`maybeSendFatalProviderAlert`, 24h Redis `SET NX EX 86400` latch)
+- **Important Invariant:** Setting `GROQ_MODEL`, `CLOUDFLARE_AI_MODEL`, or `NVIDIA_NIM_MODEL` in Render env enables **30-second hot-swaps without code redeploys**, NOT automatic model upgrades. Only `OPENROUTER_MODEL=openrouter/free` auto-routes across surviving free models.
+- **Automated 24/7 Guard:** Non-transient `HTTP 400/401/403/404` responses trip a **`15m` circuit breaker** (instead of `60s`), fail over transparently in `Auto`, and send **1 Telegram `#alerts` message per 24h** naming the broken provider, model slug, and exact Render env var (`429`/`5xx` stay silent to avoid noise).
+- **30-Day Manual Audit Checklist:**
+  1. Check upstream deprecation/model pages: Groq Deprecations (`console.groq.com/docs/deprecations`), OpenRouter Changelog (`openrouter.ai/docs/changelog`, filter `Breaking`), Cloudflare Workers AI Models (`developers.cloudflare.com/workers-ai/models`), and NVIDIA NIM catalog (`build.nvidia.com`).
+  2. Check PostHog `ai_chat_provider_failover` (breakdown by `fromProvider` and `statusCode`) to spot rising `404`/`429` trends.
+  3. If a pinned slug is deprecated: (a) hot-swap the Render env var immediately (takes effect on restart, no build needed), then (b) update `DEFAULT_AI_MODELS` in `apps/api/src/config/app.config.ts` and bump `Last Reviewed` here.
+
+---
+
 ## Retired Workarounds
 
 - `2026-12-26` — **Storybook 11 + TypeScript 7 Side-by-Side `typescript6` (`packages/ui`)**: removed `@typescript/native` + `@typescript/typescript6` alias from `packages/ui/package.json` after upgrading Storybook to `11.1.0` (native TS `7.1.2` React docgen API verified cleanly across all 18 UI components in `storybook-static/services/core/docgen`, `pnpm --filter @repo/ui typecheck` & `build-storybook` clean).

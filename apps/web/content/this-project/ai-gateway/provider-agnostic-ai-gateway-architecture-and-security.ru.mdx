@@ -119,7 +119,7 @@ class ThinkTagFilter {
 
 ---
 
-## 3. Цепочка failover, 60s Circuit Breaker и изоляция приватности
+## 3. Цепочка failover, двухскоростной (`60s` против `15m`) Circuit Breaker и изоляция приватности
 
 `AiProviderRegistry` (`apps/api/src/modules/ai/adapters/ai-provider-registry.ts`) регистрирует все 5 адаптеров через `createDefaultAdapters()` на основе env-переменных (`DEFAULT_AI_MODELS` в `apps/api/src/config/app.config.ts`). Смена модели не требует правок UI или пересборки фронтенда — достаточно обновить `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL` или `NVIDIA_NIM_MODEL` на Render.
 
@@ -131,6 +131,19 @@ class ThinkTagFilter {
 - **Учёт circuit breaker в квоте:** `hasAvailableLiveProvider()` проверяет `!isCircuitOpen(id)` до списания глобального дневного лимита `180/day`.
 - **Изоляция приватности при явном выборе:** если пользователь явно выбрал `Cloudflare · Edge AI` (из-за политики no-training) и Cloudflare упал или находится в открытом circuit breaker, запрос откатывается **строго на `local-fallback`**, никогда не перенаправляясь в `OpenRouter`.
 - **Capability-gated список и живой статус `Cooldown`:** `GET /api/ai/config` различает причины недоступности (`unavailableReason: 'unconfigured' | 'cooldown' | 'global_degraded'`) и отдаёт `cooldownRemainingSeconds`. Ненастроенные провайдеры (например `NVIDIA NIM` без ключа) показываются с серым бейджем `Офлайн`, а временно охлаждающийся после таймаута/429 провайдер — с предупреждающим бейджем **`Пауза`**, подсказкой *«Восстановится через ~Nс»*, иконкой `(i)` с тултипом и авто-обновлением `useAiConfig` каждые `15s` (строго пока открыт чат и активен cooldown). Для пула `openrouter/free` дополнительно передаётся `reasoning: { effort: 'low', exclude: true }` и увеличенный `18s` TTFT-таймаут, чтобы reasoning-модели не сжигали лимит ожидания в скрытом `<think>`.
+
+### Защита от «тихого» вывода моделей (`15m` Fatal Circuit и One-Shot Telegram-алерты)
+
+Надёжный `Auto`-failover создаёт неочевидную слепую зону: если Groq или Cloudflare выведет из эксплуатации закреплённый slug модели (`HTTP 404` / `400`) либо истечёт API-ключ (`401` / `403`), режим `Auto` молча переключится на следующего провайдера и вернёт пользователю `200 OK` — поэтому `Sentry` (ловит только `5xx`) ничего не пришлёт. Без отдельного сигнала сломанный провайдер мог бы неделями ловить `404` каждые `60s`, замедляя каждый первый запрос перед failover и оставаясь сломанным при ручном выборе.
+
+*(Важно: env-переменные `GROQ_MODEL` / `CLOUDFLARE_AI_MODEL` дают **горячую замену за 30 секунд в Render без пересборки Docker**, но не обновляют модели сами — автоматически перебирает живые бесплатные модели только мета-роутер `openrouter/free`.)*
+
+Чтобы не мониторить новости провайдеров ежедневно и при этом узнавать о поломке мгновенно за `$0`:
+
+1. **Оборонительный парсинг SSE (`parseOpenAiSseLine`):** читает строго `parsed.choices?.[0]?.delta?.content`, безопасно игнорируя неанонсированные новые поля JSON, значения enum, `reasoning_content` и keep-alive.
+2. **Двухскоростной Circuit Breaker (`60s` против `15m`):** временная нагрузка free-tier (`429`, `408`, `5xx`, TTFT-таймаут) открывает стандартный **`60s`** circuit; фатальные ошибки конфигурации/deprecation (`HTTP 400 / 401 / 403 / 404`) открывают **`15m`** circuit (`AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS`), чтобы не долбить удалённую модель каждую минуту.
+3. **One-Shot суточная защёлка в Telegram `#alerts`:** строго при `400/401/403/404` (никогда на шумных `429`/`503`) `AiGatewayService.maybeSendFatalProviderAlert()` захватывает ключ `ai:provider:fatal-alert:<provider>:<status>` через Redis `SET NX EX 86400` (с fallback в `BoundedTtlStore`) и отправляет **не более 1 уведомления за 24 часа** с именем провайдера, slug модели, HTTP-кодом и точной env-переменной в Render (`GROQ_MODEL / GROQ_API_KEY` и т.д.), а PostHog `ai_chat_provider_failover` дополнительно фиксирует `statusCode`.
+4. **Регламент ревизии раз в 30–60 дней:** короткий чек-лист проверки deprecations (`Groq`, `OpenRouter Breaking`, `Cloudflare Workers AI`, PostHog-статистика) закреплён в `.agents/dependency-maintenance.md`.
 
 ---
 

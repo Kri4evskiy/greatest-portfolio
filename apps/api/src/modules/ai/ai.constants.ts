@@ -13,6 +13,10 @@ export const AI_OPENROUTER_REASONING_BODY = {
 } as const
 export const AI_HARD_STREAM_TIMEOUT_MS = 30_000
 export const AI_PROVIDER_CIRCUIT_COOLDOWN_MS = 60_000
+/** Longer 15-minute cooldown for non-transient HTTP 400/401/403/404 errors (deprecated model slug or invalid key). */
+export const AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS = 15 * 60 * 1_000
+export const AI_PROVIDER_FATAL_ALERT_TTL_SECONDS = 86_400
+export const AI_PROVIDER_FATAL_HTTP_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404])
 export const AI_OPENAI_DEFAULT_TEMPERATURE = 0.25
 
 // --- Caching & In-Memory Bounds ---
@@ -115,6 +119,14 @@ export const AI_PREFERRED_CLOUD_PROVIDER_ORDER: readonly AiConcreteProviderId[] 
   AI_CONCRETE_PROVIDERS.cloudflare,
   AI_CONCRETE_PROVIDERS['nvidia-nim'],
 ]
+
+export const AI_PROVIDER_ENV_HINT: Record<AiConcreteProviderId, string> = {
+  groq: 'GROQ_MODEL / GROQ_API_KEY',
+  openrouter: 'OPENROUTER_MODEL / OPENROUTER_API_KEY',
+  cloudflare: 'CLOUDFLARE_AI_MODEL / CLOUDFLARE_AI_TOKEN',
+  'nvidia-nim': 'NVIDIA_NIM_MODEL / NVIDIA_NIM_API_KEY',
+  'local-fallback': 'local-fallback',
+}
 
 export function buildCloudflareAiChatCompletionsUrl(accountId: string): string {
   return `${CLOUDFLARE_AI_API_BASE_URL}/${encodeURIComponent(accountId)}${CLOUDFLARE_AI_CHAT_COMPLETIONS_SUFFIX}`

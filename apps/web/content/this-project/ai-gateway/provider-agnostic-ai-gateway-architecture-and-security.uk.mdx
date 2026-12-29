@@ -119,7 +119,7 @@ class ThinkTagFilter {
 
 ---
 
-## 3. Ланцюжок failover, 60s Circuit Breaker та ізоляція приватності
+## 3. Ланцюжок failover, двошвидкісний (`60s` проти `15m`) Circuit Breaker та ізоляція приватності
 
 `AiProviderRegistry` (`apps/api/src/modules/ai/adapters/ai-provider-registry.ts`) реєструє всі 5 адаптерів через `createDefaultAdapters()` на основі env-змінних (`DEFAULT_AI_MODELS` в `apps/api/src/config/app.config.ts`). Ротація моделей не потребує правок UI чи перезбірки фронтенду — достатньо оновити `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_AI_MODEL` або `NVIDIA_NIM_MODEL` на Render.
 
@@ -131,6 +131,19 @@ class ThinkTagFilter {
 - **Урахування circuit breaker у квоті:** `hasAvailableLiveProvider()` перевіряє `!isCircuitOpen(id)` до списання глобального денного ліміту `180/day`.
 - **Ізоляція приватності при явному виборі:** якщо користувач явно обрав `Cloudflare · Edge AI` (через політику no-training) і Cloudflare недоступний, запит відкочується **суворо на `local-fallback`**, ніколи не перенаправляючись до `OpenRouter`.
 - **Capability-gated список і живий статус `Cooldown`:** `GET /api/ai/config` розрізняє причини недоступності (`unavailableReason: 'unconfigured' | 'cooldown' | 'global_degraded'`) і повертає `cooldownRemainingSeconds`. Ненастроєні провайдери (як `NVIDIA NIM` без ключа) показуються із сірим бейджем `Офлайн`, а тимчасово охолоджуваний після таймауту/429 провайдер — із попереджувальним бейджем **`Пауза`**, підказкою *«Відновиться через ~Nс»*, іконкою `(i)` з тултіпом та автооновленням `useAiConfig` кожні `15s` (суворо поки відкрито чат і активний cooldown). Для пулу `openrouter/free` додатково передається `reasoning: { effort: 'low', exclude: true }` та розширений `18s` TTFT-таймаут, щоб reasoning-моделі не спалювали ліміт очікування у прихованому `<think>`.
+
+### Захист від «тихого» виведення моделей (`15m` Fatal Circuit і One-Shot Telegram-алерти)
+
+Надійний `Auto`-failover створює неочевидну сліпу зону: якщо Groq або Cloudflare виведе з експлуатації закріплений slug моделі (`HTTP 404` / `400`) чи протухне API-ключ (`401` / `403`), режим `Auto` мовчки перемкнеться на наступного провайдера й поверне браузеру `200 OK` — тому `Sentry` (ловить лише `5xx`) нічого не надішле. Без окремого сигналу зламаний провайдер міг би тижнями ловити `404` кожні `60s`, сповільнюючи кожен перший запит перед failover і залишаючись зламаним при ручному виборі.
+
+*(Важливо: env-змінні `GROQ_MODEL` / `CLOUDFLARE_AI_MODEL` дають **гарячу заміну за 30 секунд у Render без перезбірки Docker**, але не оновлюють моделі самі — автоматично перебирає живі безкоштовні моделі лише мета-роутер `openrouter/free`.)*
+
+Щоб не моніторити новини провайдерів щодня й водночас дізнаватися про поломку миттєво за `$0`:
+
+1. **Оборонний парсинг SSE (`parseOpenAiSseLine`):** читає суворо `parsed.choices?.[0]?.delta?.content`, безпечно ігноруючи неанонсовані нові поля JSON, значення enum, `reasoning_content` і keep-alive.
+2. **Двошвидкісний Circuit Breaker (`60s` проти `15m`):** тимчасове навантаження free-tier (`429`, `408`, `5xx`, TTFT-таймаут) відкриває стандартний **`60s`** circuit; фатальні помилки конфігурації/deprecation (`HTTP 400 / 401 / 403 / 404`) відкривають **`15m`** circuit (`AI_PROVIDER_FATAL_CIRCUIT_COOLDOWN_MS`), щоб не бити в видалену модель щохвилини.
+3. **One-Shot добова засувка у Telegram `#alerts`:** суворо при `400/401/403/404` (ніколи на шумних `429`/`503`) `AiGatewayService.maybeSendFatalProviderAlert()` захоплює ключ `ai:provider:fatal-alert:<provider>:<status>` через Redis `SET NX EX 86400` (із fallback у `BoundedTtlStore`) і надсилає **щонайбільше 1 сповіщення за 24 години** з назвою провайдера, slug моделі, HTTP-статусом і точною env-змінною в Render (`GROQ_MODEL / GROQ_API_KEY` тощо), а PostHog `ai_chat_provider_failover` додатково фіксує `statusCode`.
+4. **Регламент ревізії раз на 30–60 днів:** короткий чек-лист перевірки deprecations (`Groq`, `OpenRouter Breaking`, `Cloudflare Workers AI`, статистика PostHog) закріплено в `.agents/dependency-maintenance.md`.
 
 ---
 
