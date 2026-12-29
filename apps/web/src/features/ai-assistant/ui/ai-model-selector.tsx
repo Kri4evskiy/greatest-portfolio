@@ -18,7 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@repo/ui'
-import { Check, ChevronDown, Info } from 'lucide-react'
+import { Check, ChevronDown, Info, Loader2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { type KeyboardEvent, useRef, useState } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -31,6 +31,7 @@ interface AiModelSelectorProps {
   selectedProvider: AiProviderId
   locale: SupportedLocale
   disabled?: boolean | undefined
+  isLoading?: boolean | undefined
   onChange: (provider: AiProviderId) => void
 }
 
@@ -45,6 +46,7 @@ export function AiModelSelector({
   selectedProvider,
   locale,
   disabled = false,
+  isLoading = false,
   onChange,
 }: AiModelSelectorProps) {
   const t = useTranslations('AiAssistant')
@@ -53,7 +55,8 @@ export function AiModelSelector({
 
   const activeOption = providers.find((item) => item.id === selectedProvider) ?? providers[0]
   const activeProfile = AI_PROVIDER_PROFILES[selectedProvider]
-  const isMenuOpen = menuOpen && !disabled
+  const isTriggerDisabled = disabled || isLoading
+  const isMenuOpen = menuOpen && !isTriggerDisabled
 
   const handleSelectChange = (providerId: AiProviderId) => {
     trackEvent(CLIENT_ANALYTICS_EVENTS.aiAssistantProviderSelected, {
@@ -98,7 +101,8 @@ export function AiModelSelector({
             type="button"
             variant="ghost"
             size="sm"
-            disabled={disabled}
+            disabled={isTriggerDisabled}
+            aria-busy={isLoading || undefined}
             aria-haspopup="listbox"
             aria-expanded={isMenuOpen}
             aria-label={t('providers.selectorAria')}
@@ -106,10 +110,14 @@ export function AiModelSelector({
             className="h-7 max-w-[175px] gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground hover:bg-accent/70 hover:text-foreground"
           >
             <span className="truncate">{activeOption?.label ?? activeProfile.label}</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={`h-3 w-3 shrink-0 opacity-75 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`}
-            />
+            {isLoading ? (
+              <Loader2 aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin opacity-70" />
+            ) : (
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-3 w-3 shrink-0 opacity-75 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`}
+              />
+            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent side="top" align="start" sideOffset={8} className="w-68 p-1">

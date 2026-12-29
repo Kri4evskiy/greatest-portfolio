@@ -223,6 +223,7 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     renderSheet()
 
     expect(await screen.findByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
+    expect(screen.getByTestId('ai-starter-zero-quota')).toHaveTextContent('0 quota')
     expect(screen.getByTestId('ai-chat-input')).toHaveAttribute('data-ph-no-capture', 'true')
     expect(screen.getByTestId('ai-chat-input')).toHaveAttribute('data-gramm', 'false')
     expect(screen.getByTestId('ai-char-counter')).toHaveTextContent('0/250')
@@ -238,8 +239,9 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     expect(await screen.findByText(/19 ADRs/)).toBeInTheDocument()
     expect(screen.getByTestId('ai-quota-badge')).toHaveTextContent('3 / 3 today')
 
-    // Remaining unclicked quick prompts stay available inline below the answer (already-clicked starter is hidden)
+    // Remaining unclicked quick prompts stay available inline below the answer (already-clicked starter & turn-1 0-quota label are hidden)
     expect(await screen.findByTestId('ai-followup-starters')).toBeInTheDocument()
+    expect(screen.queryByTestId('ai-starter-zero-quota')).not.toBeInTheDocument()
     expect(screen.queryByTestId('ai-starter-stack_overview')).not.toBeInTheDocument()
     expect(screen.getByTestId('ai-starter-zero_dollar_cloud')).toBeInTheDocument()
   })

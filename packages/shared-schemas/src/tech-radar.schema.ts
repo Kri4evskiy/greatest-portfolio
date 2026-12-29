@@ -303,7 +303,7 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
     adrWhere:
       'Модуль apps/api/src/modules/ai/* (AiGatewayService + AiProviderRegistry), SSoT в packages/shared-schemas/src/ai.schema.ts и ленивый UI apps/web/src/features/ai-assistant/*.',
     adrHow:
-      'Нативный Node 24 fetch + OpenAiCompatibleAdapter (Groq, OpenRouter :free, Cloudflare Workers AI, опц. NVIDIA NIM) + LocalFallback с 60s circuit breaker и deferred SSE failover; Cloudflare Turnstile (capability-gated CSP) + HttpOnly HMAC kb_ai_guest_id + 6-key Redis Lua (3/min, 3/day guest -> 10/day user, 180/day global); MiniSearch BM25 + Off-Topic Guard, KV-Prefix caching, Tier 0/1 кэш, 0 KB initial bundle и Sentry scrubbing.',
+      'Вместо тяжёлых SDK написан тонкий адаптер поверх нативного Node 24 fetch для 4 бесплатных провайдеров (Groq, OpenRouter :free, Cloudflare Workers AI и NVIDIA NIM) с автоматическим failover до локального офлайн-адаптера. Временные сбои (429/5xx) изолируются на 60 секунд, а фатальные ошибки вроде удалённой модели (400/401/403/404) — на 15 минут с суточным алертом в Telegram #alerts. Защиту и бюджет $0/мес держат Cloudflare Turnstile, HttpOnly cookie kb_ai_guest_id без PII, атомарные квоты в Redis Lua (3/день гость, 10/день после входа, общий лимит 180/день), поиск по публичным данным на MiniSearch BM25 с отсечением оффтопа и ленивый UI-виджет с очисткой промптов в Sentry.',
   },
 ] as const
 
@@ -587,7 +587,7 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     adrWhere:
       'Backend apps/api/src/modules/ai/* (AiGatewayService + AiProviderRegistry), shared contracts in packages/shared-schemas/src/ai.schema.ts, and lazy UI in apps/web/src/features/ai-assistant/*.',
     adrHow:
-      'Node 24 native fetch + OpenAiCompatibleAdapter (Groq, OpenRouter :free, Cloudflare Workers AI, optional NVIDIA NIM) + LocalFallback with 60s circuit breakers and deferred SSE failover; capability-gated Cloudflare Turnstile CSP + HttpOnly HMAC kb_ai_guest_id + 6-key Redis Lua (3/min, 3/day guest -> 10/day user, 180/day global); MiniSearch BM25 + Off-Topic Guard, KV-prefix caching, Tier 0/1 cache, 0 KB initial bundle, and Sentry scrubbing.',
+      'Built a thin native Node 24 fetch adapter across four free-tier providers (Groq, OpenRouter :free, Cloudflare Workers AI, and NVIDIA NIM) with automatic failover down to a local offline fallback. Transient spikes (429/5xx) trip a 60s circuit breaker, while fatal config or model-deprecation errors (400/401/403/404) open a 15m circuit with a once-daily Telegram #alerts notice. Protection and $0/mo discipline are enforced by Cloudflare Turnstile, an HttpOnly zero-PII guest cookie, atomic Redis Lua quotas (3/day guest, 10/day signed-in, 180/day global cap), MiniSearch BM25 grounding with an off-topic guard, and a lazy 0 KB UI widget with Sentry prompt scrubbing.',
   },
 ] as const
 
@@ -870,7 +870,7 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
     adrWhere:
       'Модуль apps/api/src/modules/ai/* (AiGatewayService + AiProviderRegistry), SSoT у packages/shared-schemas/src/ai.schema.ts та лінивий UI apps/web/src/features/ai-assistant/*.',
     adrHow:
-      'Нативний Node 24 fetch + OpenAiCompatibleAdapter (Groq, OpenRouter :free, Cloudflare Workers AI, опц. NVIDIA NIM) + LocalFallback із 60s circuit breaker та deferred SSE failover; Cloudflare Turnstile (capability-gated CSP) + HttpOnly HMAC kb_ai_guest_id + 6-key Redis Lua (3/min, 3/day guest -> 10/day user, 180/day global); MiniSearch BM25 + Off-Topic Guard, KV-Prefix caching, Tier 0/1 кеш, 0 KB initial bundle і Sentry scrubbing.',
+      'Замість важких SDK написано тонкий адаптер на нативному Node 24 fetch для 4 безкоштовних провайдерів (Groq, OpenRouter :free, Cloudflare Workers AI та NVIDIA NIM) з автоматичним failover до локального офлайн-адаптера. Тимчасові збої (429/5xx) ізолюються на 60 секунд, а фатальні помилки на кшталт видаленої моделі (400/401/403/404) — на 15 хвилин із добовим алертом у Telegram #alerts. Захист і бюджет $0/міс тримають Cloudflare Turnstile, HttpOnly cookie kb_ai_guest_id без PII, атомарні квоти в Redis Lua (3/день гість, 10/день після входу, загальна стеля 180/день), пошук по публічних даних на MiniSearch BM25 із відсіканням оффтопу та лінивий UI-віджет з очищенням промптів у Sentry.',
   },
 ] as const
 

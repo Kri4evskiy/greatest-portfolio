@@ -57,7 +57,7 @@ export type LoginInput = z.infer<typeof LoginSchema>
 
 ## 5. Provider-Agnostic AI Gateway за `$0/міс` (ADR #19)
 
-Публічний AI-консьєрж портфоліо побудований на zero-dependency Strategy Pattern (`apps/api/src/modules/ai/*`) поверх безкоштовних OpenAI-сумісних провайдерів (`Groq`, `OpenRouter :free`, `Cloudflare Workers AI`, опціонально `NVIDIA NIM`) та офлайн-адаптера `LocalFallbackAdapter`:
+Публічний AI-консьєрж портфоліо побудований на zero-dependency Strategy Pattern (`apps/api/src/modules/ai/*`) поверх безкоштовних OpenAI-сумісних провайдерів (`Groq`, `OpenRouter :free`, `Cloudflare Workers AI`, `NVIDIA NIM`) та офлайн-адаптера `LocalFallbackAdapter`:
 
 - **Anti-Abuse та `$0/міс` FinOps:** capability-gated CSP для Cloudflare Turnstile, `HttpOnly` HMAC-кука `kb_ai_guest_id`, атомарна 6-ключова Redis Lua-квота (`3/хв`, `3/день` гість ➔ `10/день` після входу, `180/день` глобальний circuit breaker) і кеш Tier 0/1 із Single-Flight дедуплікацією.
 - **Zero-DB Grounding і лінивий UI:** `MiniSearch` BM25/TF-IDF + Off-Topic Scope Guard по 45 публічних SSoT-картках (`19 ADR + 6 компаній + 20 гайдів`), статичний KV-prefix кеш (`< 1 800` вхідних токенів) та лінивий віджет (`0 KB` в initial bundle) суворо на публічних маршрутах.

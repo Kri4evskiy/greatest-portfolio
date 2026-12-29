@@ -18,6 +18,7 @@ interface AiChatComposerProps {
   maxInputChars: number
   isOverLimit: boolean
   isStreaming: boolean
+  isConfigPending?: boolean | undefined
   isVerifyingTurnstile: boolean
   shouldMountTurnstile: boolean
   turnstileSiteKey: string | undefined
@@ -36,6 +37,7 @@ export function AiChatComposer({
   maxInputChars,
   isOverLimit,
   isStreaming,
+  isConfigPending = false,
   isVerifyingTurnstile,
   shouldMountTurnstile,
   turnstileSiteKey,
@@ -96,6 +98,7 @@ export function AiChatComposer({
             selectedProvider={selectedProvider}
             locale={locale}
             disabled={isStreaming}
+            isLoading={isConfigPending}
             onChange={onSelectProvider}
           />
 

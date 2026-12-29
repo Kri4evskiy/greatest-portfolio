@@ -170,6 +170,7 @@ export function AiAssistantSheet({ locale, isOpen, onClose }: AiAssistantSheetPr
           maxInputChars={chat.maxInputChars}
           isOverLimit={chat.isOverLimit}
           isStreaming={chat.isStreaming}
+          isConfigPending={chat.isConfigPending}
           isVerifyingTurnstile={chat.isVerifyingTurnstile}
           shouldMountTurnstile={chat.shouldMountTurnstile}
           turnstileSiteKey={chat.turnstileSiteKey}

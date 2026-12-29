@@ -8,7 +8,7 @@ import {
   type SupportedLocale,
   TECH_RADAR_COUNT,
 } from '@repo/shared-schemas'
-import { Badge, Button } from '@repo/ui'
+import { Button } from '@repo/ui'
 import { useTranslations } from 'next-intl'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 
@@ -30,7 +30,8 @@ export function AiStarterChips({
   onSelect,
 }: AiStarterChipsProps) {
   const t = useTranslations('AiAssistant.starters')
-  const showZeroQuota = selectedProvider === AI_PROVIDERS.auto
+  // Tier 0 curated starters (0 quota) apply only in Auto mode on turn 1 (`!compact`).
+  const showZeroQuota = !compact && selectedProvider === AI_PROVIDERS.auto
   const visibleIds = excludeIds ? AI_STARTER_PROMPT_IDS.filter((id) => !excludeIds.has(id)) : AI_STARTER_PROMPT_IDS
 
   if (visibleIds.length === 0) {
@@ -42,14 +43,18 @@ export function AiStarterChips({
       data-testid={compact ? 'ai-followup-starters' : 'ai-initial-starters'}
       className={compact ? 'space-y-1.5 border-t border-border/50 pt-3' : 'space-y-2'}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="flex min-h-4 items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-semibold uppercase leading-4 tracking-wider text-muted-foreground">
           {compact ? t('followUpHeading') : t('heading')}
         </span>
         {showZeroQuota ? (
-          <Badge variant="success" size="sm" className="font-mono text-[10px]">
+          <span
+            data-testid="ai-starter-zero-quota"
+            className="inline-flex items-center gap-1.5 font-mono text-[10px] leading-4 text-muted-foreground"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-brand-accent/80" aria-hidden="true" />
             {t('zeroQuotaBadge')}
-          </Badge>
+          </span>
         ) : null}
       </div>
 
