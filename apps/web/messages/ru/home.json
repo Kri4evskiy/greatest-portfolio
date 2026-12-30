@@ -1,11 +1,11 @@
 {
   "Hero": {
-    "statusLine": "Открыт к ролям Senior Frontend / Fullstack · Киев / Удалённо · 6+ лет",
+    "statusLine": "Открыт к ролям Senior Fullstack / Frontend · Киев / Удалённо · 6+ лет",
     "headlinePrefix": "Senior Full-Stack инженер, создающий",
     "headlineAccent": "надёжные",
     "headlineSuffix": "веб-системы.",
-    "lead": "6+ лет коммерческой разработки высоконагруженных интерфейсов на React и Next.js, визуальных графов (XYFlow, D3.js) и строго типизированных бэкендов на NestJS с измеримым ускорением LCP/TTI.",
-    "description": "Frontend Engineer с 6+ годами коммерческого опыта в экосистеме React и Next.js с компетенциями Fullstack (Node.js, NestJS, Python, PostgreSQL). Специализируюсь на оптимизации производительности (-15–40% LCP/TTI), визуальных графах и воркфлоу (XYFlow, D3.js), строгой сквозной типизации и AI-инжиниринге (Cursor, Claude, LLM workflows).",
+    "lead": "6+ лет проектирования масштабируемых платформ на React и Next.js (50k+ DAU), визуальных графов (XYFlow, D3.js) и бэкендов на NestJS / Node.js с ускорением LCP/TTI до 40%.",
+    "description": "Senior Fullstack Engineer (Frontend-Heavy) с 6+ годами коммерческого опыта в экосистеме React и Next.js, а также Node.js / NestJS / Python. Проектирую масштабируемые платформы на 50 000+ DAU с ускорением LCP/TTI до 40%, визуальные конструкторы (XYFlow, D3.js) и применяю AI-native разработку (spec-driven и agentic workflows).",
     "ctaPrimary": "Изучить архитектуру",
     "ctaSecondary": "Открыть CV (PDF)",
     "capabilitiesIndex": "КОМПЕТЕНЦИИ",
@@ -77,7 +77,7 @@
     "hideEarlierRoles": "Свернуть ранний коммерческий опыт (2020 – 2022)",
     "educationHeading": "Образование",
     "languagesHeading": "Языки и Инженерный процесс",
-    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot и структурированные LLM-воркфлоу",
+    "aiWorkflowsNote": "AI-Native Workflow: Claude Code, Cursor, OpenCode · Spec-Driven и Agentic-разработка",
     "certificationsHeading": "Сертификаты",
     "certificationsSummary": "Official NestJS (×2) · Anthropic · Google · Docker",
     "certificationsCta": "Открыть сертификаты в /cv",
@@ -92,7 +92,7 @@
         "saas-automation": "Automation SaaS",
         "crypto-rwa": "Crypto и RWA",
         "ecommerce": "E-Commerce",
-        "b2b-product": "B2B Продукт"
+        "b2b-product": "B2B Платформа"
       }
     }
   },

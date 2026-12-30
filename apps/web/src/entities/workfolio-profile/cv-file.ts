@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { cache } from 'react'
 
+export type CvDocumentVariant = 'ats' | 'visual'
+
 export interface CvFileMetadata {
   exists: boolean
   fileName: string
@@ -11,7 +13,22 @@ export interface CvFileMetadata {
   updatedAt: string
 }
 
-const CANONICAL_DOWNLOAD_NAME = 'Stanislav_Krychevskyi_CV.pdf'
+export interface CvDocumentOption extends CvFileMetadata {
+  variant: CvDocumentVariant
+}
+
+export interface CvDocumentsCollection {
+  defaultVariant: CvDocumentVariant
+  primary: CvDocumentOption
+  variants: readonly CvDocumentOption[]
+}
+
+const DOWNLOAD_FILE_NAMES: Record<CvDocumentVariant, string> = {
+  ats: 'Stanislav_Krychevskyi_CV_ATS.pdf',
+  visual: 'Stanislav_Krychevskyi_CV_Visual.pdf',
+}
+
+const COLORED_PDF_PATTERN = /colou?red/i
 
 function resolveCvDirectory(): string {
   const candidates = [path.join(process.cwd(), 'public', 'cv'), path.join(process.cwd(), 'apps', 'web', 'public', 'cv')]
@@ -25,60 +42,86 @@ function resolveCvDirectory(): string {
   return candidates[0] ?? path.join(process.cwd(), 'public', 'cv')
 }
 
+function classifyCvVariant(fileName: string): CvDocumentVariant {
+  return COLORED_PDF_PATTERN.test(fileName) ? 'visual' : 'ats'
+}
+
+function buildMissingFallbackOption(): CvDocumentOption {
+  const fallbackName = DOWNLOAD_FILE_NAMES.ats
+  return {
+    variant: 'ats',
+    exists: false,
+    fileName: fallbackName,
+    publicUrl: `/cv/${fallbackName}`,
+    downloadFileName: fallbackName,
+    sizeKb: 0,
+    updatedAt: '',
+  }
+}
+
 /**
- * Automatically detects the most recently updated .pdf file inside `apps/web/public/cv/`.
- * Appends `?v=<mtimeMs>` cache-buster so replacing the file immediately invalidates stale browser caches.
+ * Deterministically loads available CV PDFs inside `apps/web/public/cv/` by filename
+ * (never `mtimeMs`, which becomes identical after git clones / CI builds).
+ * Always places the monochrome ATS PDF first as the default variant when present.
  */
-export const getLatestCvFileMetadata = cache(function getLatestCvFileMetadata(): CvFileMetadata {
+export const getCvDocumentsCollection = cache(function getCvDocumentsCollection(): CvDocumentsCollection {
   const cvDir = resolveCvDirectory()
+  const fallback = buildMissingFallbackOption()
 
   if (!fs.existsSync(cvDir)) {
     return {
-      exists: false,
-      fileName: CANONICAL_DOWNLOAD_NAME,
-      publicUrl: `/cv/${CANONICAL_DOWNLOAD_NAME}`,
-      downloadFileName: CANONICAL_DOWNLOAD_NAME,
-      sizeKb: 0,
-      updatedAt: '',
+      defaultVariant: fallback.variant,
+      primary: fallback,
+      variants: [fallback],
     }
   }
 
   const pdfEntries = fs
     .readdirSync(cvDir)
     .filter((name) => name.toLowerCase().endsWith('.pdf'))
+    .sort((a, b) => a.localeCompare(b))
     .map((name) => {
       const fullPath = path.join(cvDir, name)
       const stat = fs.statSync(fullPath)
+      const variant = classifyCvVariant(name)
+      const versionToken = Math.floor(stat.mtimeMs)
       return {
-        name,
-        size: stat.size,
-        mtimeMs: stat.mtimeMs,
-        mtimeIso: stat.mtime.toISOString().slice(0, 10),
-      }
+        variant,
+        exists: true,
+        fileName: name,
+        publicUrl: `/cv/${encodeURIComponent(name)}?v=${versionToken}`,
+        downloadFileName: DOWNLOAD_FILE_NAMES[variant],
+        sizeKb: Math.max(1, Math.round(stat.size / 1024)),
+        updatedAt: stat.mtime.toISOString().slice(0, 10),
+      } satisfies CvDocumentOption
     })
-    .sort((a, b) => b.mtimeMs - a.mtimeMs)
 
-  const latest = pdfEntries[0]
+  const atsOption = pdfEntries.find((entry) => entry.variant === 'ats')
+  const visualOption = pdfEntries.find((entry) => entry.variant === 'visual')
 
-  if (!latest) {
-    return {
-      exists: false,
-      fileName: CANONICAL_DOWNLOAD_NAME,
-      publicUrl: `/cv/${CANONICAL_DOWNLOAD_NAME}`,
-      downloadFileName: CANONICAL_DOWNLOAD_NAME,
-      sizeKb: 0,
-      updatedAt: '',
-    }
+  const variants: CvDocumentOption[] = []
+  if (atsOption) {
+    variants.push(atsOption)
+  }
+  if (visualOption) {
+    variants.push(visualOption)
   }
 
-  const versionToken = Math.floor(latest.mtimeMs)
+  const primary = variants[0] ?? fallback
+  if (variants.length === 0) {
+    variants.push(fallback)
+  }
 
   return {
-    exists: true,
-    fileName: latest.name,
-    publicUrl: `/cv/${encodeURIComponent(latest.name)}?v=${versionToken}`,
-    downloadFileName: CANONICAL_DOWNLOAD_NAME,
-    sizeKb: Math.max(1, Math.round(latest.size / 1024)),
-    updatedAt: latest.mtimeIso,
+    defaultVariant: primary.variant,
+    primary,
+    variants,
   }
+})
+
+/**
+ * Returns the primary (default ATS monochrome) CV PDF metadata.
+ */
+export const getLatestCvFileMetadata = cache(function getLatestCvFileMetadata(): CvFileMetadata {
+  return getCvDocumentsCollection().primary
 })

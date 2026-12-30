@@ -1,7 +1,7 @@
 {
   "CvPage": {
     "metaTitle": "Станислав Кричевский — CV / Резюме (PDF и полный профиль)",
-    "metaDescription": "Просмотр и скачивание актуального PDF-резюме Станислава Кричевского (Senior Frontend / Fullstack Engineer, 6+ лет React, Next.js, TypeScript, NestJS).",
+    "metaDescription": "Просмотр и скачивание актуального PDF-резюме Станислава Кричевского (Senior Fullstack Engineer (Frontend-Heavy), 6+ лет React, Next.js, TypeScript, NestJS).",
     "backToWorkfolio": "На главную Workfolio",
     "discoverabilityLabel": "Работает внутри живого Full-Stack монорепозитория",
     "discoverabilityDesc": "Это резюме — часть боевой платформы на Next.js 16, NestJS 12 и Upstash Redis. Загляните под капот:",
@@ -17,6 +17,11 @@
     "mobileViewerHint": "Переключение между встроенным PDF и текстовой версией",
     "mobilePdfBanner": "Мобильные браузеры могут показывать только 1-ю страницу внутри встроенного фрейма. Откройте PDF на весь экран или переключитесь на веб-версию:",
     "pdfFallbackText": "Ваш браузер не поддерживает встроенный просмотр PDF. Нажмите кнопку ниже, чтобы скачать полное резюме.",
+    "pdfVariantAria": "Выбор версии PDF-резюме",
+    "variantAtsLabel": "ATS Classic (Ч/Б)",
+    "variantVisualLabel": "Визуальное (Цветное)",
+    "variantAtsHint": "Строгая ч/б вёрстка · оптимизировано под ATS",
+    "variantVisualHint": "Компактная цветная вёрстка · С фото",
     "summaryHeading": "О себе (Summary)",
     "impactHeading": "Ключевые метрики",
     "impactLabel": "Результат",

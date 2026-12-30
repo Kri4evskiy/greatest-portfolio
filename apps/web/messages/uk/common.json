@@ -1,7 +1,7 @@
 {
   "Metadata": {
-    "title": "Станіслав Кричевський — Senior Frontend / Fullstack Engineer та База Знань",
-    "description": "Інтерактивне Workfolio CV та Інженерна База Знань Станіслава Кричевського (6+ років: React, Next.js 16, NestJS, TypeScript, XYFlow, D3.js, Prisma, AI Workflows)."
+    "title": "Станіслав Кричевський — Senior Fullstack / Frontend Engineer та База Знань",
+    "description": "Інтерактивне Workfolio CV та Інженерна База Знань Станіслава Кричевського (6+ років: React, Next.js 16, NestJS, TypeScript, GraphQL, Redis, XYFlow, D3.js, AI-Native Workflows)."
   },
   "Header": {
     "routes": {
@@ -20,7 +20,7 @@
     "contact": {
       "trigger": "Контакти",
       "aria": "Швидкі контакти та прямі посилання",
-      "status": "Відкритий до Senior Frontend / Fullstack",
+      "status": "Відкритий до Senior Fullstack / Frontend",
       "location": "Київ / Віддалено",
       "copyEmail": "Скопіювати email",
       "emailCopied": "Скопійовано",
@@ -58,7 +58,7 @@
     "searchAria": "Відкрити глобальний пошук (Ctrl+K)"
   },
   "Footer": {
-    "contactPrompt": "Відкритий до пропозицій на позиції Senior Frontend / Fullstack",
+    "contactPrompt": "Відкритий до пропозицій на позиції Senior Fullstack / Frontend",
     "waitingPulse": "/api/telemetry/stream • Очікування пульсу...",
     "inspectLiveApi": "Інспектор API",
     "copyEmail": "Скопіювати email",

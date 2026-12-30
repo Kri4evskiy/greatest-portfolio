@@ -426,9 +426,17 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
       expect(AuthorImpactMetricSchema.safeParse(metric).success).toBe(true)
     }
     expect(AUTHOR_SKILL_GROUPS.length).toBe(4)
+    const flattenedSkills = AUTHOR_SKILL_GROUPS.flatMap((group) => group.skills)
+    expect(flattenedSkills).toContain('Redis')
+    expect(flattenedSkills.some((skill) => skill.includes('GraphQL'))).toBe(true)
+    expect(flattenedSkills).toContain('Python')
+    expect(flattenedSkills).toContain('Claude Code / Cursor / OpenCode')
     expect(COMMERCIAL_EXPERIENCE).toHaveLength(6)
     for (const role of COMMERCIAL_EXPERIENCE) {
       expect(CommercialExperienceItemSchema.safeParse(role).success).toBe(true)
+      for (const locale of SUPPORTED_LOCALES) {
+        expect(role.engagement[locale]).not.toMatch(/\b(outstaff|outsource|contract|product)\b/i)
+      }
       if (role.featured) {
         expect(role.impactOutcome).toBeDefined()
       }

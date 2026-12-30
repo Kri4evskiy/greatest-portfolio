@@ -1,0 +1,155 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import cvMessages from '../../../../messages/en/cv.json'
+import { type CvDocumentsCollection, getCvDocumentsCollection } from '../cv-file'
+import { CvDocumentWorkspace } from '../cv-view-tabs'
+
+const { trackEventMock, useTrackExplorationMock } = vi.hoisted(() => ({
+  trackEventMock: vi.fn(),
+  useTrackExplorationMock: vi.fn(),
+}))
+
+vi.mock('@/shared/hooks/use-track-exploration', () => ({
+  useTrackExploration: useTrackExplorationMock,
+}))
+
+vi.mock('@/shared/hooks/use-cached-auth', () => ({
+  useCachedAuth: () => ({ isUnlocked: false }),
+}))
+
+vi.mock('@/shared/store/use-ui-store', () => ({
+  useUIActions: () => ({
+    openAuthModal: vi.fn(),
+  }),
+}))
+
+vi.mock('@/shared/i18n/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  Link: ({ children, href, ...props }: { children: ReactNode; href: string } & Record<string, unknown>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}))
+
+vi.mock('@/shared/lib/analytics', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/lib/analytics')>()
+  return {
+    ...actual,
+    trackEvent: trackEventMock,
+  }
+})
+
+const SAMPLE_CV_DOCS: CvDocumentsCollection = {
+  defaultVariant: 'ats',
+  primary: {
+    variant: 'ats',
+    exists: true,
+    fileName: 'CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf',
+    publicUrl: '/cv/CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf?v=1001',
+    downloadFileName: 'Stanislav_Krychevskyi_CV_ATS.pdf',
+    sizeKb: 159,
+    updatedAt: '2026-12-29',
+  },
+  variants: [
+    {
+      variant: 'ats',
+      exists: true,
+      fileName: 'CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf',
+      publicUrl: '/cv/CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf?v=1001',
+      downloadFileName: 'Stanislav_Krychevskyi_CV_ATS.pdf',
+      sizeKb: 159,
+      updatedAt: '2026-12-29',
+    },
+    {
+      variant: 'visual',
+      exists: true,
+      fileName: 'CV_Krichevskiy_Fullstack_colored.pdf',
+      publicUrl: '/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002',
+      downloadFileName: 'Stanislav_Krychevskyi_CV_Visual.pdf',
+      sizeKb: 182,
+      updatedAt: '2026-12-29',
+    },
+  ],
+}
+
+describe('Dual-CV Loader & Switcher', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('deterministically resolves ATS monochrome PDF first and Visual colored PDF second from public/cv', () => {
+    const collection = getCvDocumentsCollection()
+
+    expect(collection.defaultVariant).toBe('ats')
+    expect(collection.variants.map((doc) => doc.variant)).toEqual(['ats', 'visual'])
+    expect(collection.variants[0]?.fileName).toBe('CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf')
+    expect(collection.variants[0]?.exists).toBe(true)
+    expect(collection.variants[1]?.fileName).toBe('CV_Krichevskiy_Fullstack_colored.pdf')
+    expect(collection.variants[1]?.exists).toBe(true)
+    expect(collection.primary.fileName).toBe('CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf')
+  })
+
+  it('defaults to ATS Classic (B&W), syncs viewer/actions/meta when toggling Visual (Colored), and tracks download', () => {
+    const { container } = render(
+      <NextIntlClientProvider locale="en" messages={{ CvPage: cvMessages.CvPage }}>
+        <CvDocumentWorkspace
+          cvDocs={SAMPLE_CV_DOCS}
+          backLinkSlot={<a href="/">Back to Workfolio Home</a>}
+          identitySlot={<h1>Stanislav Krychevskyi</h1>}
+          contactsSlot={<div>Contacts</div>}
+          discoverabilitySlot={<aside>Discover</aside>}
+          structuredSlot={<article>Structured CV</article>}
+        />
+      </NextIntlClientProvider>,
+    )
+
+    const atsToggle = screen.getByRole('radio', { name: 'ATS Classic (B&W)' })
+    const visualToggle = screen.getByRole('radio', { name: 'Visual (Colored)' })
+    expect(atsToggle.getAttribute('aria-checked')).toBe('true')
+    expect(visualToggle.getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByText('PDF · 159 KB · Updated: 2026-12-29')).toBeTruthy()
+    expect(screen.getByText('Clean monochrome layout · ATS-optimized')).toBeTruthy()
+
+    const getObjectData = () => container.querySelector('object')?.getAttribute('data')
+    expect(getObjectData()).toBe(
+      '/cv/CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf?v=1001#navpanes=0&view=FitH',
+    )
+
+    const initialDownload = screen.getAllByRole('link', { name: 'Download CV (PDF)' })[0]
+    expect(initialDownload?.getAttribute('href')).toBe(
+      '/cv/CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf?v=1001',
+    )
+    expect(initialDownload?.getAttribute('download')).toBe('Stanislav_Krychevskyi_CV_ATS.pdf')
+
+    fireEvent.click(visualToggle)
+
+    expect(visualToggle.getAttribute('aria-checked')).toBe('true')
+    expect(atsToggle.getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByText('PDF · 182 KB · Updated: 2026-12-29')).toBeTruthy()
+    expect(screen.getByText('Compact editorial layout · With photo')).toBeTruthy()
+    expect(getObjectData()).toBe('/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002#navpanes=0&view=FitH')
+
+    const visualDownload = screen.getAllByRole('link', { name: 'Download CV (PDF)' })[0]
+    expect(visualDownload?.getAttribute('href')).toBe('/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002')
+    expect(visualDownload?.getAttribute('download')).toBe('Stanislav_Krychevskyi_CV_Visual.pdf')
+
+    const visualOpenTab = screen.getAllByRole('link', { name: 'Open PDF in New Tab' })[0]
+    expect(visualOpenTab?.getAttribute('href')).toBe('/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002')
+
+    if (visualDownload) {
+      fireEvent.click(visualDownload)
+    }
+    expect(trackEventMock).toHaveBeenCalledWith('cv_pdf_downloaded', {
+      source: 'cv_page_primary_btn',
+      fileName: 'CV_Krichevskiy_Fullstack_colored.pdf',
+    })
+
+    // Re-clicking active toggle item must not deselect to empty state
+    fireEvent.click(visualToggle)
+    expect(visualToggle.getAttribute('aria-checked')).toBe('true')
+    expect(getObjectData()).toBe('/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002#navpanes=0&view=FitH')
+  })
+})

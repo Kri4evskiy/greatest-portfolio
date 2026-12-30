@@ -12,7 +12,7 @@ import { CareerTimelineChart } from '../ui/career-timeline-chart'
 
 const LABELS: CareerTimelineLabels = {
   eyebrow: 'Career Timeline · 2020 — 2026',
-  summary: '6 roles · 4 domains',
+  summary: '6 companies · 4 domains',
   hint: 'Hover or select a bar to inspect',
   ariaLabel: 'Interactive commercial career timeline from 2020 to 2026 across 4 domains',
   durationYearsUnit: 'y',
@@ -21,7 +21,7 @@ const LABELS: CareerTimelineLabels = {
     'saas-automation': 'Automation SaaS',
     'crypto-rwa': 'Crypto & RWA',
     ecommerce: 'E-Commerce',
-    'b2b-product': 'B2B Product',
+    'b2b-product': 'B2B Platform',
   },
 }
 

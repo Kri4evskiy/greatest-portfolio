@@ -12,15 +12,15 @@ import {
   COMMERCIAL_EXPERIENCE,
   pickLocalized,
 } from './author-profile'
-import type { CvFileMetadata } from './cv-file'
-import { CvDiscoverabilityLinks, CvDownloadActions, CvViewTabs } from './cv-view-tabs'
+import type { CvDocumentsCollection } from './cv-file'
+import { CvDiscoverabilityLinks, CvDocumentWorkspace } from './cv-view-tabs'
 import { CertificationActionControl, TrackedCertificationsAllLink } from './ui/certification-actions'
 import { RecommendationQuoteBody, TrackedRecommendationLink } from './ui/endorsements-islands'
 import { ExperienceImpactOutcome } from './ui/experience-impact-outcome'
 import { ImpactMetricsStrip } from './ui/impact-metrics-strip'
 
 interface CvDocumentShowcaseProps {
-  cvMeta: CvFileMetadata
+  cvDocs: CvDocumentsCollection
   locale: SupportedLocale
 }
 
@@ -30,7 +30,7 @@ interface CvDocumentShowcaseProps {
  * trilingual profile dictionary never leaks into client JS and crawlers always
  * receive the complete structured ATS resume HTML at SSR time.
  */
-export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseProps) {
+export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseProps) {
   const [t, tHero, tFooter] = await Promise.all([
     getTranslations({ locale, namespace: 'CvPage' }),
     getTranslations({ locale, namespace: 'Hero' }),
@@ -251,97 +251,92 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
     </article>
   )
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
-      {/* Top Editorial Header */}
-      <header className="space-y-6 border-b border-border/60 pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{t('backToWorkfolio')}</span>
-          </Link>
+  const backLinkNode = (
+    <Link
+      href="/"
+      className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <ArrowLeft className="h-3.5 w-3.5" />
+      <span>{t('backToWorkfolio')}</span>
+    </Link>
+  )
 
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {cvMeta.exists
-              ? `PDF · ${cvMeta.sizeKb} KB · ${t('updatedLabel')} ${cvMeta.updatedAt}`
-              : t('missingPdfBadge')}
-          </span>
-        </div>
-
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-          <div className="space-y-1.5">
-            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
-              {pickLocalized(AUTHOR_PROFILE.fullName, locale)}
-            </h1>
-            <p className="font-mono text-xs text-muted-foreground sm:text-sm">
-              <span className="text-brand-accent">{pickLocalized(AUTHOR_PROFILE.roleTitle, locale)}</span>
-              <span className="mx-2 text-border">/</span>
-              <span>{pickLocalized(AUTHOR_PROFILE.location, locale)}</span>
-            </p>
-          </div>
-
-          <CvDownloadActions cvMeta={cvMeta} />
-        </div>
-
-        {/* Clean Inline Contacts Strip */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-          <a
-            href={AUTHOR_PROFILE.contacts.telegramUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
-          >
-            <span>Telegram ({AUTHOR_PROFILE.contacts.telegramHandle})</span>
-            <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </a>
-          <a
-            href={AUTHOR_PROFILE.contacts.linkedinUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
-          >
-            <span>LinkedIn</span>
-            <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </a>
-          <a
-            href={AUTHOR_PROFILE.contacts.githubUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
-          >
-            <span>GitHub</span>
-            <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </a>
-          <CopyEmailButton
-            email={AUTHOR_PROFILE.contacts.email}
-            copyLabel={tFooter('copyEmail')}
-            copiedLabel={tFooter('emailCopied')}
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
-          />
-        </div>
-      </header>
-
-      {/* Feature Discoverability Strip for Direct Recruiter Visits */}
-      <aside className="flex flex-col justify-between gap-4 rounded-xl border border-border/70 bg-surface-subtle/60 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center">
-        <div className="space-y-0.5">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
-            {t('discoverabilityLabel')}
-          </p>
-          <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{t('discoverabilityDesc')}</p>
-        </div>
-
-        <CvDiscoverabilityLinks
-          notesLabel={t('discoverabilityNotes')}
-          statusLabel={t('discoverabilityStatus')}
-          radarLabel={t('discoverabilityRadar', { count: TECH_RADAR_COUNT })}
-        />
-      </aside>
-
-      {/* Mode Switcher: Visual PDF Document vs Full Structured Web Resume */}
-      <CvViewTabs cvMeta={cvMeta} structuredSlot={structuredResumeNode} />
+  const identityNode = (
+    <div className="space-y-1.5">
+      <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+        {pickLocalized(AUTHOR_PROFILE.fullName, locale)}
+      </h1>
+      <p className="font-mono text-xs text-muted-foreground sm:text-sm">
+        <span className="text-brand-accent">{pickLocalized(AUTHOR_PROFILE.roleTitle, locale)}</span>
+        <span className="mx-2 text-border">/</span>
+        <span>{pickLocalized(AUTHOR_PROFILE.location, locale)}</span>
+      </p>
     </div>
+  )
+
+  const contactsNode = (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+      <a
+        href={AUTHOR_PROFILE.contacts.telegramUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
+      >
+        <span>Telegram ({AUTHOR_PROFILE.contacts.telegramHandle})</span>
+        <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </a>
+      <a
+        href={AUTHOR_PROFILE.contacts.linkedinUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
+      >
+        <span>LinkedIn</span>
+        <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </a>
+      <a
+        href={AUTHOR_PROFILE.contacts.githubUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="group inline-flex items-center gap-1 transition-colors hover:text-foreground"
+      >
+        <span>GitHub</span>
+        <ArrowUpRight className="h-3 w-3 opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </a>
+      <CopyEmailButton
+        email={AUTHOR_PROFILE.contacts.email}
+        copyLabel={tFooter('copyEmail')}
+        copiedLabel={tFooter('emailCopied')}
+        className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
+      />
+    </div>
+  )
+
+  const discoverabilityNode = (
+    <aside className="flex flex-col justify-between gap-4 rounded-xl border border-border/70 bg-surface-subtle/60 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center">
+      <div className="space-y-0.5">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
+          {t('discoverabilityLabel')}
+        </p>
+        <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">{t('discoverabilityDesc')}</p>
+      </div>
+
+      <CvDiscoverabilityLinks
+        notesLabel={t('discoverabilityNotes')}
+        statusLabel={t('discoverabilityStatus')}
+        radarLabel={t('discoverabilityRadar', { count: TECH_RADAR_COUNT })}
+      />
+    </aside>
+  )
+
+  return (
+    <CvDocumentWorkspace
+      cvDocs={cvDocs}
+      backLinkSlot={backLinkNode}
+      identitySlot={identityNode}
+      contactsSlot={contactsNode}
+      discoverabilitySlot={discoverabilityNode}
+      structuredSlot={structuredResumeNode}
+    />
   )
 }

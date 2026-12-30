@@ -1,7 +1,7 @@
 'use client'
 
 import { type AuthModalOpenSource, EXPLORATION_STEPS } from '@repo/shared-schemas'
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem } from '@repo/ui'
 import { ArrowUpRight, Download, ExternalLink, FileText, LayoutList, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Activity, type ReactNode, useState } from 'react'
@@ -11,7 +11,7 @@ import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
-import type { CvFileMetadata } from './cv-file'
+import type { CvDocumentsCollection, CvDocumentVariant, CvFileMetadata } from './cv-file'
 
 type CvViewMode = 'pdf' | 'structured'
 
@@ -53,114 +53,185 @@ export function CvDownloadActions({ cvMeta }: { cvMeta: CvFileMetadata }) {
   )
 }
 
-interface CvViewTabsProps {
-  cvMeta: CvFileMetadata
+interface CvDocumentWorkspaceProps {
+  cvDocs: CvDocumentsCollection
+  backLinkSlot: ReactNode
+  identitySlot: ReactNode
+  contactsSlot: ReactNode
+  discoverabilitySlot: ReactNode
   structuredSlot: ReactNode
 }
 
 /**
- * Lightweight Client Island for switching between embedded PDF preview and the
- * Server-rendered ATS resume (`structuredSlot`). Uses React 19 `<Activity>` +
- * Radix `forceMount` so crawlers always receive the full structured resume HTML
- * on SSR while hidden tab state stays preserved without re-mounting.
+ * Thin Client Shell keeping the active PDF variant (`ats` default vs `visual`)
+ * synchronized across header metadata, Download/Open actions, mobile helper banner,
+ * and embedded PDF viewer while receiving server-rendered slots with 0 KB profile JS.
  */
-export function CvViewTabs({ cvMeta, structuredSlot }: CvViewTabsProps) {
+export function CvDocumentWorkspace({
+  cvDocs,
+  backLinkSlot,
+  identitySlot,
+  contactsSlot,
+  discoverabilitySlot,
+  structuredSlot,
+}: CvDocumentWorkspaceProps) {
   const t = useTranslations('CvPage')
+  const [selectedVariant, setSelectedVariant] = useState<CvDocumentVariant>(cvDocs.defaultVariant)
   const [viewMode, setViewMode] = useState<CvViewMode>('pdf')
 
   useTrackExploration(EXPLORATION_STEPS.CV_VIEW)
 
+  const activeDoc = cvDocs.variants.find((doc) => doc.variant === selectedVariant) ?? cvDocs.primary
+  const activeVariantLabel = activeDoc.variant === 'ats' ? t('variantAtsLabel') : t('variantVisualLabel')
+  const activeVariantHint = activeDoc.variant === 'ats' ? t('variantAtsHint') : t('variantVisualHint')
+
   const handleDownloadClick = (source: string) => {
     trackEvent(CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded, {
       source,
-      fileName: cvMeta.fileName,
+      fileName: activeDoc.fileName,
     })
   }
 
   return (
-    <Tabs
-      value={viewMode}
-      onValueChange={(nextValue) => {
-        if (nextValue === 'pdf' || nextValue === 'structured') {
-          setViewMode(nextValue)
-        }
-      }}
-      className="space-y-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70">
-        <TabsList variant="underline" className="w-auto border-b-0">
-          <TabsTrigger variant="underline" value="pdf" className="gap-1.5 text-xs sm:text-sm">
-            <FileText className="h-3.5 w-3.5" />
-            <span>{t('tabPdfPreview')}</span>
-          </TabsTrigger>
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      {/* Top Editorial Header */}
+      <header className="space-y-6 border-b border-border/60 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {backLinkSlot}
 
-          <TabsTrigger variant="underline" value="structured" className="gap-1.5 text-xs sm:text-sm">
-            <LayoutList className="h-3.5 w-3.5" />
-            <span>{t('tabStructuredCv')}</span>
-          </TabsTrigger>
-        </TabsList>
+          <span className="font-mono text-[11px] text-muted-foreground">
+            {activeDoc.exists
+              ? `PDF · ${activeDoc.sizeKb} KB · ${t('updatedLabel')} ${activeDoc.updatedAt}`
+              : t('missingPdfBadge')}
+          </span>
+        </div>
 
-        <span className="hidden pb-2 font-mono text-[11px] text-muted-foreground md:inline">
-          {t('mobileViewerHint')}
-        </span>
-      </div>
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          {identitySlot}
+          <CvDownloadActions cvMeta={activeDoc} />
+        </div>
 
-      <TabsContent value="pdf" forceMount className="mt-0 space-y-4 data-[state=inactive]:hidden">
-        <Activity mode={viewMode === 'pdf' ? 'visible' : 'hidden'}>
-          {/* Mobile Helper Banner (< md): Native Fullscreen / Download for Multi-Page PDFs */}
-          <div className="flex flex-col gap-2.5 rounded-xl border border-brand-accent/25 bg-brand-accent/5 p-3.5 text-xs md:hidden">
-            <p className="leading-relaxed text-foreground/90">{t('mobilePdfBanner')}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="accent" size="sm" className="h-8 gap-1.5 font-mono text-xs">
-                <a href={cvMeta.publicUrl} target="_blank" rel="noreferrer">
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span>{t('openFullscreenBtn')}</span>
-                </a>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setViewMode('structured')}
-                className="h-8 gap-1.5 font-mono text-xs"
-              >
-                <LayoutList className="h-3.5 w-3.5" />
-                <span>{t('tabStructuredCv')}</span>
-              </Button>
-            </div>
-          </div>
+        {contactsSlot}
+      </header>
 
-          {/* Embedded PDF Frame */}
-          <div className="overflow-hidden rounded-xl border border-border/80 bg-surface-subtle/50 shadow-xs">
-            <object
-              data={`${cvMeta.publicUrl}#navpanes=0&view=FitH`}
-              type="application/pdf"
-              aria-label="Stanislav Krychevskyi CV PDF"
-              className="h-[72dvh] min-h-130 w-full md:h-[84dvh] md:min-h-190"
-            >
-              <div className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-                <FileText className="h-10 w-10 text-brand-accent" />
-                <p className="max-w-md text-sm text-muted-foreground">{t('pdfFallbackText')}</p>
-                <Button asChild variant="accent" className="gap-2">
+      {discoverabilitySlot}
+
+      {/* Mode Switcher: Visual PDF Document vs Full Structured Web Resume */}
+      <Tabs
+        value={viewMode}
+        onValueChange={(nextValue) => {
+          if (nextValue === 'pdf' || nextValue === 'structured') {
+            setViewMode(nextValue)
+          }
+        }}
+        className="space-y-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70">
+          <TabsList variant="underline" className="w-auto border-b-0">
+            <TabsTrigger variant="underline" value="pdf" className="gap-1.5 text-xs sm:text-sm">
+              <FileText className="h-3.5 w-3.5" />
+              <span>{t('tabPdfPreview')}</span>
+            </TabsTrigger>
+
+            <TabsTrigger variant="underline" value="structured" className="gap-1.5 text-xs sm:text-sm">
+              <LayoutList className="h-3.5 w-3.5" />
+              <span>{t('tabStructuredCv')}</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <span className="hidden pb-2 font-mono text-[11px] text-muted-foreground md:inline">
+            {t('mobileViewerHint')}
+          </span>
+        </div>
+
+        <TabsContent value="pdf" forceMount className="mt-0 space-y-4 data-[state=inactive]:hidden">
+          <Activity mode={viewMode === 'pdf' ? 'visible' : 'hidden'}>
+            {cvDocs.variants.length > 1 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <ToggleGroup
+                  type="single"
+                  variant="segmented"
+                  size="sm"
+                  value={activeDoc.variant}
+                  aria-label={t('pdfVariantAria')}
+                  onValueChange={(next) => {
+                    if (next === 'ats' || next === 'visual') {
+                      setSelectedVariant(next)
+                    }
+                  }}
+                >
+                  {cvDocs.variants.map((doc) => (
+                    <ToggleGroupItem key={doc.variant} value={doc.variant}>
+                      {doc.variant === 'ats' ? t('variantAtsLabel') : t('variantVisualLabel')}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+
+                <span className="font-mono text-[11px] text-muted-foreground">{activeVariantHint}</span>
+              </div>
+            ) : null}
+
+            {/* Mobile Helper Banner (< md): Native Fullscreen / Download for Multi-Page PDFs */}
+            <div className="flex flex-col gap-2.5 rounded-xl border border-brand-accent/25 bg-brand-accent/5 p-3.5 text-xs md:hidden">
+              <p className="leading-relaxed text-foreground/90">{t('mobilePdfBanner')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="accent" size="sm" className="h-8 gap-1.5 font-mono text-xs">
                   <a
-                    href={cvMeta.publicUrl}
-                    download={cvMeta.downloadFileName}
-                    onClick={() => handleDownloadClick('cv_object_fallback')}
+                    href={activeDoc.publicUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => handleDownloadClick('cv_mobile_open_new_tab')}
                   >
-                    <Download className="h-4 w-4" />
-                    <span>{t('downloadPdfBtn')}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>{t('openFullscreenBtn')}</span>
                   </a>
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setViewMode('structured')}
+                  className="h-8 gap-1.5 font-mono text-xs"
+                >
+                  <LayoutList className="h-3.5 w-3.5" />
+                  <span>{t('tabStructuredCv')}</span>
+                </Button>
               </div>
-            </object>
-          </div>
-        </Activity>
-      </TabsContent>
+            </div>
 
-      <TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">
-        <Activity mode={viewMode === 'structured' ? 'visible' : 'hidden'}>{structuredSlot}</Activity>
-      </TabsContent>
-    </Tabs>
+            {/* Embedded PDF Frame */}
+            <div className="overflow-hidden rounded-xl border border-border/80 bg-surface-subtle/50 shadow-xs">
+              <object
+                key={activeDoc.publicUrl}
+                data={`${activeDoc.publicUrl}#navpanes=0&view=FitH`}
+                type="application/pdf"
+                aria-label={`Stanislav Krychevskyi CV (${activeVariantLabel})`}
+                className="h-[72dvh] min-h-130 w-full md:h-[84dvh] md:min-h-190"
+              >
+                <div className="flex flex-col items-center justify-center gap-3 p-10 text-center">
+                  <FileText className="h-10 w-10 text-brand-accent" />
+                  <p className="max-w-md text-sm text-muted-foreground">{t('pdfFallbackText')}</p>
+                  <Button asChild variant="accent" className="gap-2">
+                    <a
+                      href={activeDoc.publicUrl}
+                      download={activeDoc.downloadFileName}
+                      onClick={() => handleDownloadClick('cv_object_fallback')}
+                    >
+                      <Download className="h-4 w-4" />
+                      <span>{t('downloadPdfBtn')}</span>
+                    </a>
+                  </Button>
+                </div>
+              </object>
+            </div>
+          </Activity>
+        </TabsContent>
+
+        <TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">
+          <Activity mode={viewMode === 'structured' ? 'visible' : 'hidden'}>{structuredSlot}</Activity>
+        </TabsContent>
+      </Tabs>
+    </div>
   )
 }
 

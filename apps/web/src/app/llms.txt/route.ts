@@ -7,6 +7,7 @@ import {
   AUTHOR_SKILL_GROUPS,
   COMMERCIAL_EXPERIENCE,
 } from '@/entities/workfolio-profile/author-profile'
+import { getCvDocumentsCollection } from '@/entities/workfolio-profile/cv-file'
 import { resolvePublicSiteUrl } from '@/shared/config/env'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { buildLocalizedUrl } from '@/shared/lib/seo'
@@ -29,11 +30,25 @@ export function GET() {
   const siteUrl = resolvePublicSiteUrl()
   const tree = getKnowledgeTree(DEFAULT_LOCALE)
   const techRadar = getTechRadarItems(DEFAULT_LOCALE)
+  const cvDocs = getCvDocumentsCollection()
+  const cvPdfLines = cvDocs.variants
+    .filter((doc) => doc.exists)
+    .map((doc) => {
+      const label =
+        doc.variant === 'ats'
+          ? 'Direct Download: ATS Classic PDF Resume (B&W)'
+          : 'Direct Download: Visual PDF Resume (Colored)'
+      const desc =
+        doc.variant === 'ats'
+          ? 'Primary monochrome ATS-optimized PDF resume.'
+          : 'Compact colored editorial PDF resume with photo.'
+      return `- [${label}](${siteUrl}/cv/${encodeURIComponent(doc.fileName)}): ${desc}`
+    })
   const thisProjectFolder = tree.find((node) => node.segment === 'this-project')
   const domainFolders = tree.filter((node) => node.segment !== 'this-project')
 
   const lines: string[] = [
-    `# ${AUTHOR_PROFILE.fullName.en} — Senior Frontend / Full-Stack TypeScript Engineer & Systems Architect`,
+    `# ${AUTHOR_PROFILE.fullName.en} — Senior Fullstack TypeScript Engineer (Frontend-Heavy) & Systems Architect`,
     '',
     `> Production-grade Full-Stack Engineering Portfolio, Interactive CV, and Protected Second-Brain Knowledge Base (${AUTHOR_PROFILE.yearsOfExperience} years of commercial track record building high-load e-commerce platforms for 50,000+ DAU, node-based XYFlow automation builders, real-time D3.js financial dashboards, and enterprise monorepo architectures).`,
     '',
@@ -56,7 +71,7 @@ export function GET() {
     `- [Architecture, ${techRadar.length} ADRs & Engineering Backlog (EN)](${buildLocalizedUrl(APP_ROUTES.architecture, 'en')}): Public showcase of Live Monorepo Architecture Case Studies, interactive ${techRadar.length}-Technology Radar (ADRs), and Engineering Backlog trade-offs.`,
     `- [Full Resume / ATS CV & Interactive Viewer](${buildLocalizedUrl(APP_ROUTES.cv, 'en')}): Complete commercial timeline, hard skills matrix, and embedded PDF resume.`,
     `- [Privacy Policy (EN)](${buildLocalizedUrl(APP_ROUTES.privacy, 'en')}): Data minimization principles, strictly necessary HttpOnly JWT cookies, EU cloud processors, and deletion policy.`,
-    `- [Direct Download: Original PDF Resume](${siteUrl}/cv/Stanislav_Krychevskyi_CV.pdf): Ready-to-share ATS-friendly PDF resume.`,
+    ...cvPdfLines,
     `- [Live System Capabilities JSON](${siteUrl}/api/capabilities): Public runtime proof endpoint returning live production mode, PostgreSQL persistence, Redis rate limiter, AI Assistant capability, and integration flags.`,
     `- [Public Workfolio AI Assistant (SSE)](${siteUrl}/api/ai/config): Zero-dependency read-only portfolio concierge (\`GET /api/ai/config\`, \`POST /api/ai/chat\`) grounded strictly in public CV/ADRs across Groq, OpenRouter, Cloudflare Workers AI, NVIDIA NIM, and local fallback with Turnstile + 6-key Redis Lua anti-VPN quotas.`,
     `- [Public Sitemap XML](${siteUrl}/sitemap.xml): Complete index of public multilingual (EN / UA / RU) entry points (\`/\`, \`/architecture\`, \`/cv\`, and \`/privacy\`).`,
@@ -76,7 +91,7 @@ export function GET() {
     '## Engineering Methodology & Automated Verification',
     '',
     `- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes \`AGENTS.md\` and domain-scoped specs (\`.agents/\`) as architectural guardrails — human-owned system design (${techRadar.length} ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.`,
-    '- **Automated 4-Tier QA Pyramid:** `335` Vitest unit & integration tests across `80` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + live PostgreSQL 16 & Redis 7 `db-integration` suite + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Google & GitHub OAuth PKCE, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/`, `/architecture`, `/cv` & `/privacy` public; `/knowledge-base**`, `/lab**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Provider-Agnostic AI Gateway (multi-wave failover, IP-bound guest burst & 6-key Lua quota, Turnstile replay shield, Sentry prompt/secret & bare API-key prefix scrubbing, meaningful-input guard, `MiniSearch` BM25/TF-IDF grounding with Off-Topic Scope Guard & `AI_CACHE_PROMPT_EPOCH` cache busting, XSS-safe markdown & non-modal model picker with scoped Tab focus containment), Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), HTTPS transactional `MailModule` (Brevo/Dev Console), timestamped exploration onboarding progress, async scrypt password hashing, `LAB_REGISTRY` & XYFlow DAG preset integrity, Redis Lab Cache-Aside & Token Bucket backpressure, Web Worker SKU catalog (`Transferable Int32Array`, `StorefrontCatalogStore`, `RingTickBuffer` coalescing) & Free-Tier-safe NestJS `Single-Flight` Cache Stampede probe, read-only RWA Circuit Breaker & SMA-7/20, React 19 Compiler render-tree simulation, `@repo/ui` UI Kit hygiene guard, AI docs hygiene guard (`AGENTS.md` & `.agents/`), 100% EN/RU/UK i18n key parity, Zero-JS MDX accordion directives (`:::qa` / `:::details`), and Suspense-safe `IntersectionObserver` article TOC tracking.',
+    '- **Automated 4-Tier QA Pyramid:** `337` Vitest unit & integration tests across `81` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + live PostgreSQL 16 & Redis 7 `db-integration` suite + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Google & GitHub OAuth PKCE, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/`, `/architecture`, `/cv` & `/privacy` public; `/knowledge-base**`, `/lab**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Provider-Agnostic AI Gateway (multi-wave failover, IP-bound guest burst & 6-key Lua quota, Turnstile replay shield, Sentry prompt/secret & bare API-key prefix scrubbing, meaningful-input guard, `MiniSearch` BM25/TF-IDF grounding with Off-Topic Scope Guard & `AI_CACHE_PROMPT_EPOCH` cache busting, XSS-safe markdown & non-modal model picker with scoped Tab focus containment), Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), HTTPS transactional `MailModule` (Brevo/Dev Console), timestamped exploration onboarding progress, async scrypt password hashing, `LAB_REGISTRY` & XYFlow DAG preset integrity, Redis Lab Cache-Aside & Token Bucket backpressure, Web Worker SKU catalog (`Transferable Int32Array`, `StorefrontCatalogStore`, `RingTickBuffer` coalescing) & Free-Tier-safe NestJS `Single-Flight` Cache Stampede probe, read-only RWA Circuit Breaker & SMA-7/20, React 19 Compiler render-tree simulation, `@repo/ui` UI Kit hygiene guard, AI docs hygiene guard (`AGENTS.md` & `.agents/`), 100% EN/RU/UK i18n key parity, Zero-JS MDX accordion directives (`:::qa` / `:::details`), and Suspense-safe `IntersectionObserver` article TOC tracking.',
     '- **Hard CI Quality Gates:** Strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, cached `actionlint`, weekly `security-audit`, and `Dependabot`.',
     '',
     '## Commercial Experience Highlights (2020 – 2026)',

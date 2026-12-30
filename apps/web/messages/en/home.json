@@ -1,11 +1,11 @@
 {
   "Hero": {
-    "statusLine": "Open to Senior Frontend / Fullstack roles · Kyiv / Remote · 6+ yrs",
+    "statusLine": "Open to Senior Fullstack / Frontend roles · Kyiv / Remote · 6+ yrs",
     "headlinePrefix": "Senior Full-Stack Engineer building",
     "headlineAccent": "resilient",
     "headlineSuffix": "web systems.",
-    "lead": "6+ years crafting high-load React & Next.js interfaces, interactive node/data visualizations (XYFlow, D3.js), and strictly typed NestJS backends with measurable LCP/TTI gains.",
-    "description": "Frontend Engineer with 6+ years of commercial experience specializing in the React & Next.js ecosystem with Fullstack capabilities (Node.js, NestJS, Python, PostgreSQL). Focused on performance optimization (-15–40% LCP/TTI), interactive data & workflow visualization (XYFlow, D3.js), strict typesafe architectures, and AI-assisted engineering (Cursor, Claude, LLM workflows).",
+    "lead": "6+ years architecting scalable React & Next.js platforms (50k+ DAU), interactive visual builders (XYFlow, D3.js), and NestJS / Node.js backends with up to 40% LCP/TTI gains.",
+    "description": "Senior Fullstack Engineer (Frontend-Heavy) with 6+ years of commercial experience across the React & Next.js ecosystem and Node.js / NestJS / Python. Skilled in architecting scalable platforms serving 50,000+ DAU, driving up to 40% LCP/TTI performance gains, building interactive visual workflows (XYFlow, D3.js), and shipping with AI-native spec-driven and agentic engineering workflows.",
     "ctaPrimary": "Explore Architecture",
     "ctaSecondary": "View CV (PDF)",
     "capabilitiesIndex": "CAPABILITIES",
@@ -77,13 +77,13 @@
     "hideEarlierRoles": "Collapse earlier commercial roles (2020 – 2022)",
     "educationHeading": "Education",
     "languagesHeading": "Languages & Workflow",
-    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot & structured LLM workflows",
+    "aiWorkflowsNote": "AI-Native Workflow: Claude Code, Cursor, OpenCode · Spec-Driven & Agentic Development",
     "certificationsHeading": "Certifications",
     "certificationsSummary": "Official NestJS (×2) · Anthropic · Google · Docker",
     "certificationsCta": "View credentials on /cv",
     "timeline": {
       "eyebrow": "Career Timeline · 2020 — 2026",
-      "summary": "{roles} roles · {domains} domains",
+      "summary": "{roles} companies · {domains} domains",
       "hint": "Hover or select a bar to inspect",
       "ariaLabel": "Interactive commercial career timeline from 2020 to 2026 across 4 domains",
       "durationYearsUnit": "y",
@@ -92,7 +92,7 @@
         "saas-automation": "Automation SaaS",
         "crypto-rwa": "Crypto & RWA",
         "ecommerce": "E-Commerce",
-        "b2b-product": "B2B Product"
+        "b2b-product": "B2B Platform"
       }
     }
   },

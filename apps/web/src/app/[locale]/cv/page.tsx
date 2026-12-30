@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { CvDocumentShowcase } from '@/entities/workfolio-profile/cv-document-showcase'
-import { getLatestCvFileMetadata } from '@/entities/workfolio-profile/cv-file'
+import { getCvDocumentsCollection } from '@/entities/workfolio-profile/cv-file'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildOpenGraphMetadata, buildPageAlternates, buildProfilePageJsonLd } from '@/shared/lib/seo'
@@ -39,7 +39,7 @@ export default async function CvResumePage({ params }: { params: Promise<{ local
   const { locale } = await params
   const parsed = SupportedLocaleEnum.safeParse(locale)
   const resolvedLocale = parsed.success ? parsed.data : DEFAULT_LOCALE
-  const cvMeta = getLatestCvFileMetadata()
+  const cvDocs = getCvDocumentsCollection()
   const [t, messages] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: 'CvPage' }),
     getMessages({ locale: resolvedLocale }),
@@ -64,7 +64,7 @@ export default async function CvResumePage({ params }: { params: Promise<{ local
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Server-serialized JSON-LD escaped against < script injection */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: cvJsonLd }} />
       <NextIntlClientProvider locale={resolvedLocale} messages={cvClientMessages}>
-        <CvDocumentShowcase cvMeta={cvMeta} locale={resolvedLocale} />
+        <CvDocumentShowcase cvDocs={cvDocs} locale={resolvedLocale} />
       </NextIntlClientProvider>
     </>
   )

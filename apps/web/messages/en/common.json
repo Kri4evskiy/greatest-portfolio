@@ -1,7 +1,7 @@
 {
   "Metadata": {
-    "title": "Stanislav Krychevskyi — Senior Frontend / Fullstack Engineer & Knowledge Base",
-    "description": "Interactive Workfolio CV and Engineering Knowledge Base by Stanislav Krychevskyi (6+ yrs React, Next.js 16, NestJS, TypeScript, XYFlow, D3.js, Prisma, AI Workflows)."
+    "title": "Stanislav Krychevskyi — Senior Fullstack / Frontend Engineer & Knowledge Base",
+    "description": "Interactive Workfolio CV and Engineering Knowledge Base by Stanislav Krychevskyi (6+ yrs React, Next.js 16, NestJS, TypeScript, GraphQL, Redis, XYFlow, D3.js, AI-Native Workflows)."
   },
   "Header": {
     "routes": {
@@ -20,7 +20,7 @@
     "contact": {
       "trigger": "Contact",
       "aria": "Quick contact & direct links",
-      "status": "Open to Senior Frontend / Fullstack",
+      "status": "Open to Senior Fullstack / Frontend",
       "location": "Kyiv / Remote",
       "copyEmail": "Copy email",
       "emailCopied": "Copied",
@@ -58,7 +58,7 @@
     "searchAria": "Open global search (Ctrl+K)"
   },
   "Footer": {
-    "contactPrompt": "Available for Senior Frontend / Fullstack conversations",
+    "contactPrompt": "Available for Senior Fullstack / Frontend conversations",
     "waitingPulse": "/api/telemetry/stream • Waiting for pulse...",
     "inspectLiveApi": "Inspect Live API",
     "copyEmail": "Copy email",
