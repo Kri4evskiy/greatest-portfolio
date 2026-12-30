@@ -13,8 +13,8 @@ import {
   AI_STREAM_CHUNK_BATCH_SIZE,
   LOCAL_FALLBACK_MODEL_ID,
 } from '../ai.constants.js'
-import { type GroundingSearchResult, searchPublicGrounding } from '../ai-grounding-search.util.js'
-import { chunkTextForSse } from '../ai-text.util.js'
+import { type GroundingSearchResult, searchPublicGrounding } from '../utils/ai-grounding-search.util.js'
+import { chunkTextForSse } from '../utils/ai-text.util.js'
 import type { AiProviderAdapter, AiStreamChunk, AiStreamRequest } from './ai-provider.interface.js'
 
 interface LocalFallbackCopy {

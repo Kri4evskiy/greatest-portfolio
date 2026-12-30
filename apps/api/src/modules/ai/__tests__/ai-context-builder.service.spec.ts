@@ -1,9 +1,9 @@
 import { AI_STARTER_PROMPT_IDS, SUPPORTED_LOCALES, type SupportedLocale } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import { LocalFallbackAdapter } from '../adapters/local-fallback.adapter.js'
-import { searchPublicGrounding, tokenizeForMiniSearch } from '../ai-grounding-search.util.js'
 import { getCuratedStarterAnswer } from '../data/curated-starter-answers.js'
 import { AiContextBuilderService } from '../services/ai-context-builder.service.js'
+import { searchPublicGrounding, tokenizeForMiniSearch } from '../utils/ai-grounding-search.util.js'
 
 async function collectFallbackAnswer(userQuery: string, locale: SupportedLocale): Promise<string> {
   const fallback = new LocalFallbackAdapter()

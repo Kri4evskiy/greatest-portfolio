@@ -43,8 +43,8 @@ import {
   CURATED_STARTER_MODEL_ID,
   LOCAL_FALLBACK_MODEL_ID,
 } from '../ai.constants.js'
-import { AiGatewayHttpException } from '../ai-gateway.exception.js'
-import { chunkTextForSse } from '../ai-text.util.js'
+import { AiGatewayHttpException } from '../exceptions/ai-gateway.exception.js'
+import { chunkTextForSse } from '../utils/ai-text.util.js'
 import {
   AiCacheService,
   awaitWithAbort,

@@ -19,8 +19,8 @@ import {
   AI_PUBLIC_ROUTES,
   AI_RETRIEVAL_LIMITS,
 } from '../ai.constants.js'
-import { type GroundingSearchResult, searchPublicGrounding } from '../ai-grounding-search.util.js'
-import { stripInvisibleUnicode } from '../ai-text.util.js'
+import { type GroundingSearchResult, searchPublicGrounding } from '../utils/ai-grounding-search.util.js'
+import { stripInvisibleUnicode } from '../utils/ai-text.util.js'
 
 export interface BuiltAiContext {
   messages: AiChatMessage[]

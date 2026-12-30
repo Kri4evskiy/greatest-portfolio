@@ -7,7 +7,6 @@ import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
 import {
-  AUTHOR_IMPACT_METRICS,
   AUTHOR_PROFILE,
   AUTHOR_RECOMMENDATIONS,
   AUTHOR_SKILL_GROUPS,
@@ -15,15 +14,16 @@ import {
   type CommercialExperienceItem,
   pickLocalized,
 } from './author-profile'
+import { CaseStudyArchiveRow, CaseStudyReadButton } from './ui/case-study-controls'
+import { EarlierRolesDisclosure } from './ui/earlier-roles-disclosure'
 import {
-  CaseStudyArchiveRow,
-  CaseStudyReadButton,
-  EarlierRolesDisclosure,
-  HeroActionRow,
   MoreRecommendationsDisclosure,
   RecommendationQuoteBody,
   TrackedRecommendationLink,
-} from './workfolio-client-islands'
+} from './ui/endorsements-islands'
+import { ExperienceImpactOutcome } from './ui/experience-impact-outcome'
+import { HeroActionRow } from './ui/hero-action-row'
+import { ImpactMetricsStrip } from './ui/impact-metrics-strip'
 
 interface CaseStudyConfig {
   id:
@@ -109,22 +109,7 @@ export async function WorkfolioHeroSection({ locale, bentoSlot }: { locale: Supp
           <HeroActionRow ctaPrimary={t('ctaPrimary')} ctaSecondary={t('ctaSecondary')} />
 
           {/* Self-Selling Impact KPI Strip (border-diet typographic row, 0 card frames) */}
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-t border-border/50 pt-5 sm:grid-cols-4 sm:gap-x-4">
-            {AUTHOR_IMPACT_METRICS.map((metric) => (
-              <div key={metric.id} className="space-y-0.5">
-                <dt className="sr-only">{pickLocalized(metric.label, locale)}</dt>
-                <dd className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                  {metric.value}
-                </dd>
-                <p className="text-[11px] font-medium leading-snug text-foreground/85">
-                  {pickLocalized(metric.label, locale)}
-                </p>
-                <p className="text-[10px] leading-snug text-muted-foreground">
-                  {pickLocalized(metric.context, locale)}
-                </p>
-              </div>
-            ))}
-          </dl>
+          <ImpactMetricsStrip locale={locale} variant="hero" />
 
           {/* Quiet Inline Direct Contact Strip */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/50 pt-5 text-xs text-muted-foreground">
@@ -297,12 +282,7 @@ function ExperienceTimelineRow({
         </ul>
 
         {item.impactOutcome ? (
-          <p className="border-l-2 border-brand-accent/60 pl-3 text-xs leading-relaxed text-foreground/90 sm:text-[13px]">
-            <span className="mr-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-accent">
-              {impactLabel}:
-            </span>
-            <span>{pickLocalized(item.impactOutcome, locale)}</span>
-          </p>
+          <ExperienceImpactOutcome label={impactLabel} outcome={pickLocalized(item.impactOutcome, locale)} />
         ) : null}
 
         <p className="pt-1 font-mono text-[11px] text-muted-foreground">{item.technologies.join(' · ')}</p>

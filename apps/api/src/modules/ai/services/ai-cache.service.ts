@@ -16,8 +16,8 @@ import {
   AI_IN_MEMORY_CACHE_MAX_ENTRIES,
   AI_SINGLE_FLIGHT_MAX_ENTRIES,
 } from '../ai.constants.js'
-import { stripInvisibleUnicode } from '../ai-text.util.js'
 import { type CuratedStarterAnswer, getCuratedStarterAnswer } from '../data/curated-starter-answers.js'
+import { stripInvisibleUnicode } from '../utils/ai-text.util.js'
 
 const PUNCTUATION_REGEX = /[^\p{L}\p{N}\s]+/gu
 const WHITESPACE_REGEX = /\s+/g

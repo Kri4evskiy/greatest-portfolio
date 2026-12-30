@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { DEFAULT_TRENDING_SLUGS, getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
-import { WorkfolioClosingCta } from '@/entities/workfolio-profile/workfolio-client-islands'
+import { WorkfolioClosingCta } from '@/entities/workfolio-profile/ui/workfolio-closing-cta'
 import {
   WorkfolioEndorsementsSection,
   WorkfolioExperienceSection,

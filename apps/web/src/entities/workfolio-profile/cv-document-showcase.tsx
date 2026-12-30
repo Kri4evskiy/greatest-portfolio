@@ -6,7 +6,6 @@ import { Link } from '@/shared/i18n/navigation'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
 import {
   AUTHOR_CERTIFICATIONS,
-  AUTHOR_IMPACT_METRICS,
   AUTHOR_PROFILE,
   AUTHOR_RECOMMENDATIONS,
   AUTHOR_SKILL_GROUPS,
@@ -15,12 +14,10 @@ import {
 } from './author-profile'
 import type { CvFileMetadata } from './cv-file'
 import { CvDiscoverabilityLinks, CvDownloadActions, CvViewTabs } from './cv-view-tabs'
-import {
-  CertificationActionControl,
-  RecommendationQuoteBody,
-  TrackedCertificationsAllLink,
-  TrackedRecommendationLink,
-} from './workfolio-client-islands'
+import { CertificationActionControl, TrackedCertificationsAllLink } from './ui/certification-actions'
+import { RecommendationQuoteBody, TrackedRecommendationLink } from './ui/endorsements-islands'
+import { ExperienceImpactOutcome } from './ui/experience-impact-outcome'
+import { ImpactMetricsStrip } from './ui/impact-metrics-strip'
 
 interface CvDocumentShowcaseProps {
   cvMeta: CvFileMetadata
@@ -57,18 +54,7 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
         <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
           {t('impactHeading')}
         </h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-          {AUTHOR_IMPACT_METRICS.map((metric) => (
-            <div key={metric.id} className="space-y-0.5">
-              <dt className="sr-only">{pickLocalized(metric.label, locale)}</dt>
-              <dd className="font-mono text-xl font-semibold tracking-tight text-foreground">{metric.value}</dd>
-              <p className="text-xs font-medium leading-snug text-foreground/85">
-                {pickLocalized(metric.label, locale)}
-              </p>
-              <p className="text-[11px] leading-snug text-muted-foreground">{pickLocalized(metric.context, locale)}</p>
-            </div>
-          ))}
-        </dl>
+        <ImpactMetricsStrip locale={locale} variant="cv" />
       </section>
 
       {/* Hard Skills — Hairline Table */}
@@ -127,12 +113,10 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
                   </ul>
 
                   {role.impactOutcome ? (
-                    <p className="border-l-2 border-brand-accent/60 pl-3 text-xs leading-relaxed text-foreground/90 sm:text-[13px]">
-                      <span className="mr-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-accent">
-                        {t('impactLabel')}:
-                      </span>
-                      <span>{pickLocalized(role.impactOutcome, locale)}</span>
-                    </p>
+                    <ExperienceImpactOutcome
+                      label={t('impactLabel')}
+                      outcome={pickLocalized(role.impactOutcome, locale)}
+                    />
                   ) : null}
 
                   <p className="pt-1 font-mono text-[11px] text-muted-foreground">{role.technologies.join(' · ')}</p>

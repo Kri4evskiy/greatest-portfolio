@@ -14,8 +14,8 @@ import {
   AI_LOCAL_ALERT_STORE_MAX_ENTRIES,
   AI_QUOTA_RETRY_FALLBACK_SECONDS,
 } from '../ai.constants.js'
-import { getUtcDateKey } from '../ai-guest-cookie.util.js'
 import { AI_CURATED_BURST_LUA_SCRIPT, AI_QUOTA_CONSUME_LUA_SCRIPT } from '../ai-quota.lua.js'
+import { getUtcDateKey } from '../utils/ai-guest-cookie.util.js'
 
 export interface AiQuotaActor {
   role: Role

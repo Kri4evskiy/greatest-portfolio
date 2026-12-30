@@ -3,12 +3,9 @@ import { NextIntlClientProvider } from 'next-intl'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import homeMessages from '../../../../messages/en/home.json'
-import {
-  CertificationActionControl,
-  RecommendationQuoteBody,
-  TrackedRecommendationLink,
-  WorkfolioClosingCta,
-} from '../workfolio-client-islands'
+import { CertificationActionControl } from '../ui/certification-actions'
+import { RecommendationQuoteBody, TrackedRecommendationLink } from '../ui/endorsements-islands'
+import { WorkfolioClosingCta } from '../ui/workfolio-closing-cta'
 
 const { pushMock, openAuthModalMock, openCommandPaletteMock, trackEventMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),

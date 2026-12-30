@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { sha256Hex, timingSafeHexEqual } from '../../common/utils/crypto.util.js'
-import { isValidUuid } from '../../common/utils/uuid.util.js'
-import { AI_GUEST_HASH_LENGTH } from './ai.constants.js'
+import { sha256Hex, timingSafeHexEqual } from '../../../common/utils/crypto.util.js'
+import { isValidUuid } from '../../../common/utils/uuid.util.js'
+import { AI_GUEST_HASH_LENGTH } from '../ai.constants.js'
 
 const GUEST_HMAC_CONTEXT = 'ai-guest'
 const GUEST_HMAC_HEX_LENGTH = 64

@@ -2,13 +2,13 @@ import { ROLES } from '@repo/shared-schemas'
 import { describe, expect, it, vi } from 'vitest'
 import type { TelegramNotifierService } from '../../../common/observability/telegram-notifier.service.js'
 import type { RedisService } from '../../../redis/redis.service.js'
+import { AiQuotaService } from '../services/ai-quota.service.js'
 import {
   hashClientIpForAi,
   mintAiGuestCookie,
   signAiGuestCookie,
   verifyAiGuestCookie,
-} from '../ai-guest-cookie.util.js'
-import { AiQuotaService } from '../services/ai-quota.service.js'
+} from '../utils/ai-guest-cookie.util.js'
 
 describe('AiQuotaService & Guest Anti-VPN Cookie', () => {
   it('signs and verifies kb_ai_guest_id HMAC cookies and rejects tampered values', () => {

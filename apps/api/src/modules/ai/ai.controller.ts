@@ -20,16 +20,16 @@ import { extractCookieString, type RequestWithSession } from '../../common/utils
 import { appConfig } from '../../config/app.config.js'
 import { AuthService } from '../auth/auth.service.js'
 import { AI_CHAT_ROUTE_THROTTLE, AI_CONFIG_CACHE_CONTROL, AI_SSE_RESPONSE_HEADERS } from './ai.constants.js'
-import { AiGatewayHttpException } from './ai-gateway.exception.js'
-import { hashClientIpForAi, mintAiGuestCookie, verifyAiGuestCookie } from './ai-guest-cookie.util.js'
 import {
   type AiChatRequest,
   AiChatRequestSchema,
   type AiPublicConfigResponse,
   type AiStreamEvent,
 } from './dto/ai.dto.js'
+import { AiGatewayHttpException } from './exceptions/ai-gateway.exception.js'
 import { AiGatewayService } from './services/ai-gateway.service.js'
 import type { AiQuotaActor } from './services/ai-quota.service.js'
+import { hashClientIpForAi, mintAiGuestCookie, verifyAiGuestCookie } from './utils/ai-guest-cookie.util.js'
 
 const AiChatRequestPipe = new ZodValidationPipe(AiChatRequestSchema)
 
