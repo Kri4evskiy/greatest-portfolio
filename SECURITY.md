@@ -53,6 +53,8 @@ To keep local reviewer evaluation zero-friction **without ever weakening product
 
 ### 6. Compliance Posture & Documentation Sync (Anti-Drift)
 
+- **Third-Party Likeness & Endorsement Consent (`GDPR Art. 6(1)(a)` / `Art. 7(1)` / `Art. 17` / `Art. 25`):** All portrait photographs of real individuals shown in the Peer & Manager Recommendations section (`apps/web/public/avatars/`) are published strictly with **explicit, documented consent** (likeness / testimonial release) confirmed directly by their owners; any recommender without explicit portrait consent renders strictly as a non-identifying initials monogram (`RecommendationAvatar` fallback). Approved avatars are self-hosted `160×160` WebP files with EXIF/camera metadata stripped via `sharp` (served strictly from `'self'` — zero third-party CDN tracking, zero LinkedIn hotlinking, zero CSP relaxation). Consent may be withdrawn at any time via maintainer contact for immediate asset removal (**Right to Erasure**).
+
 For a full breakdown of which **OWASP ASVS L2**, **GDPR**, and **SOC 2 / ISO 27001** controls are enforced in code vs. deliberately deferred on `$0` FinOps infrastructure (including the Neon Production Checklist and B2B Production Upgrade Path), see the Knowledge Base compliance matrix:
 
 - [`apps/web/content/this-project/security/compliance-reality-check-gdpr-soc2-owasp-finops.{en,ru,uk}.mdx`](./apps/web/content/this-project/security/compliance-reality-check-gdpr-soc2-owasp-finops.en.mdx)
