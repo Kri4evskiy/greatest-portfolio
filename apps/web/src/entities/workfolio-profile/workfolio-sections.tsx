@@ -419,14 +419,18 @@ export async function WorkfolioEndorsementsSection({ locale }: { locale: Support
 
   return (
     <section id="endorsements" className="scroll-mt-20 space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <EditorialSectionHeader indexLabel={t('indexLabel')} title={t('title')} description={t('subtitle')} />
-        <TrackedRecommendationLink
-          href={AUTHOR_PROFILE.contacts.linkedinRecommendationsUrl}
-          label={t('verifyAllOnLinkedIn')}
-          source="home_endorsements"
-        />
-      </div>
+      <EditorialSectionHeader
+        indexLabel={t('indexLabel')}
+        title={t('title')}
+        description={t('subtitle')}
+        action={
+          <TrackedRecommendationLink
+            href={AUTHOR_PROFILE.contacts.linkedinRecommendationsUrl}
+            label={t('verifyAllOnLinkedIn')}
+            source="home_endorsements"
+          />
+        }
+      />
 
       <EndorsementsCarousel
         items={carouselItems}

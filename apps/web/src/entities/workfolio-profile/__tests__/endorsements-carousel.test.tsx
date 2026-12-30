@@ -128,8 +128,12 @@ describe('EndorsementsCarousel (Embla looping carousel, avatars & full-quote Dia
       expect(avatar.getAttribute('src')).toBe(rec.avatarPath)
     }
 
-    // 6 long quotes get Read more; 2 short quotes (Oleksandr, Volodymyr) stay clean
-    expect(screen.getAllByRole('button', { name: 'Read more' })).toHaveLength(6)
+    // All 8 quotes show Read more so shorter 217-219 char cards are never silently clipped on 4-line clamps
+    expect(screen.getAllByRole('button', { name: 'Read more' })).toHaveLength(8)
+    for (const article of screen.getAllByRole('article')) {
+      const roleEl = article.querySelector('footer p.line-clamp-2')
+      expect(roleEl?.className).toContain('min-h-[2.125rem]')
+    }
     expect(screen.getByText('01 / 08')).toBeTruthy()
 
     act(() => {

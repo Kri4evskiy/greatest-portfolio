@@ -36,7 +36,7 @@ interface EndorsementsCarouselProps {
   labels: EndorsementsCarouselLabels
 }
 
-const CAROUSEL_LONG_QUOTE_THRESHOLD = 280
+const CAROUSEL_LONG_QUOTE_THRESHOLD = 160
 
 function getAuthorInitials(fullName: string): string {
   return fullName
@@ -186,17 +186,19 @@ export function EndorsementsCarousel({ items, showOriginalBadge, linkedinAllUrl,
                     ) : null}
                   </div>
 
-                  <footer className="flex items-center gap-3 border-t border-border/55 pt-3.5">
+                  <footer className="flex items-start gap-3 border-t border-border/55 pt-3.5">
                     <RecommendationAvatar
                       authorName={rec.authorName}
                       avatarPath={rec.avatarPath}
-                      sizeClass="h-9 w-9"
+                      sizeClass="mt-0.5 h-9 w-9"
                       px={40}
                     />
-                    <div className="min-w-0 space-y-0.5">
+                    <div className="min-w-0 flex-1 space-y-0.5">
                       <p className="truncate text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
-                      <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
-                      <p className="pt-0.5 font-mono text-[11px] text-brand-accent">
+                      <p className="line-clamp-2 min-h-[2.125rem] text-xs leading-snug text-muted-foreground">
+                        {rec.authorRole}
+                      </p>
+                      <p className="truncate pt-0.5 font-mono text-[11px] text-brand-accent">
                         {rec.relationshipLabel}
                         <span className="mx-1.5 text-border">·</span>
                         <span className="text-muted-foreground">{rec.dateLabel}</span>
