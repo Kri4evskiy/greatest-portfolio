@@ -39,6 +39,26 @@ Registry of temporary patches, security overrides, upstream workarounds, and def
 
 ---
 
+### 3. Next.js 16 Production Build `--webpack` Opt-Out (`apps/web`)
+
+- **Added:** `2026-10-30` (commit `fcad001a`; documented `2026-12-30`) | **Last Reviewed:** `2026-12-30` (`next@16.5.3`, `@sentry/nextjs@11.29.0`, `next-intl@4.17.5`, `@next/bundle-analyzer@16.5.3`)
+- **Locations:**
+  1. `apps/web/package.json` (`"build": "next build --webpack"`, whereas `"dev": "next dev --port 3000"` already defaults to Turbopack)
+  2. `apps/web/next.config.ts` (`withBundleAnalyzer` enabled only when `ANALYZE=true`, plus `withNextIntl`, `withSentryConfig`, `reactCompiler`, `transpilePackages`, `optimizePackageImports`)
+- **Why:** Added during the Next.js `15.2 → 16.4` upgrade alongside `@next/bundle-analyzer` because `@next/bundle-analyzer` is webpack-only (under Turbopack it skips report generation and warns to pass `--webpack` or use `next analyze`), and early Next.js `16.x` production Turbopack builds had plugin/wrapper caveats (`@sentry/nextjs`, `next-intl`, `babel-plugin-react-compiler`).
+- **Current Readiness (Likely Safe to Retire):**
+  - `next dev` already runs on Turbopack with no `--webpack` flag.
+  - `@sentry/nextjs@11.29.0` supports Turbopack on Next.js `>= 15.4.1` (sourcemaps via `runAfterProductionCompile`, `bundleSizeOptimizations` defines, and tunnel rewrites; only unused `moduleMetadata` remains webpack-only).
+  - `next-intl@4.17.5` supports Turbopack.
+  - `@next/bundle-analyzer` returns `nextConfig` untouched unless `ANALYZE=true`, so normal builds never inject a `webpack()` hook.
+- **How to Verify & Remove:**
+  1. Change `"build"` in `apps/web/package.json` to `"next build"` (Turbopack default).
+  2. For bundle analysis, either add a dedicated `"build:analyze"` script running `ANALYZE=true next build --webpack` or retire `@next/bundle-analyzer` in favor of Next.js 16's built-in `next analyze`.
+  3. Verify both standard production build and `DOCKER_STANDALONE=true` build (confirming `reactCompiler`, `@sentry/nextjs` sourcemaps/tunnel, `next-intl`, `transpilePackages` for `@repo/ui` and `@repo/shared-schemas`, `optimizePackageImports`, and `shiki`).
+  4. Run `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, and Playwright E2E; once clean, move a 1-line summary to **Retired Workarounds**.
+
+---
+
 ## Deferred Major Upgrades
 
 ### 1. Prisma ORM 7 → Prisma ORM 8 (`apps/api`, Docker, CI)
