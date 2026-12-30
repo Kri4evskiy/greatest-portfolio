@@ -13,7 +13,7 @@ import { getLocalizedRoadmapItems } from '@/entities/engineering-roadmap/enginee
 import { EngineeringRoadmapBoard } from '@/entities/engineering-roadmap/engineering-roadmap-board'
 import { TechRadarTable } from '@/entities/engineering-roadmap/tech-radar-table'
 import { DEFAULT_TRENDING_SLUGS, getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
-import { WorkfolioProjectsSection } from '@/entities/workfolio-profile/workfolio-sections'
+import { WorkfolioProjectsSection } from '@/entities/workfolio-profile/ui/projects/workfolio-projects-section'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'

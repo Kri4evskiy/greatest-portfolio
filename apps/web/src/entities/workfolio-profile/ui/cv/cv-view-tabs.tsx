@@ -11,7 +11,7 @@ import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
-import type { CvDocumentsCollection, CvDocumentVariant, CvFileMetadata } from './cv-file'
+import type { CvDocumentsCollection, CvDocumentVariant, CvFileMetadata } from '../../cv-file'
 
 type CvViewMode = 'pdf' | 'structured'
 

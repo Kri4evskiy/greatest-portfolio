@@ -3,12 +3,12 @@ import { NextIntlClientProvider } from 'next-intl'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import homeMessages from '../../../../messages/en/home.json'
-import { CertificationActionControl } from '../ui/certification-actions'
-import { RecommendationQuoteBody, TrackedRecommendationLink } from '../ui/endorsements-islands'
-import { HeroActionRow } from '../ui/hero-action-row'
-import { HeroMonogramMark } from '../ui/hero-monogram-mark'
-import { ImpactMetricsStrip } from '../ui/impact-metrics-strip'
-import { WorkfolioClosingCta } from '../ui/workfolio-closing-cta'
+import { CertificationActionControl } from '../ui/cv/certification-actions'
+import { RecommendationQuoteBody, TrackedRecommendationLink } from '../ui/endorsements/endorsements-islands'
+import { HeroActionRow } from '../ui/hero/hero-action-row'
+import { HeroMonogramMark } from '../ui/hero/hero-monogram-mark'
+import { ImpactMetricsStrip } from '../ui/shared/impact-metrics-strip'
+import { WorkfolioClosingCta } from '../ui/shared/workfolio-closing-cta'
 
 const { pushMock, openAuthModalMock, openCommandPaletteMock, trackEventMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),

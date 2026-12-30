@@ -12,13 +12,14 @@ import {
   AUTHOR_SKILL_GROUPS,
   COMMERCIAL_EXPERIENCE,
   pickLocalized,
-} from './author-profile'
-import type { CvDocumentsCollection } from './cv-file'
+} from '../../author-profile'
+import type { CvDocumentsCollection } from '../../cv-file'
+import { RecommendationQuoteBody, TrackedRecommendationLink } from '../endorsements/endorsements-islands'
+import { ExperienceTimelineRow } from '../experience/experience-timeline-row'
+import { ImpactMetricsStrip } from '../shared/impact-metrics-strip'
+import { CertificationActionControl, TrackedCertificationsAllLink } from './certification-actions'
+import { CvResumeSection } from './cv-resume-section'
 import { CvDiscoverabilityLinks, CvDocumentWorkspace } from './cv-view-tabs'
-import { CertificationActionControl, TrackedCertificationsAllLink } from './ui/certification-actions'
-import { RecommendationQuoteBody, TrackedRecommendationLink } from './ui/endorsements-islands'
-import { ExperienceImpactOutcome } from './ui/experience-impact-outcome'
-import { ImpactMetricsStrip } from './ui/impact-metrics-strip'
 
 interface CvDocumentShowcaseProps {
   cvDocs: CvDocumentsCollection
@@ -42,27 +43,15 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
 
   const structuredResumeNode = (
     <article className="space-y-10 border-t border-border/70 pt-8">
-      {/* Summary */}
-      <section className="grid gap-3 md:grid-cols-[11rem_1fr] md:gap-8">
-        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          {t('summaryHeading')}
-        </h2>
+      <CvResumeSection heading={t('summaryHeading')} first>
         <p className="max-w-3xl text-sm leading-relaxed text-foreground/90 sm:text-[15px]">{tHero('description')}</p>
-      </section>
+      </CvResumeSection>
 
-      {/* Impact Highlights — Border-Diet 4-Column Metric Strip */}
-      <section className="grid gap-3 border-t border-border/60 pt-8 md:grid-cols-[11rem_1fr] md:gap-8">
-        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          {t('impactHeading')}
-        </h2>
+      <CvResumeSection heading={t('impactHeading')}>
         <ImpactMetricsStrip locale={locale} variant="cv" />
-      </section>
+      </CvResumeSection>
 
-      {/* Hard Skills — Hairline Table */}
-      <section className="grid gap-3 border-t border-border/60 pt-8 md:grid-cols-[11rem_1fr] md:gap-8">
-        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          {t('hardSkillsHeading')}
-        </h2>
+      <CvResumeSection heading={t('hardSkillsHeading')}>
         <HairlineList>
           {AUTHOR_SKILL_GROUPS.map((group) => (
             <HairlineRow key={group.id} className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:items-baseline sm:gap-6">
@@ -71,76 +60,34 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
             </HairlineRow>
           ))}
         </HairlineList>
-      </section>
+      </CvResumeSection>
 
-      {/* All 6 Commercial Roles Expanded — 2-Column Editorial Timeline */}
-      <section className="space-y-6 border-t border-border/60 pt-8">
-        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          {t('experienceHeading')}
-        </h2>
-
+      <CvResumeSection heading={t('experienceHeading')} layout="stack">
         <div className="divide-y divide-border/60 border-y border-border/60">
-          {COMMERCIAL_EXPERIENCE.map((role) => {
-            const points = role.highlights[locale] ?? role.highlights.en
-            return (
-              <div key={role.id} className="grid gap-4 py-6 md:grid-cols-[11rem_1fr] md:gap-8">
-                <div className="space-y-1">
-                  <div className="font-mono text-xs font-medium text-foreground">
-                    {pickLocalized(role.period, locale)}
-                  </div>
-                  <div className="font-mono text-[11px] text-muted-foreground">
-                    {pickLocalized(role.domain, locale)}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div>
-                    <h3 className="text-base font-semibold tracking-tight text-foreground">{role.company}</h3>
-                    <p className="text-xs font-medium text-brand-accent">{pickLocalized(role.engagement, locale)}</p>
-                    {role.projects.length > 0 ? (
-                      <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{role.projects.join(' / ')}</p>
-                    ) : null}
-                  </div>
-
-                  <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                    {points.map((pt) => (
-                      <li key={pt} className="flex items-start gap-2.5">
-                        <span aria-hidden="true" className="select-none text-muted-foreground/60">
-                          —
-                        </span>
-                        <span className="text-foreground/85">{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {role.impactOutcome ? (
-                    <ExperienceImpactOutcome
-                      label={t('impactLabel')}
-                      outcome={pickLocalized(role.impactOutcome, locale)}
-                    />
-                  ) : null}
-
-                  <p className="pt-1 font-mono text-[11px] text-muted-foreground">{role.technologies.join(' · ')}</p>
-                </div>
-              </div>
-            )
-          })}
+          {COMMERCIAL_EXPERIENCE.map((role) => (
+            <ExperienceTimelineRow
+              key={role.id}
+              item={role}
+              locale={locale}
+              impactLabel={t('impactLabel')}
+              variant="cv"
+            />
+          ))}
         </div>
-      </section>
+      </CvResumeSection>
 
-      {/* Licenses & Certifications — Verifiable Credentials + Optimized Local WebP Previews */}
-      <section id="certifications" className="scroll-mt-20 space-y-5 border-t border-border/60 pt-8">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('certificationsHeading')}
-          </h2>
+      <CvResumeSection
+        id="certifications"
+        heading={t('certificationsHeading')}
+        layout="stack"
+        action={
           <TrackedCertificationsAllLink
             href={AUTHOR_PROFILE.contacts.linkedinCertificationsUrl}
             label={t('verifyAllCertifications')}
             source="cv_certifications"
           />
-        </div>
-
+        }
+      >
         <HairlineList>
           {AUTHOR_CERTIFICATIONS.map((cert) => (
             <HairlineRow
@@ -178,21 +125,19 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
             </HairlineRow>
           ))}
         </HairlineList>
-      </section>
+      </CvResumeSection>
 
-      {/* Flagship Endorsements Digest (Original English Quotes) */}
-      <section className="space-y-5 border-t border-border/60 pt-8">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('endorsementsHeading')}
-          </h2>
+      <CvResumeSection
+        heading={t('endorsementsHeading')}
+        layout="stack"
+        action={
           <TrackedRecommendationLink
             href={AUTHOR_PROFILE.contacts.linkedinRecommendationsUrl}
             label={t('verifyAllRecommendations')}
             source="cv_endorsements"
           />
-        </div>
-
+        }
+      >
         <div className="divide-y divide-border/60 border-y border-border/60">
           {featuredRecommendations.map((rec) => (
             <article key={rec.id} className="grid gap-3 py-5 md:grid-cols-[14rem_1fr] md:gap-8">
@@ -225,7 +170,7 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
             </article>
           ))}
         </div>
-      </section>
+      </CvResumeSection>
 
       {/* Education, Courses & Spoken Languages */}
       <section className="grid gap-6 pt-2 sm:grid-cols-3">

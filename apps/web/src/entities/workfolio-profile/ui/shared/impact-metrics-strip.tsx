@@ -1,5 +1,5 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
-import { AUTHOR_IMPACT_METRICS, pickLocalized } from '../author-profile'
+import { AUTHOR_IMPACT_METRICS, pickLocalized } from '../../author-profile'
 
 interface ImpactMetricsStripProps {
   locale: SupportedLocale

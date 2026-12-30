@@ -6,7 +6,7 @@ import {
   type CareerTimelineItem,
   type CareerTimelineLabels,
   formatDurationLabel,
-} from '../lib/career-timeline'
+} from '../../lib/career-timeline'
 
 interface CareerTimelineChartProps {
   items: readonly CareerTimelineItem[]

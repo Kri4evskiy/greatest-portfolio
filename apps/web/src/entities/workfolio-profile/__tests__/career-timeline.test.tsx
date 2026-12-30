@@ -8,7 +8,7 @@ import {
   computeDurationMonths,
   formatDurationLabel,
 } from '../lib/career-timeline'
-import { CareerTimelineChart } from '../ui/career-timeline-chart'
+import { CareerTimelineChart } from '../ui/experience/career-timeline-chart'
 
 const LABELS: CareerTimelineLabels = {
   eyebrow: 'Career Timeline · 2020 — 2026',

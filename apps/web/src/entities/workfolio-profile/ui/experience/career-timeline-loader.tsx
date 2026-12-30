@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import type { CareerTimelineItem, CareerTimelineLabels } from '../lib/career-timeline'
+import type { CareerTimelineItem, CareerTimelineLabels } from '../../lib/career-timeline'
 
 const LazyCareerTimelineChart = dynamic(
   () => import('./career-timeline-chart').then((module) => module.CareerTimelineChart),

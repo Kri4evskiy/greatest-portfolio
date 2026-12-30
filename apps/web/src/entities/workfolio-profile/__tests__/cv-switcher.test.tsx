@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import cvMessages from '../../../../messages/en/cv.json'
 import { type CvDocumentsCollection, getCvDocumentsCollection } from '../cv-file'
-import { CvDocumentWorkspace } from '../cv-view-tabs'
+import { CvDocumentWorkspace } from '../ui/cv/cv-view-tabs'
 
 const { trackEventMock, useTrackExplorationMock } = vi.hoisted(() => ({
   trackEventMock: vi.fn(),

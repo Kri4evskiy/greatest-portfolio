@@ -5,7 +5,7 @@ import {
   EndorsementsCarousel,
   type EndorsementsCarouselLabels,
   type RecommendationCarouselItem,
-} from '../ui/endorsements-carousel'
+} from '../ui/endorsements/endorsements-carousel'
 
 const { scrollNextMock, scrollPrevMock, scrollToMock, trackEventMock, emblaState } = vi.hoisted(() => {
   const listeners = new Map<string, Set<() => void>>()
