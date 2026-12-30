@@ -80,7 +80,21 @@
     "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot & structured LLM workflows",
     "certificationsHeading": "Certifications",
     "certificationsSummary": "Official NestJS (×2) · Anthropic · Google · Docker",
-    "certificationsCta": "View credentials on /cv"
+    "certificationsCta": "View credentials on /cv",
+    "timeline": {
+      "eyebrow": "Career Timeline · 2020 — 2026",
+      "summary": "{roles} roles · {domains} domains",
+      "hint": "Hover or select a bar to inspect",
+      "ariaLabel": "Interactive commercial career timeline from 2020 to 2026 across 4 domains",
+      "durationYearsUnit": "y",
+      "durationMonthsUnit": "m",
+      "domains": {
+        "saas-automation": "Automation SaaS",
+        "crypto-rwa": "Crypto & RWA",
+        "ecommerce": "E-Commerce",
+        "b2b-product": "B2B Product"
+      }
+    }
   },
   "Endorsements": {
     "indexLabel": "ENDORSEMENTS",

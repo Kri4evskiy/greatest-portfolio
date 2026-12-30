@@ -80,7 +80,21 @@
     "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot и структурированные LLM-воркфлоу",
     "certificationsHeading": "Сертификаты",
     "certificationsSummary": "Official NestJS (×2) · Anthropic · Google · Docker",
-    "certificationsCta": "Открыть сертификаты в /cv"
+    "certificationsCta": "Открыть сертификаты в /cv",
+    "timeline": {
+      "eyebrow": "Карьерный таймлайн · 2020 — 2026",
+      "summary": "{roles} компаний · {domains} домена",
+      "hint": "Наведите или выберите отрезок",
+      "ariaLabel": "Интерактивный таймлайн коммерческого опыта с 2020 по 2026 год по 4 доменам",
+      "durationYearsUnit": "г",
+      "durationMonthsUnit": "м",
+      "domains": {
+        "saas-automation": "Automation SaaS",
+        "crypto-rwa": "Crypto и RWA",
+        "ecommerce": "E-Commerce",
+        "b2b-product": "B2B Продукт"
+      }
+    }
   },
   "Endorsements": {
     "indexLabel": "РЕКОМЕНДАЦИИ",

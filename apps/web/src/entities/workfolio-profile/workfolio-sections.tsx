@@ -14,6 +14,8 @@ import {
   type CommercialExperienceItem,
   pickLocalized,
 } from './author-profile'
+import type { CareerTimelineItem, CareerTimelineLabels } from './lib/career-timeline'
+import { CareerTimelineLoader } from './ui/career-timeline-loader'
 import { CaseStudyArchiveRow, CaseStudyReadButton } from './ui/case-study-controls'
 import { EarlierRolesDisclosure } from './ui/earlier-roles-disclosure'
 import {
@@ -296,10 +298,45 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
 
   const featuredRoles = COMMERCIAL_EXPERIENCE.filter((role) => role.featured)
   const earlierRoles = COMMERCIAL_EXPERIENCE.filter((role) => !role.featured)
+  const domainCount = new Set(COMMERCIAL_EXPERIENCE.map((role) => role.domainGroup)).size
+
+  const timelineItems: CareerTimelineItem[] = COMMERCIAL_EXPERIENCE.map((role) => ({
+    id: role.id,
+    company: role.company,
+    domainGroup: role.domainGroup,
+    domainLabel: pickLocalized(role.domain, locale),
+    engagement: pickLocalized(role.engagement, locale),
+    periodLabel: pickLocalized(role.period, locale),
+    startMonth: role.startMonth,
+    endMonth: role.endMonth,
+    featured: role.featured,
+    summary: role.impactOutcome
+      ? pickLocalized(role.impactOutcome, locale)
+      : (role.highlights[locale][0] ?? role.highlights.en[0] ?? ''),
+    projects: role.projects,
+    topTechnologies: role.technologies.slice(0, 5),
+  }))
+
+  const timelineLabels: CareerTimelineLabels = {
+    eyebrow: t('timeline.eyebrow'),
+    summary: t('timeline.summary', { roles: COMMERCIAL_EXPERIENCE.length, domains: domainCount }),
+    hint: t('timeline.hint'),
+    ariaLabel: t('timeline.ariaLabel'),
+    durationYearsUnit: t('timeline.durationYearsUnit'),
+    durationMonthsUnit: t('timeline.durationMonthsUnit'),
+    domains: {
+      'saas-automation': t('timeline.domains.saas-automation'),
+      'crypto-rwa': t('timeline.domains.crypto-rwa'),
+      ecommerce: t('timeline.domains.ecommerce'),
+      'b2b-product': t('timeline.domains.b2b-product'),
+    },
+  }
 
   return (
     <section id="experience" className="scroll-mt-20 space-y-8">
       <EditorialSectionHeader indexLabel={t('indexLabel')} title={t('title')} description={t('subtitle')} />
+
+      <CareerTimelineLoader items={timelineItems} labels={timelineLabels} />
 
       <div>
         <div className="divide-y divide-border/60 border-y border-border/60">

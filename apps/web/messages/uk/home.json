@@ -80,7 +80,21 @@
     "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot та структуровані LLM-воркфлоу",
     "certificationsHeading": "Сертифікати",
     "certificationsSummary": "Official NestJS (×2) · Anthropic · Google · Docker",
-    "certificationsCta": "Переглянути сертифікати у /cv"
+    "certificationsCta": "Переглянути сертифікати у /cv",
+    "timeline": {
+      "eyebrow": "Кар’єрний таймлайн · 2020 — 2026",
+      "summary": "{roles} компаній · {domains} домени",
+      "hint": "Наведіть або оберіть відрізок",
+      "ariaLabel": "Інтерактивний таймлайн комерційного досвіду з 2020 по 2026 рік у 4 доменах",
+      "durationYearsUnit": "р",
+      "durationMonthsUnit": "м",
+      "domains": {
+        "saas-automation": "Automation SaaS",
+        "crypto-rwa": "Crypto та RWA",
+        "ecommerce": "E-Commerce",
+        "b2b-product": "B2B Продукт"
+      }
+    }
   },
   "Endorsements": {
     "indexLabel": "РЕКОМЕНДАЦІЇ",
