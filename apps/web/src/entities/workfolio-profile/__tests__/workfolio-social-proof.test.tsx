@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import homeMessages from '../../../../messages/en/home.json'
 import { CertificationActionControl } from '../ui/certification-actions'
 import { RecommendationQuoteBody, TrackedRecommendationLink } from '../ui/endorsements-islands'
+import { HeroActionRow } from '../ui/hero-action-row'
+import { HeroMonogramMark } from '../ui/hero-monogram-mark'
+import { ImpactMetricsStrip } from '../ui/impact-metrics-strip'
 import { WorkfolioClosingCta } from '../ui/workfolio-closing-cta'
 
 const { pushMock, openAuthModalMock, openCommandPaletteMock, trackEventMock } = vi.hoisted(() => ({
@@ -196,5 +199,41 @@ describe('Workfolio Social Proof, Certifications & Migrated Closing Tour', () =>
     expect(screen.getByText('Explored 0 / 6 live systems')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '⌘K Search' }))
     expect(openCommandPaletteMock).toHaveBeenCalledWith('')
+  })
+
+  it('renders HeroActionRow with direct unlocked links to /architecture and /cv', () => {
+    render(<HeroActionRow ctaPrimary="Explore Architecture" ctaSecondary="View CV (PDF)" />)
+
+    const archLink = screen.getByRole('link', { name: 'Explore Architecture' })
+    expect(archLink.getAttribute('href')).toBe('/architecture')
+    expect(archLink.querySelector('.lucide-lock')).toBeNull()
+
+    const cvLink = screen.getByRole('link', { name: 'View CV (PDF)' })
+    expect(cvLink.getAttribute('href')).toBe('/cv')
+
+    fireEvent.click(archLink)
+    expect(openAuthModalMock).not.toHaveBeenCalled()
+  })
+
+  it('highlights all 4 KPI labels in ImpactMetricsStrip with text-brand-accent', () => {
+    const { container } = render(<ImpactMetricsStrip locale="en" variant="hero" />)
+
+    const labels = container.querySelectorAll('dt')
+    expect(labels).toHaveLength(4)
+    for (const label of labels) {
+      expect(label.className).toContain('text-brand-accent')
+    }
+  })
+
+  it('renders decorative aria-hidden SK monogram SVG using theme CSS variables', () => {
+    const { container } = render(<HeroMonogramMark />)
+
+    const wrapper = container.firstElementChild
+    expect(wrapper?.getAttribute('aria-hidden')).toBe('true')
+    const svg = container.querySelector('svg')
+    expect(svg).toBeTruthy()
+    const html = svg?.innerHTML ?? ''
+    expect(html).toContain('hsl(var(--brand-accent))')
+    expect(html).toContain('hsl(var(--foreground))')
   })
 })

@@ -1,7 +1,7 @@
 {
   "Hero": {
     "statusLine": "Открыт к ролям Senior Fullstack / Frontend · Киев / Удалённо · 6+ лет",
-    "headlinePrefix": "Senior Full-Stack инженер, создающий",
+    "headlinePrefix": "Senior Fullstack инженер, создающий",
     "headlineAccent": "надёжные",
     "headlineSuffix": "веб-системы.",
     "lead": "6+ лет проектирования масштабируемых платформ на React и Next.js (50k+ DAU), визуальных графов (XYFlow, D3.js) и бэкендов на NestJS / Node.js с ускорением LCP/TTI до 40%.",

@@ -27,8 +27,8 @@ export function ImpactMetricsStrip({ locale, variant = 'hero' }: ImpactMetricsSt
           <dt
             className={
               isHero
-                ? 'order-2 text-[11px] font-medium leading-snug text-foreground/85'
-                : 'order-2 text-xs font-medium leading-snug text-foreground/85'
+                ? 'order-2 text-[11px] font-medium leading-snug text-brand-accent'
+                : 'order-2 text-xs font-medium leading-snug text-brand-accent'
             }
           >
             {pickLocalized(metric.label, locale)}

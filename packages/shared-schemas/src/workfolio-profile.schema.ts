@@ -360,9 +360,9 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
     },
     domainGroup: 'saas-automation',
     engagement: {
-      en: 'Senior Full-Stack Engineer (Frontend Lead)',
-      uk: 'Senior Full-Stack Engineer (Frontend Lead)',
-      ru: 'Senior Full-Stack Engineer (Frontend Lead)',
+      en: 'Senior Fullstack Engineer (Frontend Lead)',
+      uk: 'Senior Fullstack Engineer (Frontend Lead)',
+      ru: 'Senior Fullstack Engineer (Frontend Lead)',
     },
     period: {
       en: 'Mar 2024 – Jul 2026',
@@ -429,9 +429,9 @@ export const COMMERCIAL_EXPERIENCE: readonly CommercialExperienceItem[] = [
     },
     domainGroup: 'crypto-rwa',
     engagement: {
-      en: 'Middle Full-Stack Engineer',
-      uk: 'Middle Full-Stack Engineer',
-      ru: 'Middle Full-Stack Engineer',
+      en: 'Middle Fullstack Engineer',
+      uk: 'Middle Fullstack Engineer',
+      ru: 'Middle Fullstack Engineer',
     },
     period: {
       en: 'Dec 2023 – Mar 2024',
