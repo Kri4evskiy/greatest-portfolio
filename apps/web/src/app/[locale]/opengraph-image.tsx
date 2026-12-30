@@ -1,4 +1,5 @@
 import {
+  AUTHOR_PROFILE,
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   type SupportedLocale,
@@ -32,7 +33,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
   en: {
     editionLabel: 'EN • DEFAULT EDITION',
     statusPill: `${TECH_RADAR_COUNT} ADRs • Engineering Knowledge Base`,
-    roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ENGINEER • 5+ YEARS',
+    roleEyebrow: `SENIOR FRONTEND / FULL-STACK ENGINEER • ${AUTHOR_PROFILE.yearsOfExperience} YEARS`,
     fullName: 'Stanislav Krychevskyi',
     tagline: 'Editorial Workfolio, 5 Live Labs, $0/mo AI Assistant & Knowledge Base',
     footerBadge: 'Node 24 • pnpm + Turborepo',
@@ -40,7 +41,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
   uk: {
     editionLabel: 'UA • УКРАЇНСЬКА ВЕРСІЯ',
     statusPill: `${TECH_RADAR_COUNT} ADR • Інженерна База Знань`,
-    roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ІНЖЕНЕР • 5+ РОКІВ',
+    roleEyebrow: `SENIOR FRONTEND / FULL-STACK ІНЖЕНЕР • ${AUTHOR_PROFILE.yearsOfExperience} РОКІВ`,
     fullName: 'Станіслав Кричевський',
     tagline: 'Workfolio-резюме, 5 інтерактивних лабораторій, AI-асистент та База Знань',
     footerBadge: 'Node 24 • pnpm + Turborepo',
@@ -48,7 +49,7 @@ const OG_LOCALE_COPY: Record<SupportedLocale, OgLocaleCopy> = {
   ru: {
     editionLabel: 'RU • РУССКАЯ ВЕРСИЯ',
     statusPill: `${TECH_RADAR_COUNT} ADR • Инженерная База Знаний`,
-    roleEyebrow: 'SENIOR FRONTEND / FULL-STACK ИНЖЕНЕР • 5+ ЛЕТ',
+    roleEyebrow: `SENIOR FRONTEND / FULL-STACK ИНЖЕНЕР • ${AUTHOR_PROFILE.yearsOfExperience} ЛЕТ`,
     fullName: 'Станислав Кричевский',
     tagline: 'Workfolio-резюме, 5 интерактивных лабораторий, AI-ассистент и База Знаний',
     footerBadge: 'Node 24 • pnpm + Turborepo',

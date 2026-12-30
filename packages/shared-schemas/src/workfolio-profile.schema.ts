@@ -752,8 +752,8 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
 
 /**
  * Curated high-signal Licenses & Certifications ranked by engineering relevance.
- * Official NestJS credentials have no public verify URL and use optimized local WebP previews;
- * Anthropic, Google/Coursera, and Udemy Docker link straight to official verification URLs.
+ * All 5 credentials include optimized local WebP previews for instant modal inspection;
+ * Anthropic, Google/Coursera, and Udemy Docker also link straight to official verification URLs.
  */
 export const AUTHOR_CERTIFICATIONS: readonly AuthorCertification[] = [
   {
@@ -797,6 +797,7 @@ export const AUTHOR_CERTIFICATIONS: readonly AuthorCertification[] = [
     },
     credentialId: 'cirfruw735en',
     verifyUrl: 'https://verify.skilljar.com/c/cirfruw735en',
+    previewImagePath: '/certificates/anthropic-claude-code.webp',
   },
   {
     id: 'google-ai-app-building',
@@ -811,6 +812,7 @@ export const AUTHOR_CERTIFICATIONS: readonly AuthorCertification[] = [
     },
     credentialId: '9YSSAPK599B5',
     verifyUrl: 'https://www.coursera.org/account/accomplishments/verify/9YSSAPK599B5',
+    previewImagePath: '/certificates/google-ai-app-building.webp',
   },
   {
     id: 'udemy-docker-complete',
@@ -825,6 +827,7 @@ export const AUTHOR_CERTIFICATIONS: readonly AuthorCertification[] = [
     },
     credentialId: 'UC-12f95ff9-ca00-4264-b556-a2feeb673294',
     verifyUrl: 'https://ude.my/UC-12f95ff9-ca00-4264-b556-a2feeb673294',
+    previewImagePath: '/certificates/udemy-docker-complete.webp',
   },
 ]
 

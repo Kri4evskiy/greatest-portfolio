@@ -5,7 +5,7 @@ import { buildLanguageAlternatesMap, buildLocalizedUrl } from '@/shared/lib/seo'
 
 export const dynamic = 'force-static'
 
-const LAST_MODIFIED = new Date('2026-04-01T00:00:00.000Z')
+const LAST_MODIFIED = new Date('2026-12-29T00:00:00.000Z')
 
 /**
  * Only emit strictly public routes (`/`, `/architecture`, `/cv`, and `/privacy`) across all locales so search engines

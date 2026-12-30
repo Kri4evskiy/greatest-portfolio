@@ -23,7 +23,7 @@ In multilingual apps (`EN / UK / RU`), two silent leaks inflate bundles unnecess
 2. Forwarding the full `getMessages()` dictionary into a single root `<NextIntlClientProvider>` serializes every page's copy into every route's HTML stream.
 
 We eliminate both leaks in **Server Components**:
-- **Typed Data Slicing:** Page sections (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioFooter`) and `CvDocumentShowcase` render as Server Components, project the active locale via `pickLocalized(field, locale)`, and inject plain strings or server-rendered `ReactNode` slots into thin client wrappers.
+- **Typed Data Slicing:** Page sections (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioEndorsementsSection`, `WorkfolioFooter`) and `CvDocumentShowcase` render as Server Components, project the active locale via `pickLocalized(field, locale)`, and inject plain strings or server-rendered `ReactNode` slots into thin client wrappers.
 - **Route-Scoped `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
   - Root `apps/web/src/app/[locale]/layout.tsx` slices **only** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
   - Feature pages wrap only their client islands in nested providers: `/architecture` slices `['Projects', 'TechRadar', 'Roadmap']`; `/cv` slices `['CvPage']`; `/system-status` slices `['SystemStatusPage']`; `/auth/*` slices `['AuthPages']`.

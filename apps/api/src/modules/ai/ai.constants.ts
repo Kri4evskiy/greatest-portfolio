@@ -31,7 +31,7 @@ export const AI_LOCAL_ALERT_STORE_MAX_ENTRIES = 32
 export const AI_GUEST_HASH_LENGTH = 24
 export const AI_CACHE_HASH_LENGTH = 16
 /** Bump when system prompt rules or static grounding facts change to invalidate stale Tier 1 cache entries. */
-export const AI_CACHE_PROMPT_EPOCH = 'v2'
+export const AI_CACHE_PROMPT_EPOCH = 'v3'
 
 // --- Turnstile Bot Verification ---
 

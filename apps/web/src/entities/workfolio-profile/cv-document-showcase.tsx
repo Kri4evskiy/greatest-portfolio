@@ -4,9 +4,23 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { Link } from '@/shared/i18n/navigation'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
-import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, COMMERCIAL_EXPERIENCE, pickLocalized } from './author-profile'
+import {
+  AUTHOR_CERTIFICATIONS,
+  AUTHOR_IMPACT_METRICS,
+  AUTHOR_PROFILE,
+  AUTHOR_RECOMMENDATIONS,
+  AUTHOR_SKILL_GROUPS,
+  COMMERCIAL_EXPERIENCE,
+  pickLocalized,
+} from './author-profile'
 import type { CvFileMetadata } from './cv-file'
 import { CvDiscoverabilityLinks, CvDownloadActions, CvViewTabs } from './cv-view-tabs'
+import {
+  CertificationActionControl,
+  RecommendationQuoteBody,
+  TrackedCertificationsAllLink,
+  TrackedRecommendationLink,
+} from './workfolio-client-islands'
 
 interface CvDocumentShowcaseProps {
   cvMeta: CvFileMetadata
@@ -26,6 +40,8 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
     getTranslations({ locale, namespace: 'Footer' }),
   ])
 
+  const featuredRecommendations = AUTHOR_RECOMMENDATIONS.filter((rec) => rec.featured)
+
   const structuredResumeNode = (
     <article className="space-y-10 border-t border-border/70 pt-8">
       {/* Summary */}
@@ -34,6 +50,25 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
           {t('summaryHeading')}
         </h2>
         <p className="max-w-3xl text-sm leading-relaxed text-foreground/90 sm:text-[15px]">{tHero('description')}</p>
+      </section>
+
+      {/* Impact Highlights — Border-Diet 4-Column Metric Strip */}
+      <section className="grid gap-3 border-t border-border/60 pt-8 md:grid-cols-[11rem_1fr] md:gap-8">
+        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          {t('impactHeading')}
+        </h2>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          {AUTHOR_IMPACT_METRICS.map((metric) => (
+            <div key={metric.id} className="space-y-0.5">
+              <dt className="sr-only">{pickLocalized(metric.label, locale)}</dt>
+              <dd className="font-mono text-xl font-semibold tracking-tight text-foreground">{metric.value}</dd>
+              <p className="text-xs font-medium leading-snug text-foreground/85">
+                {pickLocalized(metric.label, locale)}
+              </p>
+              <p className="text-[11px] leading-snug text-muted-foreground">{pickLocalized(metric.context, locale)}</p>
+            </div>
+          ))}
+        </dl>
       </section>
 
       {/* Hard Skills — Hairline Table */}
@@ -91,11 +126,107 @@ export async function CvDocumentShowcase({ cvMeta, locale }: CvDocumentShowcaseP
                     ))}
                   </ul>
 
+                  {role.impactOutcome ? (
+                    <p className="border-l-2 border-brand-accent/60 pl-3 text-xs leading-relaxed text-foreground/90 sm:text-[13px]">
+                      <span className="mr-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-accent">
+                        {t('impactLabel')}:
+                      </span>
+                      <span>{pickLocalized(role.impactOutcome, locale)}</span>
+                    </p>
+                  ) : null}
+
                   <p className="pt-1 font-mono text-[11px] text-muted-foreground">{role.technologies.join(' · ')}</p>
                 </div>
               </div>
             )
           })}
+        </div>
+      </section>
+
+      {/* Licenses & Certifications — Verifiable Credentials + Optimized Local WebP Previews */}
+      <section id="certifications" className="scroll-mt-20 space-y-5 border-t border-border/60 pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('certificationsHeading')}
+          </h2>
+          <TrackedCertificationsAllLink
+            href={AUTHOR_PROFILE.contacts.linkedinCertificationsUrl}
+            label={t('verifyAllCertifications')}
+            source="cv_certifications"
+          />
+        </div>
+
+        <HairlineList>
+          {AUTHOR_CERTIFICATIONS.map((cert) => (
+            <HairlineRow
+              key={cert.id}
+              className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center sm:gap-6"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm font-medium text-foreground">{cert.title}</p>
+                <p className="font-mono text-[11px] text-muted-foreground">
+                  <span>{cert.issuer}</span>
+                  <span className="mx-1.5 text-border">·</span>
+                  <span>{pickLocalized(cert.dateLabel, locale)}</span>
+                  <span className="mx-1.5 text-border">·</span>
+                  <span>
+                    {t('credentialIdLabel')}: {cert.credentialId}
+                  </span>
+                </p>
+              </div>
+
+              <CertificationActionControl
+                certificationId={cert.id}
+                issuer={cert.issuer}
+                title={cert.title}
+                credentialId={cert.credentialId}
+                dateLabel={pickLocalized(cert.dateLabel, locale)}
+                source="cv_certifications"
+                verifyUrl={cert.verifyUrl}
+                previewImagePath={cert.previewImagePath}
+                verifyLabel={t('verifyCredentialBtn')}
+                previewLabel={t('previewCertificateBtn')}
+                linkedinAllUrl={AUTHOR_PROFILE.contacts.linkedinCertificationsUrl}
+                linkedinAllLabel={t('verifyAllCertifications')}
+                credentialIdLabel={t('credentialIdLabel')}
+              />
+            </HairlineRow>
+          ))}
+        </HairlineList>
+      </section>
+
+      {/* Flagship Endorsements Digest (Original English Quotes) */}
+      <section className="space-y-5 border-t border-border/60 pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('endorsementsHeading')}
+          </h2>
+          <TrackedRecommendationLink
+            href={AUTHOR_PROFILE.contacts.linkedinRecommendationsUrl}
+            label={t('verifyAllRecommendations')}
+            source="cv_endorsements"
+          />
+        </div>
+
+        <div className="divide-y divide-border/60 border-y border-border/60">
+          {featuredRecommendations.map((rec) => (
+            <article key={rec.id} className="grid gap-3 py-5 md:grid-cols-[14rem_1fr] md:gap-8">
+              <header className="space-y-0.5">
+                <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
+                <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
+                <p className="pt-0.5 font-mono text-[11px] text-muted-foreground">
+                  {t(`relationships.${rec.relationship}`)} · {pickLocalized(rec.dateLabel, locale)}
+                </p>
+                {locale !== 'en' ? (
+                  <p className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                    {t('originalBadge')}
+                  </p>
+                ) : null}
+              </header>
+
+              <RecommendationQuoteBody quote={rec.quote} readMoreLabel={t('readMore')} readLessLabel={t('readLess')} />
+            </article>
+          ))}
         </div>
       </section>
 

@@ -1,11 +1,18 @@
 export {
+  AUTHOR_CERTIFICATIONS,
+  AUTHOR_IMPACT_METRICS,
   AUTHOR_PROFILE,
+  AUTHOR_RECOMMENDATIONS,
   AUTHOR_SKILL_GROUPS,
+  type AuthorCertification,
+  type AuthorImpactMetric,
+  type AuthorRecommendation,
   type AuthorSkillGroup,
   COMMERCIAL_EXPERIENCE,
   type CommercialExperienceItem,
   type LocalizedText,
   type PublicGuideSummary,
   pickLocalized,
+  type RecommendationRelationship,
   THIS_PROJECT_PUBLIC_GUIDES,
 } from '@repo/shared-schemas'

@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common'
 import {
   AI_CHAT_LIMITS,
   type AiChatHistoryItem,
+  AUTHOR_CERTIFICATIONS,
   AUTHOR_PROFILE,
+  AUTHOR_RECOMMENDATIONS,
   AUTHOR_SKILL_GROUPS,
   COMMERCIAL_EXPERIENCE,
   getTechRadarItems,
@@ -55,6 +57,10 @@ function buildStaticCoreProfile(locale: SupportedLocale): string {
   const skillLines = AUTHOR_SKILL_GROUPS.map(
     (group) => `- ${pickLocalized(group.label, locale)}: ${group.skills.join(', ')}`,
   )
+  const certSummary = AUTHOR_CERTIFICATIONS.map((cert) => `${cert.title} (${cert.issuer})`).join('; ')
+  const featuredEndorsers = AUTHOR_RECOMMENDATIONS.filter((rec) => rec.featured)
+    .map((rec) => rec.authorName)
+    .join(', ')
   return [
     '### This Workfolio Project (Greatest Portfolio)',
     `Overview: Full-Stack Engineering Workfolio & Knowledge Base monorepo (pnpm 12 + Turborepo 2, ${TECH_RADAR_COUNT} ADRs) by ${pickLocalized(AUTHOR_PROFILE.fullName, locale)} on $0/mo EU free tiers (Vercel Hobby, Render Free, Neon PostgreSQL, Upstash Redis EU, Sentry, PostHog EU).`,
@@ -64,6 +70,8 @@ function buildStaticCoreProfile(locale: SupportedLocale): string {
     '### Author Profile & Career Skills',
     `${pickLocalized(AUTHOR_PROFILE.fullName, locale)} — ${pickLocalized(AUTHOR_PROFILE.roleTitle, locale)} (${AUTHOR_PROFILE.yearsOfExperience} yrs, ${pickLocalized(AUTHOR_PROFILE.location, locale)}, ${pickLocalized(AUTHOR_PROFILE.spokenLanguages, locale)}).`,
     `Education: ${pickLocalized(AUTHOR_PROFILE.education.degree, locale)} — ${pickLocalized(AUTHOR_PROFILE.education.institution, locale)}. Courses: ${AUTHOR_PROFILE.courses.join('; ')}.`,
+    `Certifications: ${certSummary}.`,
+    `Endorsements: ${AUTHOR_RECOMMENDATIONS.length} verified LinkedIn recommendations (CEO/CTO, QA Lead, IT PM — featured: ${featuredEndorsers}).`,
     `Contacts: ${AUTHOR_PROFILE.contacts.email}, ${AUTHOR_PROFILE.contacts.githubHandle}, ${AUTHOR_PROFILE.contacts.repoUrl}, ${AUTHOR_PROFILE.contacts.linkedinHandle}, ${AUTHOR_PROFILE.contacts.telegramHandle}`,
     ...skillLines,
   ].join('\n')

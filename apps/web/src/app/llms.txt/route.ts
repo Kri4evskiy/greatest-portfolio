@@ -1,6 +1,12 @@
 import { DEFAULT_LOCALE, getTechRadarItems } from '@repo/shared-schemas'
 import { getKnowledgeTree, type KnowledgeTreeNode, type MdxArticleFrontmatter } from '@/entities/knowledge-content'
-import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, COMMERCIAL_EXPERIENCE } from '@/entities/workfolio-profile/author-profile'
+import {
+  AUTHOR_CERTIFICATIONS,
+  AUTHOR_PROFILE,
+  AUTHOR_RECOMMENDATIONS,
+  AUTHOR_SKILL_GROUPS,
+  COMMERCIAL_EXPERIENCE,
+} from '@/entities/workfolio-profile/author-profile'
 import { resolvePublicSiteUrl } from '@/shared/config/env'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { buildLocalizedUrl } from '@/shared/lib/seo'
@@ -70,7 +76,7 @@ export function GET() {
     '## Engineering Methodology & Automated Verification',
     '',
     `- **Spec-Driven, AI-Native Workflow:** The repository intentionally includes \`AGENTS.md\` and domain-scoped specs (\`.agents/\`) as architectural guardrails — human-owned system design (${techRadar.length} ADRs, FSD-Modular & NestJS boundaries, Zero-Trust threat model, FinOps limits) paired with constrained AI acceleration.`,
-    '- **Automated 4-Tier QA Pyramid:** `326` Vitest unit & integration tests across `78` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + live PostgreSQL 16 & Redis 7 `db-integration` suite + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Google & GitHub OAuth PKCE, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/`, `/architecture`, `/cv` & `/privacy` public; `/knowledge-base**`, `/lab**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Provider-Agnostic AI Gateway (multi-wave failover, IP-bound guest burst & 6-key Lua quota, Turnstile replay shield, Sentry prompt/secret & bare API-key prefix scrubbing, meaningful-input guard, `MiniSearch` BM25/TF-IDF grounding with Off-Topic Scope Guard & `AI_CACHE_PROMPT_EPOCH` cache busting, XSS-safe markdown & non-modal model picker with scoped Tab focus containment), Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), HTTPS transactional `MailModule` (Brevo/Dev Console), timestamped exploration onboarding progress, async scrypt password hashing, `LAB_REGISTRY` & XYFlow DAG preset integrity, Redis Lab Cache-Aside & Token Bucket backpressure, Web Worker SKU catalog (`Transferable Int32Array`, `StorefrontCatalogStore`, `RingTickBuffer` coalescing) & Free-Tier-safe NestJS `Single-Flight` Cache Stampede probe, read-only RWA Circuit Breaker & SMA-7/20, React 19 Compiler render-tree simulation, `@repo/ui` UI Kit hygiene guard, AI docs hygiene guard (`AGENTS.md` & `.agents/`), 100% EN/RU/UK i18n key parity, Zero-JS MDX accordion directives (`:::qa` / `:::details`), and Suspense-safe `IntersectionObserver` article TOC tracking.',
+    '- **Automated 4-Tier QA Pyramid:** `332` Vitest unit & integration tests across `79` test files (`@repo/shared-schemas`, `@repo/web`, `@repo/api`, `@repo/telemetry-ms` with RTL & MSW v3) + NestJS `Supertest` HTTP E2E + live PostgreSQL 16 & Redis 7 `db-integration` suite + `Playwright` POM full-stack browser E2E verifying Auth/JWT, Google & GitHub OAuth PKCE, Rotating Refresh & Reuse Detection, Edge Proxy Silent Refresh, Strict Edge Auth gating (`/`, `/architecture`, `/cv` & `/privacy` public; `/knowledge-base**`, `/lab**` & `/system-status` protected), CSRF, Redis/In-Memory Lua Rate Limiting, Cache-Aside & `Sorted Sets` Leaderboard, zero-Redis `@SkipThrottle()` health probes, Provider-Agnostic AI Gateway (multi-wave failover, IP-bound guest burst & 6-key Lua quota, Turnstile replay shield, Sentry prompt/secret & bare API-key prefix scrubbing, meaningful-input guard, `MiniSearch` BM25/TF-IDF grounding with Off-Topic Scope Guard & `AI_CACHE_PROMPT_EPOCH` cache busting, XSS-safe markdown & non-modal model picker with scoped Tab focus containment), Defense-in-Depth Sentry URL/cookie scrubbing, SSE bounds, signed Observability webhooks, Admin-Only UI Guards, on-demand Admin Cloud FinOps Control Plane (15m Redis cache, 0 idle polling), HTTPS transactional `MailModule` (Brevo/Dev Console), timestamped exploration onboarding progress, async scrypt password hashing, `LAB_REGISTRY` & XYFlow DAG preset integrity, Redis Lab Cache-Aside & Token Bucket backpressure, Web Worker SKU catalog (`Transferable Int32Array`, `StorefrontCatalogStore`, `RingTickBuffer` coalescing) & Free-Tier-safe NestJS `Single-Flight` Cache Stampede probe, read-only RWA Circuit Breaker & SMA-7/20, React 19 Compiler render-tree simulation, `@repo/ui` UI Kit hygiene guard, AI docs hygiene guard (`AGENTS.md` & `.agents/`), 100% EN/RU/UK i18n key parity, Zero-JS MDX accordion directives (`:::qa` / `:::details`), and Suspense-safe `IntersectionObserver` article TOC tracking.',
     '- **Hard CI Quality Gates:** Strict `TypeScript 7` (`noUncheckedIndexedAccess`), `Biome.js` (`noImportCycles: error`), `Lefthook` pre-commit hooks, cached `actionlint`, weekly `security-audit`, and `Dependabot`.',
     '',
     '## Commercial Experience Highlights (2020 – 2026)',
@@ -92,6 +98,28 @@ export function GET() {
   for (const group of AUTHOR_SKILL_GROUPS) {
     lines.push(`- **${group.label.en}:** ${group.skills.join(', ')}`)
   }
+  lines.push('')
+
+  lines.push('## Licenses & Certifications')
+  lines.push('')
+  for (const cert of AUTHOR_CERTIFICATIONS) {
+    const verifySuffix = cert.verifyUrl ? ` — Verify: ${cert.verifyUrl}` : ' — Official preview on /cv#certifications'
+    lines.push(
+      `- **${cert.title}** (${cert.issuer}, ${cert.dateLabel.en}, ID: \`${cert.credentialId}\`)${verifySuffix}`,
+    )
+  }
+  lines.push('')
+
+  lines.push(`## Verified LinkedIn Endorsements (${AUTHOR_RECOMMENDATIONS.length} Received)`)
+  lines.push('')
+  lines.push(`- Source: ${AUTHOR_PROFILE.contacts.linkedinRecommendationsUrl}`)
+  for (const rec of AUTHOR_RECOMMENDATIONS.filter((item) => item.featured)) {
+    const firstParagraph = rec.quote.split('\n\n')[0] ?? rec.quote
+    lines.push(`- **${rec.authorName}** (${rec.authorRole}, ${rec.dateLabel.en}): "${firstParagraph}"`)
+  }
+  lines.push(
+    `- Additional ${AUTHOR_RECOMMENDATIONS.filter((item) => !item.featured).length} teammate recommendations from frontend, backend, and senior QA engineers are available on \`/\` and LinkedIn.`,
+  )
   lines.push('')
 
   lines.push(`## ${techRadar.length} Architecture Decision Records (Tech Radar — System Scope)`)

@@ -3,9 +3,13 @@ import { EditorialSectionHeader, HairlineList, HairlineRow } from '@repo/ui'
 import { ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import type { ReactNode } from 'react'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { Link } from '@/shared/i18n/navigation'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
 import {
+  AUTHOR_IMPACT_METRICS,
   AUTHOR_PROFILE,
+  AUTHOR_RECOMMENDATIONS,
   AUTHOR_SKILL_GROUPS,
   COMMERCIAL_EXPERIENCE,
   type CommercialExperienceItem,
@@ -16,6 +20,9 @@ import {
   CaseStudyReadButton,
   EarlierRolesDisclosure,
   HeroActionRow,
+  MoreRecommendationsDisclosure,
+  RecommendationQuoteBody,
+  TrackedRecommendationLink,
 } from './workfolio-client-islands'
 
 interface CaseStudyConfig {
@@ -100,6 +107,24 @@ export async function WorkfolioHeroSection({ locale, bentoSlot }: { locale: Supp
 
           {/* Exactly 2 Primary CTAs */}
           <HeroActionRow ctaPrimary={t('ctaPrimary')} ctaSecondary={t('ctaSecondary')} />
+
+          {/* Self-Selling Impact KPI Strip (border-diet typographic row, 0 card frames) */}
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-t border-border/50 pt-5 sm:grid-cols-4 sm:gap-x-4">
+            {AUTHOR_IMPACT_METRICS.map((metric) => (
+              <div key={metric.id} className="space-y-0.5">
+                <dt className="sr-only">{pickLocalized(metric.label, locale)}</dt>
+                <dd className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                  {metric.value}
+                </dd>
+                <p className="text-[11px] font-medium leading-snug text-foreground/85">
+                  {pickLocalized(metric.label, locale)}
+                </p>
+                <p className="text-[10px] leading-snug text-muted-foreground">
+                  {pickLocalized(metric.context, locale)}
+                </p>
+              </div>
+            ))}
+          </dl>
 
           {/* Quiet Inline Direct Contact Strip */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/50 pt-5 text-xs text-muted-foreground">
@@ -229,10 +254,12 @@ function ExperienceTimelineRow({
   item,
   locale,
   projectsLabel,
+  impactLabel,
 }: {
   item: CommercialExperienceItem
   locale: SupportedLocale
   projectsLabel: string
+  impactLabel: string
 }) {
   const highlights = item.highlights[locale] ?? item.highlights.en
 
@@ -244,7 +271,7 @@ function ExperienceTimelineRow({
         <div className="font-mono text-[11px] text-muted-foreground">{pickLocalized(item.domain, locale)}</div>
       </div>
 
-      {/* Right Column: Company, Role, Em-Dash Highlights & Stack Line */}
+      {/* Right Column: Company, Role, Em-Dash Highlights, Impact Outcome & Stack Line */}
       <div className="space-y-3">
         <div>
           <h3 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">{item.company}</h3>
@@ -269,6 +296,15 @@ function ExperienceTimelineRow({
           ))}
         </ul>
 
+        {item.impactOutcome ? (
+          <p className="border-l-2 border-brand-accent/60 pl-3 text-xs leading-relaxed text-foreground/90 sm:text-[13px]">
+            <span className="mr-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-accent">
+              {impactLabel}:
+            </span>
+            <span>{pickLocalized(item.impactOutcome, locale)}</span>
+          </p>
+        ) : null}
+
         <p className="pt-1 font-mono text-[11px] text-muted-foreground">{item.technologies.join(' · ')}</p>
       </div>
     </div>
@@ -288,7 +324,13 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
       <div>
         <div className="divide-y divide-border/60 border-y border-border/60">
           {featuredRoles.map((role) => (
-            <ExperienceTimelineRow key={role.id} item={role} locale={locale} projectsLabel={t('projectsLabel')} />
+            <ExperienceTimelineRow
+              key={role.id}
+              item={role}
+              locale={locale}
+              projectsLabel={t('projectsLabel')}
+              impactLabel={t('impactLabel')}
+            />
           ))}
         </div>
 
@@ -298,14 +340,20 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
             hideLabel={t('hideEarlierRoles')}
           >
             {earlierRoles.map((role) => (
-              <ExperienceTimelineRow key={role.id} item={role} locale={locale} projectsLabel={t('projectsLabel')} />
+              <ExperienceTimelineRow
+                key={role.id}
+                item={role}
+                locale={locale}
+                projectsLabel={t('projectsLabel')}
+                impactLabel={t('impactLabel')}
+              />
             ))}
           </EarlierRolesDisclosure>
         ) : null}
       </div>
 
-      {/* Compact 2-Column Hairline Footnote: Education & Spoken Languages */}
-      <div className="grid gap-6 pt-2 sm:grid-cols-2">
+      {/* Compact 3-Column Hairline Footnote: Education, Spoken Languages & Certifications Pointer */}
+      <div className="grid gap-6 pt-2 sm:grid-cols-3">
         <div className="space-y-1">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             {t('educationHeading')}
@@ -323,7 +371,99 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
           <p className="text-sm font-medium text-foreground">{pickLocalized(AUTHOR_PROFILE.spokenLanguages, locale)}</p>
           <p className="text-xs text-muted-foreground">{t('aiWorkflowsNote')}</p>
         </div>
+
+        <div className="space-y-1">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('certificationsHeading')}
+          </p>
+          <p className="text-sm font-medium text-foreground">{t('certificationsSummary')}</p>
+          <Link
+            href={`${APP_ROUTES.cv}#certifications`}
+            className="group inline-flex items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
+          >
+            <span>{t('certificationsCta')}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+          </Link>
+        </div>
       </div>
+    </section>
+  )
+}
+
+export async function WorkfolioEndorsementsSection({ locale }: { locale: SupportedLocale }) {
+  const t = await getTranslations({ locale, namespace: 'Endorsements' })
+  const featuredRecommendations = AUTHOR_RECOMMENDATIONS.filter((rec) => rec.featured)
+  const additionalRecommendations = AUTHOR_RECOMMENDATIONS.filter((rec) => !rec.featured)
+
+  return (
+    <section id="endorsements" className="scroll-mt-20 space-y-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <EditorialSectionHeader indexLabel={t('indexLabel')} title={t('title')} description={t('subtitle')} />
+        <TrackedRecommendationLink
+          href={AUTHOR_PROFILE.contacts.linkedinRecommendationsUrl}
+          label={t('verifyAllOnLinkedIn')}
+          source="home_endorsements"
+        />
+      </div>
+
+      {/* 3 Flagship Endorsements (Executive / CTO + QA Lead + IT PM) */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        {featuredRecommendations.map((rec) => (
+          <article
+            key={rec.id}
+            className="flex flex-col justify-between gap-4 rounded-xl border border-border/75 bg-surface-subtle/45 p-5"
+          >
+            <div className="space-y-2.5">
+              {locale !== 'en' ? (
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {t('originalBadge')}
+                </p>
+              ) : null}
+              <RecommendationQuoteBody quote={rec.quote} readMoreLabel={t('readMore')} readLessLabel={t('readLess')} />
+            </div>
+
+            <footer className="space-y-0.5 border-t border-border/55 pt-3">
+              <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
+              <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
+              <p className="pt-0.5 font-mono text-[11px] text-brand-accent">
+                {t(`relationships.${rec.relationship}`)}
+                <span className="mx-1.5 text-border">·</span>
+                <span className="text-muted-foreground">{pickLocalized(rec.dateLabel, locale)}</span>
+              </p>
+            </footer>
+          </article>
+        ))}
+      </div>
+
+      {/* Remaining 5 Recommendations Collapsed Cleanly */}
+      {additionalRecommendations.length > 0 ? (
+        <MoreRecommendationsDisclosure
+          showLabel={t('showMore', {
+            count: additionalRecommendations.length,
+            total: AUTHOR_RECOMMENDATIONS.length,
+          })}
+          hideLabel={t('hideMore')}
+        >
+          {additionalRecommendations.map((rec) => (
+            <article key={rec.id} className="grid gap-4 py-6 md:grid-cols-[15rem_1fr] md:gap-8">
+              <header className="space-y-0.5">
+                <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
+                <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
+                <p className="pt-0.5 font-mono text-[11px] text-muted-foreground">
+                  {t(`relationships.${rec.relationship}`)} · {pickLocalized(rec.dateLabel, locale)}
+                </p>
+                {locale !== 'en' ? (
+                  <p className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                    {t('originalBadge')}
+                  </p>
+                ) : null}
+              </header>
+
+              <RecommendationQuoteBody quote={rec.quote} readMoreLabel={t('readMore')} readLessLabel={t('readLess')} />
+            </article>
+          ))}
+        </MoreRecommendationsDisclosure>
+      ) : null}
     </section>
   )
 }

@@ -1,28 +1,16 @@
 'use client'
 
-import {
-  type AuthModalOpenSource,
-  EXPLORATION_MILESTONES,
-  EXPLORATION_STEPS,
-  type ExplorationMilestone,
-  type SupportedLocale,
-  TECH_RADAR_COUNT,
-} from '@repo/shared-schemas'
+import { type AuthModalOpenSource, type SupportedLocale } from '@repo/shared-schemas'
 import { Button, HairlineRowButton } from '@repo/ui'
-import { ArrowRight, ArrowUpRight, Check, Flame, KeyRound, Lock } from 'lucide-react'
+import { ArrowUpRight, Flame, KeyRound, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
+import { type PointerEvent, useMemo, useRef } from 'react'
 import { useTrendingArticles } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import {
-  useExplorationActions,
-  useExploredMilestones,
-  useHasHydratedExploration,
-} from '@/shared/store/use-exploration-store'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
 export interface BentoArticleProjection {
@@ -40,20 +28,12 @@ interface LiveSystemBentoCardProps {
 export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemBentoCardProps) {
   const t = useTranslations('Hero.bento')
   const router = useRouter()
-  const { openCommandPalette, openAuthModal } = useUIActions()
+  const { openAuthModal } = useUIActions()
   const { data: profile } = useVisitorProfile()
   const { data: capabilities, isPending: isCapabilitiesPending, isError: isCapabilitiesError } = useSystemCapabilities()
   const { data: trendingResponse } = useTrendingArticles(3)
 
-  const explored = useExploredMilestones()
-  const hasHydratedExploration = useHasHydratedExploration()
-  const { hydrateFromSession } = useExplorationActions()
-
   const cardRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    hydrateFromSession()
-  }, [hydrateFromSession])
 
   const currentRole = profile?.role ?? 'GUEST'
   const isUnlocked = currentRole === 'USER' || currentRole === 'ADMIN'
@@ -118,37 +98,6 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
       items: defaultTrending.slice(0, 3).map((item) => ({ ...item })),
     }
   }, [articleMap, defaultTrending, trendingResponse])
-
-  const exploredCount = hasHydratedExploration
-    ? EXPLORATION_MILESTONES.filter((key) => Boolean(explored[key])).length
-    : 0
-  const totalMilestones = EXPLORATION_MILESTONES.length
-  const nextMilestone: ExplorationMilestone | null = hasHydratedExploration
-    ? (EXPLORATION_MILESTONES.find((key) => !explored[key]) ?? null)
-    : EXPLORATION_STEPS.CMD_K
-
-  const handleStepClick = (milestone: ExplorationMilestone) => {
-    switch (milestone) {
-      case EXPLORATION_STEPS.CMD_K:
-        openCommandPalette('')
-        break
-      case EXPLORATION_STEPS.THIS_PROJECT_KB:
-        openProtectedTarget(`${APP_ROUTES.knowledgeBase}/this-project`, 'bento_step_this_project')
-        break
-      case EXPLORATION_STEPS.TECH_RADAR_ADR:
-        router.push(`${APP_ROUTES.architecture}#tech-radar`)
-        break
-      case EXPLORATION_STEPS.CV_VIEW:
-        router.push(APP_ROUTES.cv)
-        break
-      case EXPLORATION_STEPS.SYSTEM_STATUS:
-        openProtectedTarget(APP_ROUTES.systemStatus, 'bento_step_system_status')
-        break
-      case EXPLORATION_STEPS.ACCOUNT_AUTH:
-        openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_step_account_auth')
-        break
-    }
-  }
 
   return (
     <div
@@ -310,7 +259,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
         </div>
 
         {/* 3. Trending Notes (Redis ZSET with Zero-CLS SSR Fallback) */}
-        <div className="space-y-1.5 border-b border-border/60 pb-2.5">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               <Flame className="h-3 w-3 text-brand-accent" />
@@ -342,68 +291,6 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
               )
             })}
           </div>
-        </div>
-
-        {/* 4. Expanded Action-First Guided Exploration Progress */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-            <span className="text-muted-foreground">
-              {exploredCount >= totalMilestones
-                ? t('progressAllDone')
-                : t('progressLabel', { done: exploredCount, total: totalMilestones })}
-            </span>
-            <span className="text-[10px] text-brand-accent">
-              {Math.round((exploredCount / totalMilestones) * 100)}%
-            </span>
-          </div>
-
-          <div className="h-1 w-full overflow-hidden rounded-full bg-border/60">
-            <div
-              className="h-full rounded-full bg-brand-accent transition-[width] duration-300"
-              style={{ width: `${(exploredCount / totalMilestones) * 100}%` }}
-            />
-          </div>
-
-          {/* Interactive 6-Milestone Micro-Grid */}
-          <div className="grid grid-cols-2 gap-1.5 pt-0.5 sm:grid-cols-3">
-            {EXPLORATION_MILESTONES.map((step) => {
-              const isDone = hasHydratedExploration && Boolean(explored[step])
-              return (
-                <Button
-                  key={step}
-                  type="button"
-                  variant="outline"
-                  size="inline"
-                  onClick={() => handleStepClick(step)}
-                  className={`justify-start gap-1.5 px-2 py-1 text-left font-mono text-[10px] font-normal ${
-                    isDone
-                      ? 'border-brand-accent/35 bg-brand-accent/10 text-foreground hover:bg-brand-accent/15 hover:text-foreground'
-                      : 'border-border/60 bg-background/55 text-muted-foreground hover:border-brand-accent/40 hover:bg-background/80 hover:text-foreground'
-                  }`}
-                >
-                  {isDone ? (
-                    <Check aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-brand-accent" />
-                  ) : (
-                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-border" />
-                  )}
-                  <span className="truncate">{t(`stepLabels.${step}`, { count: TECH_RADAR_COUNT })}</span>
-                </Button>
-              )
-            })}
-          </div>
-
-          {nextMilestone ? (
-            <HairlineRowButton
-              onClick={() => handleStepClick(nextMilestone)}
-              className="group flex items-center justify-between gap-2 py-0 pt-0.5 text-[11px] text-muted-foreground hover:text-foreground"
-            >
-              <span className="truncate">
-                <span className="mr-1 font-mono text-brand-accent">{t('nextPrefix')}</span>
-                <span>{t(`nextSteps.${nextMilestone}`)}</span>
-              </span>
-              <ArrowRight className="h-3 w-3 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </HairlineRowButton>
-          ) : null}
         </div>
       </div>
     </div>

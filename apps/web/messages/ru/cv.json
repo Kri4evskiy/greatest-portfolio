@@ -1,7 +1,7 @@
 {
   "CvPage": {
     "metaTitle": "Станислав Кричевский — CV / Резюме (PDF и полный профиль)",
-    "metaDescription": "Просмотр и скачивание актуального PDF-резюме Станислава Кричевского (Senior Frontend / Fullstack Engineer, 5+ лет React, Next.js, TypeScript, NestJS).",
+    "metaDescription": "Просмотр и скачивание актуального PDF-резюме Станислава Кричевского (Senior Frontend / Fullstack Engineer, 6+ лет React, Next.js, TypeScript, NestJS).",
     "backToWorkfolio": "На главную Workfolio",
     "discoverabilityLabel": "Работает внутри живого Full-Stack монорепозитория",
     "discoverabilityDesc": "Это резюме — часть боевой платформы на Next.js 16, NestJS 12 и Upstash Redis. Загляните под капот:",
@@ -18,8 +18,24 @@
     "mobilePdfBanner": "Мобильные браузеры могут показывать только 1-ю страницу внутри встроенного фрейма. Откройте PDF на весь экран или переключитесь на веб-версию:",
     "pdfFallbackText": "Ваш браузер не поддерживает встроенный просмотр PDF. Нажмите кнопку ниже, чтобы скачать полное резюме.",
     "summaryHeading": "О себе (Summary)",
+    "impactHeading": "Ключевые метрики",
+    "impactLabel": "Результат",
     "hardSkillsHeading": "Технические навыки (Hard Skills)",
     "experienceHeading": "Коммерческий опыт (2020 – 2026)",
+    "certificationsHeading": "Лицензии и сертификаты",
+    "verifyAllCertifications": "Все сертификаты на LinkedIn",
+    "credentialIdLabel": "ID",
+    "verifyCredentialBtn": "Проверить",
+    "previewCertificateBtn": "Превью",
+    "endorsementsHeading": "Ключевые рекомендации",
+    "verifyAllRecommendations": "Проверить все 8 на LinkedIn",
+    "originalBadge": "Оригинал · EN",
+    "readMore": "Читать полностью",
+    "readLess": "Свернуть",
+    "relationships": {
+      "direct_manager": "Прямой руководитель",
+      "same_team": "В одной команде"
+    },
     "educationHeading": "Образование",
     "coursesHeading": "Курсы",
     "languagesHeading": "Языки"

@@ -442,7 +442,12 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
     expect(AUTHOR_CERTIFICATIONS).toHaveLength(5)
     for (const cert of AUTHOR_CERTIFICATIONS) {
       expect(AuthorCertificationSchema.safeParse(cert).success).toBe(true)
-      expect(Boolean(cert.verifyUrl) || Boolean(cert.previewImagePath)).toBe(true)
+      expect(cert.previewImagePath).toBeDefined()
+      if (cert.id.startsWith('nestjs-')) {
+        expect(cert.verifyUrl).toBeUndefined()
+      } else {
+        expect(cert.verifyUrl).toBeDefined()
+      }
     }
     expect(THIS_PROJECT_PUBLIC_GUIDES).toHaveLength(20)
     expect(pickLocalized(AUTHOR_PROFILE.fullName, 'en')).toBe('Stanislav Krychevskyi')

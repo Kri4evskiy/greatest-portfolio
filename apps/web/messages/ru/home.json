@@ -1,11 +1,11 @@
 {
   "Hero": {
-    "statusLine": "Открыт к ролям Senior Frontend / Fullstack · Киев / Удалённо · 5+ лет",
+    "statusLine": "Открыт к ролям Senior Frontend / Fullstack · Киев / Удалённо · 6+ лет",
     "headlinePrefix": "Senior Full-Stack инженер, создающий",
     "headlineAccent": "надёжные",
     "headlineSuffix": "веб-системы.",
-    "lead": "5+ лет коммерческой разработки высоконагруженных интерфейсов на React и Next.js, визуальных графов (XYFlow, D3.js) и строго типизированных бэкендов на NestJS с измеримым ускорением LCP/TTI.",
-    "description": "Frontend Engineer с 5+ годами коммерческого опыта в экосистеме React и Next.js с компетенциями Fullstack (Node.js, NestJS, Python, PostgreSQL). Специализируюсь на оптимизации производительности (-15–40% LCP/TTI), визуальных графах и воркфлоу (XYFlow, D3.js), строгой сквозной типизации и AI-инжиниринге (Cursor, Claude, LLM workflows).",
+    "lead": "6+ лет коммерческой разработки высоконагруженных интерфейсов на React и Next.js, визуальных графов (XYFlow, D3.js) и строго типизированных бэкендов на NestJS с измеримым ускорением LCP/TTI.",
+    "description": "Frontend Engineer с 6+ годами коммерческого опыта в экосистеме React и Next.js с компетенциями Fullstack (Node.js, NestJS, Python, PostgreSQL). Специализируюсь на оптимизации производительности (-15–40% LCP/TTI), визуальных графах и воркфлоу (XYFlow, D3.js), строгой сквозной типизации и AI-инжиниринге (Cursor, Claude, LLM workflows).",
     "ctaPrimary": "Изучить архитектуру",
     "ctaSecondary": "Открыть CV (PDF)",
     "capabilitiesIndex": "КОМПЕТЕНЦИИ",
@@ -33,7 +33,10 @@
       "doorLabMeta": "Изолированные песочницы · связь KB ↔ Lab",
       "unlockCta": "Войти и открыть доступ",
       "unlockHint": "Подтверждение email · HttpOnly JWT · Без спама",
-      "openWorkspaceCta": "Открыть Базу знаний",
+      "openWorkspaceCta": "Открыть Базу знаний"
+    },
+    "exploration": {
+      "heading": "Интерактивный тур по сайту",
       "progressLabel": "Исследовано {done} / {total} живых систем",
       "progressAllDone": "Все 6 живых систем исследованы",
       "nextPrefix": "Далее:",
@@ -66,13 +69,32 @@
   },
   "Experience": {
     "indexLabel": "ОПЫТ",
-    "title": "Коммерческий опыт (5+ лет)",
+    "title": "Коммерческий опыт (6+ лет)",
     "subtitle": "Продакшен-опыт в высоконагруженном e-commerce (50k+ DAU), визуальных SaaS-конструкторах и токенизации активов (RWA).",
     "projectsLabel": "Проекты",
+    "impactLabel": "Результат",
     "showEarlierRoles": "Показать ранний коммерческий опыт (2020 – 2022 • {count} компании)",
     "hideEarlierRoles": "Свернуть ранний коммерческий опыт (2020 – 2022)",
     "educationHeading": "Образование",
     "languagesHeading": "Языки и Инженерный процесс",
-    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot и структурированные LLM-воркфлоу"
+    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot и структурированные LLM-воркфлоу",
+    "certificationsHeading": "Сертификаты",
+    "certificationsSummary": "Official NestJS (×2) · Anthropic · Google · Docker",
+    "certificationsCta": "Открыть сертификаты в /cv"
+  },
+  "Endorsements": {
+    "indexLabel": "РЕКОМЕНДАЦИИ",
+    "title": "Рекомендации коллег и руководителей",
+    "subtitle": "Подтверждённые отзывы с LinkedIn от CEO/CTO, QA Lead, IT Project Manager и коллег по разработке.",
+    "verifyAllOnLinkedIn": "Проверить все 8 на LinkedIn",
+    "originalBadge": "Оригинал · EN",
+    "readMore": "Читать полностью",
+    "readLess": "Свернуть",
+    "showMore": "Показать ещё {count} рекомендаций (всего {total})",
+    "hideMore": "Свернуть дополнительные рекомендации",
+    "relationships": {
+      "direct_manager": "Прямой руководитель",
+      "same_team": "В одной команде"
+    }
   }
 }

@@ -1,11 +1,11 @@
 {
   "Hero": {
-    "statusLine": "Open to Senior Frontend / Fullstack roles · Kyiv / Remote · 5+ yrs",
+    "statusLine": "Open to Senior Frontend / Fullstack roles · Kyiv / Remote · 6+ yrs",
     "headlinePrefix": "Senior Full-Stack Engineer building",
     "headlineAccent": "resilient",
     "headlineSuffix": "web systems.",
-    "lead": "5+ years crafting high-load React & Next.js interfaces, interactive node/data visualizations (XYFlow, D3.js), and strictly typed NestJS backends with measurable LCP/TTI gains.",
-    "description": "Frontend Engineer with 5+ years of commercial experience specializing in the React & Next.js ecosystem with Fullstack capabilities (Node.js, NestJS, Python, PostgreSQL). Focused on performance optimization (-15–40% LCP/TTI), interactive data & workflow visualization (XYFlow, D3.js), strict typesafe architectures, and AI-assisted engineering (Cursor, Claude, LLM workflows).",
+    "lead": "6+ years crafting high-load React & Next.js interfaces, interactive node/data visualizations (XYFlow, D3.js), and strictly typed NestJS backends with measurable LCP/TTI gains.",
+    "description": "Frontend Engineer with 6+ years of commercial experience specializing in the React & Next.js ecosystem with Fullstack capabilities (Node.js, NestJS, Python, PostgreSQL). Focused on performance optimization (-15–40% LCP/TTI), interactive data & workflow visualization (XYFlow, D3.js), strict typesafe architectures, and AI-assisted engineering (Cursor, Claude, LLM workflows).",
     "ctaPrimary": "Explore Architecture",
     "ctaSecondary": "View CV (PDF)",
     "capabilitiesIndex": "CAPABILITIES",
@@ -33,7 +33,10 @@
       "doorLabMeta": "Isolated sandboxes · KB ↔ Lab sync",
       "unlockCta": "Sign in to unlock",
       "unlockHint": "Email verification · HttpOnly JWT · Zero spam",
-      "openWorkspaceCta": "Open Knowledge Base",
+      "openWorkspaceCta": "Open Knowledge Base"
+    },
+    "exploration": {
+      "heading": "Interactive Site Tour",
       "progressLabel": "Explored {done} / {total} live systems",
       "progressAllDone": "All 6 live systems explored",
       "nextPrefix": "Next:",
@@ -66,13 +69,32 @@
   },
   "Experience": {
     "indexLabel": "EXPERIENCE",
-    "title": "Commercial Experience (5+ Years)",
+    "title": "Commercial Experience (6+ Years)",
     "subtitle": "Production track record across high-load e-commerce (50k+ DAU), visual workflow SaaS, and RWA tokenization.",
     "projectsLabel": "Projects",
+    "impactLabel": "Impact",
     "showEarlierRoles": "Show earlier commercial roles (2020 – 2022 • {count} companies)",
     "hideEarlierRoles": "Collapse earlier commercial roles (2020 – 2022)",
     "educationHeading": "Education",
     "languagesHeading": "Languages & Workflow",
-    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot & structured LLM workflows"
+    "aiWorkflowsNote": "AI-Assisted Engineering: Cursor, Claude, Copilot & structured LLM workflows",
+    "certificationsHeading": "Certifications",
+    "certificationsSummary": "Official NestJS (×2) · Anthropic · Google · Docker",
+    "certificationsCta": "View credentials on /cv"
+  },
+  "Endorsements": {
+    "indexLabel": "ENDORSEMENTS",
+    "title": "Peer & Manager Recommendations",
+    "subtitle": "Verified LinkedIn feedback from a CEO/CTO, QA Lead, IT Project Manager, and engineering teammates.",
+    "verifyAllOnLinkedIn": "Verify all 8 on LinkedIn",
+    "originalBadge": "Original · EN",
+    "readMore": "Read more",
+    "readLess": "Show less",
+    "showMore": "Show {count} more recommendations ({total} total)",
+    "hideMore": "Collapse additional recommendations",
+    "relationships": {
+      "direct_manager": "Direct Manager",
+      "same_team": "Teammate"
+    }
   }
 }

@@ -4,7 +4,11 @@ import { getMessages, getTranslations } from 'next-intl/server'
 import { DEFAULT_TRENDING_SLUGS, getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { WorkfolioClosingCta } from '@/entities/workfolio-profile/workfolio-client-islands'
-import { WorkfolioExperienceSection, WorkfolioHeroSection } from '@/entities/workfolio-profile/workfolio-sections'
+import {
+  WorkfolioEndorsementsSection,
+  WorkfolioExperienceSection,
+  WorkfolioHeroSection,
+} from '@/entities/workfolio-profile/workfolio-sections'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildProfilePageJsonLd } from '@/shared/lib/seo'
 import { type BentoArticleProjection, LiveSystemBentoCard } from '@/widgets/hero-bento/live-system-bento-card'
@@ -78,6 +82,7 @@ export default async function WorkfolioHomePage({ params }: { params: Promise<{ 
             }
           />
           <WorkfolioExperienceSection locale={resolvedLocale} />
+          <WorkfolioEndorsementsSection locale={resolvedLocale} />
           <WorkfolioClosingCta
             eyebrow={tHero('closing.eyebrow')}
             title={tHero('closing.title')}

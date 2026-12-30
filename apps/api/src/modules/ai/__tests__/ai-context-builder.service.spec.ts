@@ -188,4 +188,28 @@ describe('AiContextBuilderService (MiniSearch BM25, KV-Prefix, Grounding & LLM01
     const typoAnswer = await collectFallbackAnswer('Расскажи про Supercript и Trunstile', 'ru')
     expect(typoAnswer).toContain('Superscript Systems')
   })
+
+  it('grounds 6+ yrs, certifications, and 8 LinkedIn recommendations under 1800 tokens and routes recommendation/certificate queries to author_profile', () => {
+    const ruQuery = 'Есть ли рекомендации или сертификаты у Станислава?'
+    const ruSearch = searchPublicGrounding(ruQuery, 'ru')
+    expect(ruSearch.fallbackIntent).toBe('author_profile')
+    expect(ruSearch.citesCv).toBe(true)
+
+    const enSearch = searchPublicGrounding('What certifications and endorsements do you have?', 'en')
+    expect(enSearch.fallbackIntent).toBe('author_profile')
+    expect(enSearch.citesCv).toBe(true)
+
+    const ctx = builder.buildContext({
+      userQuery: ruQuery,
+      locale: 'en',
+      history: [],
+      capabilitiesSummary: 'mode=production, redis=true',
+    })
+    const sys = ctx.messages[0]?.content ?? ''
+    expect(sys).toContain('6+ yrs')
+    expect(sys).toContain('NestJS Advanced Concepts')
+    expect(sys).toContain('Anthropic')
+    expect(sys).toContain('8 verified LinkedIn recommendations')
+    expect(ctx.estimatedInputTokens).toBeLessThanOrEqual(1_800)
+  })
 })

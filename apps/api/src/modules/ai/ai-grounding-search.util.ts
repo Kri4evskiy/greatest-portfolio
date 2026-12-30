@@ -159,6 +159,17 @@ const SELF_PROJECT_REFERENTIAL_STEMS = [
   'розкаж',
 ] as const
 
+const CREDENTIAL_STEMS = [
+  'recommend',
+  'endorsement',
+  'certif',
+  'рекоменд',
+  'отзыв',
+  'відгук',
+  'сертифик',
+  'сертифік',
+] as const
+
 const AUTHOR_PROFILE_STEMS = [
   'stanislav',
   'krychevskyi',
@@ -185,6 +196,7 @@ const AUTHOR_PROFILE_STEMS = [
   'пошт',
   'образован',
   'освіт',
+  ...CREDENTIAL_STEMS,
 ] as const
 
 const DIRECT_BRAND_OR_AUTHOR_STEMS = [
@@ -295,7 +307,8 @@ export function searchPublicGrounding(userQuery: string, locale: SupportedLocale
           combineWith: 'OR',
           boost: BM25_FIELD_BOOSTS,
           prefix: (term) => term.length >= 4,
-          fuzzy: (term) => (term.length >= 5 ? 0.2 : false),
+          // Tighter fuzzy ratio on 13+ char tokens prevents `certifications` from matching `verification`
+          fuzzy: (term) => (term.length >= 13 ? 0.12 : term.length >= 5 ? 0.2 : false),
         })
       : []
 
@@ -310,6 +323,7 @@ export function searchPublicGrounding(userQuery: string, locale: SupportedLocale
   const citesCv =
     strongExperience.length > 0 ||
     classification.hasExperienceStem ||
+    classification.hasCredentialStem ||
     (classification.hasAuthorStem && !classification.isLongUnanchoredSentence) ||
     rawTokens.some((token) => token === 'cv' || token === 'email')
   const citesPrivacy = matchesAnyStem(searchTerms, PRIVACY_CITATION_STEMS)
@@ -445,10 +459,12 @@ function classifyFallbackIntent(
   fallbackIntent: FallbackIntent
   hasExperienceStem: boolean
   hasAuthorStem: boolean
+  hasCredentialStem: boolean
   isLongUnanchoredSentence: boolean
 } {
   const hasProjectStem = matchesAnyStem(rawTokens, PROJECT_OVERVIEW_STEMS)
   const hasAuthorStem = matchesAnyStem(rawTokens, AUTHOR_PROFILE_STEMS)
+  const hasCredentialStem = matchesAnyStem(rawTokens, CREDENTIAL_STEMS)
   const hasExperienceStem = matchesAnyStem(rawTokens, EXPERIENCE_OVERVIEW_STEMS)
   const hasDirectBrandOrAuthorName = matchesAnyStem(rawTokens, DIRECT_BRAND_OR_AUTHOR_STEMS)
   const isLongUnanchoredSentence = rawTokens.length >= MIN_LONG_QUERY_WORD_COUNT && !hasDirectBrandOrAuthorName
@@ -461,13 +477,13 @@ function classifyFallbackIntent(
     fallbackIntent = 'experience_overview'
   } else if (hasProjectStem && !hasAuthorStem && (!isLongUnanchoredSentence || hasSelfProjectAnchor)) {
     fallbackIntent = 'project_overview'
-  } else if (hasAuthorStem && !isLongUnanchoredSentence) {
+  } else if (hasCredentialStem || (hasAuthorStem && !isLongUnanchoredSentence)) {
     fallbackIntent = 'author_profile'
   } else {
     fallbackIntent = 'off_topic'
   }
 
-  return { fallbackIntent, hasExperienceStem, hasAuthorStem, isLongUnanchoredSentence }
+  return { fallbackIntent, hasExperienceStem, hasAuthorStem, hasCredentialStem, isLongUnanchoredSentence }
 }
 
 function hasPrimaryOrTagMatch(result: SearchResult): boolean {

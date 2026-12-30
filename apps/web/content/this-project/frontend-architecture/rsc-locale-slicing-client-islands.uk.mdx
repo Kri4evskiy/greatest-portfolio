@@ -23,7 +23,7 @@ tldr:
 2. Передавання повного `getMessages()` у кореневий `<NextIntlClientProvider>` серіалізує тексти всіх сторінок усередину HTML кожного маршруту.
 
 Ми усуваємо обидва витоки на етапі **Server Components**:
-- **Серверна проєкція даних:** Головні секції (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioFooter`) і `CvDocumentShowcase` виконуються на сервері, обирають активну локаль через `pickLocalized(field, locale)` і віддають тонким клієнтським островам готові рядки або `ReactNode`-слоти.
+- **Серверна проєкція даних:** Головні секції (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioEndorsementsSection`, `WorkfolioFooter`) і `CvDocumentShowcase` виконуються на сервері, обирають активну локаль через `pickLocalized(field, locale)` і віддають тонким клієнтським островам готові рядки або `ReactNode`-слоти.
 - **Ізольовані namespace через `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
   - Кореневий `apps/web/src/app/[locale]/layout.tsx` забирає **лише** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
   - Цільові маршрути обгортають свої клієнтські піддерева точково: `/architecture` — `['Projects', 'TechRadar', 'Roadmap']`; `/cv` — `['CvPage']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
