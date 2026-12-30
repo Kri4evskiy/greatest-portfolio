@@ -131,8 +131,11 @@ describe('EndorsementsCarousel (Embla looping carousel, avatars & full-quote Dia
     // All 8 quotes show Read more so shorter 217-219 char cards are never silently clipped on 4-line clamps
     expect(screen.getAllByRole('button', { name: 'Read more' })).toHaveLength(8)
     for (const article of screen.getAllByRole('article')) {
+      const footerBand = article.querySelector('footer > div')
+      expect(footerBand?.className).toContain('min-h-[4.75rem]')
+      expect(footerBand?.className).toContain('items-center')
       const roleEl = article.querySelector('footer p.line-clamp-2')
-      expect(roleEl?.className).toContain('min-h-[2.125rem]')
+      expect(roleEl?.className).not.toContain('min-h-[2.125rem]')
     }
     expect(screen.getByText('01 / 08')).toBeTruthy()
 

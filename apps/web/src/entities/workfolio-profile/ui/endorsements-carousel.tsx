@@ -186,23 +186,25 @@ export function EndorsementsCarousel({ items, showOriginalBadge, linkedinAllUrl,
                     ) : null}
                   </div>
 
-                  <footer className="flex items-start gap-3 border-t border-border/55 pt-3.5">
-                    <RecommendationAvatar
-                      authorName={rec.authorName}
-                      avatarPath={rec.avatarPath}
-                      sizeClass="mt-0.5 h-9 w-9"
-                      px={40}
-                    />
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="truncate text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
-                      <p className="line-clamp-2 min-h-[2.125rem] text-xs leading-snug text-muted-foreground">
-                        {rec.authorRole}
-                      </p>
-                      <p className="truncate pt-0.5 font-mono text-[11px] text-brand-accent">
-                        {rec.relationshipLabel}
-                        <span className="mx-1.5 text-border">·</span>
-                        <span className="text-muted-foreground">{rec.dateLabel}</span>
-                      </p>
+                  <footer className="border-t border-border/55 pt-3.5">
+                    <div className="flex min-h-[4.75rem] items-center gap-3">
+                      <RecommendationAvatar
+                        authorName={rec.authorName}
+                        avatarPath={rec.avatarPath}
+                        sizeClass="h-9 w-9"
+                        px={40}
+                      />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="truncate text-sm font-semibold tracking-tight text-foreground">
+                          {rec.authorName}
+                        </p>
+                        <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
+                        <p className="truncate pt-0.5 font-mono text-[11px] text-brand-accent">
+                          {rec.relationshipLabel}
+                          <span className="mx-1.5 text-border">·</span>
+                          <span className="text-muted-foreground">{rec.dateLabel}</span>
+                        </p>
+                      </div>
                     </div>
                   </footer>
                 </article>
