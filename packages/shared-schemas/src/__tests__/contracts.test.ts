@@ -446,6 +446,7 @@ describe('Workfolio Profile SSoT & AI Assistant Contracts (Phase 0)', () => {
     expect(AUTHOR_RECOMMENDATIONS.filter((rec) => !rec.featured)).toHaveLength(5)
     for (const rec of AUTHOR_RECOMMENDATIONS) {
       expect(AuthorRecommendationSchema.safeParse(rec).success).toBe(true)
+      expect(rec.avatarPath).toBeDefined()
     }
     expect(AUTHOR_CERTIFICATIONS).toHaveLength(5)
     for (const cert of AUTHOR_CERTIFICATIONS) {

@@ -108,6 +108,10 @@ export const AuthorRecommendationSchema = z.object({
   issuedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   dateLabel: LocalizedTextSchema,
   featured: z.boolean(),
+  avatarPath: z
+    .string()
+    .regex(/^\/avatars\/[a-z0-9-]+\.(?:webp|png|jpg)$/)
+    .optional(),
   quote: z.string().min(1),
 })
 export interface AuthorRecommendation {
@@ -119,6 +123,7 @@ export interface AuthorRecommendation {
   issuedAt: string
   dateLabel: LocalizedText
   featured: boolean
+  avatarPath?: string | undefined
   quote: string
 }
 
@@ -668,6 +673,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Май 2026',
     },
     featured: true,
+    avatarPath: '/avatars/michael-shmulevich.webp',
     quote:
       'Really enjoyed working with Stanislav. Beyond being a strong developer, he is someone the team could always rely on. Dedicated, professional, and easy to work with, he consistently brought a positive attitude and genuine commitment to getting things done right. He cared not only about the technical side of the work, but also about supporting the people around. Any team would be lucky to have Stanislav.',
   },
@@ -684,6 +690,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Декабрь 2025',
     },
     featured: true,
+    avatarPath: '/avatars/dmitry-mazurenko.webp',
     quote:
       'I worked with Stanislav at Superscript Systems for about a year and a half, and throughout this time he proved himself as a very strong frontend developer and a reliable team player.\n\nFrom a QA perspective, I especially appreciate his quality-first mindset: Stanislav pays close attention to details, quickly identifies the root cause of issues, stays calm and constructive during bug discussions, and always delivers clean, polished results. He knows how to balance development speed with product stability — it’s easy to build a transparent workflow with him from reproducing a problem to fixing it and validating the solution.\n\nI’d also like to highlight his communication skills: Stanislav explains solutions clearly, assesses risks realistically, suggests improvements, and helps the team move forward. I confidently recommend Stanislav as a frontend engineer who is both a pleasure and highly effective to work with.',
   },
@@ -699,6 +706,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Ноябрь 2022',
     },
     featured: true,
+    avatarPath: '/avatars/yurii-potsipukh.webp',
     quote:
       'It was a pleasure to work with Stas. He was one of the important parts of the successful functioning of the entire team, not only as a productive employee but also as the soul of the team. On the one hand, he is a developer who can complete the assigned tasks with high quality and on time, on the other hand, he is an open, kind person who is always ready to help his colleagues. During the joint work, Stas grew a lot as a specialist and performed tasks that required in-depth knowledge. Stas also had no problems learning new instruments.\n\nI highly recommend such a specialist, and if there is an opportunity to work in the same team, I will be very happy.',
   },
@@ -714,6 +722,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Февраль 2024',
     },
     featured: false,
+    avatarPath: '/avatars/alexander-prokaziuk.webp',
     quote:
       'For almost two years, I worked alongside Stanislav, who is one of the best frontend developers I have ever encountered. We were involved in different projects, but sometimes we had to step in for each other or offer mutual assistance. Stanislav was always willing to lend a hand and share his insights and experience. He has superb communication skills and can easily build rapport with colleagues and clients.\n\nStanislav exhibits a high level of professionalism and proficiency in his field. He is meticulous, writes neat and efficient code, uses state-of-the-art technologies and best practices. He is also adept at solving complex problems and working under pressure of deadlines. He contributed significantly to the success of our projects and the quality of our products.\n\nI respect Stanislav as a specialist and as a person. He is a dependable, responsible and amiable colleague, who creates a positive and cozy work atmosphere. I am certain that he will be a benefit for any company that is looking for a talented and experienced frontend developer.',
   },
@@ -729,6 +738,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Август 2023',
     },
     featured: false,
+    avatarPath: '/avatars/kostya-kravtsov.webp',
     quote:
       "I am pleased to provide a positive recommendation for our Front-End React developer, Stanislav. He has proven himself to be an exceptional professional and a valuable member of our team.\n\nStanislav possesses a deep understanding of Front-End, React, and modern web technologies. His ability to create complex user interfaces through effective utilization of components and hooks is impressive. He consistently finds elegant and efficient solutions to technical challenges.\n\nOne of the key aspects that makes Stanislav outstanding is his ability to collaborate effectively within the team. He actively exchanges ideas, proposes constructive solutions, and is always ready to support colleagues. His communication skills contribute to improving the development process and further the team's overall goals.\n\nI would also like to highlight Stanislav's quick adaptation to new technologies and changes in the industry. His commitment to self-improvement and exploration of new approaches makes him an invaluable asset to our team.",
   },
@@ -744,6 +754,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Август 2023',
     },
     featured: false,
+    avatarPath: '/avatars/oleksandr-levkin.webp',
     quote:
       'I worked with Stanislav together and have a good experience. Api discussion, solving issues was easy and not boring. He is always ready to help. Create features quickly and robust. Despite the fact that the project is very complex. I recommend this guy!',
   },
@@ -759,6 +770,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Август 2023',
     },
     featured: false,
+    avatarPath: '/avatars/volodymyr-tymoshenko.webp',
     quote:
       "Stanislav one of most friendly member of a team I've ever meet! It was nice to work with him side by side.\nHe is attentive to details and business requirements. Performs tasks quickly, treats criticism adequately, works conscientiously.",
   },
@@ -774,6 +786,7 @@ export const AUTHOR_RECOMMENDATIONS: readonly AuthorRecommendation[] = [
       ru: 'Август 2023',
     },
     featured: false,
+    avatarPath: '/avatars/andrey-hantya.webp',
     quote:
       "I am delighted to provide a heartfelt recommendation for Stanislav, who has been an outstanding Middle Frontend Developer. Throughout our time working together, I have witnessed firsthand his dedication, diligence, and exceptional communication skills.\n\nStanislav is an incredibly hardworking individual, always going the extra mile to deliver high-quality results. His passion for web development is evident in every project he undertakes. He has a natural talent for mentoring and guiding others, making him an invaluable asset to the team. As a mentor, he is patient, encouraging, and always eager to share his knowledge and expertise.\n\nOne of Stanislav's most impressive qualities is his genuine interest in professional growth. He consistently seeks opportunities to learn and stay updated with the latest trends and technologies in the frontend development field. His willingness to explore new concepts and tackle challenges head-on sets him apart as a true enthusiast in his craft.\n\nFurthermore, Stanislav has a positive attitude that fosters a collaborative and motivating work environment. He is always approachable and open to feedback, making him a pleasure to work with.\n\nIn conclusion, I wholeheartedly recommend Stanislav as a Strong Developer. His enthusiasm, work ethic, and mentoring abilities make him an invaluable asset to any team. I am confident that he will continue to excel in his career and achieve remarkable heights in the field of frontend development.",
   },

@@ -1,6 +1,7 @@
 import { type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { HairlineList, HairlineRow } from '@repo/ui'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import Image from 'next/image'
 import { getTranslations } from 'next-intl/server'
 import { Link } from '@/shared/i18n/navigation'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
@@ -195,17 +196,29 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
         <div className="divide-y divide-border/60 border-y border-border/60">
           {featuredRecommendations.map((rec) => (
             <article key={rec.id} className="grid gap-3 py-5 md:grid-cols-[14rem_1fr] md:gap-8">
-              <header className="space-y-0.5">
-                <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
-                <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
-                <p className="pt-0.5 font-mono text-[11px] text-muted-foreground">
-                  {t(`relationships.${rec.relationship}`)} · {pickLocalized(rec.dateLabel, locale)}
-                </p>
-                {locale !== 'en' ? (
-                  <p className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
-                    {t('originalBadge')}
-                  </p>
+              <header className="flex items-start gap-3">
+                {rec.avatarPath ? (
+                  <Image
+                    src={rec.avatarPath}
+                    alt={rec.authorName}
+                    width={40}
+                    height={40}
+                    unoptimized
+                    className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-border/70"
+                  />
                 ) : null}
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
+                  <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
+                  <p className="pt-0.5 font-mono text-[11px] text-muted-foreground">
+                    {t(`relationships.${rec.relationship}`)} · {pickLocalized(rec.dateLabel, locale)}
+                  </p>
+                  {locale !== 'en' ? (
+                    <p className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                      {t('originalBadge')}
+                    </p>
+                  ) : null}
+                </div>
               </header>
 
               <RecommendationQuoteBody quote={rec.quote} readMoreLabel={t('readMore')} readLessLabel={t('readLess')} />

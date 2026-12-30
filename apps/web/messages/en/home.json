@@ -104,8 +104,12 @@
     "originalBadge": "Original · EN",
     "readMore": "Read more",
     "readLess": "Show less",
-    "showMore": "Show {count} more recommendations ({total} total)",
-    "hideMore": "Collapse additional recommendations",
+    "carouselAria": "Peer and manager recommendations carousel",
+    "prevSlide": "Previous recommendation",
+    "nextSlide": "Next recommendation",
+    "goToSlide": "Go to recommendation {index}",
+    "dragHint": "Drag, swipe, or use arrows",
+    "closeDialog": "Close",
     "relationships": {
       "direct_manager": "Direct Manager",
       "same_team": "Teammate"

@@ -17,11 +17,8 @@ import type { CareerTimelineItem, CareerTimelineLabels } from './lib/career-time
 import { CareerTimelineLoader } from './ui/career-timeline-loader'
 import { CaseStudyArchiveRow, CaseStudyReadButton } from './ui/case-study-controls'
 import { EarlierRolesDisclosure } from './ui/earlier-roles-disclosure'
-import {
-  MoreRecommendationsDisclosure,
-  RecommendationQuoteBody,
-  TrackedRecommendationLink,
-} from './ui/endorsements-islands'
+import { EndorsementsCarousel, type RecommendationCarouselItem } from './ui/endorsements-carousel'
+import { TrackedRecommendationLink } from './ui/endorsements-islands'
 import { ExperienceImpactOutcome } from './ui/experience-impact-outcome'
 import { HeroActionRow } from './ui/hero-action-row'
 import { HeroMonogramMark } from './ui/hero-monogram-mark'
@@ -409,8 +406,16 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
 
 export async function WorkfolioEndorsementsSection({ locale }: { locale: SupportedLocale }) {
   const t = await getTranslations({ locale, namespace: 'Endorsements' })
-  const featuredRecommendations = AUTHOR_RECOMMENDATIONS.filter((rec) => rec.featured)
-  const additionalRecommendations = AUTHOR_RECOMMENDATIONS.filter((rec) => !rec.featured)
+
+  const carouselItems: RecommendationCarouselItem[] = AUTHOR_RECOMMENDATIONS.map((rec) => ({
+    id: rec.id,
+    authorName: rec.authorName,
+    authorRole: rec.authorRole,
+    relationshipLabel: t(`relationships.${rec.relationship}`),
+    dateLabel: pickLocalized(rec.dateLabel, locale),
+    avatarPath: rec.avatarPath,
+    quote: rec.quote,
+  }))
 
   return (
     <section id="endorsements" className="scroll-mt-20 space-y-8">
@@ -423,64 +428,22 @@ export async function WorkfolioEndorsementsSection({ locale }: { locale: Support
         />
       </div>
 
-      {/* 3 Flagship Endorsements (Executive / CTO + QA Lead + IT PM) */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {featuredRecommendations.map((rec) => (
-          <article
-            key={rec.id}
-            className="flex flex-col justify-between gap-4 rounded-xl border border-border/75 bg-surface-subtle/45 p-5"
-          >
-            <div className="space-y-2.5">
-              {locale !== 'en' ? (
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                  {t('originalBadge')}
-                </p>
-              ) : null}
-              <RecommendationQuoteBody quote={rec.quote} readMoreLabel={t('readMore')} readLessLabel={t('readLess')} />
-            </div>
-
-            <footer className="space-y-0.5 border-t border-border/55 pt-3">
-              <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
-              <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
-              <p className="pt-0.5 font-mono text-[11px] text-brand-accent">
-                {t(`relationships.${rec.relationship}`)}
-                <span className="mx-1.5 text-border">·</span>
-                <span className="text-muted-foreground">{pickLocalized(rec.dateLabel, locale)}</span>
-              </p>
-            </footer>
-          </article>
-        ))}
-      </div>
-
-      {/* Remaining 5 Recommendations Collapsed Cleanly */}
-      {additionalRecommendations.length > 0 ? (
-        <MoreRecommendationsDisclosure
-          showLabel={t('showMore', {
-            count: additionalRecommendations.length,
-            total: AUTHOR_RECOMMENDATIONS.length,
-          })}
-          hideLabel={t('hideMore')}
-        >
-          {additionalRecommendations.map((rec) => (
-            <article key={rec.id} className="grid gap-4 py-6 md:grid-cols-[15rem_1fr] md:gap-8">
-              <header className="space-y-0.5">
-                <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
-                <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
-                <p className="pt-0.5 font-mono text-[11px] text-muted-foreground">
-                  {t(`relationships.${rec.relationship}`)} · {pickLocalized(rec.dateLabel, locale)}
-                </p>
-                {locale !== 'en' ? (
-                  <p className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
-                    {t('originalBadge')}
-                  </p>
-                ) : null}
-              </header>
-
-              <RecommendationQuoteBody quote={rec.quote} readMoreLabel={t('readMore')} readLessLabel={t('readLess')} />
-            </article>
-          ))}
-        </MoreRecommendationsDisclosure>
-      ) : null}
+      <EndorsementsCarousel
+        items={carouselItems}
+        showOriginalBadge={locale !== 'en'}
+        linkedinAllUrl={AUTHOR_PROFILE.contacts.linkedinRecommendationsUrl}
+        labels={{
+          carouselAria: t('carouselAria'),
+          prevSlide: t('prevSlide'),
+          nextSlide: t('nextSlide'),
+          goToSlideLabels: AUTHOR_RECOMMENDATIONS.map((_, index) => t('goToSlide', { index: index + 1 })),
+          dragHint: t('dragHint'),
+          originalBadge: t('originalBadge'),
+          readMore: t('readMore'),
+          verifyAllOnLinkedIn: t('verifyAllOnLinkedIn'),
+          closeDialog: t('closeDialog'),
+        }}
+      />
     </section>
   )
 }

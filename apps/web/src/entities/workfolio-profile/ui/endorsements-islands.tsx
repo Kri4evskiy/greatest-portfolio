@@ -1,8 +1,8 @@
 'use client'
 
-import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, HairlineRowButton } from '@repo/ui'
-import { ArrowUpRight, ChevronDown } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { Button } from '@repo/ui'
+import { ArrowUpRight } from 'lucide-react'
+import { useState } from 'react'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 
 interface RecommendationQuoteBodyProps {
@@ -49,33 +49,6 @@ export function RecommendationQuoteBody({ quote, readMoreLabel, readLessLabel }:
         </Button>
       ) : null}
     </div>
-  )
-}
-
-interface MoreRecommendationsDisclosureProps {
-  showLabel: string
-  hideLabel: string
-  children: ReactNode
-}
-
-export function MoreRecommendationsDisclosure({ showLabel, hideLabel, children }: MoreRecommendationsDisclosureProps) {
-  const [open, setOpen] = useState(false)
-
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger asChild>
-        <HairlineRowButton className="group flex items-center justify-between gap-3 border-y border-border/60 font-mono text-xs text-muted-foreground hover:text-foreground">
-          <span>{open ? hideLabel : showLabel}</span>
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 transition-transform duration-200 ${open ? 'rotate-180 text-brand-accent' : ''}`}
-          />
-        </HairlineRowButton>
-      </CollapsibleTrigger>
-
-      <CollapsibleContent className="divide-y divide-border/60 border-b border-border/60">
-        {children}
-      </CollapsibleContent>
-    </Collapsible>
   )
 }
 
