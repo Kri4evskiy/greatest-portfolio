@@ -195,6 +195,7 @@ export function CvDocumentWorkspace({
                       <ToggleGroupItem
                         key={doc.variant}
                         value={doc.variant}
+                        className="border border-transparent data-[state=on]:border-brand-accent/45"
                         onPointerEnter={() => ensureVariantMounted(doc.variant)}
                         onFocus={() => ensureVariantMounted(doc.variant)}
                       >
@@ -294,10 +295,14 @@ export function CvDocumentWorkspace({
 interface CvDiscoverabilityLinksProps {
   notesLabel: string
   statusLabel: string
+  labLabel: string
   radarLabel: string
 }
 
-export function CvDiscoverabilityLinks({ notesLabel, statusLabel, radarLabel }: CvDiscoverabilityLinksProps) {
+const DISCOVERABILITY_LINK_CLASS =
+  'group h-9 justify-between gap-3 bg-background/60 px-3 text-xs font-medium text-foreground hover:border-brand-accent/45 hover:bg-background/90 hover:text-brand-accent'
+
+export function CvDiscoverabilityLinks({ notesLabel, statusLabel, labLabel, radarLabel }: CvDiscoverabilityLinksProps) {
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
   const { openAuthModal } = useUIActions()
@@ -312,39 +317,59 @@ export function CvDiscoverabilityLinks({ notesLabel, statusLabel, radarLabel }: 
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium">
+    <div className="grid w-full shrink-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:w-auto">
+      <Button asChild variant="outline" size="sm" className={DISCOVERABILITY_LINK_CLASS}>
+        <Link href={`${APP_ROUTES.architecture}#tech-radar`}>
+          <span>{radarLabel}</span>
+          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+        </Link>
+      </Button>
+
       <Button
         type="button"
-        variant="ghost"
-        size="inline"
+        variant="outline"
+        size="sm"
         onClick={() => handleProtectedNavigate(`${APP_ROUTES.knowledgeBase}/this-project`, 'cv_discoverability_notes')}
-        className="group gap-1 text-foreground hover:bg-transparent hover:text-brand-accent"
+        className={DISCOVERABILITY_LINK_CLASS}
       >
-        {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
-        <span>{notesLabel}</span>
-        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+        <span className="inline-flex items-center gap-1.5">
+          {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
+          <span>{notesLabel}</span>
+        </span>
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
       </Button>
 
       <Button
         type="button"
-        variant="ghost"
-        size="inline"
-        onClick={() => handleProtectedNavigate(APP_ROUTES.systemStatus, 'cv_discoverability_status')}
-        className="group gap-1 text-foreground hover:bg-transparent hover:text-brand-accent"
+        variant="outline"
+        size="sm"
+        onClick={() => handleProtectedNavigate(APP_ROUTES.lab, 'cv_discoverability_lab')}
+        className={DISCOVERABILITY_LINK_CLASS}
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-        {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
-        <span>{statusLabel}</span>
-        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+        <span className="inline-flex items-center gap-1.5">
+          {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
+          <span>{labLabel}</span>
+        </span>
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
       </Button>
 
-      <Link
-        href={`${APP_ROUTES.architecture}#tech-radar`}
-        className="group inline-flex items-center gap-1 text-foreground transition-colors hover:text-brand-accent"
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => handleProtectedNavigate(APP_ROUTES.systemStatus, 'cv_discoverability_status')}
+        className={DISCOVERABILITY_LINK_CLASS}
       >
-        <span>{radarLabel}</span>
-        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-      </Link>
+        <span className="inline-flex items-center gap-1.5">
+          {isUnlocked ? (
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+          ) : (
+            <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />
+          )}
+          <span>{statusLabel}</span>
+        </span>
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+      </Button>
     </div>
   )
 }

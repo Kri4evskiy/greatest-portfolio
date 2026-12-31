@@ -34,9 +34,8 @@ interface CvDocumentShowcaseProps {
  * receive the complete structured ATS resume HTML at SSR time.
  */
 export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseProps) {
-  const [t, tHero, tFooter] = await Promise.all([
+  const [t, tFooter] = await Promise.all([
     getTranslations({ locale, namespace: 'CvPage' }),
-    getTranslations({ locale, namespace: 'Hero' }),
     getTranslations({ locale, namespace: 'Footer' }),
   ])
 
@@ -45,7 +44,7 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
   const structuredResumeNode = (
     <article className="space-y-10 border-t border-border/70 pt-8">
       <CvResumeSection heading={t('summaryHeading')} first>
-        <p className="max-w-3xl text-sm leading-relaxed text-foreground/90 sm:text-[15px]">{tHero('description')}</p>
+        <p className="max-w-3xl text-sm leading-relaxed text-foreground/90 sm:text-[15px]">{t('summaryText')}</p>
       </CvResumeSection>
 
       <CvResumeSection heading={t('impactHeading')}>
@@ -99,7 +98,7 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-sm font-medium text-foreground">{cert.title}</p>
                   <p className="font-mono text-[11px] text-muted-foreground">
-                    <span>{cert.issuer}</span>
+                    <span className="font-medium text-brand-accent">{cert.issuer}</span>
                     <span className="mx-1.5 text-border">·</span>
                     <span>{pickLocalized(cert.dateLabel, locale)}</span>
                     <span className="mx-1.5 text-border">·</span>
@@ -287,8 +286,8 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
   )
 
   const discoverabilityNode = (
-    <aside className="flex flex-col justify-between gap-4 rounded-xl border border-border/70 bg-surface-subtle/60 px-4 py-3.5 print:hidden sm:px-5 lg:flex-row lg:items-center">
-      <div className="space-y-0.5">
+    <aside className="flex flex-col justify-between gap-5 rounded-xl border border-border/70 bg-surface-subtle/60 p-5 print:hidden sm:p-6 lg:flex-row lg:items-center">
+      <div className="max-w-lg space-y-1">
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
           {t('discoverabilityLabel')}
         </p>
@@ -298,6 +297,7 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
       <CvDiscoverabilityLinks
         notesLabel={t('discoverabilityNotes')}
         statusLabel={t('discoverabilityStatus')}
+        labLabel={t('discoverabilityLab')}
         radarLabel={t('discoverabilityRadar', { count: TECH_RADAR_COUNT })}
       />
     </aside>
