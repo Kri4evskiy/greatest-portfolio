@@ -7,10 +7,11 @@ format: "deep-dive"
 tags: ["design-tokens", "tailwind", "ui-system", "storybook", "architecture"]
 readingTime: "8 хв"
 publishedAt: "2026-11-24"
+updatedAt: "2026-12-31"
 order: 1
 tldr:
   - "Повна 2D-матриця семантичних HSL-токенів (`Light / Dark / System` × `Warm Paper / Graphite / Sepia`) описана в `packages/ui/src/styles/theme.css` через `@theme inline` і керується з `ThemeToggle` із Zero-FOUC скриптом у `<head>` (`PALETTE_INIT_SCRIPT`)."
-  - "Шари каскаду Tailwind CSS v4 розділено усвідомлено: Baseline-правила (`scrollbar-gutter: stable` + `html:has(body[data-scroll-locked])`, `text-wrap: balance/pretty`) живуть у `@layer base`, `.shiki` + `@starting-style` для `Dialog` і синхронізовані з Radix Popper CSS `@keyframes` для `Popover` і `Tooltip` — у `@layer components`, а `prefers-reduced-motion: reduce` — поза шарами без `!important`."
+  - "Шари каскаду Tailwind CSS v4 розділено усвідомлено: Baseline-правила (`scrollbar-gutter: stable` + `html:has(body[data-scroll-locked])`, `text-wrap: balance/pretty`) живуть у `@layer base`, `.shiki`, `@starting-style` для `Dialog`, CSS `@keyframes` для `Popover` / `Tooltip`, `[data-collapsible-content]` і `[data-scroll-reveal]` — у `@layer components`, а `@media (prefers-reduced-motion: reduce)` і `@media print` (скидання на світлий папір) — поза шарами без `!important`."
   - "Інверсія залежностей (`@repo/ui/theme.css` ➔ `apps/web/src/app/globals.css` із `@source`), `\"sideEffects\": [\"*.css\"]` у `packages/ui/package.json` і явні директиви `'use client'` на Radix-примітивах (`dialog.tsx`, `tabs.tsx`), сучасні таргети `browserslist` та 100% покриття у Storybook 11."
 ---
 
@@ -27,9 +28,9 @@ tldr:
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: 40 20% 99%;
-  --surface-subtle: 40 16% 96.5%;
-  --surface-elevated: 0 0% 100%;
+  --background: 40 30% 97.5%;
+  --surface-subtle: 38 24% 94.5%;
+  --surface-elevated: 40 25% 99.5%;
   --primary: 24 10% 12%;
   --success: 158 64% 32%;
   --warning: 32 92% 38%;
@@ -62,7 +63,7 @@ tldr:
 - **Тема (`Light / Dark / System`):** через `next-themes` і клас `.dark`.
 - **Палітра (`Palette`):** `Warm Paper` (`default`), `Graphite` або `Sepia` (зберігається в `localStorage['workfolio-palette']` і синхронізується з `html[data-palette]` через `@/shared/store/use-ui-store`).
 
-Щоб при перезавантаженні сторінки з активною палітрою `Graphite` чи `Sepia` не виникав спалах базової палітри (FOUC), `LocaleRootLayout` підключає статичний скрипт `PALETTE_INIT_SCRIPT` через `next/script` (`<Script id="palette-init" strategy="beforeInteractive">`, який Next.js підіймає в `<head>` під час SSR без dev-попереджень React 19), а кореневий `ThemeProvider` виконує клієнтську гідратацію та крос-вкладкову синхронізацію `storage` імперативно через `uiStore.getState().actions.syncPaletteFromStorage()` (без зайвої підписки `useSyncExternalStore` і ре-рендерів дерева).
+Щоб при перезавантаженні сторінки з активною палітрою `Graphite` чи `Sepia` не виникав спалах базової палітри (FOUC), `LocaleRootLayout` монтує статичний compile-time скрипт `PALETTE_INIT_SCRIPT` безпосередньо всередині `<head>` (`<script id="palette-init" dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />`) до першого рендерингу, а кореневий `ThemeProvider` виконує клієнтську гідратацію та крос-вкладкову синхронізацію `storage` імперативно через `uiStore.getState().actions.syncPaletteFromStorage()` (без зайвої підписки `useSyncExternalStore` і ре-рендерів дерева).
 
 > [!TIP]
 > Розділення осей `.dark` і `data-palette` у зв’язці з `@theme inline` дозволяє підключити будь-яку нову тему або брендинг клієнта (`multi-tenant / white-label`) перевизначенням CSS-змінних без жодної правки в React-компонентах.
@@ -90,8 +91,8 @@ tldr:
 
 Усередині `packages/ui/src/styles/theme.css` стилі розкладено по **CSS Cascade Layers**:
 1. **`@layer base`:** задає дефолтний `border-color: hsl(var(--border))`, `cursor: pointer` на активних кнопках, `scrollbar-gutter: stable` (у парі з `html:has(body[data-scroll-locked]) { scrollbar-gutter: auto; }`, щоб фіксовані оверлеї Radix Dialog займали 100% ширини без порожньої смуги праворуч під час блокування прокрутки), `scrollbar-width: thin`, `scroll-padding-top: 5rem`, плавний скрол (у зв’язці з `data-scroll-behavior="smooth"` на `<html>` у `LocaleRootLayout`) і `text-wrap: balance` / `text-wrap: pretty`.
-2. **`@layer components`:** ізолює `.shiki`, GPU-анімації входу `@starting-style` (`opacity` + `scale`) для `[data-dialog-overlay]` / `[data-dialog-content]` і чисті CSS `@keyframes` (`ui-popper-in` / `ui-popper-out` через `data-state`, `data-side` і `--radix-popper-transform-origin`) для `[data-popover-content]` і `[data-tooltip-content]` — синхронізовані з позиціонуванням Radix Popper та виходом `<Presence>`.
-3. **Unlayered override:** `@media (prefers-reduced-motion: reduce)` винесено *поза* шари — за специфікацією Cascade Layers позашарові правила завжди перекривають `@layer utilities` (`transition-*`, `animate-*`) без використання `!important`.
+2. **`@layer components`:** ізолює `.shiki`, GPU-анімації входу `@starting-style` (`opacity` + `scale`) для `[data-dialog-overlay]` / `[data-dialog-content]`, чисті CSS `@keyframes` (`ui-popper-in` / `ui-popper-out` через `data-state`, `data-side` і `--radix-popper-transform-origin`) для `[data-popover-content]` і `[data-tooltip-content]`, анімацію розгортання `[data-collapsible-content]` (`ui-collapsible-down` / `ui-collapsible-up`) і прогресивне SSR-видиме з’явлення `[data-scroll-reveal="hidden"]` / `[data-scroll-reveal="visible"]` (`opacity` + `translate3d`, роздільні `600ms` ease-out криві для нижеекранних секцій `/` та `/cv`).
+3. **Unlayered overrides:** `@media (prefers-reduced-motion: reduce)` (також скидає `[data-scroll-reveal]` до `opacity: 1; transform: none; transition: none;`) та `@media print` (скидання токенів на світлий аркуш паперу для `:root, :root.dark, :root[data-palette], :root.dark[data-palette]` і видимі `[data-scroll-reveal]`) винесено *поза* шари — за специфікацією Cascade Layers позашарові правила завжди перекривають `@layer utilities`, `@layer components` і темні/кольорові пресети без використання `!important`.
 
 Обидва пакети (`apps/web/package.json` і `packages/ui/package.json`) фіксують сучасні таргети `"browserslist": ["Chrome >= 111", "Edge >= 111", "Firefox >= 128", "Safari >= 16.4"]`, щоб `Lightning CSS` і `Next.js SWC` не генерували зайві поліфіли під `@property` і `color-mix()`.
 
@@ -109,7 +110,7 @@ tldr:
 
 ## 4. Адаптивні подання щільних даних і 100% покриття Storybook
 
-У компонентах із високою щільністю інформації замість горизонтального стискання таблиць на вузьких екранах (`360px`) застосовується зміна патерну відображення, а кожен примітив із `packages/ui/src/components/*` (18/18 примітивів, включно з `Button` із `variant="accent"`, `EditorialSectionHeader`, `HairlineList`, `Tabs` із `variant="underline"`, `Dialog`, `Popover`, `ToggleGroup` та `Tooltip`) задокументовано в **Storybook 11** (100% покриття з нативним TypeScript 7.1 docgen):
+У компонентах із високою щільністю інформації замість горизонтального стискання таблиць на вузьких екранах (`360px`) застосовується зміна патерну відображення, а кожен примітив із `packages/ui/src/components/*` (19/19 примітивів, включно з `Button` із `variant="accent"`, `Collapsible`, `EditorialSectionHeader`, `HairlineList`, `Tabs` із `variant="underline"`, `Dialog`, `Popover`, `ToggleGroup` та `Tooltip`) задокументовано в **Storybook 11** (100% покриття з нативним TypeScript 7.1 docgen):
 
 | Компонент | Смартфони (`< md`) | Планшети та десктоп (`>= md`) |
 | :--- | :--- | :--- |
@@ -124,7 +125,7 @@ tldr:
 - **2D Semantic Token Matrix (`Mode × Palette`):** Двовимірна система тем, що відокремлює світлість (`Light / Dark / System` через `.dark`) від колірної палітри (`Warm Paper / Graphite / Sepia` через `html[data-palette]`) на рівні HSL CSS-змінних (`--background`, `--surface-subtle`, `--brand-accent`).
 - **`@theme inline` та `@source` (Tailwind CSS v4):** CSS-директиви конфігурації, що пов'язують динамічні CSS-змінні (`hsl(var(--primary))`) з utility-класами та вказують `@tailwindcss/postcss` шляхи сканування монорепозиторію (`packages/ui/src`, `apps/web/content`).
 - **FOUC (Flash of Unstyled Content):** Короткочасне мерехтіння стилів до гідратації React і застосування збереженої палітри; усувається синхронним скриптом `PALETTE_INIT_SCRIPT` у `<head>`.
-- **CSS Cascade Layers (`@layer base / components / utilities`):** Шари каскаду CSS, які ізолюють стилі `.shiki` та діалогів, тоді як `@media (prefers-reduced-motion: reduce)` навмисно винесене поза шарами для перевизначення анімацій без `!important`.
+- **CSS Cascade Layers (`@layer base / components / utilities`):** Шари каскаду CSS, які ізолюють стилі `.shiki`, діалогів і scroll-reveal, тоді як `@media (prefers-reduced-motion: reduce)` і `@media print` (скидання на світлий папір) навмисно винесено поза шарами для пріоритету без `!important`.
 - **`@starting-style`:** Нативне CSS-правило, що визначає початковий стан (`opacity`, `scale`) під час появи елемента з `display: none`, забезпечуючи плавний GPU-рендеринг Radix Dialog без сторонніх JS-бібліотек анімації.
 - **`scrollbar-gutter: stable` і `data-scroll-locked`:** Резервування місця під смугу прокрутки проти зсуву макета з перемиканням у `scrollbar-gutter: auto` під час блокування скролу діалогом Radix, щоб підкладка перекривала 100% ширини вікна.
 - **`"sideEffects": ["*.css"]` та `'use client'`-межі:** Налаштування `packages/ui/package.json`, що дозволяє JS tree-shaking без видалення CSS-імпортів, у парі з явними директивами `'use client'` на Radix-примітивах (`dialog.tsx`, `tabs.tsx`) для безпеки RSC.

@@ -153,7 +153,7 @@ export function CvDocumentWorkspace({
             setViewMode(nextValue)
           }
         }}
-        className="space-y-6"
+        className="space-y-6 pt-2 sm:pt-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 print:hidden">
           <TabsList variant="underline" className="w-auto border-b-0">
@@ -287,7 +287,7 @@ export function CvDocumentWorkspace({
         </TabsContent>
       </Tabs>
 
-      {discoverabilitySlot}
+      <div className="pt-6 sm:pt-8 lg:mx-10">{discoverabilitySlot}</div>
     </div>
   )
 }

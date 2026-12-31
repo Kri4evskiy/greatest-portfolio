@@ -42,7 +42,7 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
   const featuredRecommendations = AUTHOR_RECOMMENDATIONS.filter((rec) => rec.featured)
 
   const structuredResumeNode = (
-    <article className="space-y-10 border-t border-border/70 pt-8">
+    <article className="space-y-10 pt-2">
       <CvResumeSection heading={t('summaryHeading')} first>
         <p className="max-w-3xl text-sm leading-relaxed text-foreground/90 sm:text-[15px]">{t('summaryText')}</p>
       </CvResumeSection>

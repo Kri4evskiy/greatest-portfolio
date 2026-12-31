@@ -7,10 +7,11 @@ format: "deep-dive"
 tags: ["design-tokens", "tailwind", "ui-system", "storybook", "architecture"]
 readingTime: "8 min"
 publishedAt: "2026-11-24"
+updatedAt: "2026-12-31"
 order: 1
 tldr:
   - "Defines a full 2D semantic HSL token matrix (`Light / Dark / System` × `Warm Paper / Graphite / Sepia`) in `packages/ui/src/styles/theme.css` exposed via `@theme inline` and controlled live in `ThemeToggle` with a Zero-FOUC `<head>` init script (`PALETTE_INIT_SCRIPT`)."
-  - "Uses Tailwind CSS v4 Cascade Layers cleanly: Baseline UX (`scrollbar-gutter: stable` + `html:has(body[data-scroll-locked])`, `text-wrap: balance/pretty`) in `@layer base`, `.shiki` + `@starting-style` dialog entry and Radix-Popper-synchronized CSS `@keyframes` (`Popover`, `Tooltip`) in `@layer components`, and unlayered `prefers-reduced-motion: reduce` above utilities."
+  - "Uses Tailwind CSS v4 Cascade Layers cleanly: Baseline UX (`scrollbar-gutter: stable` + `html:has(body[data-scroll-locked])`, `text-wrap: balance/pretty`) in `@layer base`, `.shiki` + `@starting-style` dialog entry, Radix-Popper CSS `@keyframes`, `[data-collapsible-content]`, and `[data-scroll-reveal]` in `@layer components`, and unlayered `@media (prefers-reduced-motion: reduce)` + `@media print` light-paper overrides above utilities without `!important`."
   - "Enforces Dependency Inversion (`@repo/ui/theme.css` ➔ `apps/web/src/app/globals.css` with `@source`), declares `\"sideEffects\": [\"*.css\"]` in `packages/ui/package.json` with explicit `'use client'` boundaries on Radix primitives (`dialog.tsx`, `tabs.tsx`), pins modern `browserslist` targets, and achieves 100% Storybook 11 coverage."
 ---
 
@@ -27,9 +28,9 @@ Instead of coupling components to raw Tailwind palette classes (`slate-*`, `emer
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: 40 20% 99%;
-  --surface-subtle: 40 16% 96.5%;
-  --surface-elevated: 0 0% 100%;
+  --background: 40 30% 97.5%;
+  --surface-subtle: 38 24% 94.5%;
+  --surface-elevated: 40 25% 99.5%;
   --primary: 24 10% 12%;
   --success: 158 64% 32%;
   --warning: 32 92% 38%;
@@ -62,7 +63,7 @@ In the header, `ThemeToggle` (`apps/web/src/widgets/header/theme-toggle.tsx`) is
 - **Theme (`Light / Dark / System`):** managed by `next-themes` via `.dark`.
 - **Palette Preset:** `Warm Paper` (`default`), `Graphite`, or `Sepia` (stored in `localStorage['workfolio-palette']` and synced to `html[data-palette]` via `@/shared/store/use-ui-store`).
 
-To prevent Flash of Unstyled Content (FOUC) when reloading with `Graphite` or `Sepia` active, `LocaleRootLayout` mounts the allowlisted static `PALETTE_INIT_SCRIPT` via `next/script` (`<Script id="palette-init" strategy="beforeInteractive">`, hoisted into `<head>` during SSR without React 19 client `<script>` warnings), while `ThemeProvider` handles post-mount palette hydration and cross-tab `storage` synchronization imperatively via `uiStore.getState().actions.syncPaletteFromStorage()` (zero extra `useSyncExternalStore` subscriptions or root re-renders).
+To prevent Flash of Unstyled Content (FOUC) when reloading with `Graphite` or `Sepia` active, `LocaleRootLayout` mounts the static compile-time `PALETTE_INIT_SCRIPT` directly inside `<head>` (`<script id="palette-init" dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />`) before first paint, while `ThemeProvider` handles post-mount palette hydration and cross-tab `storage` synchronization imperatively via `uiStore.getState().actions.syncPaletteFromStorage()` (zero extra `useSyncExternalStore` subscriptions or root re-renders).
 
 > [!TIP]
 > Separating `.dark` from `data-palette` and wrapping runtime tokens in `@theme inline` makes adding a new theme or `multi-tenant / white-label` brand a pure CSS variable override with zero changes to React components.
@@ -90,8 +91,8 @@ In `apps/web`, `globals.css` (`apps/web/src/app/globals.css`) acts as the **Comp
 
 Inside `packages/ui/src/styles/theme.css`, rules are organized intentionally across **CSS Cascade Layers**:
 1. **`@layer base`:** Sets default `border-color: hsl(var(--border))`, active button `cursor: pointer`, `scrollbar-gutter: stable` (paired with `html:has(body[data-scroll-locked]) { scrollbar-gutter: auto; }` so fixed Radix Dialog overlays span 100% width without leaving a right-edge gutter strip while body scroll is locked), `scrollbar-width: thin`, `scroll-padding-top: 5rem`, smooth scroll when motion is allowed (paired with `data-scroll-behavior="smooth"` on `<html>` in `LocaleRootLayout`), and `text-wrap: balance` / `text-wrap: pretty`.
-2. **`@layer components`:** Isolates `.shiki` dual-theme syntax rules, GPU-composited `@starting-style` entry animations (`opacity` + `scale`) for `[data-dialog-overlay]` / `[data-dialog-content]`, and pure CSS `@keyframes` (`ui-popper-in` / `ui-popper-out` using `data-state`, `data-side`, and `--radix-popper-transform-origin`) for `[data-popover-content]` and `[data-tooltip-content]` — synchronized with Radix Popper positioning and `<Presence>` exit timing.
-3. **Unlayered override:** `@media (prefers-reduced-motion: reduce)` sits intentionally *outside* `@layer` so it supersedes Tailwind's `@layer utilities` (`transition-*`, `animate-*`) without needing `!important`.
+2. **`@layer components`:** Isolates `.shiki` dual-theme syntax rules, GPU-composited `@starting-style` entry animations (`opacity` + `scale`) for `[data-dialog-overlay]` / `[data-dialog-content]`, pure CSS `@keyframes` (`ui-popper-in` / `ui-popper-out` using `data-state`, `data-side`, and `--radix-popper-transform-origin`) for `[data-popover-content]` and `[data-tooltip-content]`, `[data-collapsible-content]` height/opacity animations (`ui-collapsible-down` / `ui-collapsible-up`), and progressive SSR-visible `[data-scroll-reveal="hidden"]` / `[data-scroll-reveal="visible"]` transitions (`opacity` + `translate3d`, split `600ms` ease-out curves used on `/` and `/cv` below-the-fold sections).
+3. **Unlayered overrides:** `@media (prefers-reduced-motion: reduce)` (which also resets `[data-scroll-reveal]` to `opacity: 1; transform: none; transition: none;`) and `@media print` (light-paper token reset across `:root, :root.dark, :root[data-palette], :root.dark[data-palette]` plus visible `[data-scroll-reveal]`) sit intentionally *outside* `@layer` so they supersede `@layer utilities`, `@layer components`, and dark/palette presets without needing `!important`.
 
 Both `apps/web/package.json` and `packages/ui/package.json` pin `"browserslist": ["Chrome >= 111", "Edge >= 111", "Firefox >= 128", "Safari >= 16.4"]` so `Lightning CSS` and `Next.js SWC` emit zero legacy polyfills for `@property` and `color-mix()`.
 
@@ -109,7 +110,7 @@ Both `apps/web/package.json` and `packages/ui/package.json` pin `"browserslist":
 
 ## 4. Responsive Data Views & 100% Storybook Coverage
 
-For information-dense components, rather than squeezing wide tables onto `360px` screens, the UI switches representation patterns by breakpoint, while every primitive in `packages/ui/src/components/*` (18/18 primitives including `Button` with `variant="accent"`, `EditorialSectionHeader`, `HairlineList`, `Tabs` with `variant="underline"`, `Dialog`, `Popover`, `ToggleGroup`, and `Tooltip`) ships with isolated `*.stories.tsx` documentation in **Storybook 11** (100% coverage with native TypeScript 7.1 docgen):
+For information-dense components, rather than squeezing wide tables onto `360px` screens, the UI switches representation patterns by breakpoint, while every primitive in `packages/ui/src/components/*` (19/19 primitives including `Button` with `variant="accent"`, `Collapsible`, `EditorialSectionHeader`, `HairlineList`, `Tabs` with `variant="underline"`, `Dialog`, `Popover`, `ToggleGroup`, and `Tooltip`) ships with isolated `*.stories.tsx` documentation in **Storybook 11** (100% coverage with native TypeScript 7.1 docgen):
 
 | Component | Smartphones (`< md`) | Tablets & Desktop (`>= md`) |
 | :--- | :--- | :--- |
@@ -124,7 +125,7 @@ For information-dense components, rather than squeezing wide tables onto `360px`
 - **2D Semantic Token Matrix (`Mode × Palette`):** Orthogonal theme architecture separating lightness (`Light / Dark / System` via `.dark`) from color palette (`Warm Paper / Graphite / Sepia` via `html[data-palette]`) using HSL CSS variables (`--background`, `--surface-subtle`, `--brand-accent`).
 - **`@theme inline` & `@source` (Tailwind CSS v4):** CSS-first directives mapping runtime CSS custom properties (`hsl(var(--primary))`) to utility classes and telling `@tailwindcss/postcss` which monorepo directories (`packages/ui/src`, `apps/web/content`) to scan.
 - **FOUC (Flash of Unstyled Content):** Brief pre-hydration flicker before saved theme or palette settings apply; eliminated by injecting synchronous `PALETTE_INIT_SCRIPT` directly in `<head>`.
-- **CSS Cascade Layers (`@layer base / components / utilities`):** Explicit specificity buckets isolating `.shiki` and dialog animations while placing `@media (prefers-reduced-motion: reduce)` outside layers so accessibility overrides win without `!important`.
+- **CSS Cascade Layers (`@layer base / components / utilities`):** Explicit specificity buckets isolating `.shiki`, dialog, and scroll-reveal animations while placing `@media (prefers-reduced-motion: reduce)` and `@media print` light-paper overrides outside layers so accessibility and print rules win without `!important`.
 - **`@starting-style`:** Native CSS rule defining entry keyframes (`opacity`, `scale`) for elements transitioning from `display: none`, powering GPU-composited Radix Dialog mount animations with zero animation JS.
 - **`scrollbar-gutter: stable` & `data-scroll-locked`:** Reserving scrollbar width to stop layout shifts across navigation, while reverting to `scrollbar-gutter: auto` when Radix Dialog locks body scroll so backdrops span full viewport width.
 - **`"sideEffects": ["*.css"]` & `'use client'` Boundaries:** Package configuration in `packages/ui/package.json` allowing JS tree-shaking without dropping CSS imports, paired with explicit `'use client'` directives on Radix primitives (`dialog.tsx`, `tabs.tsx`) for RSC safety.
