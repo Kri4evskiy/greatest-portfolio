@@ -2,6 +2,8 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES, SupportedLocaleEnum } from '@repo/sh
 import type { Metadata } from 'next'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
+import { LAB_REGISTRY } from '@/entities/interactive-lab/lab-registry'
+import { getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { getCvDocumentsCollection } from '@/entities/workfolio-profile/cv-file'
 import { CvDocumentShowcase } from '@/entities/workfolio-profile/ui/cv/cv-document-showcase'
@@ -40,6 +42,10 @@ export default async function CvResumePage({ params }: { params: Promise<{ local
   const parsed = SupportedLocaleEnum.safeParse(locale)
   const resolvedLocale = parsed.success ? parsed.data : DEFAULT_LOCALE
   const cvDocs = getCvDocumentsCollection()
+  const architectureNotesCount = getAllKnowledgeFrontmatters(resolvedLocale).filter(
+    (note) => note.category === 'this-project',
+  ).length
+  const labCount = LAB_REGISTRY.length
   const [t, messages] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: 'CvPage' }),
     getMessages({ locale: resolvedLocale }),
@@ -64,7 +70,12 @@ export default async function CvResumePage({ params }: { params: Promise<{ local
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Server-serialized JSON-LD escaped against < script injection */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: cvJsonLd }} />
       <NextIntlClientProvider locale={resolvedLocale} messages={cvClientMessages}>
-        <CvDocumentShowcase cvDocs={cvDocs} locale={resolvedLocale} />
+        <CvDocumentShowcase
+          cvDocs={cvDocs}
+          locale={resolvedLocale}
+          architectureNotesCount={architectureNotesCount}
+          labCount={labCount}
+        />
       </NextIntlClientProvider>
     </>
   )

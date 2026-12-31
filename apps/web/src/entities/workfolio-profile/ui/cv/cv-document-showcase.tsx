@@ -25,6 +25,8 @@ import { CvDiscoverabilityLinks, CvDocumentWorkspace } from './cv-view-tabs'
 interface CvDocumentShowcaseProps {
   cvDocs: CvDocumentsCollection
   locale: SupportedLocale
+  architectureNotesCount: number
+  labCount: number
 }
 
 /**
@@ -33,7 +35,12 @@ interface CvDocumentShowcaseProps {
  * trilingual profile dictionary never leaks into client JS and crawlers always
  * receive the complete structured ATS resume HTML at SSR time.
  */
-export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseProps) {
+export async function CvDocumentShowcase({
+  cvDocs,
+  locale,
+  architectureNotesCount,
+  labCount,
+}: CvDocumentShowcaseProps) {
   const [t, tFooter] = await Promise.all([
     getTranslations({ locale, namespace: 'CvPage' }),
     getTranslations({ locale, namespace: 'Footer' }),
@@ -287,7 +294,7 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
 
   const discoverabilityNode = (
     <aside className="flex flex-col justify-between gap-5 rounded-xl border border-border/70 bg-surface-subtle/60 p-5 print:hidden sm:p-6 lg:flex-row lg:items-center">
-      <div className="max-w-lg space-y-1">
+      <div className="min-w-0 max-w-md space-y-1">
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
           {t('discoverabilityLabel')}
         </p>
@@ -295,9 +302,9 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
       </div>
 
       <CvDiscoverabilityLinks
-        notesLabel={t('discoverabilityNotes')}
+        notesLabel={t('discoverabilityNotes', { count: architectureNotesCount })}
         statusLabel={t('discoverabilityStatus')}
-        labLabel={t('discoverabilityLab')}
+        labLabel={t('discoverabilityLab', { count: labCount })}
         radarLabel={t('discoverabilityRadar', { count: TECH_RADAR_COUNT })}
       />
     </aside>

@@ -12,6 +12,7 @@ import { getMessages, getTranslations } from 'next-intl/server'
 import { getLocalizedRoadmapItems } from '@/entities/engineering-roadmap/engineering-roadmap'
 import { EngineeringRoadmapBoard } from '@/entities/engineering-roadmap/engineering-roadmap-board'
 import { TechRadarTable } from '@/entities/engineering-roadmap/tech-radar-table'
+import { LAB_REGISTRY } from '@/entities/interactive-lab/lab-registry'
 import { DEFAULT_TRENDING_SLUGS, getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { WorkfolioProjectsSection } from '@/entities/workfolio-profile/ui/projects/workfolio-projects-section'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
@@ -62,6 +63,8 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
 
   // Project only lightweight metadata on the server so inactive locale dictionaries and MDX AST never enter client JS
   const frontmatters = getAllKnowledgeFrontmatters(resolvedLocale)
+  const architectureNotesCount = frontmatters.filter((note) => note.category === 'this-project').length
+  const labCount = LAB_REGISTRY.length
   const articleMap: Record<string, BentoArticleProjection> = {}
   for (const note of frontmatters) {
     articleMap[note.slug] = {
@@ -115,7 +118,12 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
             </div>
           </div>
 
-          <LiveSystemBentoCard articleMap={articleMap} defaultTrending={defaultTrending} />
+          <LiveSystemBentoCard
+            articleMap={articleMap}
+            defaultTrending={defaultTrending}
+            architectureNotesCount={architectureNotesCount}
+            labCount={labCount}
+          />
         </header>
 
         <WorkfolioProjectsSection locale={resolvedLocale} />

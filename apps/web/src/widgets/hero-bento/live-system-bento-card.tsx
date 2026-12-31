@@ -22,9 +22,16 @@ export interface BentoArticleProjection {
 interface LiveSystemBentoCardProps {
   articleMap: Record<string, BentoArticleProjection>
   defaultTrending: readonly BentoArticleProjection[]
+  architectureNotesCount: number
+  labCount: number
 }
 
-export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemBentoCardProps) {
+export function LiveSystemBentoCard({
+  articleMap,
+  defaultTrending,
+  architectureNotesCount,
+  labCount,
+}: LiveSystemBentoCardProps) {
   const t = useTranslations('Hero.bento')
   const router = useRouter()
   const { openAuthModal } = useUIActions()
@@ -173,7 +180,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                   {!isUnlocked ? (
                     <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
                   ) : null}
-                  <span className="truncate">{t('doorNotesTitle')}</span>
+                  <span className="truncate">{t('doorNotesTitle', { count: architectureNotesCount })}</span>
                 </p>
                 <p className="font-mono text-[10px] text-muted-foreground">{t('doorNotesMeta')}</p>
               </div>
@@ -223,7 +230,7 @@ export function LiveSystemBentoCard({ articleMap, defaultTrending }: LiveSystemB
                   ) : null}
                   <span className="truncate">{t('doorLabTitle')}</span>
                 </p>
-                <p className="font-mono text-[10px] text-muted-foreground">{t('doorLabMeta')}</p>
+                <p className="font-mono text-[10px] text-muted-foreground">{t('doorLabMeta', { count: labCount })}</p>
               </div>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
             </HairlineRowButton>
