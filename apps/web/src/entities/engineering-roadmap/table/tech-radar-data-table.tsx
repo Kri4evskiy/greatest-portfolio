@@ -27,6 +27,15 @@ export const techRadarTableFeatures = tableFeatures({
 export type TechRadarTableFeatures = typeof techRadarTableFeatures
 export type TechRadarColumnDef = ColumnDef<TechRadarTableFeatures, TechRadarItem>
 
+const COLUMN_CELL_CLASS: Record<string, string> = {
+  adrNumber: 'w-px whitespace-nowrap pl-0 pr-3',
+  name: 'w-full min-w-0 px-3',
+  category: 'w-px whitespace-nowrap px-3',
+  level: 'w-px whitespace-nowrap px-3',
+  scope: 'w-px whitespace-nowrap px-3',
+  actions: 'w-px whitespace-nowrap pl-3 pr-0 text-right',
+}
+
 interface DesktopTechRadarDataTableProps {
   data: readonly TechRadarItem[]
   columns: TechRadarColumnDef[]
@@ -60,7 +69,7 @@ export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: D
               {headerGroup.headers.map((header) => (
                 <th
                   key={header.id}
-                  className="px-3.5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground"
+                  className={`${COLUMN_CELL_CLASS[header.column.id] ?? 'px-3'} py-2.5 font-mono text-[11px] font-medium uppercase tracking-widest text-muted-foreground`}
                 >
                   {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                 </th>
@@ -73,7 +82,7 @@ export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: D
             table.getRowModel().rows.map((row) => (
               <tr key={row.id} className="group transition-colors hover:bg-surface-subtle/60">
                 {row.getAllCells().map((cell) => (
-                  <td key={cell.id} className="px-3.5 py-3 align-middle">
+                  <td key={cell.id} className={`${COLUMN_CELL_CLASS[cell.column.id] ?? 'px-3'} py-3 align-middle`}>
                     <table.FlexRender cell={cell} />
                   </td>
                 ))}

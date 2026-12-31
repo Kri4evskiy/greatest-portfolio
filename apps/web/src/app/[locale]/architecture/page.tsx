@@ -5,7 +5,7 @@ import {
   SupportedLocaleEnum,
   TECH_RADAR_COUNT,
 } from '@repo/shared-schemas'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowDown, ArrowLeft } from 'lucide-react'
 import type { Metadata } from 'next'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
@@ -14,7 +14,10 @@ import { EngineeringRoadmapBoard } from '@/entities/engineering-roadmap/engineer
 import { TechRadarTable } from '@/entities/engineering-roadmap/tech-radar-table'
 import { LAB_REGISTRY } from '@/entities/interactive-lab/lab-registry'
 import { getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
-import { WorkfolioProjectsSection } from '@/entities/workfolio-profile/ui/projects/workfolio-projects-section'
+import {
+  CASE_STUDY_COUNT,
+  WorkfolioProjectsSection,
+} from '@/entities/workfolio-profile/ui/projects/workfolio-projects-section'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
@@ -60,6 +63,7 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
   const architectureClientMessages = pickIntlMessages(messages, ['LiveSystemBento', 'Projects', 'TechRadar', 'Roadmap'])
   const techRadarItems = getTechRadarItems(resolvedLocale)
   const roadmapItems = getLocalizedRoadmapItems(resolvedLocale)
+  const plannedRoadmapCount = roadmapItems.filter((item) => item.status === 'planned').length
 
   // Compute dynamic counts on the server so inactive locale dictionaries and MDX AST never enter client JS
   const architectureNotesCount = getAllKnowledgeFrontmatters(resolvedLocale).filter(
@@ -71,8 +75,8 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
     <NextIntlClientProvider locale={resolvedLocale} messages={architectureClientMessages}>
       <div className="mx-auto max-w-6xl space-y-20 px-4 py-8 sm:space-y-24 sm:px-6 sm:py-12">
         {/* Editorial Page Header + Live System Bento Card */}
-        <header className="grid gap-8 border-b border-border/60 pb-10 lg:grid-cols-[1.1fr_0.95fr] lg:items-stretch lg:gap-10">
-          <div className="flex flex-col justify-between gap-6">
+        <header className="grid gap-8 border-b border-border/60 pb-10 lg:grid-cols-[1.1fr_0.95fr] lg:items-start lg:gap-10">
+          <div className="space-y-6">
             <div className="space-y-4">
               <Link
                 href={APP_ROUTES.home}
@@ -93,50 +97,76 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
               </div>
             </div>
 
-            <div className="space-y-3 border-t border-border/50 pt-4">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-muted-foreground">
-                <span className="text-foreground/85">{t('statAdrs', { count: TECH_RADAR_COUNT })}</span>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <span className="text-foreground/85">{t('statNotes', { count: architectureNotesCount })}</span>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <span className="text-foreground/85">{t('statLabs', { count: labCount })}</span>
-              </div>
-
-              <nav
-                aria-label={t('eyebrow')}
-                className="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-xs text-muted-foreground"
-              >
-                <a
-                  href="#projects"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-                >
-                  <span className="text-brand-accent">01</span>
-                  <span>{t('jumpCaseStudies')}</span>
-                </a>
+            <nav aria-label={t('onThisPage')} className="space-y-2">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                {t('onThisPage')}
+              </p>
+              <div className="divide-y divide-border/50 border-y border-border/60">
                 <a
                   href="#tech-radar"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+                  className="group flex items-center justify-between gap-3 py-2.5 transition-colors hover:text-brand-accent"
                 >
-                  <span className="text-brand-accent">02</span>
-                  <span>{t('jumpTechRadar')}</span>
+                  <span className="flex min-w-0 items-baseline gap-2.5">
+                    <span className="font-mono text-[11px] font-medium text-brand-accent">01</span>
+                    <span className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-brand-accent">
+                      {t('tocRadarTitle')}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                    <span>{t('tocRadarMeta', { count: TECH_RADAR_COUNT })}</span>
+                    <ArrowDown
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5 group-hover:text-brand-accent"
+                    />
+                  </span>
                 </a>
-                <a href="#roadmap" className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
-                  <span className="text-brand-accent">03</span>
-                  <span>{t('jumpRoadmap')}</span>
+
+                <a
+                  href="#projects"
+                  className="group flex items-center justify-between gap-3 py-2.5 transition-colors hover:text-brand-accent"
+                >
+                  <span className="flex min-w-0 items-baseline gap-2.5">
+                    <span className="font-mono text-[11px] font-medium text-brand-accent">02</span>
+                    <span className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-brand-accent">
+                      {t('tocCasesTitle')}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                    <span>{t('tocCasesMeta', { count: CASE_STUDY_COUNT })}</span>
+                    <ArrowDown
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5 group-hover:text-brand-accent"
+                    />
+                  </span>
                 </a>
-              </nav>
-            </div>
+
+                <a
+                  href="#roadmap"
+                  className="group flex items-center justify-between gap-3 py-2.5 transition-colors hover:text-brand-accent"
+                >
+                  <span className="flex min-w-0 items-baseline gap-2.5">
+                    <span className="font-mono text-[11px] font-medium text-brand-accent">03</span>
+                    <span className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-brand-accent">
+                      {t('tocBacklogTitle')}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                    <span>{t('tocBacklogMeta', { planned: plannedRoadmapCount, total: roadmapItems.length })}</span>
+                    <ArrowDown
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5 group-hover:text-brand-accent"
+                    />
+                  </span>
+                </a>
+              </div>
+            </nav>
           </div>
 
           <LiveSystemBentoCard architectureNotesCount={architectureNotesCount} labCount={labCount} />
         </header>
 
-        <WorkfolioProjectsSection locale={resolvedLocale} />
         <TechRadarTable items={techRadarItems} />
+        <WorkfolioProjectsSection locale={resolvedLocale} />
         <EngineeringRoadmapBoard items={roadmapItems} />
       </div>
     </NextIntlClientProvider>

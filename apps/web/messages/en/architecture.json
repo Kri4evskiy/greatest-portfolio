@@ -5,13 +5,14 @@
     "backToOverview": "Back to Profile",
     "eyebrow": "ARCHITECTURE & DECISIONS",
     "title": "Monorepo Architecture, {count} ADRs & Backlog",
-    "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to sign in and read its full MDX deep-dive.",
-    "statAdrs": "{count} ADRs",
-    "statNotes": "{count} Deep-Dives",
-    "statLabs": "{count} Live Labs",
-    "jumpCaseStudies": "Case Studies",
-    "jumpTechRadar": "Tech Radar",
-    "jumpRoadmap": "Backlog"
+    "subtitle": "Start with the open 19-ADR Tech Radar, then explore live monorepo case studies and the transparent engineering backlog.",
+    "onThisPage": "ON THIS PAGE",
+    "tocRadarTitle": "Tech Radar",
+    "tocRadarMeta": "{count} ADRs",
+    "tocCasesTitle": "Live Case Studies",
+    "tocCasesMeta": "{count} deep-dives",
+    "tocBacklogTitle": "Engineering Backlog",
+    "tocBacklogMeta": "{planned} planned · {total} total"
   },
   "LiveSystemBento": {
     "statusOnline": "API · Redis · SSE Live",

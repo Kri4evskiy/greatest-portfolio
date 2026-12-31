@@ -5,13 +5,14 @@
     "backToOverview": "Назад к профилю",
     "eyebrow": "АРХИТЕКТУРА И РЕШЕНИЯ",
     "title": "Архитектура системы, {count} ADR и бэклог",
-    "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы войти и открыть полную MDX-статью.",
-    "statAdrs": "{count} ADR",
-    "statNotes": "{count} разборов",
-    "statLabs": "{count} песочниц",
-    "jumpCaseStudies": "Кейсы",
-    "jumpTechRadar": "Tech Radar",
-    "jumpRoadmap": "Бэклог"
+    "subtitle": "Начните с открытого Tech Radar из 19 ADR, затем перейдите к живым архитектурным кейсам и прозрачному инженерному бэклогу.",
+    "onThisPage": "НА ЭТОЙ СТРАНИЦЕ",
+    "tocRadarTitle": "Tech Radar",
+    "tocRadarMeta": "{count} ADR",
+    "tocCasesTitle": "Архитектурные кейсы",
+    "tocCasesMeta": "{count} разборов",
+    "tocBacklogTitle": "Инженерный бэклог",
+    "tocBacklogMeta": "{planned} в очереди · {total} всего"
   },
   "LiveSystemBento": {
     "statusOnline": "API · Redis · SSE Онлайн",

@@ -57,6 +57,8 @@ const CASE_STUDY_CONFIGS: readonly CaseStudyConfig[] = [
   },
 ]
 
+export const CASE_STUDY_COUNT = CASE_STUDY_CONFIGS.length
+
 export async function WorkfolioProjectsSection({ locale }: { locale: SupportedLocale }) {
   const t = await getTranslations({ locale, namespace: 'Projects' })
 

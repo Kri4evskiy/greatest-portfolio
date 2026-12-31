@@ -54,7 +54,9 @@ export function createTechRadarColumns({ labels, onInspectAdr }: CreateTechRadar
           <span className="text-sm font-medium text-foreground transition-colors group-hover:text-brand-accent">
             {row.original.name}
           </span>
-          <span className="line-clamp-1 text-xs font-normal text-muted-foreground">{row.original.summary}</span>
+          <span title={row.original.summary} className="line-clamp-1 text-xs font-normal text-muted-foreground">
+            {row.original.summary}
+          </span>
         </Button>
       ),
     },

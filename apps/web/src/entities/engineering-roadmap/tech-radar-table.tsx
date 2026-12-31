@@ -152,25 +152,30 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
                 key={item.id}
                 inset
                 onClick={() => handleInspectAdr(item)}
-                className="group flex flex-col gap-1.5"
+                className="group flex items-start justify-between gap-3 py-2.5"
               >
-                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
-                  <span>
-                    <span className="font-medium text-brand-accent">#{String(item.adrNumber).padStart(2, '0')}</span>
-                    <span className="mx-1.5 text-border">·</span>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="shrink-0 font-mono text-[11px] font-medium text-brand-accent">
+                      #{String(item.adrNumber).padStart(2, '0')}
+                    </span>
+                    <span className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
+                      {item.name}
+                    </span>
+                  </div>
+                  <p className="pl-7 font-mono text-[11px] text-muted-foreground">
                     <span>{item.category}</span>
-                  </span>
-                  <span>
-                    {item.level} · {item.scope}
-                  </span>
+                    <span aria-hidden="true" className="mx-1.5 text-border">
+                      ·
+                    </span>
+                    <span>{item.level}</span>
+                    <span aria-hidden="true" className="mx-1.5 text-border">
+                      ·
+                    </span>
+                    <span>{item.scope}</span>
+                  </p>
                 </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-foreground group-hover:text-brand-accent">{item.name}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-                </div>
-
-                <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.summary}</p>
+                <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
               </HairlineRowButton>
             ))}
           </HairlineList>

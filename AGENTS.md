@@ -36,11 +36,11 @@ You are a Senior Full-Stack AI Engineer & Co-Architect in the **Workfolio & Engi
 | **Testing Pyramid**          | `.agents/testing/testing-strategy.md`                                                                      | `vitest*.ts`, `**/__tests__/*`, `e2e/*`                      |
 | **Docker & Cloud Deploy**    | `.agents/architecture/docker-deploy.md` (ref: `.agents/architecture/enterprise-infrastructure-roadmap.md`) | `docker/*`, `docker-compose*.yml`                            |
 
-On-demand skills in `.agents/skills/*`: load `mobile-first-workfolio` for editorial Workfolio UX/KB work and `react-next-best-practices` for React 19 / Next.js 16 performance reviews.
+Skills in `.agents/skills/*`: `mobile-first-workfolio` (Workfolio UX/KB), `react-next-best-practices` (React 19 / Next 16 perf).
 
 ## Verification & Workspace Commands
 
-Always run root workspace scripts (never `cd` into nested folders to install/build):
+Always run root workspace scripts:
 
 - **Lint & format:** `pnpm run lint` / `pnpm run lint:fix`
 - **Typecheck:** `pnpm run typecheck` (if you edited `packages/shared-schemas/src/*`, run `pnpm --filter @repo/shared-schemas build` first — `typecheck` depends on `^typecheck`, not `^build`)
@@ -62,10 +62,10 @@ Always run root workspace scripts (never `cd` into nested folders to install/bui
 
 ## Docs Sync Checklist (High-Signal Only)
 
-Before finishing architectural changes, sync only affected high-signal docs:
+Sync only affected high-signal docs:
 
 1. **Module/Route Changes:** Update `apps/web/README.md` or `apps/api/README.md` only when adding/removing **top-level routes, slices, modules, or endpoints** (no per-file leaf tree maintenance).
 2. **Security Posture:** When changing auth, Edge Web Crypto, microservice isolation, GDPR controls, or `allowBuilds`, sync `SECURITY.md` and `apps/web/content/this-project/security/compliance-reality-check-gdpr-soc2-owasp-finops.{en,ru,uk}.mdx`.
-3. **Public Spec & Test Counts:** Update `apps/web/src/app/llms.txt/route.ts` and `.agents/tech-debt-backlog.md` when public routes, `/api/capabilities` integrations, or Vitest test counts change (see `.agents/testing/testing-strategy.md` §5; never hardcode exact test counts in READMEs or MDX).
+3. **Public Spec, Roadmap & Test Counts:** Update `apps/web/src/app/llms.txt/route.ts`, `.agents/tech-debt-backlog.md`, and `apps/web/src/entities/engineering-roadmap/engineering-roadmap.ts` (EN/UK/RU) when features ship or routes, `/api/capabilities`, or test counts change (see `.agents/testing/testing-strategy.md` §5; no exact counts in READMEs/MDX).
 4. **Architecture MDX (`this-project/`):** Sync matching `apps/web/content/this-project/*/*.{en,ru,uk}.mdx` articles on architectural changes (Single-Locale First Audit).
 5. **AI Assistant Grounding Sync:** When changing CV/experience, ADRs, public routes, `/lab`, or `this-project/*` MDX, sync AI SSoT/curated/context files per `.agents/architecture/ai-assistant-spec.md` §7 (rebuild `@repo/shared-schemas` first).
