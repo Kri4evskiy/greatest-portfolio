@@ -59,6 +59,18 @@ Registry of temporary patches, security overrides, upstream workarounds, and def
 
 ---
 
+### 4. Security Overrides for `ws` & `js-yaml` (`pnpm-workspace.yaml`)
+
+- **Added:** `2026-12-31` | **Last Reviewed:** `2026-12-31`
+- **Location:** `pnpm-workspace.yaml` (`overrides`)
+- **Why:**
+  - `ws@>=7.0.0 <7.5.16` (`^7.5.16`) via `apps/web` → `@next/bundle-analyzer` → `webpack-bundle-analyzer` → `ws` (`GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-8862-65x6-997w`, `GHSA-25qv-j4h4-x525`).
+  - `js-yaml@>=3.0.0 <3.15.3` (`^3.15.3`) via `apps/web` → `gray-matter` → `js-yaml` (`GHSA-2xrw-5p2q-h55j`).
+  - Caret-bounded SemVer ranges stay within `ws@7.x` and `js-yaml@3.x` (required by `gray-matter@4.0.3`, which breaks on `js-yaml@4+/5+`) and leave `ws@8.x` / `js-yaml@4.x` untouched elsewhere.
+- **How to Verify Removal:** Temporarily remove the entries from `pnpm-workspace.yaml`, run `pnpm install` + `pnpm audit --prod --audit-level=high`, and keep removed only when clean (e.g. once upstream bumps or `@next/bundle-analyzer` is retired in favor of `next analyze`).
+
+---
+
 ## Deferred Major Upgrades
 
 ### 1. Prisma ORM 7 → Prisma ORM 8 (`apps/api`, Docker, CI)

@@ -12,3 +12,7 @@ allowBuilds:
   lefthook: true
   prisma: true
   sharp: true
+
+overrides:
+  "ws@>=7.0.0 <7.5.16": "^7.5.16"
+  "js-yaml@>=3.0.0 <3.15.3": "^3.15.3"
