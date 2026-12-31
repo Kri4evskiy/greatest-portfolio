@@ -139,52 +139,54 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
         />
       </div>
 
-      {/* Single static ScrollReveal so filtering/searching never retriggers reveal */}
-      <ScrollReveal>
-        {/* Mobile Compact 2-Line Swiss Index (< md) */}
-        <div className="md:hidden">
-          {filteredData.length > 0 ? (
-            <HairlineList>
-              {filteredData.map((item) => (
-                <HairlineRowButton
-                  key={item.id}
-                  inset
-                  onClick={() => handleInspectAdr(item)}
-                  className="group flex items-start justify-between gap-3 py-2.5"
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-baseline gap-2">
-                      <span className="shrink-0 font-mono text-[11px] font-medium text-brand-accent">
-                        #{String(item.adrNumber).padStart(2, '0')}
-                      </span>
-                      <span className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
-                        {item.name}
-                      </span>
+      {/* Mobile Compact 2-Line Swiss Index (< md) with per-row ScrollReveal inside rigid divide-y */}
+      <div className="md:hidden">
+        {filteredData.length > 0 ? (
+          <HairlineList>
+            {filteredData.map((item) => (
+              <div key={item.id}>
+                <ScrollReveal>
+                  <HairlineRowButton
+                    inset
+                    onClick={() => handleInspectAdr(item)}
+                    className="group flex items-start justify-between gap-3 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-baseline gap-2">
+                        <span className="shrink-0 font-mono text-[11px] font-medium text-brand-accent">
+                          #{String(item.adrNumber).padStart(2, '0')}
+                        </span>
+                        <span className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
+                          {item.name}
+                        </span>
+                      </div>
+                      <p className="pl-7 font-mono text-[11px] text-muted-foreground">
+                        <span>{item.category}</span>
+                        <span aria-hidden="true" className="mx-1.5 text-border">
+                          ·
+                        </span>
+                        <span>{item.level}</span>
+                        <span aria-hidden="true" className="mx-1.5 text-border">
+                          ·
+                        </span>
+                        <span>{item.scope}</span>
+                      </p>
                     </div>
-                    <p className="pl-7 font-mono text-[11px] text-muted-foreground">
-                      <span>{item.category}</span>
-                      <span aria-hidden="true" className="mx-1.5 text-border">
-                        ·
-                      </span>
-                      <span>{item.level}</span>
-                      <span aria-hidden="true" className="mx-1.5 text-border">
-                        ·
-                      </span>
-                      <span>{item.scope}</span>
-                    </p>
-                  </div>
-                  <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-                </HairlineRowButton>
-              ))}
-            </HairlineList>
-          ) : (
-            <div className="border-y border-border/60 py-8 text-center text-sm text-muted-foreground">
-              {t('emptyResult')}
-            </div>
-          )}
-        </div>
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                  </HairlineRowButton>
+                </ScrollReveal>
+              </div>
+            ))}
+          </HairlineList>
+        ) : (
+          <div className="border-y border-border/60 py-8 text-center text-sm text-muted-foreground">
+            {t('emptyResult')}
+          </div>
+        )}
+      </div>
 
-        {/* Desktop Data Table View (>= md) */}
+      {/* Desktop Data Table View (>= md) — single ScrollReveal because <tbody> forbids <div> row wrappers */}
+      <ScrollReveal>
         <DesktopTechRadarDataTable data={filteredData} columns={columns} emptyResultLabel={t('emptyResult')} />
       </ScrollReveal>
 

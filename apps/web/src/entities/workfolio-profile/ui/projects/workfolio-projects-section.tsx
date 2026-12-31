@@ -93,21 +93,22 @@ export async function WorkfolioProjectsSection({ locale }: { locale: SupportedLo
       ) : null}
 
       {/* Editorial Work Archive (Hairline List) */}
-      <ScrollReveal>
-        <HairlineList>
-          {archiveItems.map((item) => (
-            <CaseStudyArchiveRow
-              key={item.id}
-              category={item.articleCategory}
-              slug={item.articleSlug}
-              title={t(`items.${item.id}.title`)}
-              subtitle={t(`items.${item.id}.subtitle`)}
-              metrics={t(`items.${item.id}.metrics`)}
-              tags={item.tags}
-            />
-          ))}
-        </HairlineList>
-      </ScrollReveal>
+      <HairlineList>
+        {archiveItems.map((item) => (
+          <div key={item.id}>
+            <ScrollReveal>
+              <CaseStudyArchiveRow
+                category={item.articleCategory}
+                slug={item.articleSlug}
+                title={t(`items.${item.id}.title`)}
+                subtitle={t(`items.${item.id}.subtitle`)}
+                metrics={t(`items.${item.id}.metrics`)}
+                tags={item.tags}
+              />
+            </ScrollReveal>
+          </div>
+        ))}
+      </HairlineList>
     </section>
   )
 }
