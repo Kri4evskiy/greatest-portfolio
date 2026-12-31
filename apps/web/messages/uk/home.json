@@ -52,7 +52,7 @@
       "nextSteps": {
         "cmd_k": "Відкрийте пошук ⌘K по статтях та ADR",
         "this_project_kb": "Прочитайте розбір із This Project",
-        "tech_radar_adr": "Відкрийте будь-який ADR у Tech Radar",
+        "tech_radar_adr": "Дослідіть Архітектуру та {count} ADR",
         "cv_view": "Відкрийте вітрину PDF та ATS резюме",
         "system_status": "Перевірте живий API, Redis та SSE",
         "interactive_lab": "Спробуйте пісочницю в Interactive Lab"

@@ -52,7 +52,7 @@
       "nextSteps": {
         "cmd_k": "Press ⌘K to search notes & ADRs",
         "this_project_kb": "Read a This Project deep-dive",
-        "tech_radar_adr": "Inspect an ADR in Tech Radar",
+        "tech_radar_adr": "Browse Architecture & {count} ADRs",
         "cv_view": "Open the PDF & ATS CV showcase",
         "system_status": "Inspect live API, Redis & SSE",
         "interactive_lab": "Try a sandbox in the Interactive Lab"

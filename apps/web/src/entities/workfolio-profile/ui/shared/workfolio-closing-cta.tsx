@@ -176,7 +176,7 @@ export function WorkfolioClosingCta({
             >
               <span className="truncate">
                 <span className="mr-1 font-mono text-brand-accent">{tExplore('nextPrefix')}</span>
-                <span>{tExplore(`nextSteps.${nextMilestone}`)}</span>
+                <span>{tExplore(`nextSteps.${nextMilestone}`, { count: TECH_RADAR_COUNT })}</span>
               </span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-accent" />
             </Button>
