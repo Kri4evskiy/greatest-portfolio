@@ -295,7 +295,7 @@
   }
 }
 
-/* Unlayered accessibility override supersedes @layer utilities without !important */
+/* Unlayered accessibility override supersedes @layer utilities and @layer components without !important */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -304,6 +304,21 @@
     animation-iteration-count: 1;
     transition-duration: 0.01ms;
     scroll-behavior: auto;
+  }
+
+  [data-scroll-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Unlayered print override guarantees below-the-fold reveal blocks always print at full opacity without !important */
+@media print {
+  [data-scroll-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }
 
@@ -449,6 +464,20 @@
 
   [data-collapsible-content][data-state="closed"] {
     animation: ui-collapsible-up 140ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  [data-scroll-reveal="hidden"] {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+    transition: none;
+  }
+
+  [data-scroll-reveal="visible"] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 600ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+      transform 600ms cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 }
 

@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { ScrollReveal } from '@/shared/ui/scroll-reveal'
 import { AUTHOR_PROFILE, COMMERCIAL_EXPERIENCE, pickLocalized } from '../../author-profile'
 import type { CareerTimelineItem, CareerTimelineLabels } from '../../lib/career-timeline'
 import { CareerTimelineLoader } from './career-timeline-loader'
@@ -53,19 +54,24 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
     <section id="experience" className="scroll-mt-20 space-y-8">
       <EditorialSectionHeader indexLabel={t('indexLabel')} title={t('title')} description={t('subtitle')} />
 
-      <CareerTimelineLoader items={timelineItems} labels={timelineLabels} />
+      <ScrollReveal>
+        <CareerTimelineLoader items={timelineItems} labels={timelineLabels} />
+      </ScrollReveal>
 
       <div>
         <div className="divide-y divide-border/60 border-y border-border/60">
           {featuredRoles.map((role) => (
-            <ExperienceTimelineRow
-              key={role.id}
-              item={role}
-              locale={locale}
-              projectsLabel={t('projectsLabel')}
-              impactLabel={t('impactLabel')}
-              variant="home"
-            />
+            <div key={role.id}>
+              <ScrollReveal>
+                <ExperienceTimelineRow
+                  item={role}
+                  locale={locale}
+                  projectsLabel={t('projectsLabel')}
+                  impactLabel={t('impactLabel')}
+                  variant="home"
+                />
+              </ScrollReveal>
+            </div>
           ))}
         </div>
 
@@ -89,39 +95,45 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
       </div>
 
       {/* Compact 3-Column Hairline Footnote: Education, Spoken Languages & Certifications Pointer */}
-      <div className="grid gap-6 pt-2 sm:grid-cols-3">
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('educationHeading')}
-          </p>
-          <p className="text-sm font-medium text-foreground">
-            {pickLocalized(AUTHOR_PROFILE.education.degree, locale)}
-          </p>
-          <p className="text-xs text-muted-foreground">{pickLocalized(AUTHOR_PROFILE.education.institution, locale)}</p>
-        </div>
+      <ScrollReveal>
+        <div className="grid gap-6 pt-2 sm:grid-cols-3">
+          <div className="space-y-1">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {t('educationHeading')}
+            </p>
+            <p className="text-sm font-medium text-foreground">
+              {pickLocalized(AUTHOR_PROFILE.education.degree, locale)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {pickLocalized(AUTHOR_PROFILE.education.institution, locale)}
+            </p>
+          </div>
 
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('languagesHeading')}
-          </p>
-          <p className="text-sm font-medium text-foreground">{pickLocalized(AUTHOR_PROFILE.spokenLanguages, locale)}</p>
-          <p className="text-xs text-muted-foreground">{t('aiWorkflowsNote')}</p>
-        </div>
+          <div className="space-y-1">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {t('languagesHeading')}
+            </p>
+            <p className="text-sm font-medium text-foreground">
+              {pickLocalized(AUTHOR_PROFILE.spokenLanguages, locale)}
+            </p>
+            <p className="text-xs text-muted-foreground">{t('aiWorkflowsNote')}</p>
+          </div>
 
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('certificationsHeading')}
-          </p>
-          <p className="text-sm font-medium text-foreground">{t('certificationsSummary')}</p>
-          <Link
-            href={`${APP_ROUTES.cv}#certifications`}
-            className="group inline-flex items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
-          >
-            <span>{t('certificationsCta')}</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-          </Link>
+          <div className="space-y-1">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {t('certificationsHeading')}
+            </p>
+            <p className="text-sm font-medium text-foreground">{t('certificationsSummary')}</p>
+            <Link
+              href={`${APP_ROUTES.cv}#certifications`}
+              className="group inline-flex items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
+            >
+              <span>{t('certificationsCta')}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+            </Link>
+          </div>
         </div>
-      </div>
+      </ScrollReveal>
     </section>
   )
 }
