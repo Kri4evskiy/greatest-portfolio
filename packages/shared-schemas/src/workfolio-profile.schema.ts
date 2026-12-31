@@ -235,14 +235,14 @@ export const AUTHOR_IMPACT_METRICS: readonly AuthorImpactMetric[] = [
     id: 'perf-gains',
     value: '-15–40%',
     label: {
-      en: 'LCP / TTI Improvement',
-      uk: 'Прискорення LCP / TTI',
-      ru: 'Ускорение LCP / TTI',
+      en: 'Faster Load Times',
+      uk: 'Швидше завантаження',
+      ru: 'Быстрее загрузка',
     },
     context: {
-      en: 'Memory & render optimization',
-      uk: 'Оптимізація пам’яті та рендеру',
-      ru: 'Оптимизация памяти и рендера',
+      en: 'LCP / TTI & memory tuning',
+      uk: 'Оптимізація LCP / TTI та пам’яті',
+      ru: 'Оптимизация LCP / TTI и памяти',
     },
   },
   {
@@ -260,17 +260,17 @@ export const AUTHOR_IMPACT_METRICS: readonly AuthorImpactMetric[] = [
     },
   },
   {
-    id: 'visual-systems',
-    value: '8+',
+    id: 'issue-diagnostics',
+    value: '-30%',
     label: {
-      en: 'Interactive Visual UIs',
-      uk: 'Інтерактивні візуальні UI',
-      ru: 'Интерактивные визуальные UI',
+      en: 'Faster Issue Diagnostics',
+      uk: 'Швидша діагностика багів',
+      ru: 'Быстрее диагностика багов',
     },
     context: {
-      en: 'XYFlow builders, D3.js & Stripe',
-      uk: 'XYFlow-білдери, D3.js і Stripe',
-      ru: 'XYFlow-билдеры, D3.js и Stripe',
+      en: 'Sentry & PostHog observability',
+      uk: 'Моніторинг у Sentry та PostHog',
+      ru: 'Наблюдаемость в Sentry и PostHog',
     },
   },
 ]
