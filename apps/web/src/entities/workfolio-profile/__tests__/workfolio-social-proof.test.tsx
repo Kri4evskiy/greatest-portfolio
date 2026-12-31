@@ -199,6 +199,10 @@ describe('Workfolio Social Proof, Certifications & Migrated Closing Tour', () =>
     expect(screen.getByText('Explored 0 / 6 live systems')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '⌘K Search' }))
     expect(openCommandPaletteMock).toHaveBeenCalledWith('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Interactive Lab' }))
+    expect(openAuthModalMock).toHaveBeenCalledWith('/lab')
+    expect(trackEventMock).toHaveBeenCalledWith('auth_modal_opened', { source: 'bento_step_interactive_lab' })
   })
 
   it('renders HeroActionRow with direct unlocked links to /architecture and /cv', () => {

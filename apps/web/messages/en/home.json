@@ -47,7 +47,7 @@
         "tech_radar_adr": "{count} ADRs",
         "cv_view": "CV & PDF",
         "system_status": "Live Status",
-        "account_auth": "Account"
+        "interactive_lab": "Interactive Lab"
       },
       "nextSteps": {
         "cmd_k": "Press ⌘K to search notes & ADRs",
@@ -55,7 +55,7 @@
         "tech_radar_adr": "Inspect an ADR in Tech Radar",
         "cv_view": "Open the PDF & ATS CV showcase",
         "system_status": "Inspect live API, Redis & SSE",
-        "account_auth": "Sign in to unlock the full workspace"
+        "interactive_lab": "Try a sandbox in the Interactive Lab"
       }
     },
     "closing": {

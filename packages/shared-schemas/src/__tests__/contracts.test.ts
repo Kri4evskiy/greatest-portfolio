@@ -341,7 +341,7 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     expect(KB_ACCOUNT_REFRESH_TTL_SECONDS).toBe(60 * 60 * 24 * 7)
     expect(AUTH_TOKEN_TYPES.EMAIL_VERIFICATION).toBe('EMAIL_VERIFICATION')
     expect(AUTH_TOKEN_TYPES.PASSWORD_RESET).toBe('PASSWORD_RESET')
-    expect(EXPLORATION_MILESTONES).toContain(EXPLORATION_STEPS.ACCOUNT_AUTH)
+    expect(EXPLORATION_MILESTONES).toContain(EXPLORATION_STEPS.INTERACTIVE_LAB)
 
     const registeredMinimal = RegisterSchema.parse({
       email: '  DEV@Example.COM ',
@@ -397,7 +397,7 @@ describe('Auth, Knowledge, Locale & TechRadar contracts', () => {
     expect(
       OnboardingSyncInputSchema.parse({
         startedAt: VALID_ISO,
-        steps: [{ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: VALID_ISO }],
+        steps: [{ stepKey: EXPLORATION_STEPS.INTERACTIVE_LAB, completedAt: VALID_ISO }],
       }).source,
     ).toBe('web')
 

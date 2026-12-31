@@ -44,7 +44,7 @@ describe('AuthController & UsersOnboardingController (HttpOnly cookies, logout-a
       startedAt: '2026-12-06T09:00:00.000Z',
       completedAt: null,
       steps: {
-        account_auth: '2026-12-06T09:00:00.000Z',
+        interactive_lab: '2026-12-06T09:00:00.000Z',
         cmd_k: '2026-12-06T09:01:00.000Z',
         adr_radar: null,
         knowledge_article: null,

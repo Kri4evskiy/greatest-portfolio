@@ -5,7 +5,6 @@ import {
   AUTH_TOKEN_TYPES,
   type AuthActionMessageResponse,
   DEFAULT_LOCALE,
-  EXPLORATION_STEPS,
   type ExplorationProgress,
   type ForgotPasswordInput,
   type JwtSessionPayload,
@@ -511,7 +510,7 @@ export class AuthService {
 
   /**
    * Verifies email using either a 32-byte URL token (`SHA-256`) or a 6-digit OTP code (`HMAC-SHA256`),
-   * marks `emailVerifiedAt`, records the `ACCOUNT_AUTH` onboarding step, and auto-logs in the user.
+   * marks `emailVerifiedAt`, and auto-logs in the user.
    */
   async verifyEmail(input: VerifyEmailInput, userAgent?: string | undefined): Promise<IssuedAuthSession> {
     let tokenId: string
@@ -565,16 +564,7 @@ export class AuthService {
       throw new UnauthorizedException('Account not found')
     }
 
-    const wasAlreadyCompleted = verifiedUser.onboardingCompletedAt !== null
-    const onboarding = await this.prisma.syncUserOnboardingSteps(verifiedUser.id, {
-      steps: [{ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: new Date().toISOString() }],
-      source: 'web',
-    })
-    if (!wasAlreadyCompleted && onboarding.completedAt !== null) {
-      this.posthog?.captureForUser(verifiedUser.id, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
-        trigger: 'verify_email',
-      })
-    }
+    const onboarding = await this.prisma.getUserOnboardingProgress(verifiedUser.id)
 
     // Refresh user snapshot so `onboardingCompletedAt` is reflected in SessionProfile
     const freshUser = (await this.prisma.findUserById(verifiedUser.id)) ?? verifiedUser
@@ -658,15 +648,14 @@ export class AuthService {
     }
 
     const wasAlreadyCompleted = user.onboardingCompletedAt !== null
-    const mergedSteps = [
-      ...(input.onboarding?.steps ?? []),
-      { stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: new Date().toISOString() },
-    ]
-    const onboarding = await this.prisma.syncUserOnboardingSteps(user.id, {
-      startedAt: input.onboarding?.startedAt,
-      steps: mergedSteps,
-      source: input.onboarding?.source ?? 'web',
-    })
+    const onboarding =
+      input.onboarding && input.onboarding.steps.length > 0
+        ? await this.prisma.syncUserOnboardingSteps(user.id, {
+            startedAt: input.onboarding.startedAt,
+            steps: input.onboarding.steps,
+            source: input.onboarding.source ?? 'web',
+          })
+        : await this.prisma.getUserOnboardingProgress(user.id)
     if (!wasAlreadyCompleted && onboarding.completedAt !== null) {
       this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
         trigger: 'login',
@@ -709,16 +698,7 @@ export class AuthService {
     }
 
     const isNewUser = Boolean(options?.isNewUser)
-    const wasAlreadyCompleted = user.onboardingCompletedAt !== null
-    const onboarding = await this.prisma.syncUserOnboardingSteps(user.id, {
-      steps: [{ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH, completedAt: new Date().toISOString() }],
-      source: 'web',
-    })
-    if (!wasAlreadyCompleted && onboarding.completedAt !== null) {
-      this.posthog?.captureForUser(user.id, SERVER_ANALYTICS_EVENTS.onboardingCompleted, {
-        trigger: `oauth_${provider}`,
-      })
-    }
+    const onboarding = await this.prisma.getUserOnboardingProgress(user.id)
 
     const freshUser = (await this.prisma.findUserById(user.id)) ?? user
     const issued = await this.createVerifiedSession(freshUser, userAgent, onboarding)

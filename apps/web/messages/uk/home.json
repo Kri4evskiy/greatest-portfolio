@@ -47,7 +47,7 @@
         "tech_radar_adr": "{count} ADR",
         "cv_view": "CV та PDF",
         "system_status": "Live Status",
-        "account_auth": "Акаунт"
+        "interactive_lab": "Interactive Lab"
       },
       "nextSteps": {
         "cmd_k": "Відкрийте пошук ⌘K по статтях та ADR",
@@ -55,7 +55,7 @@
         "tech_radar_adr": "Відкрийте будь-який ADR у Tech Radar",
         "cv_view": "Відкрийте вітрину PDF та ATS резюме",
         "system_status": "Перевірте живий API, Redis та SSE",
-        "account_auth": "Увійдіть в акаунт для доступу до платформи"
+        "interactive_lab": "Спробуйте пісочницю в Interactive Lab"
       }
     },
     "closing": {

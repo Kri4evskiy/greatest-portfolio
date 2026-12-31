@@ -1,12 +1,11 @@
 'use client'
 
-import { EXPLORATION_MILESTONES, EXPLORATION_STEPS, type ExplorationMilestone } from '@repo/shared-schemas'
+import { EXPLORATION_MILESTONES, type ExplorationMilestone } from '@repo/shared-schemas'
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
 import { useEffect, useRef } from 'react'
 import { isWebPosthogEnabled } from '@/shared/config/posthog/posthog.config'
 import { isWebSentryEnabled } from '@/shared/config/sentry/sentry.config'
-import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
 import { useExplorationActions, useExplorationProgress } from '@/shared/store/use-exploration-store'
 import { buildOnboardingSyncPayload, getUnsyncedMilestones } from './lib/onboarding-sync'
 import { useSyncOnboardingMutation, useVisitorProfile } from './queries/use-visitor-profile'
@@ -87,9 +86,6 @@ export function ObservabilityIdentityBridge(): null {
       }
     }
   }, [hydrateFromServer, profile])
-
-  // Record ACCOUNT_AUTH only after server onboarding hydration so fresh tabs never re-fire the milestone event
-  useTrackExploration(EXPLORATION_STEPS.ACCOUNT_AUTH, isAuthenticated)
 
   // 2. Push ONLY newly completed local milestones to the backend (avoids redundant Neon writes)
   useEffect(() => {

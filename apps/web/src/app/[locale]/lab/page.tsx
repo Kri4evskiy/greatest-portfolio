@@ -4,6 +4,7 @@ import { ArrowUpRight, BookOpen, Cpu, FlaskConical, Server } from 'lucide-react'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { getAllLabs, pickLabCopy } from '@/entities/interactive-lab/lab-registry'
+import { LabExplorationTracker } from '@/entities/interactive-lab/ui/lab-exploration-tracker'
 import { buildLabPath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 
@@ -36,6 +37,7 @@ export default async function EngineeringLabHubPage({ params }: EngineeringLabHu
 
   return (
     <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-12">
+      <LabExplorationTracker />
       <header className="max-w-3xl space-y-3 border-b border-border/70 pb-6">
         <p className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-accent">
           <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />

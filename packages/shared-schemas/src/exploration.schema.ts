@@ -12,7 +12,7 @@ export const EXPLORATION_STEPS = {
   TECH_RADAR_ADR: 'tech_radar_adr',
   CV_VIEW: 'cv_view',
   SYSTEM_STATUS: 'system_status',
-  ACCOUNT_AUTH: 'account_auth',
+  INTERACTIVE_LAB: 'interactive_lab',
 } as const
 
 export const EXPLORATION_MILESTONES = [
@@ -21,7 +21,7 @@ export const EXPLORATION_MILESTONES = [
   EXPLORATION_STEPS.TECH_RADAR_ADR,
   EXPLORATION_STEPS.CV_VIEW,
   EXPLORATION_STEPS.SYSTEM_STATUS,
-  EXPLORATION_STEPS.ACCOUNT_AUTH,
+  EXPLORATION_STEPS.INTERACTIVE_LAB,
 ] as const
 
 export const ExplorationMilestoneSchema = z.enum(EXPLORATION_MILESTONES)
@@ -39,7 +39,7 @@ export const ExplorationStepsRecordSchema = z.object({
   [EXPLORATION_STEPS.TECH_RADAR_ADR]: z.iso.datetime().nullable(),
   [EXPLORATION_STEPS.CV_VIEW]: z.iso.datetime().nullable(),
   [EXPLORATION_STEPS.SYSTEM_STATUS]: z.iso.datetime().nullable(),
-  [EXPLORATION_STEPS.ACCOUNT_AUTH]: z.iso.datetime().nullable(),
+  [EXPLORATION_STEPS.INTERACTIVE_LAB]: z.iso.datetime().nullable(),
 })
 
 export type ExplorationStepsRecord = z.infer<typeof ExplorationStepsRecordSchema>
@@ -85,7 +85,7 @@ export function createEmptyExplorationSteps(): ExplorationStepsRecord {
     [EXPLORATION_STEPS.TECH_RADAR_ADR]: null,
     [EXPLORATION_STEPS.CV_VIEW]: null,
     [EXPLORATION_STEPS.SYSTEM_STATUS]: null,
-    [EXPLORATION_STEPS.ACCOUNT_AUTH]: null,
+    [EXPLORATION_STEPS.INTERACTIVE_LAB]: null,
   }
 }
 

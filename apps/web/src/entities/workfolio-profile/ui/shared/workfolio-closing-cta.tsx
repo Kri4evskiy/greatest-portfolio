@@ -97,8 +97,8 @@ export function WorkfolioClosingCta({
       case EXPLORATION_STEPS.SYSTEM_STATUS:
         openProtectedTarget(APP_ROUTES.systemStatus, 'bento_step_system_status')
         break
-      case EXPLORATION_STEPS.ACCOUNT_AUTH:
-        openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_step_account_auth')
+      case EXPLORATION_STEPS.INTERACTIVE_LAB:
+        openProtectedTarget(APP_ROUTES.lab, 'bento_step_interactive_lab')
         break
     }
   }

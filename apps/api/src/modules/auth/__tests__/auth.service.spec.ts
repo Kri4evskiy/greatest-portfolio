@@ -122,7 +122,7 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
       UnauthorizedException,
     )
 
-    // Verify via 6-digit OTP auto-logs in, updates lastLoginAt, merges ACCOUNT_AUTH step
+    // Verify via 6-digit OTP auto-logs in, updates lastLoginAt, preserves pre-signup onboarding steps
     const verified = await authService.verifyEmail({
       email: 'reader@example.com',
       code: mailCall?.otpCode ?? '000000',
@@ -133,7 +133,6 @@ describe('AuthService (Email+Password, Strict Verification, Reset Password, Zero
     expect(verified.profile.displayName).toBe('reader')
     expect(verified.profile.emailVerifiedAt).not.toBeNull()
     expect(verified.profile.onboarding?.steps[EXPLORATION_STEPS.CMD_K]).toBeTruthy()
-    expect(verified.profile.onboarding?.steps[EXPLORATION_STEPS.ACCOUNT_AUTH]).toBeTruthy()
 
     // Verify JWT contains `sub` + `sid` and NEVER includes `email` PII
     const decoded = jwtService.verify<Record<string, unknown>>(verified.accessToken)

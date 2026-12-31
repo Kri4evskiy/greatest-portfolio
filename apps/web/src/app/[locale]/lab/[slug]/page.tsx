@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { getLabBySlug, normalizeLabBackArticlePath, pickLabCopy } from '@/entities/interactive-lab/lab-registry'
+import { LabExplorationTracker } from '@/entities/interactive-lab/ui/lab-exploration-tracker'
 import { LabGuideAccordion } from '@/entities/interactive-lab/ui/lab-guide-accordion'
 import { getArticleByPathSegments, type MdxArticleFrontmatter } from '@/entities/knowledge-content'
 import { LabWorkspaceLoader } from '@/features/interactive-labs/lab-workspace-loader'
@@ -74,6 +75,7 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
 
   return (
     <div className="mx-auto max-w-[84rem] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <LabExplorationTracker />
       {/* Compact Top Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
         <div className="flex flex-wrap items-center gap-3">

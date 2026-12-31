@@ -46,6 +46,7 @@ vi.mock('../queries/use-visitor-profile', () => ({
   }),
 }))
 
+import { explorationStore } from '@/shared/store/use-exploration-store'
 import { ObservabilityIdentityBridge } from '../observability-identity-bridge'
 
 const GUEST_PROFILE: SessionProfile = {
@@ -68,6 +69,7 @@ describe('ObservabilityIdentityBridge (PostHog identify/reset, no email PII, Sen
   afterEach(() => {
     vi.clearAllMocks()
     vi.unstubAllEnvs()
+    explorationStore.getState().actions.reset()
     window.sessionStorage.clear()
     getDistinctIdMock.mockReturnValue('anon-device-1')
     getPropertyMock.mockReturnValue('anon-device-1')
@@ -85,6 +87,9 @@ describe('ObservabilityIdentityBridge (PostHog identify/reset, no email PII, Sen
     expect(resetMock).not.toHaveBeenCalled()
     expect(setUserMock).not.toHaveBeenCalled()
 
+    // Pre-login milestone recorded locally -> synced incrementally on sign-in
+    explorationStore.getState().actions.markExplored(EXPLORATION_STEPS.INTERACTIVE_LAB)
+
     // Login -> identify & setUser strictly without email PII
     useVisitorProfileMock.mockReturnValue({ data: USER_PROFILE })
     rerender(<ObservabilityIdentityBridge />)
@@ -100,11 +105,11 @@ describe('ObservabilityIdentityBridge (PostHog identify/reset, no email PII, Sen
     })
     expect(setTagMock).toHaveBeenCalledWith('role', 'USER')
 
-    // Incremental onboarding sync emits ACCOUNT_AUTH milestone to server
+    // Incremental onboarding sync emits newly recorded local INTERACTIVE_LAB milestone to server
     expect(syncOnboardingMutateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         source: 'web',
-        steps: expect.arrayContaining([expect.objectContaining({ stepKey: EXPLORATION_STEPS.ACCOUNT_AUTH })]),
+        steps: expect.arrayContaining([expect.objectContaining({ stepKey: EXPLORATION_STEPS.INTERACTIVE_LAB })]),
       }),
       expect.any(Object),
     )
