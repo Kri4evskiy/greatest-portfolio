@@ -294,7 +294,7 @@ export async function CvDocumentShowcase({
 
   const discoverabilityNode = (
     <aside className="flex flex-col justify-between gap-5 rounded-xl border border-border/70 bg-surface-subtle/60 p-5 print:hidden sm:p-6 lg:flex-row lg:items-center">
-      <div className="min-w-0 max-w-md space-y-1">
+      <div className="min-w-0 space-y-1 lg:max-w-md">
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
           {t('discoverabilityLabel')}
         </p>
