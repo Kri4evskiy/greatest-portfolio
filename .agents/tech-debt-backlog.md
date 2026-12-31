@@ -17,6 +17,7 @@
 > **Политика ролей (`RoleEnum`):** строго 3 роли доступа — `GUEST` (без куки), `USER` (прошёл auth) и `ADMIN` (владелец портфолио). `VisitorRoleTypeEnum` используется исключительно как бейдж профиля визитора, не как уровень прав.
 > **Политика Free-Tier:** все лимиты (rate limiting, SSE, in-memory fallback, пагинация, TTL, V8 heap, Neon CU, Upstash commands) проектируются жёстко, чтобы исключить исчерпание бесплатных квот Vercel Hobby / Render Free / Neon.tech / Upstash.
 > **Инвариант `/llms.txt` & `/api/capabilities` (ОБЯЗАТЕЛЬНО после каждого этапа):** после добавления/изменения роутов (включая `/[locale]/lab`), подключения интеграций (`S3/R2`, `MCP`, `Resend`, `Telegram Bot v2`) или роста числа тестов агент **обязан** проверить `apps/web/src/app/llms.txt/route.ts` и `README.md` — публичная спецификация должна на 100% совпадать с живым ответом `GET /api/capabilities`.
+> **Инвариант Public Engineering Roadmap (ОБЯЗАТЕЛЬНО после выполнения или добавления крупных задач):** при завершении крупной фичи, смене приоритета или добавлении новой архитектурной инициативы синхронизировать `apps/web/src/entities/engineering-roadmap/engineering-roadmap.ts` (EN/UK/RU), чтобы публичный бэклог на `/[locale]/architecture` всегда совпадал с реальным состоянием репозитория.
 
 ---
 
@@ -208,6 +209,7 @@
     - Unit-тесты в `apps/web/src/shared/ui/__tests__/scroll-reveal.test.tsx`: (1) SSR / первый рендер видим; (2) уважает `prefers-reduced-motion: reduce` (не скрывает и не создаёт наблюдатель); (3) не скрывает элементы, уже находящиеся в viewport или выше него (`rect.top < window.innerHeight`); (4) скрывает элемент строго ниже viewport (`rect.top >= window.innerHeight`), один раз проявляет при `isIntersecting: true` или `top < 0` и вызывает `disconnect()`; (5) вызывает `disconnect()` при размонтировании.
     - Проверки из корня монорепы: `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`.
     - Docs Sync (`AGENTS.md` §3): после добавления нового тест-файла обновить счётчики файлов/тестов Vitest в `apps/web/src/app/llms.txt/route.ts` и `.agents/tech-debt-backlog.md`.
+- [ ] _(Low Priority / Идея на будущее)_ **Вернуть UI-поверхность для Trending Articles / Helpful & Views (`GET /api/knowledge/trending`, Redis ZSET + Prisma `KnowledgeMetric`):** бэкенд-связь many-to-many и хук `useTrendingArticles` сохранены в коде нетронутыми; подобрать уместное место (например, внутри `/knowledge-base` или аналитики `/system-status`), когда накопится реальная органическая статистика без сгенерированных сид-цифр.
 
 ---
 

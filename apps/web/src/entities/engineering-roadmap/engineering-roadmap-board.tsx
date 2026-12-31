@@ -54,11 +54,11 @@ export function EngineeringRoadmapBoard({ items }: { items: readonly LocalizedRo
   }
 
   const filterTabs: ReadonlyArray<{ id: FilterTab; label: string }> = [
+    { id: 'all', label: t('filterAll') },
     { id: 'planned', label: t('statusPlanned') },
     { id: 'evaluating', label: t('statusEvaluating') },
     { id: 'deferred', label: t('statusDeferred') },
     { id: 'shipped', label: t('statusShipped') },
-    { id: 'all', label: t('filterAll') },
   ].filter(
     (tab): tab is { id: FilterTab; label: string } => tab.id === 'all' || counts[tab.id as RoadmapItemStatus] > 0,
   )

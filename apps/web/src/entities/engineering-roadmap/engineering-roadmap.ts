@@ -2,20 +2,18 @@ import { type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { type LocalizedText, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 
 /**
- * 🛠️ ENGINEERING BACKLOG, TECH DEBT & ARCHITECTURAL TRADE-OFFS REGISTRY
+ * ENGINEERING BACKLOG, TECH DEBT & ARCHITECTURAL TRADE-OFFS REGISTRY
  *
- * Как добавлять новые идеи, техдолг или отложенные решения:
- * Просто добавьте новый объект в массив `ENGINEERING_ROADMAP_ITEMS` ниже.
- * Поля:
+ * Sync invariant: keep aligned with `.agents/tech-debt-backlog.md` whenever major
+ * features ship, priorities shift, or new architectural initiatives are added.
  * - `status`:
- *    - 'planned'    → В очереди на реализацию (следующие спринты)
- *    - 'evaluating' → Идея в проработке / оценка ROI
- *    - 'deferred'   → Осознанно отложено (с инженерными аргументами почему сейчас НЕ делаем)
- *    - 'shipped'    → Уже реализовано в текущем фундаменте
+ *    - 'planned'    -> Next up in active Priority #1 queue
+ *    - 'evaluating' -> Idea under ROI / design evaluation
+ *    - 'deferred'   -> Consciously deferred with explicit trade-off rationale
+ *    - 'shipped'    -> Delivered in the current production baseline
  * - `kind`: 'ui-ux' | 'tech-debt' | 'architecture' | 'idea' | 'devops'
  * - `priority`: 'P1' | 'P2' | 'P3'
  * - `effort`: 'S' | 'M' | 'L'
- * - `pros` / `constraints`: списки аргументов «За (ценность)» и «Ограничения / почему не сразу».
  */
 
 export type RoadmapItemStatus = 'planned' | 'evaluating' | 'deferred' | 'shipped'
@@ -45,97 +43,589 @@ export interface EngineeringRoadmapItem {
 }
 
 export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
+  // =========================================================================
+  // PLANNED (Priority #1 Active Queue)
+  // =========================================================================
   {
-    id: 'system-observability-api-inspector',
-    status: 'shipped',
-    kind: 'architecture',
+    id: 'self-verifying-docs-code-ref',
+    status: 'planned',
+    kind: 'devops',
     priority: 'P1',
-    effort: 'S',
+    effort: 'M',
     title: {
-      en: 'Live System Observability Page (/system-status), Cursor/Offset API Inspector & Capability Matrix',
-      uk: 'Сторінка System Observability (/system-status), Cursor/Offset API інспектор і матриця інтеграцій',
-      ru: 'Страница System Observability (/system-status), Cursor/Offset API-инспектор и матрица интеграций',
+      en: 'Self-Verifying Docs-as-Code (Build-Time ::code-ref Directive & AST Truth Check)',
+      uk: 'Self-Verifying Docs-as-Code (Build-Time директива ::code-ref і AST-перевірка)',
+      ru: 'Self-Verifying Docs-as-Code (Build-Time директива ::code-ref и AST-проверка)',
     },
     summary: {
-      en: 'Dedicated /system-status page (linked from the footer SSE LIVE indicator) showcasing real Cursor pagination (GET /api/telemetry/events), Offset pagination (GET /api/knowledge/metrics/paginated), TCP microservice stats, and the GET /api/capabilities matrix.',
-      uk: 'Виділена сторінка /system-status (відкривається кліком по футеру SSE LIVE), що демонструє живу Cursor-пагінацію (/api/telemetry/events), Offset-пагінацію (/api/knowledge/metrics/paginated), статистику TCP-мікросервісу та матрицю /api/capabilities.',
-      ru: 'Выделенная страница /system-status (открывается по клику на пульс SSE LIVE в футере), демонстрирующая живую Cursor-пагинацию (/api/telemetry/events), Offset-пагинацию (/api/knowledge/metrics/paginated), статы TCP-микросервиса и матрицу /api/capabilities.',
+      en: 'Extend the Zero-Eval MDX pipeline with a server-side ::code-ref{file="..." symbol="..."} directive (0 KB client JS) and add a CI Vitest guard (docs-truth-check.test.ts) that verifies every referenced file path and exported symbol in this-project/**/*.en.mdx.',
+      uk: 'Розширити Zero-Eval MDX-пайплайн серверною директивою ::code-ref{file="..." symbol="..."} (0 КБ клієнтського JS) та додати CI Vitest-гард (docs-truth-check.test.ts), що перевіряє існування кожного згаданого файлу й експортованого символу в this-project/**/*.en.mdx.',
+      ru: 'Расширить Zero-Eval MDX-пайплайн серверной директивой ::code-ref{file="..." symbol="..."} (0 КБ клиентского JS) и добавить CI Vitest-гард (docs-truth-check.test.ts), проверяющий существование каждого упомянутого пути и экспорта в this-project/**/*.en.mdx.',
     },
     rationale: {
-      en: 'Immediately surfaces 100% of our existing NestJS 12 pagination & microservice endpoints in the UI while establishing the SystemCapabilitiesSchema contract used by Redis, S3/R2, and Telegram Bot capability gating.',
-      uk: 'Миттєво виводить у інтерфейс уже готові ендпоінти Cursor/Offset пагінації та TCP-телеметрії NestJS 12 і закладає контракт SystemCapabilitiesSchema для Redis, S3/R2 і Telegram-бота.',
-      ru: 'Мгновенно выводит в UI уже написанные на бэкенде эндпоинты Cursor/Offset пагинации и TCP-телеметрии NestJS 12, одновременно закладывая контракт SystemCapabilitiesSchema для Redis, S3/R2 и Telegram-бота.',
+      en: 'Extends our existing AGENTS.md hygiene guard straight into technical articles so architecture deep-dives never drift silently from refactored TypeScript source code.',
+      uk: 'Розширює наш поточний AGENTS.md guard прямо на технічні статті, щоб архітектурні розбори ніколи непомітно не розходилися з актуальним кодом.',
+      ru: 'Переносит наш существующий AGENTS.md guard прямо на технические статьи, чтобы архитектурные разборы никогда не устаревали после рефакторинга.',
     },
     pros: {
       en: [
-        'Zero wasted backend code: reviewers can inspect real Cursor (useInfiniteQuery) and Offset pagination in DevTools Network Tab',
-        'Provides a single source of truth (/api/capabilities) for active vs. fallback infrastructure modes without leaking secrets',
+        '0 KB client JS overhead: Shiki highlights live source snippets at RSC/build time with exact file/line links',
+        'Fails PRs automatically when a documented file path or symbol is renamed or removed',
       ],
       uk: [
-        'Жодного «мертвого» коду на бекенді: рев’юер бачить живу Cursor (useInfiniteQuery) та Offset пагінацію прямо в Network Tab',
-        'Єдиний безпечний контракт (/api/capabilities) для індикації активних сервісів та In-Memory фолбеків без витоку ключів',
+        '0 КБ клієнтського JS: Shiki підсвічує живі фрагменти коду на RSC/build-time із посиланням на файл і рядок',
+        'Автоматично блокує PR при перейменуванні або видаленні задокументованого файлу чи символу',
       ],
       ru: [
-        'Никакого «спящего» кода на API: тимлид видит живую Cursor (useInfiniteQuery) и Offset пагинацию прямо в Network Tab',
-        'Единый безопасный контракт (/api/capabilities) для отображения активных сервисов и In-Memory фолбэков без утечки ключей',
+        '0 КБ клиентского JS: Shiki подсвечивает живые фрагменты кода на RSC/build-time со ссылкой на файл и строку',
+        'Автоматически роняет PR при переименовании или удалении задокументированного пути или символа',
       ],
     },
     constraints: {
       en: [
-        'Page shell must remain SSG-compatible for Docker/CI builds while hydrating live pagination & SSE streams on the client',
+        'Requires strict path allowlisting inside mdx-ast-parser.ts so directives can only read approved repository source roots',
       ],
       uk: [
-        'Оболонка сторінки має залишатися SSG-сумісною для збірки в Docker/CI, підвантажуючи живу пагінацію та SSE на клієнті',
+        'Потребує суворого allowlist шляхів у mdx-ast-parser.ts, щоб директива могла читати лише дозволені директорії репозиторію',
       ],
       ru: [
-        'Оболочка страницы должна оставаться SSG-совместимой для сборки в Docker/CI, подгружая живую пагинацию и SSE на клиенте',
+        'Требует строгого allowlist путей в mdx-ast-parser.ts, чтобы директива могла читать только разрешённые директории монорепо',
       ],
     },
   },
   {
-    id: 'seo-og-error-boundaries',
-    status: 'shipped',
-    kind: 'ui-ux',
+    id: 's3-r2-storage-module',
+    status: 'planned',
+    kind: 'architecture',
     priority: 'P1',
-    effort: 'S',
+    effort: 'M',
     title: {
-      en: 'Production SEO (Sitemap / Robots), Localized Error Boundaries & Zero-Friction Docker Demo',
-      uk: 'Production SEO (Sitemap / Robots), локалізовані Error Boundaries і Zero-Friction Docker Demo',
-      ru: 'Production SEO (Sitemap / Robots), локализованные Error Boundaries и Zero-Friction Docker Demo',
+      en: 'S3-Compatible StorageModule (Cloudflare R2 + Local MinIO & Presigned URLs)',
+      uk: 'S3-сумісний StorageModule (Cloudflare R2 + локальний MinIO і Presigned URLs)',
+      ru: 'S3-совместимый StorageModule (Cloudflare R2 + локальный MinIO и Presigned URLs)',
     },
     summary: {
-      en: 'Ship sitemap.ts (all localized SSG routes with hreflang), robots.ts, Obsidian Editorial Dark opengraph-image.tsx (1200x630) & terminal >_ icon.tsx, localized [locale]/not-found.tsx & error.tsx, and clean separation between 1-command Docker reviewer demo and strict production secrets.',
-      uk: 'Додати sitemap.ts (усі локалізовані SSG-маршрути з hreflang), robots.ts, Obsidian Editorial Dark opengraph-image.tsx (1200x630) та іконки >_ icon.tsx, локалізовані not-found.tsx / error.tsx та чітко розділити 1-командне Docker Demo для рев’юера і суворі прод-секрети.',
-      ru: 'Добавить sitemap.ts (все локализованные SSG-роуты с hreflang), robots.ts, карточки Obsidian Editorial Dark opengraph-image.tsx (1200x630) и иконки >_ icon.tsx, локализованные not-found.tsx / error.tsx и разделить 1-командное Docker Demo для тимлида и строгие прод-секреты.',
+      en: 'Add a ConfigurableModuleBuilder-based StorageModule (@aws-sdk/client-s3) with least-privilege IAM, MIME/size guards, presigned download URLs for PDF resumes (/cv/*.pdf), and local MinIO parity in docker-compose.',
+      uk: 'Додати StorageModule на базі ConfigurableModuleBuilder (@aws-sdk/client-s3) із least-privilege IAM, перевіркою MIME/розміру, presigned URL для PDF-резюме (/cv/*.pdf) та локальним паритетом MinIO у docker-compose.',
+      ru: 'Добавить StorageModule на ConfigurableModuleBuilder (@aws-sdk/client-s3) с least-privilege IAM, проверкой MIME/размера, presigned URL для PDF-резюме (/cv/*.pdf) и локальным MinIO в docker-compose.',
     },
     rationale: {
-      en: 'Delivers full EN/UA/RU search indexing, branded 1200x630 social preview cards, localized 404/Error recovery, and effortless docker compose up --build without API keys while keeping strict fail-fast validation in docker-compose.prod.yml.',
-      uk: 'Забезпечує EN/UA/RU пошукову індексацію, брендовані 1200x630 картки-прев’ю, локалізовані 404/Error-сторінки та безшовний docker compose up --build без API-ключів, зберігаючи жорсткий fail-fast у docker-compose.prod.yml.',
-      ru: 'Обеспечивает EN/UA/RU индексацию, брендированные 1200x630 карточки-превью, локализованные 404/Error-страницы и лёгкий запуск docker compose up --build без API-ключей при сохранении строгого fail-fast в docker-compose.prod.yml.',
+      en: 'Decouples downloadable binary artifacts from frontend container builds while preserving 100% graceful fallback to public/cv/*.pdf for zero-config air-gapped demos.',
+      uk: 'Відокремлює бінарні артефакти від збірки фронтенд-контейнера зі збереженням 100% graceful fallback на public/cv/*.pdf для локальних демо без ключів.',
+      ru: 'Отделяет бинарные артефакты от пересборки фронтенд-контейнера при сохранении 100% graceful fallback на public/cv/*.pdf для демо без внешних ключей.',
     },
     pros: {
       en: [
-        'Full EN/UA/RU SEO sitemap coverage + branded 1200x630 OpenGraph cards & terminal >_ favicons via next/og',
-        '1-command Docker onboarding for reviewers with zero manual .env edits while docker-compose.prod.yml enforces strict secrets',
+        'Activates the s3ObjectStorage flag on /system-status with real Cloudflare R2 (0 egress) in EU production',
+        'Cleanly mirrors our existing PrismaModule, RedisModule, and MailModule adapter conventions',
       ],
       uk: [
-        'Повне EN/UA/RU SEO-покриття + брендовані 1200x630 OpenGraph-картки та іконки >_ через next/og',
-        'Запуск через Docker однією командою без ручного налаштування .env при суворому захисті docker-compose.prod.yml',
+        'Активує індикатор s3ObjectStorage на /system-status із реальним Cloudflare R2 ($0 за egress) у EU-продакшені',
+        'Повністю відповідає архітектурним конвенціям наших модулів PrismaModule, RedisModule та MailModule',
       ],
       ru: [
-        'Полная EN/UA/RU индексация + брендированные 1200x630 OpenGraph-карточки и фавиконки >_ через next/og',
-        'Запуск в Docker одной командой без ручного создания .env при строгой защите в docker-compose.prod.yml',
+        'Включает индикатор s3ObjectStorage на /system-status с реальным Cloudflare R2 ($0 за egress) в EU-проде',
+        'Напрямую повторяет конвенции наших глобальных адаптеров PrismaModule, RedisModule и MailModule',
       ],
     },
     constraints: {
       en: [
-        'Uses the built-in offline Satori font buffer so social preview cards build deterministically in air-gapped Docker/CI environments',
+        'Must keep local public/cv/*.pdf fallback active when R2 credentials are unset so CI and Docker demo builds stay green',
       ],
       uk: [
-        'Використовує вбудований офлайн-буфер шрифту Satori, щоб картки стабільно збиралися в ізольованих Docker/CI середовищах',
+        'Обов’язковий fallback на локальний public/cv/*.pdf за відсутності ключів R2, щоб CI та Docker-демо лишалися зеленими',
       ],
       ru: [
-        'Использует встроенный офлайн-буфер шрифта Satori, чтобы карточки гарантированно собирались в изолированных Docker/CI контейнерах',
+        'Обязателен fallback на локальный public/cv/*.pdf без ключей R2, чтобы CI и Docker-демо оставались зелёными',
+      ],
+    },
+  },
+  {
+    id: 'active-sessions-sse-force-revoke',
+    status: 'planned',
+    kind: 'architecture',
+    priority: 'P1',
+    effort: 'M',
+    title: {
+      en: 'Multi-Device Active Sessions Control Center (/[locale]/account/security) & SSE Force-Revoke',
+      uk: 'Центр керування активними сесіями (/[locale]/account/security) та миттєвий SSE Force-Revoke',
+      ru: 'Центр управления активными сессиями (/[locale]/account/security) и мгновенный SSE Force-Revoke',
+    },
+    summary: {
+      en: 'Build GET /api/auth/sessions and DELETE /api/auth/sessions/:id on top of the existing AuthSession Prisma model and Redis auth:revoked:<sid> markers, pushing instant (<100ms) session.revoked events over SSE to sign out revoked browser tabs.',
+      uk: 'Реалізувати GET /api/auth/sessions та DELETE /api/auth/sessions/:id поверх наявної моделі AuthSession у Prisma та Redis-міток auth:revoked:<sid> із миттєвою (<100 мс) доставкою session.revoked через SSE на відкликані вкладки.',
+      ru: 'Реализовать GET /api/auth/sessions и DELETE /api/auth/sessions/:id поверх существующей модели AuthSession в Prisma и Redis-меток auth:revoked:<sid> с мгновенным (<100 мс) пушем session.revoked по SSE для выхода на отозванных устройствах.',
+    },
+    rationale: {
+      en: 'Replaces the Settings · Soon placeholder in HeaderSessionPopover with a tangible Zero-Trust security control center showcasing real ownership checks, masked IPs, and cross-device revocation.',
+      uk: 'Замінює заглушку Settings · Soon у HeaderSessionPopover на реальний Zero-Trust центр безпеки з перевіркою власника, маскованими IP та відкликанням сесій між пристроями.',
+      ru: 'Заменяет заглушку Settings · Soon в HeaderSessionPopover на полноценный Zero-Trust центр безопасности с проверкой владельца, маскированными IP и мгновенным отзывом сессий.',
+    },
+    pros: {
+      en: [
+        'Reuses existing AuthSession schema and Zero-SQL Redis revocation with zero new tables required',
+        'Immediate (<100ms) cross-device logout UX via authenticated SSE without waiting for the 15m JWT expiry',
+      ],
+      uk: [
+        'Перевикористовує наявну схему AuthSession та Zero-SQL відкликання в Redis без нових таблиць у БД',
+        'Миттєвий (<100 мс) вихід на іншому пристрої через SSE без очікування закінчення 15-хвилинного JWT',
+      ],
+      ru: [
+        'Переиспользует готовую таблицу AuthSession и Zero-SQL отзыв в Redis без миграций БД',
+        'Мгновенный (<100 мс) разлогин на другом устройстве по SSE без ожидания истечения 15-минутного JWT',
+      ],
+    },
+    constraints: {
+      en: [
+        'Requires strict userId ownership checks to prevent IDOR and a zero-dep User-Agent parser (browser/OS only, no raw PII exposure)',
+      ],
+      uk: [
+        'Вимагає суворої перевірки userId проти IDOR та zero-dep парсера User-Agent (лише браузер/ОС без зайвих PII)',
+      ],
+      ru: [
+        'Требует строгой проверки userId против IDOR и zero-dep парсера User-Agent (только браузер/ОС без утечки лишних данных)',
+      ],
+    },
+  },
+  {
+    id: 'multi-cloud-event-driven-worker',
+    status: 'planned',
+    kind: 'architecture',
+    priority: 'P2',
+    effort: 'L',
+    title: {
+      en: 'Multi-Cloud Event-Driven Microservices ($0/mo: Cloudflare Workers + Upstash Redis Streams)',
+      uk: 'Multi-Cloud Event-Driven мікросервіси ($0/міс: Cloudflare Workers + Upstash Redis Streams)',
+      ru: 'Multi-Cloud Event-Driven микросервисы ($0/мес: Cloudflare Workers + Upstash Redis Streams)',
+    },
+    summary: {
+      en: 'Extend our single-container Render Free backend with a distributed Cloudflare Workers consumer (100k req/day free, 0ms cold start) fed by Upstash Redis Streams, adding Last-Event-ID SSE time-travel replay, HMAC-SHA256 inter-service auth, Circuit Breaker, idempotency keys, and DLQ.',
+      uk: 'Розширити одноконтейнерний бекенд Render Free розподіленим воркером Cloudflare Workers (100k req/день безкоштовно, 0 мс cold start) поверх Upstash Redis Streams із реплеєм SSE за Last-Event-ID, HMAC-SHA256 підписом, Circuit Breaker, ідемпотентністю та DLQ.',
+      ru: 'Расширить одноконтейнерный бэкенд Render Free распределённым воркером Cloudflare Workers (100k req/день бесплатно, 0 мс cold start) поверх Upstash Redis Streams с реплеем SSE по Last-Event-ID, HMAC-SHA256 подписью, Circuit Breaker, идемпотентностью и DLQ.',
+    },
+    rationale: {
+      en: 'Adds a real ToS-clean multi-cloud distributed node at $0/mo without risking a second Render account or paying for VPS hosting until full TCP/gRPC/Grafana persistence is needed.',
+      uk: 'Додає справжній ToS-чистий розподілений вузол у другому облаку за $0/міс без ризику бана за другий акаунт Render і без витрат на VPS.',
+      ru: 'Добавляет реальный распределённый узел в другом облаке за $0/мес с полным соблюдением ToS — без риска бана за второй аккаунт Render и без аренды VPS.',
+    },
+    pros: {
+      en: [
+        'Enterprise reliability patterns in live production: XADD/XRANGE SSE replay, HMAC anti-replay, retries, and DLQ',
+        'Same Zod event contracts migrate cleanly to a €4/mo Hetzner VPS compose stack if TCP/RabbitMQ is ever needed',
+      ],
+      uk: [
+        'Бойові enterprise-патерни надійності: XADD/XRANGE SSE replay, HMAC anti-replay, retries та DLQ',
+        'Ті самі Zod-контракти подій легко переносяться на Hetzner VPS (€4/міс), якщо знадобиться постійний TCP/RabbitMQ',
+      ],
+      ru: [
+        'Боевые enterprise-паттерны надёжности: XADD/XRANGE SSE replay, HMAC anti-replay, retries и DLQ',
+        'Те же Zod-контракты событий бесшовно переезжают на Hetzner VPS (€4/мес), если понадобятся постоянный TCP/RabbitMQ',
+      ],
+    },
+    constraints: {
+      en: [
+        'Must avoid infinite XREAD BLOCK polling on Upstash Free — live delivery stays on the local RxJS Subject while XRANGE handles reconnect replay',
+      ],
+      uk: [
+        'Не використовувати нескінченний XREAD BLOCK polling на Upstash Free — жива доставка йде через локальний RxJS Subject, а XRANGE обслуговує реплей при реконекті',
+      ],
+      ru: [
+        'Нельзя запускать бесконечный XREAD BLOCK polling на Upstash Free — live-доставка остаётся на локальном RxJS Subject, а XRANGE работает только для replay при реконнекте',
+      ],
+    },
+  },
+
+  // =========================================================================
+  // EVALUATING (Under ROI / Design Evaluation)
+  // =========================================================================
+  {
+    id: 'telegram-bot-auth-knowledge-base',
+    status: 'evaluating',
+    kind: 'architecture',
+    priority: 'P2',
+    effort: 'M',
+    title: {
+      en: 'Telegram Bot Passwordless Deep Link Auth & Personal Session Recap (@GreatestWorkfolioBot)',
+      uk: 'Безпарольний вхід і персональне саммарі через Telegram-бота (@GreatestWorkfolioBot)',
+      ru: 'Беспарольный вход и персональное саммари через Telegram-бота (@GreatestWorkfolioBot)',
+    },
+    summary: {
+      en: 'Extend our already-shipped Email OTP and Google/GitHub OAuth PKCE authentication with a Telegram Bot Deep Link flow (/start auth_<nonce>) triggering instant SSE tab unlock, plus opt-in PDF CV and session-recap delivery.',
+      uk: 'Розширити вже реалізовану Email OTP та Google/GitHub OAuth PKCE автентифікацію входом через Telegram Bot Deep Link (/start auth_<nonce>) із миттєвим розблокуванням вкладки через SSE та опційною доставкою PDF CV і саммарі візиту.',
+      ru: 'Расширить уже работающую Email OTP и Google/GitHub OAuth PKCE аутентификацию беспарольным входом через Telegram Bot Deep Link (/start auth_<nonce>) с мгновенным открытием вкладки по SSE и доставкой PDF CV / саммари визита.',
+    },
+    rationale: {
+      en: 'Reuses the live @GreatestWorkfolioBot infrastructure from Telegram Admin Ops to showcase cryptographic single-use nonce hashing, timing-safe webhook verification, and cross-channel SSE login.',
+      uk: 'Перевикористовує наявну інфраструктуру @GreatestWorkfolioBot із Telegram Admin Ops для демонстрації криптографічного хешування одноразових nonce, timing-safe перевірки webhook та крос-канального входу через SSE.',
+      ru: 'Переиспользует уже подключённого бота @GreatestWorkfolioBot из Telegram Admin Ops для демонстрации одноразовых хэшированных nonce-токенов, timing-safe проверки webhook и бесшовного входа по SSE.',
+    },
+    pros: {
+      en: [
+        'Demonstrates real-world webhook security (X-Telegram-Bot-Api-Secret-Token via timingSafeEqual) + hashed DB nonces',
+        'Natural opt-in channel for sending recruiters the PDF CV and explored architecture recap in one click',
+      ],
+      uk: [
+        'Практична демонстрація безпеки webhook (X-Telegram-Bot-Api-Secret-Token через timingSafeEqual) та хешованих nonce у БД',
+        'Зручний opt-in канал для миттєвої доставки рекрутеру PDF CV та списку досліджених систем',
+      ],
+      ru: [
+        'Практическая демонстрация защиты webhook (X-Telegram-Bot-Api-Secret-Token через timingSafeEqual) и хэшированных nonce в БД',
+        'Удобный opt-in канал для доставки рекрутеру PDF CV и отчёта по изученным подсистемам в 1 клик',
+      ],
+    },
+    constraints: {
+      en: [
+        'Telegram API forbids bots from messaging uninitiated users by phone — requires Deep Link click or QR scan on desktop',
+        'Must remain capability-gated when TELEGRAM_BOT_TOKEN is unset in local demos',
+      ],
+      uk: [
+        'Telegram API забороняє боту писати першим за номером телефону — потрібен перехід за Deep Link або QR-код на десктопі',
+        'Має лишатися capability-gated за відсутності TELEGRAM_BOT_TOKEN у локальних демо',
+      ],
+      ru: [
+        'Telegram API запрещает боту писать первым по телефону — нужен переход по Deep Link или QR-код на десктопе',
+        'Должен оставаться capability-gated при отсутствии TELEGRAM_BOT_TOKEN в локальных демо',
+      ],
+    },
+  },
+  {
+    id: 'nestjs-mcp-zero-cost-server',
+    status: 'evaluating',
+    kind: 'architecture',
+    priority: 'P2',
+    effort: 'S',
+    title: {
+      en: 'Read-Only @nestjs/mcp Portfolio Context Server ($0 Token Cost)',
+      uk: 'Read-Only MCP-сервер портфоліо на @nestjs/mcp ($0 за токени)',
+      ru: 'Read-Only MCP-сервер портфолио на @nestjs/mcp ($0 за токены)',
+    },
+    summary: {
+      en: `Expose the ${TECH_RADAR_COUNT} ADRs, commercial CV timeline, and public this-project MDX summaries via @nestjs/mcp (Streamable HTTP) in apps/api so reviewing CTOs can connect Cursor or Claude Desktop directly to the API.`,
+      uk: `Відкрити ${TECH_RADAR_COUNT} ADR, комерційний досвід із CV та публічні резюме this-project як MCP-ресурси через @nestjs/mcp (Streamable HTTP), щоб CTO міг підключити Cursor або Claude прямо до нашого API.`,
+      ru: `Отдавать ${TECH_RADAR_COUNT} ADR, коммерческий опыт из CV и публичные резюме this-project как MCP-ресурсы через @nestjs/mcp (Streamable HTTP), чтобы тимлид мог подключить Cursor или Claude к нашему API.`,
+    },
+    rationale: {
+      en: 'Unlike a hosted LLM endpoint, @nestjs/mcp costs $0 in server inference tokens (generation runs inside the reviewer client) and directly reuses our @repo/shared-schemas Zod contracts and live Redis Lua rate limiter.',
+      uk: 'На відміну від серверного LLM-ендпоінта, @nestjs/mcp коштує $0 серверних токенів (генерацію оплачує клієнт рев’юера) та напряму перевикористовує наші Zod-контракти й живий Redis Lua rate limiter.',
+      ru: 'В отличие от серверного LLM-эндпоинта, @nestjs/mcp стоит $0 серверных токенов (генерацию выполняет сам Cursor/Claude ревьюера) и напрямую переиспользует наши Zod-контракты и готовый Redis Lua rate limiter.',
+    },
+    pros: {
+      en: [
+        '$0 ongoing LLM API cost — zero server inference keys required',
+        'Demonstrates cutting-edge NestJS 12 MCP ecosystem mastery in live technical interviews',
+      ],
+      uk: [
+        '$0 витрат на LLM API — сервер взагалі не потребує ключів моделей',
+        'Наочна демонстрація володіння сучасною екосистемою NestJS 12 MCP на співбесіді',
+      ],
+      ru: [
+        '$0 расходов на LLM API — серверу вообще не нужны ключи моделей',
+        'Яркая демонстрация владения современной экосистемой NestJS 12 MCP для техлида/CTO',
+      ],
+    },
+    constraints: {
+      en: [
+        `Protected by our existing Redis Lua @nestjs/throttler with hard per-IP quotas (20 req/min), bounded Zod limits (limit <= ${TECH_RADAR_COUNT}), and strict isolation of protected KB notes and ADMIN-only data.`,
+      ],
+      uk: [
+        `Захищено наявним Redis Lua @nestjs/throttler із жорсткими лімітами за IP (20 req/хв), верхніми межами в Zod (limit <= ${TECH_RADAR_COUNT}) та ізоляцією захищених статей БЗ й ADMIN-даних.`,
+      ],
+      ru: [
+        `Защищён готовым Redis Lua @nestjs/throttler с жёсткими лимитами по IP (20 req/мин), границами в Zod (limit <= ${TECH_RADAR_COUNT}) и изоляцией закрытых статей БЗ и ADMIN-данных.`,
+      ],
+    },
+  },
+
+  // =========================================================================
+  // DEFERRED (Conscious Engineering Trade-offs)
+  // =========================================================================
+  {
+    id: 'headless-cms-vs-git-mdx',
+    status: 'deferred',
+    kind: 'architecture',
+    priority: 'P3',
+    effort: 'L',
+    title: {
+      en: 'DB-Backed Knowledge Base CMS (PostgreSQL tsvector / R2) vs Git + Zero-Eval HAST SSG',
+      uk: 'CMS-бекенд Бази Знань (PostgreSQL tsvector / R2) проти Git + Zero-Eval HAST SSG',
+      ru: 'CMS-бэкенд Базы Знаний (PostgreSQL tsvector / R2) против Git + Zero-Eval HAST SSG',
+    },
+    summary: {
+      en: 'Consciously deferred migrating article storage from Git-tracked .mdx files (~430 KB per locale) to PostgreSQL metadata entities + R2 storage until the catalog scales past 500–1,000 notes.',
+      uk: 'Свідомо відкладено перенесення статей із Git-файлів .mdx (~430 КБ на локаль) у PostgreSQL + R2 до зростання каталогу понад 500–1 000 нотаток.',
+      ru: 'Осознанно отложен перенос хранения статей из Git-файлов .mdx (~430 КБ на локаль) в PostgreSQL + R2 до роста каталога свыше 500–1 000 заметок.',
+    },
+    rationale: {
+      en: 'Git + Zero-Eval HAST SSG currently delivers 0ms TTFB, atomic PR code reviews, zero Neon Scale-to-Zero wakeups, and $0 infra cost. Re-scoped DB indexing (Postgres tsvector + GIN) only becomes worthwhile for paragraph-level RBAC search at scale.',
+      uk: 'Git + Zero-Eval HAST SSG зараз дає 0 мс TTFB, атомарні PR-рев’ю, нуль пробуджень Neon Scale-to-Zero і $0 інфраструктурної вартості. БД-індекс (tsvector + GIN) виправданий лише при пошуку за абзацами на масштабі.',
+      ru: 'Git + Zero-Eval HAST SSG сейчас даёт 0 мс TTFB, атомарные PR-ревью, ноль пробуждений Neon Scale-to-Zero и $0 стоимости. Индекс в БД (tsvector + GIN) оправдан только для полнотекстового поиска с RBAC на большом масштабе.',
+    },
+    pros: {
+      en: [
+        'Unlocks Fullstack SQL pagination (useInfiniteQuery -> NestJS 12 -> Prisma 7) and publishing without web rebuilds',
+        'Natural fit once notes exceed 500+ files or require multi-author editorial workflows',
+      ],
+      uk: [
+        'Відкриває Fullstack SQL-пагінацію (useInfiniteQuery -> NestJS 12 -> Prisma 7) та публікацію без перезбірки фронтенду',
+        'Оптимальний крок після 500+ статей або при появі кількох авторів',
+      ],
+      ru: [
+        'Открывает Fullstack SQL-пагинацию (useInfiniteQuery -> NestJS 12 -> Prisma 7) и публикацию без пересборки фронтенда',
+        'Рациональный шаг при росте базы свыше 500+ файлов или работе нескольких авторов',
+      ],
+    },
+    constraints: {
+      en: [
+        'Adds Neon DB wakeups, HAST cache invalidation complexity, and migration overhead for ~430 KB/locale of static content',
+        'First intermediate step at scale would be On-Demand ISR before moving bodies out of Git',
+      ],
+      uk: [
+        'Додає зайві пробудження Neon DB, складність інвалідації HAST-кешу й міграцій для ~430 КБ/локаль статики',
+        'Першим проміжним кроком при масштабуванні стане On-Demand ISR, а не відмова від Git',
+      ],
+      ru: [
+        'Добавляет пробуждения Neon DB, сложность инвалидации HAST-кэша и миграции ради ~430 КБ/локаль статики',
+        'Первым промежуточным шагом при росте станет On-Demand ISR до выноса текстов из Git',
+      ],
+    },
+  },
+  {
+    id: 'ai-rag-chat-vs-cmdk',
+    status: 'deferred',
+    kind: 'idea',
+    priority: 'P3',
+    effort: 'L',
+    title: {
+      en: 'Paid @nestjs/ai Agent ("Ask My CV / Second Brain" with Tool Calling) vs Free-Tier Gateway',
+      uk: 'Платний агент на @nestjs/ai («Запитай моє CV» із Tool Calling) проти Free-Tier шлюзу',
+      ru: 'Платный агент на @nestjs/ai («Спроси моё CV» с Tool Calling) против Free-Tier шлюза',
+    },
+    summary: {
+      en: 'Conversational LLM agent built on @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, proprietary model fallbacks) consciously deferred beyond our shipped $0/mo read-only AI Gateway.',
+      uk: 'Діалоговий LLM-агент на базі @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, платні моделі) свідомо відкладено поверх уже реалізованого $0/міс read-only AI-шлюзу.',
+      ru: 'Диалоговый LLM-агент на базе @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, платные модели) осознанно отложен поверх уже реализованного $0/мес read-only AI-шлюза.',
+    },
+    rationale: {
+      en: 'The public $0/mo read-only concierge is shipped via zero-dep Native fetch, whereas paid @nestjs/ai agents (generateObject curation pipelines, @AgentFunction RBAC tools, proprietary APIs) remain deferred until a commercial product warrants recurring token spend (blueprint: nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
+      uk: 'Публічний $0/міс read-only консьєрж уже реалізовано на zero-dep Native fetch, а платні агенти на @nestjs/ai (generateObject пайплайни, @AgentFunction RBAC-інструменти, комерційні API) відкладено до продуктового сценарію (blueprint: nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
+      ru: 'Публичный $0/мес read-only консьерж уже реализован на zero-dep Native fetch, а платные агенты на @nestjs/ai (generateObject пайплайны, @AgentFunction RBAC-инструменты, платные API) отложены до коммерческого сценария (blueprint: nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
+    },
+    pros: {
+      en: [
+        'AiModule natively enforces maxOutputTokens, pricing tracking, and multi-vendor proprietary fallbacks',
+        'Structured Output curation unlocks automated news/digest pipelines when budgets allow',
+      ],
+      uk: [
+        'AiModule із коробки контролює maxOutputTokens, вартість запиту та фолбеки пропрієтарних моделей',
+        'Structured Output відкриває пайплайни автокурації новин і дайджестів при наявності бюджету',
+      ],
+      ru: [
+        'AiModule из коробки даёт контроль maxOutputTokens, подсчёт цены и фолбэки проприетарных моделей',
+        'Structured Output открывает пайплайны автокурации новостей и дайджестов при наличии бюджета',
+      ],
+    },
+    constraints: {
+      en: [
+        'Requires recurring paid LLM token budget, stricter prompt-injection defenses for tool calling, and adds SDK churn',
+      ],
+      uk: [
+        'Вимагає постійного бюджету на платні токени LLM, жорсткого захисту від prompt-injection для tool calling та додає SDK churn',
+      ],
+      ru: [
+        'Требует постоянного бюджета на платные токены LLM, жёсткой защиты от prompt-injection для tool calling и добавляет SDK churn',
+      ],
+    },
+  },
+
+  // =========================================================================
+  // SHIPPED FOUNDATION (Live in Production Baseline v1.2.0)
+  // =========================================================================
+  {
+    id: 'interactive-engineering-lab',
+    status: 'shipped',
+    kind: 'architecture',
+    priority: 'P1',
+    effort: 'L',
+    title: {
+      en: 'Interactive Engineering Lab (/[locale]/lab — 5 Live Sandboxes incl. XYFlow Architecture DAG)',
+      uk: 'Інтерактивна Engineering Lab (/[locale]/lab — 5 живих пісочниць, включно з XYFlow DAG)',
+      ru: 'Интерактивная Engineering Lab (/[locale]/lab — 5 живых песочниц, включая XYFlow DAG)',
+    },
+    summary: {
+      en: 'Dedicated Edge-protected lab workspace (0 KB leaked into /knowledge-base) housing 5 isolated sandboxes: XYFlow Architecture DAG, Redis Playground, High-Load Storefront (Web Worker + Transferable Int32Array + virtual table + Single-Flight Stampede probe), RWA On-Chain D3.js Explorer, and React 19 Compiler simulator with bidirectional KB ↔ Lab sync.',
+      uk: 'Виділений захищений простір лабораторії (0 КБ у /knowledge-base) із 5 ізольованими пісочницями: XYFlow Architecture DAG, Redis Playground, High-Load Storefront (Web Worker + Transferable Int32Array + віртуальна таблиця + Single-Flight Stampede probe), RWA On-Chain D3.js Explorer та симулятор React 19 Compiler зі зв’язком KB ↔ Lab.',
+      ru: 'Выделенное защищённое пространство лаборатории (0 КБ утечек в /knowledge-base) с 5 изолированными песочницами: XYFlow Architecture DAG, Redis Playground, High-Load Storefront (Web Worker + Transferable Int32Array + виртуальная таблица + Single-Flight Stampede probe), RWA On-Chain D3.js Explorer и симулятор React 19 Compiler со связью KB ↔ Lab.',
+    },
+    rationale: {
+      en: 'Directly proves commercial experience in XYFlow, D3.js, high-load catalogs, and backend caching in isolated lazy-loaded sandboxes while keeping public pages and MDX articles ultra-fast.',
+      uk: 'Напряму підтверджує комерційний досвід з XYFlow, D3.js, високонавантаженими каталогами та бекенд-кешуванням в ізольованих lazy-пісочницях без уповільнення публічних сторінок і статей.',
+      ru: 'Напрямую подтверждает коммерческий опыт с XYFlow, D3.js, высоконагруженными каталогами и бэкенд-кэшированием в изолированных lazy-песочницах без утяжеления публичных страниц и статей.',
+    },
+    pros: {
+      en: [
+        'FSD Slice Group isolation (features/interactive-labs/<slug>/), Zero-JS <LabGuideAccordion />, and verified KB ↔ Lab cross-links',
+        'Heavy canvases (@xyflow/react, D3.js) load strictly via next/dynamic({ ssr: false }) inside each sandbox route',
+      ],
+      uk: [
+        'Вертикальна ізоляція FSD Slice Group, Zero-JS <LabGuideAccordion /> та тестовані зв’язки KB ↔ Lab',
+        'Важкі полотна (@xyflow/react, D3.js) вантажаться суворо через next/dynamic({ ssr: false }) усередині маршруту стенду',
+      ],
+      ru: [
+        'Вертикальная изоляция FSD Slice Group, Zero-JS <LabGuideAccordion /> и тестируемые связи KB ↔ Lab',
+        'Тяжёлые холсты (@xyflow/react, D3.js) грузятся строго через next/dynamic({ ssr: false }) внутри маршрута стенда',
+      ],
+    },
+    constraints: {
+      en: [
+        'Gated behind Edge Web Crypto JWT authentication to protect live backend benchmark endpoints (/api/lab/*) from anonymous load',
+      ],
+      uk: [
+        'Закрито за Edge Web Crypto JWT для захисту живих бекенд-бенчмарків (/api/lab/*) від анонімного навантаження',
+      ],
+      ru: ['Закрыто за Edge Web Crypto JWT для защиты живых бэкенд-бенчмарков (/api/lab/*) от анонимной нагрузки'],
+    },
+  },
+  {
+    id: 'provider-agnostic-ai-assistant',
+    status: 'shipped',
+    kind: 'architecture',
+    priority: 'P1',
+    effort: 'L',
+    title: {
+      en: 'Provider-Agnostic Free-Tier Workfolio AI Assistant ($0/mo, 4 Cloud Waves + Anti-VPN)',
+      uk: 'Провайдер-незалежний Free-Tier AI-асистент Workfolio ($0/міс, 4 хмарні хвилі + Anti-VPN)',
+      ru: 'Провайдер-независимый Free-Tier AI-ассистент Workfolio ($0/мес, 4 облачные волны + Anti-VPN)',
+    },
+    summary: {
+      en: 'Zero-dependency Strategy Pattern AI Gateway across Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (all 4 cloud waves live in production), and LocalFallbackAdapter with KV-prefix MiniSearch BM25 grounding, 3-tier caching, 6-key Lua anti-VPN quotas, Turnstile, and minimalist non-modal UI.',
+      uk: 'Zero-dependency Strategy Pattern AI Gateway поверх Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (усі 4 хмарні хвилі активні в проді) та LocalFallbackAdapter із KV-prefix MiniSearch BM25 grounding, 3-рівневим кешем, 6-ключовим Lua anti-VPN, Turnstile та мінімалістичним UI.',
+      ru: 'Zero-dependency Strategy Pattern AI Gateway поверх Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (все 4 облачные волны активны в проде) и LocalFallbackAdapter с KV-prefix MiniSearch BM25 grounding, 3-уровневым кэшем, 6-ключевым Lua anti-VPN, Turnstile и минималистичным UI.',
+    },
+    rationale: {
+      en: 'Delivers natural-language Q&A on public routes with strictly $0/mo card-free cloud math while isolating protected KB content and avoiding @nestjs/ai dependency churn for a read-only OpenAI-compatible surface.',
+      uk: 'Дає відповіді природною мовою на публічних маршрутах зі строгою математикою $0/міс без карток, ізолюючи закриті статті БЗ та уникаючи зайвого SDK churn для read-only OpenAI-сумісного шлюзу.',
+      ru: 'Даёт ответы естественным языком на публичных маршрутах со строгой математикой $0/мес без привязанных карт, изолируя закрытые статьи БЗ и избегая лишнего SDK churn для read-only OpenAI-совместимого шлюза.',
+    },
+    pros: {
+      en: [
+        'Zero credit cards attached + hard 180/day global circuit breaker + Tier 0 curated starters at 0 tokens',
+        '4-layer anti-VPN (HttpOnly kb_ai_guest_id cookie, capability-gated Turnstile, OTP/OAuth +7 bonus, 25/day IP umbrella)',
+      ],
+      uk: [
+        'Нуль прив’язаних карток + глобальний вимикач 180/день + готові відповіді Tier 0 за 0 токенів',
+        '4-шаровий anti-VPN (HttpOnly кука kb_ai_guest_id, capability-gated Turnstile, OTP/OAuth +7 бонус, 25/день на IP)',
+      ],
+      ru: [
+        'Ноль привязанных карт + глобальный выключатель 180/день + готовые ответы Tier 0 за 0 токенів',
+        '4-слойный anti-VPN (HttpOnly кука kb_ai_guest_id, capability-gated Turnstile, OTP/OAuth +7 бонус, 25/день на IP)',
+      ],
+    },
+    constraints: {
+      en: [
+        'Strictly read-only public CV/ADR grounding — never exposes JWT-protected MDX notes or executes tool calls',
+        'Upstream free-tier RPM/non-commercial quotas are shielded by per-provider circuit breakers (60s transient / 15m fatal) with automatic failover to LocalDeterministicAdapter',
+      ],
+      uk: [
+        'Суворо read-only grounding по публічних CV/ADR — не розкриває захищені MDX-нотатки й не виконує tool calling',
+        'Ліміти безкоштовних тарифів (RPM / некомерційні квоти) захищено circuit breaker (60с тимчасові / 15хв фатальні) з авто-фолбеком до LocalDeterministicAdapter',
+      ],
+      ru: [
+        'Строго read-only grounding по публичным CV/ADR — не раскрывает защищённые MDX-заметки и не выполняет tool calling',
+        'Лимиты бесплатных тарифов (RPM / некоммерческие квоты) прикрыты circuit breaker (60с временные / 15м фатальные) с авто-фолбэком на LocalDeterministicAdapter',
+      ],
+    },
+  },
+  {
+    id: 'jwt-access-refresh-rotation',
+    status: 'shipped',
+    kind: 'architecture',
+    priority: 'P1',
+    effort: 'M',
+    title: {
+      en: 'Full Auth: scrypt + OTP, Dual-Token JWT Rotation & Google / GitHub OAuth PKCE',
+      uk: 'Full Auth: scrypt + OTP, ротація Dual-Token JWT та Google / GitHub OAuth PKCE',
+      ru: 'Full Auth: scrypt + OTP, ротация Dual-Token JWT и Google / GitHub OAuth PKCE',
+    },
+    summary: {
+      en: 'Shipped complete production auth combining async scrypt, 6-digit OTP verification (HTTPS Brevo MailModule), server-side Google OIDC & GitHub OAuth (PKCE S256 + Safe Account Linking), 15m zero-PII Access JWT verified at the Edge, and atomic Lua-rotated 7d HttpOnly Refresh tokens with Reuse Detection.',
+      uk: 'Реалізовано повну продакшен-автентифікацію: async scrypt, 6-значний OTP (HTTPS Brevo MailModule), серверні Google OIDC та GitHub OAuth (PKCE S256 + Safe Account Linking), 15m zero-PII Access JWT на Edge та атомарну Lua-ротацію 7d HttpOnly Refresh-токенів із Reuse Detection.',
+      ru: 'Реализована полная продакшен-аутентификация: async scrypt, 6-значный OTP (HTTPS Brevo MailModule), серверные Google OIDC и GitHub OAuth (PKCE S256 + Safe Account Linking), 15m zero-PII Access JWT на Edge и атомарную Lua-ротацию 7d HttpOnly Refresh-токенов с Reuse Detection.',
+    },
+    rationale: {
+      en: 'Stateless 15m Access JWTs verify in <1ms at the Edge without DB latency, while path-scoped (/api/auth) 7d Refresh rotation with Reuse Detection, Edge Proxy Silent Refresh, and Zero-SQL Redis revocation markers enable instant logout and account-compromise defense.',
+      uk: 'Короткоживучий 15m Access JWT перевіряється на Edge за <1 мс без запитів до БД, а ротація 7d Refresh (/api/auth) із Reuse Detection, Edge Proxy Silent Refresh та Zero-SQL мітками в Redis забезпечує миттєве відкликання сесій.',
+      ru: 'Короткоживущий 15m Access JWT проверяется на Edge за <1 мс без походов в БД, а ротация 7d Refresh (/api/auth) с Reuse Detection, Edge Proxy Silent Refresh и Zero-SQL метками в Redis обеспечивает мгновенный отзыв сессий.',
+    },
+    pros: {
+      en: [
+        '1-click Google & GitHub OAuth PKCE S256 + single-use Redis GETDEL state + Safe Account Linking',
+        'Sub-millisecond Edge checks + single-flight navigator.locks silent refresh + instant server-side revocation',
+      ],
+      uk: [
+        'Вхід в 1 клік Google & GitHub OAuth PKCE S256 + одноразовий Redis GETDEL state + Safe Account Linking',
+        'Субмілісекундна перевірка на Edge + single-flight navigator.locks silent refresh + миттєве відкликання сесій',
+      ],
+      ru: [
+        'Вход в 1 клик Google & GitHub OAuth PKCE S256 + одноразовый Redis GETDEL state + Safe Account Linking',
+        'Субмиллисекундная проверка на Edge + single-flight navigator.locks silent refresh + мгновенный отзыв сессий',
+      ],
+    },
+    constraints: {
+      en: [
+        'Edge Proxy verifies HS256 signature & expiry locally (up to a 15m window for RSC shells), while protected API calls check Redis revocation immediately',
+      ],
+      uk: [
+        'Edge Proxy перевіряє підпис HS256 і exp локально (вікно до 15 хв для RSC-сторінок), тоді як захищені API-виклики одразу перевіряють відкликання в Redis',
+      ],
+      ru: [
+        'Edge Proxy проверяет подпись HS256 и exp локально (окно до 15 мин для RSC-страниц), тогда как защищённые API-вызовы мгновенно проверяют отзыв в Redis',
+      ],
+    },
+  },
+  {
+    id: 'playwright-vitest-ci',
+    status: 'shipped',
+    kind: 'devops',
+    priority: 'P1',
+    effort: 'M',
+    title: {
+      en: '4-Tier Testing Pyramid (Vitest + MSW + Supertest + Live DB + Playwright E2E) in CI',
+      uk: '4-рівнева піраміда тестування (Vitest + MSW + Supertest + Live DB + Playwright E2E) у CI',
+      ru: '4-уровневая пирамида тестирования (Vitest + MSW + Supertest + Live DB + Playwright E2E) в CI',
+    },
+    summary: {
+      en: 'Shipped full automated QA across the monorepo: Vitest unit & MSW v3 integration tests (all workspaces, SWC ESM for NestJS), NestJS Supertest HTTP E2E, live PostgreSQL 16 + Redis 7 db-integration suite, and Playwright POM E2E against production builds.',
+      uk: 'Впроваджено автоматизовану піраміду QA у монорепозиторії: unit та MSW v3 integration-тести на Vitest (усі воркспейси, SWC ESM для NestJS), NestJS Supertest HTTP E2E, живий db-integration набір PostgreSQL 16 + Redis 7 та Playwright POM E2E проти prod-збірок.',
+      ru: 'Внедрена автоматизированная пирамида QA в монорепозитории: unit- и MSW v3 integration-тесты на Vitest (все воркспейсы, SWC ESM для NestJS), NestJS Supertest HTTP E2E, живой db-integration набор PostgreSQL 16 + Redis 7 и Playwright POM E2E против prod-сборок.',
+    },
+    rationale: {
+      en: 'Replaces Jest/ts-jest (incompatible with TypeScript 7 & NestJS 12 ESM) with Vitest + unplugin-swc, pairs network-boundary MSW mocking with real Supertest & live Postgres/Redis checks, and locks in RBAC Auth Gate & /system-status pagination via Playwright.',
+      uk: 'Замінює Jest/ts-jest (несумісні з TypeScript 7 та NestJS 12 ESM) на Vitest + unplugin-swc, поєднує MSW з живими Supertest та Postgres/Redis перевірками й фіксує RBAC Auth Gate та пагінацію через Playwright.',
+      ru: 'Заменяет Jest/ts-jest (несовместимые с TypeScript 7 и NestJS 12 ESM) на связку Vitest + unplugin-swc, соединяет MSW с реальными Supertest и Postgres/Redis проверками и защищает RBAC Auth Gate и пагинацию через Playwright.',
+    },
+    pros: {
+      en: [
+        '4 automated tiers wired into GitHub Actions CI (--affected on PR) plus V8 coverage and Vitest UI (:5124)',
+        'Includes automated guard tests for @repo/ui hygiene, AGENTS.md budget/paths, i18n key parity, and KB ↔ Lab sync',
+      ],
+      uk: [
+        '4 автоматизовані рівні у GitHub Actions CI (--affected на PR), V8 coverage та Vitest UI (:5124)',
+        'Включає автоматичні guard-тести для гігієни @repo/ui, AGENTS.md, паритету i18n і зв’язків KB ↔ Lab',
+      ],
+      ru: [
+        '4 автоматизированных уровня в GitHub Actions CI (--affected на PR), V8 coverage и Vitest UI (:5124)',
+        'Включает автоматические guard-тесты гигиены @repo/ui, AGENTS.md, паритета i18n и связей KB ↔ Lab',
+      ],
+    },
+    constraints: {
+      en: [
+        'Live db-integration suite runs against dedicated PostgreSQL 16 & Redis 7 services in CI (and locally via Docker)',
+      ],
+      uk: [
+        'Живий набір db-integration виконується проти виділених сервісів PostgreSQL 16 та Redis 7 у CI (і локально через Docker)',
+      ],
+      ru: [
+        'Живой набор db-integration выполняется против выделенных сервисов PostgreSQL 16 и Redis 7 в CI (и локально через Docker)',
       ],
     },
   },
@@ -146,19 +636,19 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     priority: 'P1',
     effort: 'M',
     title: {
-      en: 'Editorial Mobile-First Visual Design System',
-      uk: 'Авторська Mobile-First редакційна дизайн-система',
-      ru: 'Авторская Mobile-First редакционная дизайн-система',
+      en: 'Editorial Mobile-First Visual Design System (19/19 @repo/ui + Storybook 11)',
+      uk: 'Авторська Mobile-First редакційна дизайн-система (19/19 @repo/ui + Storybook 11)',
+      ru: 'Авторская Mobile-First редакционная дизайн-система (19/19 @repo/ui + Storybook 11)',
     },
     summary: {
-      en: 'Shipped a cohesive, distinctive editorial visual identity and calm hairline layout rhythm on top of the Tailwind v4 2D token matrix, self-hosted Lora + Inter + JetBrains Mono typography, and WCAG AA brand accent tokens.',
-      uk: 'Реалізовано авторську редакційну візуальну мову та спокійний типографічний ритм поверх 2D-палітр Tailwind v4, self-hosted шрифтів Lora + Inter + JetBrains Mono та WCAG AA токенів брендового акценту.',
-      ru: 'Реализован авторский редакционный визуальный язык и спокойный типографический ритм поверх 2D-палитр Tailwind v4, self-hosted шрифтов Lora + Inter + JetBrains Mono и WCAG AA токенов брендового акцента.',
+      en: 'Shipped a cohesive editorial visual identity and calm hairline layout rhythm on top of Tailwind v4 2D token palettes, self-hosted Lora + Inter + JetBrains Mono typography, WCAG AA brand accent tokens, and 19/19 @repo/ui primitives with 100% Storybook 11 coverage.',
+      uk: 'Реалізовано авторську редакційну візуальну мову та спокійний hairline-ритм поверх 2D-палітр Tailwind v4, self-hosted шрифтів Lora + Inter + JetBrains Mono, WCAG AA токенів акценту та 19/19 примітивів @repo/ui зі 100% покриттям Storybook 11.',
+      ru: 'Реализован авторский редакционный визуальный язык и спокойный hairline-ритм поверх 2D-палитр Tailwind v4, self-hosted шрифтов Lora + Inter + JetBrains Mono, WCAG AA токенов акцента и 19/19 примитивов @repo/ui со 100% покрытием Storybook 11.',
     },
     rationale: {
-      en: 'Built on top of Tailwind v4, CSS-first palettes, Storybook 11 (100% coverage), and isolated MDX/Auth primitives so visual craft, hierarchy, and mobile ergonomics evolve cleanly without touching state or routing.',
-      uk: 'Побудовано поверх Tailwind v4, 2D-палітр, Storybook 11 (100% покриття) та ізольованого ядра MDX/Auth, завдяки чому візуальна якість, ієрархія та мобільна ергономіка розвиваються без переписування бізнес-логіки.',
-      ru: 'Построено поверх Tailwind v4, 2D-палитр, Storybook 11 (100% покрытие) и изолированного ядра MDX/Auth, благодаря чему визуальный вкус, иерархия и мобильная эргономика развиваются без правок бизнес-логики.',
+      en: 'Built on top of Tailwind v4, CSS-first palettes, Storybook 11 (100% coverage, 19/19 primitives), and isolated MDX/Auth primitives so visual craft, hierarchy, and mobile ergonomics evolve cleanly without touching state or routing.',
+      uk: 'Побудовано поверх Tailwind v4, 2D-палітр, Storybook 11 (100% покриття, 19/19 примітивів) та ізольованого ядра MDX/Auth, завдяки чому візуальна якість і мобільна ергономіка розвиваються без переписування бізнес-логіки.',
+      ru: 'Построено поверх Tailwind v4, 2D-палитр, Storybook 11 (100% покрытие, 19/19 примитивов) и изолированного ядра MDX/Auth, благодаря чему визуальный вкус и мобильная эргономика развиваются без правок бизнес-логики.',
     },
     pros: {
       en: [
@@ -190,393 +680,190 @@ export const ENGINEERING_ROADMAP_ITEMS: readonly EngineeringRoadmapItem[] = [
     },
   },
   {
-    id: 'playwright-vitest-ci',
+    id: 'redis-upstash-lua-layer',
+    status: 'shipped',
+    kind: 'architecture',
+    priority: 'P1',
+    effort: 'M',
+    title: {
+      en: 'Production Redis Layer (Upstash EU + ioredis: Atomic Lua, Cache-Aside & Zero-SQL Revocation)',
+      uk: 'Продакшен-шар Redis (Upstash EU + ioredis: атомарний Lua, Cache-Aside і Zero-SQL відкликання)',
+      ru: 'Продакшен-слой Redis (Upstash EU + ioredis: атомарный Lua, Cache-Aside и Zero-SQL отзыв)',
+    },
+    summary: {
+      en: 'Global RedisModule built with ConfigurableModuleBuilder over TLS rediss:// (enableOfflineQueue: false) delivering atomic Lua RedisThrottlerStorage, Cache-Aside (±10% TTL jitter + O(1) versioned invalidation), SET NX dedup, Sorted Sets Leaderboard, Zero-SQL session revocation, and bounded In-Memory fallback.',
+      uk: 'Глобальний RedisModule на ConfigurableModuleBuilder поверх TLS rediss:// (enableOfflineQueue: false): атомарний Lua RedisThrottlerStorage, Cache-Aside (±10% TTL jitter + O(1) versioned invalidation), SET NX дедуплікація, Sorted Sets лідерборд, Zero-SQL відкликання сесій та обмежений In-Memory fallback.',
+      ru: 'Глобальный RedisModule на ConfigurableModuleBuilder поверх TLS rediss:// (enableOfflineQueue: false): атомарный Lua RedisThrottlerStorage, Cache-Aside (±10% TTL jitter + O(1) versioned invalidation), SET NX дедупликация, Sorted Sets лидерборд, Zero-SQL отзыв сессий и ограниченный In-Memory fallback.',
+    },
+    rationale: {
+      en: 'Native ioredis over RESP TCP/TLS avoids vendor lock-in between local Docker redis:7-alpine and Upstash EU while executing rate-limit and token-rotation Lua scripts atomically in 1 RTT without TOCTOU races.',
+      uk: 'Нативний ioredis по RESP TCP/TLS прибирає vendor lock-in між локальним Docker redis:7-alpine та Upstash EU і виконує Lua-скрипти лімітів та ротації токенів атомарно за 1 RTT без гонок TOCTOU.',
+      ru: 'Нативный ioredis по RESP TCP/TLS убирает vendor lock-in между локальным Docker redis:7-alpine и Upstash EU и исполняет Lua-скрипты лимитов и ротации токенов атомарно за 1 RTT без гонок TOCTOU.',
+    },
+    pros: {
+      en: [
+        'Atomic 1-RTT Lua rate limiting, refresh-token rotation with Reuse Detection, and single-use OAuth PKCE state (GETDEL)',
+        'Fail-fast degradation to bounded In-Memory stores keeps the API healthy even when Redis is unreachable',
+      ],
+      uk: [
+        'Атомарні 1-RTT Lua ліміти, ротація refresh-токенів із Reuse Detection та одноразовий OAuth PKCE state (GETDEL)',
+        'Fail-fast деградація в обмежені In-Memory сховища зберігає працездатність API навіть без Redis',
+      ],
+      ru: [
+        'Атомарные 1-RTT Lua лимиты, ротация refresh-токенов с Reuse Detection и одноразовый OAuth PKCE state (GETDEL)',
+        'Fail-fast деградация в ограниченные In-Memory хранилища сохраняет работу API даже без Redis',
+      ],
+    },
+    constraints: {
+      en: [
+        'Anti-cache-flooding guard limits cached knowledge pagination to offset <= 200 to protect Upstash Free memory and command quotas',
+      ],
+      uk: [
+        'Захист від Cache Flooding обмежує кешовану пагінацію статей межею offset <= 200 для економії квот Upstash Free',
+      ],
+      ru: [
+        'Защита от Cache Flooding ограничивает кэшируемую пагинацию статей пределом offset <= 200 ради экономии квот Upstash Free',
+      ],
+    },
+  },
+  {
+    id: 'fullstack-observability-zero-dollar-cloud',
     status: 'shipped',
     kind: 'devops',
     priority: 'P1',
     effort: 'M',
     title: {
-      en: '3-Tier Testing Pyramid (Vitest + MSW + Supertest + Playwright E2E) in GitHub Actions CI',
-      uk: '3-рівнева піраміда тестування (Vitest + MSW + Supertest + Playwright E2E) у GitHub Actions CI',
-      ru: '3-уровневая пирамида тестирования (Vitest + MSW + Supertest + Playwright E2E) в GitHub Actions CI',
+      en: 'Fullstack Production Observability (Sentry v11 + PostHog EU + Telegram Ops) & $0/mo EU Cloud',
+      uk: 'Fullstack Observability (Sentry v11 + PostHog EU + Telegram Ops) і $0/міс EU Cloud',
+      ru: 'Fullstack Observability (Sentry v11 + PostHog EU + Telegram Ops) и $0/мес EU Cloud',
     },
     summary: {
-      en: 'Shipped full automated QA across the monorepo: Vitest unit & MSW integration tests (shared-schemas, web, api via SWC ESM), NestJS Supertest HTTP E2E, Playwright POM E2E (data-testid + test.step) against production builds, and Stage 1/2 CI jobs.',
-      uk: 'Впроваджено автоматизовану піраміду QA у монорепозиторії: unit та MSW integration-тести на Vitest (shared-schemas, web, api через SWC ESM), NestJS Supertest HTTP E2E, Playwright POM E2E (data-testid + test.step) проти prod-збірок та джоби Stage 1/2 у CI.',
-      ru: 'Внедрена автоматизированная пирамида QA в монорепозитории: unit- и MSW integration-тесты на Vitest (shared-schemas, web, api через SWC ESM), NestJS Supertest HTTP E2E, Playwright POM E2E (data-testid + test.step) против prod-сборок и джобы Stage 1/2 в CI.',
+      en: 'Shipped same-origin AdBlock tunnels (/monitoring & /ingest), dual-layer PII/secret scrubbing, signed HMAC-SHA256 webhooks (/api/webhooks/{sentry,posthog}) routing to Telegram Admin Ops, and the live $0/mo EU Frankfurt cloud stack (Vercel Hobby + Render Free + Neon Postgres 18 + Upstash EU) with 0 SQL / 0 Redis @SkipThrottle() /api/health keep-alive.',
+      uk: 'Впроваджено same-origin тунелі проти AdBlock (/monitoring і /ingest), двошарове очищення PII/секретів, підписані HMAC-SHA256 вебхуки (/api/webhooks/{sentry,posthog}) у Telegram Admin Ops та живий $0/міс EU Frankfurt стек (Vercel Hobby + Render Free + Neon Postgres 18 + Upstash EU) із 0 SQL / 0 Redis @SkipThrottle() /api/health.',
+      ru: 'Внедрены same-origin туннели против AdBlock (/monitoring и /ingest), двухслойная очистка PII/секретов, подписанные HMAC-SHA256 вебхуки (/api/webhooks/{sentry,posthog}) в Telegram Admin Ops и живой $0/мес EU Frankfurt стек (Vercel Hobby + Render Free + Neon Postgres 18 + Upstash EU) с 0 SQL / 0 Redis @SkipThrottle() /api/health.',
     },
     rationale: {
-      en: 'Replaces Jest/ts-jest (incompatible with TypeScript 7 & NestJS 12 ESM) with Vitest + unplugin-swc, pairs network-boundary MSW mocking with real NestJS Supertest HTTP checks, and locks in RBAC Auth Gate & /system-status pagination via Playwright.',
-      uk: 'Замінює Jest/ts-jest (несумісні з TypeScript 7 та NestJS 12 ESM) на Vitest + unplugin-swc, поєднує мережеві моки MSW із живими Supertest HTTP-перевірками та фіксує RBAC Auth Gate і пагінацію /system-status через Playwright.',
-      ru: 'Заменяет Jest/ts-jest (несовместимые с TypeScript 7 и NestJS 12 ESM) на связку Vitest + unplugin-swc, соединяет сетевые моки MSW с реальными Supertest HTTP-проверками и защищает RBAC Auth Gate и пагинацию /system-status через Playwright.',
+      en: 'Provides full production error tracing, session replays, and instant Telegram incident alerts strictly within $0/mo card-free cloud quotas while avoiding telemetry loss to ad blockers.',
+      uk: 'Забезпечує трасування помилок, session replays та миттєві сповіщення про інциденти в Telegram строго в межах $0/міс без прив’язаних карток і без втрати телеметрії через AdBlock.',
+      ru: 'Даёт полноценный трейсинг ошибок, session replays и мгновенные алерты об инцидентах в Telegram строго в рамках $0/мес без привязанных карт и без потерь телеметрии из-за AdBlock.',
     },
     pros: {
       en: [
-        'Full Vitest unit & MSW integration suite across all workspaces + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E wired into GitHub Actions (--affected on PR)',
-        'Strict zero-cruft data-testid policy, Radix UI Portal handling, and 10-article INITIAL_ARTICLE_SEEDS parity out of the box',
+        '5xx-only Sentry filtering with bare API-key prefix scrubbing + PostHog Session Replay cross-links',
+        'GET /api/health executes 0 SQL and 0 Redis commands so 10m keep-alive probes burn zero Neon/Upstash quotas',
       ],
       uk: [
-        'Повний набір Vitest unit та MSW integration тестів по всіх воркспейсах + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E інтегровані в GitHub Actions (--affected на PR)',
-        'Суворе правило data-testid без сміття, робота з Radix UI Portals та 10 сід-статей для пагінації «з коробки»',
+        'Фільтрація Sentry лише для 5xx із очищенням префіксів API-ключів та посиланнями на PostHog Session Replay',
+        'GET /api/health виконує 0 SQL і 0 Redis запитів — пінги кожні 10 хв не витрачають квоти Neon та Upstash',
       ],
       ru: [
-        'Полный набор Vitest unit- и MSW integration-тестов по всем воркспейсам + V8 coverage/UI (:5124) + NestJS Supertest HTTP E2E + Playwright Chromium E2E встроены в GitHub Actions (--affected на PR)',
-        'Строгое правило data-testid без лишнего мусора, поддержка Radix UI Portals и 10 стартовых seed-статей для пагинации «из коробки»',
+        'Фильтрация Sentry только для 5xx с очисткой префиксов API-ключей и ссылками на PostHog Session Replay',
+        'GET /api/health делает 0 SQL и 0 Redis запросов — пинги каждые 10 мин не тратят квоты Neon и Upstash',
       ],
     },
     constraints: {
       en: [
-        'Starter Playwright suite keeps 1 focused POM flow ready for multi-scenario expansion; Windows Node 24 proxy requires IPv4-first DNS flags',
+        'Render Free allows 1 always-on container (750h/mo), so telemetry-ms runs in intentional in-process-fallback mode in cloud prod (full TCP stack boots via Docker Compose)',
       ],
       uk: [
-        'Стартовий Playwright E2E тримає 1 ключовий POM-сценарій із готовністю до розширення; локальний Windows Node 24 потребує IPv4-first DNS прапорців',
+        'Render Free дозволяє 1 цілодобовий контейнер (750 год/міс), тому telemetry-ms у хмарі працює в режимі in-process-fallback (повний TCP-стек запускається через Docker Compose)',
       ],
       ru: [
-        'Стартовый Playwright E2E покрывает 1 ключевой POM-сценарий с готовностью к расширению; локальный Windows Node 24 требует флагов IPv4-first DNS',
+        'Render Free даёт 1 круглосуточный контейнер (750 ч/мес), поэтому telemetry-ms в облаке работает в режиме in-process-fallback (полный TCP-стек поднимается через Docker Compose)',
       ],
     },
   },
   {
-    id: 'provider-agnostic-ai-assistant',
+    id: 'system-observability-api-inspector',
     status: 'shipped',
     kind: 'architecture',
     priority: 'P1',
-    effort: 'L',
-    title: {
-      en: 'Provider-Agnostic Free-Tier Workfolio AI Assistant ($0/mo, Anti-VPN & SSE)',
-      uk: 'Провайдер-незалежний Free-Tier AI-асистент Workfolio ($0/міс, Anti-VPN та SSE)',
-      ru: 'Провайдер-независимый Free-Tier AI-ассистент Workfolio ($0/мес, Anti-VPN и SSE)',
-    },
-    summary: {
-      en: 'Zero-dependency Strategy Pattern AI Gateway across Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (capability-gated), and LocalFallbackAdapter with KV-prefix public grounding, 3-tier caching, 6-key Lua anti-VPN quotas, Turnstile, and minimalist non-modal UI.',
-      uk: 'Zero-dependency Strategy Pattern AI Gateway поверх Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (capability-gated) та LocalFallbackAdapter із KV-prefix grounding, 3-рівневим кешем, 6-ключовим Lua anti-VPN, Turnstile та мінімалістичним UI.',
-      ru: 'Zero-dependency Strategy Pattern AI Gateway поверх Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM (capability-gated) и LocalFallbackAdapter с KV-prefix grounding, 3-уровневым кэшем, 6-ключевым Lua anti-VPN, Turnstile и минималистичным UI.',
-    },
-    rationale: {
-      en: 'Delivers natural-language Q&A on public routes with strictly $0/mo card-free cloud math while isolating protected KB content and avoiding @nestjs/ai dependency churn for a read-only OpenAI-compatible surface.',
-      uk: 'Дає відповіді природною мовою на публічних маршрутах зі строгою математикою $0/міс без карток, ізолюючи закриті статті БЗ та уникаючи зайвого SDK churn для read-only OpenAI-сумісного шлюзу.',
-      ru: 'Даёт ответы естественным языком на публичных маршрутах со строгой математикой $0/мес без привязанных карт, изолируя закрытые статьи БЗ и избегая лишнего SDK churn для read-only OpenAI-совместимого шлюза.',
-    },
-    pros: {
-      en: [
-        'Zero credit cards attached + hard 180/day global circuit breaker + Tier 0 curated starters at 0 tokens',
-        '4-layer anti-VPN (kb_ai_guest_id HttpOnly cookie, capability-gated Turnstile, OTP/OAuth +7 bonus, 25/day IP umbrella)',
-      ],
-      uk: [
-        'Нуль прив’язаних карток + глобальний вимикач 180/день + готові відповіді Tier 0 за 0 токенів',
-        '4-шаровий anti-VPN (HttpOnly кука kb_ai_guest_id, capability-gated Turnstile, OTP/OAuth +7 бонус, 25/день на IP)',
-      ],
-      ru: [
-        'Ноль привязанных карт + глобальный выключатель 180/день + готовые ответы Tier 0 за 0 токенов',
-        '4-слойный anti-VPN (HttpOnly кука kb_ai_guest_id, capability-gated Turnstile, OTP/OAuth +7 бонус, 25/день на IP)',
-      ],
-    },
-    constraints: {
-      en: [
-        'Strictly read-only public CV/ADR grounding — never exposes JWT-protected MDX notes or tool execution',
-        'NVIDIA NIM remains visibly disabled (Offline) until build.nvidia.com account verification unlocks NVIDIA_NIM_API_KEY',
-      ],
-      uk: [
-        'Суворо read-only grounding по публічних CV/ADR — не розкриває захищені MDX-нотатки й не виконує tool calling',
-        'NVIDIA NIM залишається вимкненим (Офлайн) до розблокування верифікації build.nvidia.com та додавання NVIDIA_NIM_API_KEY',
-      ],
-      ru: [
-        'Строго read-only grounding по публичным CV/ADR — не раскрывает защищённые MDX-заметки и не выполняет tool calling',
-        'NVIDIA NIM остаётся выключенным (Офлайн) до разблокировки верификации build.nvidia.com и добавления NVIDIA_NIM_API_KEY',
-      ],
-    },
-  },
-  {
-    id: 'jwt-access-refresh-rotation',
-    status: 'shipped',
-    kind: 'architecture',
-    priority: 'P2',
-    effort: 'M',
-    title: {
-      en: 'Short-Lived Access (15m) + Refresh (7d) JWT Rotation & Session Revocation',
-      uk: 'Ротація короткоживучих Access (15m) + Refresh (7d) JWT та відкликання сесій',
-      ru: 'Ротация короткоживущих Access (15m) + Refresh (7d) JWT и отзыв сессий',
-    },
-    summary: {
-      en: 'Shipped dual-token authentication combining Edge Web Crypto HS256 verification (15m kb_access_token) with atomic Lua-rotated 7d HttpOnly Refresh tokens backed by AuthSession in PostgreSQL & Redis.',
-      uk: 'Реалізовано dual-token автентифікацію: Edge Web Crypto HS256 верифікація (15m kb_access_token) у парі з атомарною Lua-ротацією 7d HttpOnly Refresh-токенів із AuthSession у PostgreSQL та Redis.',
-      ru: 'Реализована dual-token аутентификация: Edge Web Crypto HS256 проверка (15m kb_access_token) в связке с атомарной Lua-ротацией 7d HttpOnly Refresh-токенов на AuthSession в PostgreSQL и Redis.',
-    },
-    rationale: {
-      en: 'Stateless 15m Access JWTs verify in <0.2ms at the Edge without DB latency, while path-scoped (/api/auth) 7d Refresh rotation with Reuse Detection and Zero-SQL Redis revocation markers enables instant logout & password-reset invalidation.',
-      uk: 'Короткоживучий 15m Access JWT перевіряється на Edge за <0.2 мс без запитів до БД, а ротація 7d Refresh (/api/auth) із Reuse Detection та Zero-SQL мітками в Redis забезпечує миттєве відкликання сесій.',
-      ru: 'Короткоживущий 15m Access JWT проверяется на Edge за <0.2 мс без походов в БД, а ротация 7d Refresh (/api/auth) с Reuse Detection и Zero-SQL метками в Redis обеспечивает мгновенный отзыв сессий.',
-    },
-    pros: {
-      en: [
-        'Sub-millisecond Edge checks + single-flight navigator.locks silent refresh + instant server-side revocation across devices',
-      ],
-      uk: [
-        'Субмілісекундна перевірка на Edge + single-flight navigator.locks silent refresh + миттєве відкликання сесій на всіх пристроях',
-      ],
-      ru: [
-        'Субмиллисекундная проверка на Edge + single-flight navigator.locks silent refresh + мгновенный отзыв сессий на всех устройствах',
-      ],
-    },
-    constraints: {
-      en: [
-        'Edge Proxy verifies HS256 signature & expiry locally, leaving up to a 15m window unless Redis/API revocation is checked on protected API calls',
-      ],
-      uk: [
-        'Edge Proxy перевіряє підпис HS256 і exp локально (до 15 хв до протухання Access JWT), тоді як захищені API-виклики одразу перевіряють відкликання в Redis',
-      ],
-      ru: [
-        'Edge Proxy проверяет подпись HS256 и exp локально (окно до 15 мин для RSC-страниц), тогда как защищённые API-вызовы мгновенно проверяют отзыв в Redis',
-      ],
-    },
-  },
-  {
-    id: 'headless-cms-vs-git-mdx',
-    status: 'planned',
-    kind: 'architecture',
-    priority: 'P1',
-    effort: 'L',
-    title: {
-      en: 'DB-Backed Knowledge Base CMS (NestJS Entities, Prisma 7, R2/MinIO & Server Pagination)',
-      uk: 'CMS-бекенд Бази Знань (NestJS Entities, Prisma 7, R2/MinIO та серверна пагінація)',
-      ru: 'CMS-бэкенд Базы Знаний (NestJS Entities, Prisma 7, R2/MinIO и серверная пагинация)',
-    },
-    summary: {
-      en: 'Evolve the Knowledge Base catalog from static build-only files to PostgreSQL metadata entities (Topic, Subtopic, Article, Tag) + Cloudflare R2/MinIO .mdx storage, server-side Offset/Cursor pagination, and TanStack Query useInfiniteQuery (keeping local .mdx as air-gapped fallback).',
-      uk: 'Перевести каталог Бази Знаний на сутності PostgreSQL (Topic, Subtopic, Article, Tag) + об’єктне сховище R2/MinIO для .mdx, серверну Offset/Cursor пагінацію та useInfiniteQuery зі збереженням локального .mdx як офлайн-фолбеку.',
-      ru: 'Перевести каталог Базы Знаний на сущности PostgreSQL (Topic, Subtopic, Article, Tag) + хранение тел .mdx в Cloudflare R2/MinIO, серверную Offset/Cursor пагинацию и useInfiniteQuery при сохранении локального .mdx фолбека.',
-    },
-    rationale: {
-      en: 'Replaces pure client-side collapsing on Show More with real backend SQL pagination & tag search as the knowledge base scales, while offloading large assets cleanly into S3-compatible storage and triggering On-Demand ISR.',
-      uk: 'Замінює суто клієнтське згортання за кнопкою Show More на справжні SQL-запити пагінації й пошуку тегів при зростанні бази, з On-Demand ISR та збереженням медіа у R2/MinIO.',
-      ru: 'Превращает кнопки «Показать ещё» и поиск по #тегам в реальные SQL-запросы к NestJS API по мере роста базы, разгружая сборку через R2/MinIO и On-Demand ISR.',
-    },
-    pros: {
-      en: [
-        'Real full-stack pagination (useInfiniteQuery -> NestJS 12 -> Prisma 7) for topics, subtopic grids, and #tags',
-        'Decouples publishing new notes and heavy assets from full frontend rebuilds',
-      ],
-      uk: [
-        'Справжня full-stack пагінація (useInfiniteQuery -> NestJS 12 -> Prisma 7) для розділів, підтем і #тегів',
-        'Додавання статей і медіа без повної перезбірки фронтенду',
-      ],
-      ru: [
-        'Настоящая full-stack пагинация (useInfiniteQuery -> NestJS 12 -> Prisma 7) для разделов, подтем и #тегов',
-        'Публикация новых заметок и медиа без пересборки всего фронтенда',
-      ],
-    },
-    constraints: {
-      en: [
-        'Requires PostgreSQL schema modeling, HAST cache invalidation via contentHash/On-Demand ISR, and S3 bucket setup',
-        'Must keep local apps/web/content/*.mdx graceful fallback intact for zero-config air-gapped reviewer demos',
-      ],
-      uk: [
-        'Потребує реляційної схеми, інвалідації HAST-кешу через On-Demand ISR та налаштування S3-бакета',
-        'Має зберігати graceful fallback на локальні .mdx-файли для демо без підключених ключів',
-      ],
-      ru: [
-        'Требует реляционной схемы в Prisma, инвалидации HAST-кэша через On-Demand ISR и настройки бакета R2/MinIO',
-        'Обязателен graceful fallback на локальные .mdx для запуска демо без внешних ключей',
-      ],
-    },
-  },
-  {
-    id: 'telegram-bot-auth-knowledge-base',
-    status: 'evaluating',
-    kind: 'architecture',
-    priority: 'P2',
-    effort: 'M',
-    title: {
-      en: 'Social OAuth 2.0 (Google / GitHub) & Telegram Bot Passwordless Deep Link Auth',
-      uk: 'Social OAuth 2.0 (Google / GitHub) та безпарольний вхід через Telegram-бота',
-      ru: 'Social OAuth 2.0 (Google / GitHub) и беспарольный вход через Telegram-бота',
-    },
-    summary: {
-      en: 'Extend our Email + Password JWT auth (scrypt + strict OTP verification) with PKCE Social OAuth (Google / GitHub) and a Telegram Bot Deep Link flow (/start <nonce>) sending instant SSE tab unlock.',
-      uk: 'Розширити нашу Email + Password JWT-авторизацію (scrypt + сувора OTP-верифікація) через PKCE Social OAuth (Google / GitHub) та Telegram-бота з Deep Link (/start <nonce>) для миттєвого входу через SSE.',
-      ru: 'Расширить нашу Email + Password JWT-авторизацию (scrypt + строгая OTP-верификация) через PKCE Social OAuth (Google / GitHub) и Telegram-бота с Deep Link (/start <nonce>) для мгновенного входа через SSE.',
-    },
-    rationale: {
-      en: 'Hands-on backend security & Bot API milestone: teaches cryptographic token hashing, anti-spam Deep Link handshakes (since Telegram bots cannot initiate messages by phone number), authenticated webhooks, and real-time SSE tab unlock.',
-      uk: 'Практичне вивчення бекенд-безпеки та Bot API: хешування токенів у БД, Deep Link /start <nonce> (оскільки бот не може писати першим за номером телефону), захист webhook і розблокування вкладки через SSE.',
-      ru: 'Практическая задача по бэкенд-безопасности и Bot API: хэширование токенов в БД, Deep Link /start <nonce> (так как Telegram-бот не может писать первым по номеру телефона), проверка webhook и моментальный вход через SSE.',
-    },
-    pros: {
-      en: [
-        'Demonstrates real-world webhook security (X-Telegram-Bot-Api-Secret-Token) + hashed single-use DB tokens',
-        'Keeps recruiter fallback (one-time invite code) and graceful dev fallback when BOT_TOKEN is unset',
-      ],
-      uk: [
-        'Практична демонстрація безпеки webhook (X-Telegram-Bot-Api-Secret-Token) + хешованих одноразових токенів у БД',
-        'Залишає запасний інвайт-код для рекрутерів без Telegram і graceful fallback без BOT_TOKEN',
-      ],
-      ru: [
-        'Живая демонстрация защиты webhook (X-Telegram-Bot-Api-Secret-Token) + хэшированных одноразовых токенов в БД',
-        'Сохраняет резервный инвайт-код для рекрутеров без Telegram и graceful fallback при пустом BOT_TOKEN',
-      ],
-    },
-    constraints: {
-      en: [
-        'Telegram API forbids bots from messaging uninitiated users by phone — requires Deep Link click or request_contact inside bot',
-        'Depends on live PostgreSQL persistence and short-lived TTL token cleanup',
-      ],
-      uk: [
-        'Telegram API забороняє боту писати першим за телефоном — потрібен клік по Deep Link або request_contact усередині бота',
-        'Потребує підключеної БД PostgreSQL і очищення прострочених nonce-токенів за TTL',
-      ],
-      ru: [
-        'Telegram API запрещает боту писать первым по номеру телефона — нужен переход по Deep Link или request_contact в боте',
-        'Требует подключённой БД PostgreSQL и очистки просроченных nonce-токенов по TTL',
-      ],
-    },
-  },
-  {
-    id: 'xyflow-interactive-architecture-map',
-    status: 'evaluating',
-    kind: 'idea',
-    priority: 'P2',
-    effort: 'M',
-    title: {
-      en: 'Interactive Node-Based Monorepo Architecture Map (XYFlow / React Flow)',
-      uk: 'Інтерактивна вузлова карта архітектури монорепозиторію (XYFlow / React Flow)',
-      ru: 'Интерактивная нодовая карта архитектуры монорепозитория (XYFlow / React Flow)',
-    },
-    summary: {
-      en: 'Interactive system-design canvas showing live data flow between Next.js 16, Edge Proxy, NestJS API, TCP Telemetry Microservice, IndexedDB, and Neon PostgreSQL.',
-      uk: 'Інтерактивне полотно системного дизайну з візуалізацією потоків даних між Next.js 16, Edge Proxy, NestJS API, TCP-мікросервісом та IndexedDB.',
-      ru: 'Интерактивный холст системного дизайна с живыми связями между Next.js 16, Edge Proxy, NestJS API, TCP-микросервисом, IndexedDB и Neon PostgreSQL.',
-    },
-    rationale: {
-      en: 'Directly showcases commercial expertise with XYFlow (from Superscript Systems) while helping CTOs grasp the full-stack topology in 10 seconds.',
-      uk: 'Напряму демонструє комерційний досвід роботи з XYFlow (проєкти Superscript Systems) і пояснює топологію монорепо за 10 секунд.',
-      ru: 'Напрямую демонстрирует мой коммерческий опыт со сложными графами на XYFlow (из Superscript Systems) и объясняет топологию монорепозитория за 10 секунд.',
-    },
-    pros: {
-      en: [
-        'High visual impact for technical interviewers',
-        'Clickable nodes can jump straight to corresponding ADR or MDX deep-dives',
-      ],
-      uk: [
-        'Сильний візуальний ефект на технічній співбесіді',
-        'Клік по вузлу може відкривати відповідний ADR або статтю в Базі Знань',
-      ],
-      ru: [
-        'Сильный инженерный вау-эффект для ревьюера',
-        'Клик по узлу графа сможет сразу открывать соответствующий ADR или конспект',
-      ],
-    },
-    constraints: {
-      en: [
-        '@xyflow/react adds ~45 KB gzipped client JS — must be isolated via next/dynamic({ ssr: false }) inside a dedicated tab or MDX simulation.',
-        'Pan/zoom canvases trap touch-scroll on narrow smartphones unless paired with a static summary or explicit "Tap to interact" guard.',
-      ],
-      uk: [
-        '@xyflow/react додає ~45 KB gzip клієнтського JS — обов’язковий ледачий імпорт через next/dynamic.',
-        'На вузьких екранах панорамування полотна перехоплює скрол сторінки — потрібен режим «Натисніть для взаємодії».',
-      ],
-      ru: [
-        '@xyflow/react добавляет ~45 KB gzip клиентского JS — обязателен ленивый чанк через next/dynamic без влияния на первый экран.',
-        'На смартфонах pan/zoom холст перехватывает свайп страницы — потребуется блокировка до явного нажатия «Развернуть интерактивный граф».',
-      ],
-    },
-  },
-  {
-    id: 'nestjs-mcp-zero-cost-server',
-    status: 'evaluating',
-    kind: 'architecture',
-    priority: 'P2',
     effort: 'S',
     title: {
-      en: 'Read-Only @nestjs/mcp Portfolio Context Server ($0 Token Cost)',
-      uk: 'Read-Only MCP-сервер портфоліо на @nestjs/mcp ($0 за токени)',
-      ru: 'Read-Only MCP-сервер портфолио на @nestjs/mcp ($0 за токены)',
+      en: 'Live System Observability Page (/system-status), Cursor/Offset API Inspector & Capability Matrix',
+      uk: 'Сторінка System Observability (/system-status), Cursor/Offset API інспектор і матриця інтеграцій',
+      ru: 'Страница System Observability (/system-status), Cursor/Offset API-инспектор и матрица интеграций',
     },
     summary: {
-      en: `Expose the ${TECH_RADAR_COUNT} ADRs, commercial CV timeline, and MDX summaries via @nestjs/mcp (Streamable HTTP) in apps/api so reviewing CTOs can connect Cursor or Claude Desktop directly to the API.`,
-      uk: `Відкрити ${TECH_RADAR_COUNT} ADR, комерційний досвід із CV та конспекти Бази Знань як MCP-ресурси через @nestjs/mcp (Streamable HTTP), щоб CTO міг підключити Cursor або Claude прямо до нашого API.`,
-      ru: `Отдавать ${TECH_RADAR_COUNT} ADR, коммерческий опыт из CV и конспекты Базы Знаний как MCP-ресурсы через @nestjs/mcp (Streamable HTTP), чтобы тимлид мог подключить Cursor или Claude к нашему API.`,
+      en: 'Dedicated /system-status page (linked from the footer SSE LIVE indicator) showcasing real Cursor pagination (GET /api/telemetry/events), Offset pagination (GET /api/knowledge/metrics/paginated), TCP microservice stats, Admin Cloud FinOps, and the GET /api/capabilities matrix.',
+      uk: 'Виділена сторінка /system-status (відкривається кліком по футеру SSE LIVE), що демонструє живу Cursor-пагінацію (/api/telemetry/events), Offset-пагінацію (/api/knowledge/metrics/paginated), статистику TCP-мікросервісу, Admin Cloud FinOps та матрицю /api/capabilities.',
+      ru: 'Выделенная страница /system-status (открывается по клику на пульс SSE LIVE в футере), демонстрирующая живую Cursor-пагинацию (/api/telemetry/events), Offset-пагинацию (/api/knowledge/metrics/paginated), статы TCP-микросервиса, Admin Cloud FinOps и матрицу /api/capabilities.',
     },
     rationale: {
-      en: 'Strong candidate for the upcoming backend milestone: unlike a hosted chat bot, @nestjs/mcp costs $0 in server LLM tokens (inference runs inside the reviewer’s own Cursor/Claude client) and reuses our @repo/shared-schemas Zod contracts.',
-      uk: 'Перспективний шоукейс для бекенд-етапу: на відміну від вбудованого чату, @nestjs/mcp витрачає $0 серверних токенів (генерацію оплачує клієнт Cursor/Claude рев’юера) та напряму перевикористовує наші Zod-схеми.',
-      ru: 'Перспективный бесплатный шоукейс для этапа доработки бэкенда: в отличие от живого чата, @nestjs/mcp стоит $0 серверных токенов (генерацию выполняет сам Cursor/Claude ревьюера) и нативно ложится на наши Zod-контракты.',
+      en: 'Immediately surfaces our NestJS 12 pagination, FinOps, and microservice endpoints in the UI while establishing the SystemCapabilitiesSchema contract used by Redis, AI Gateway, S3/R2, and Telegram Bot capability gating.',
+      uk: 'Миттєво виводить у інтерфейс ендпоінти Cursor/Offset пагінації, FinOps і TCP-телеметрії NestJS 12 та закладає контракт SystemCapabilitiesSchema для Redis, AI Gateway, S3/R2 і Telegram-бота.',
+      ru: 'Мгновенно выводит в UI эндпоинты Cursor/Offset пагинации, FinOps и TCP-телеметрии NestJS 12, одновременно закладывая контракт SystemCapabilitiesSchema для Redis, AI Gateway, S3/R2 и Telegram-бота.',
     },
     pros: {
       en: [
-        '$0 ongoing LLM API cost — zero server API keys required',
-        'Demonstrates cutting-edge NestJS 12 MCP ecosystem mastery in live technical interviews',
+        'Zero wasted backend code: reviewers inspect real Cursor (useInfiniteQuery) and Offset pagination in DevTools Network Tab',
+        'Single source of truth (/api/capabilities) for active vs. fallback infrastructure modes without leaking secrets',
       ],
       uk: [
-        '$0 витрат на LLM API — сервер взагалі не потребує платних ключів моделей',
-        'Наочна демонстрація володіння найновішим стеком NestJS 12 MCP на співбесіді',
+        'Жодного «мертвого» коду на бекенді: рев’юер бачить живу Cursor (useInfiniteQuery) та Offset пагінацію прямо в Network Tab',
+        'Єдиний безпечний контракт (/api/capabilities) для індикації активних сервісів та In-Memory фолбеків без витоку ключів',
       ],
       ru: [
-        '$0 расходов на токены LLM API — на сервере вообще не нужны платные ключи провайдеров',
-        'Яркая демонстрация владения свежайшей экосистемой NestJS 12 MCP для техлида/CTO',
+        'Никакого «спящего» кода на API: тимлид видит живую Cursor (useInfiniteQuery) и Offset пагинацию прямо в Network Tab',
+        'Единый безопасный контракт (/api/capabilities) для отображения активных сервисов и In-Memory фолбэков без утечки ключей',
       ],
     },
     constraints: {
       en: [
-        'Must ship strictly after @nestjs/throttler (P1) with hard per-IP quotas (e.g. 20 req/min) and SSE session caps to protect 512 MB free-tier containers.',
-        'Strictly Read-Only scope with bounded Zod limits (limit <= 17) and strict isolation of ADMIN-only NDA commercial metrics.',
+        'Page shell must remain SSG-compatible for Docker/CI builds while hydrating live pagination & SSE streams on the client',
       ],
       uk: [
-        'Запускати виключно після @nestjs/throttler (P1) із жорстким лімітом запитів за IP (20 req/хв) та обмеженням активних сесій.',
-        'Суворий Read-Only контур із лімітами Zod (limit <= 17) та ізоляцією закритих комерційних NDA-метрик.',
+        'Оболонка сторінки має залишатися SSG-сумісною для збірки в Docker/CI, підвантажуючи живу пагінацію та SSE на клієнті',
       ],
       ru: [
-        'Внедрять строго после настройки @nestjs/throttler (P1) с жёстким лимитом по IP (20 req/мин) и потолком активных сессий.',
-        'Строго Read-Only контур без мутаций БД, с верхними лимитами в Zod (limit <= 17) и изоляцией закрытых коммерческих NDA-метрик.',
+        'Оболочка страницы должна оставаться SSG-совместимой для сборки в Docker/CI, подгружая живую пагинацию и SSE на клиенте',
       ],
     },
   },
   {
-    id: 'ai-rag-chat-vs-cmdk',
-    status: 'deferred',
-    kind: 'idea',
-    priority: 'P3',
-    effort: 'L',
+    id: 'seo-og-error-boundaries',
+    status: 'shipped',
+    kind: 'ui-ux',
+    priority: 'P1',
+    effort: 'S',
     title: {
-      en: 'Live @nestjs/ai Agent ("Ask My CV / Second Brain" behind JWT Auth) vs Static Cmd+K',
-      uk: 'Живий агент на @nestjs/ai («Запитай моє CV» під захистом JWT Auth) проти Cmd+K',
-      ru: 'Живой агент на @nestjs/ai («Спроси моё CV» под защитой JWT Auth) против Cmd+K',
+      en: 'Production SEO (Sitemap / Robots / llms.txt), Localized Error Boundaries & Docker Demo',
+      uk: 'Production SEO (Sitemap / Robots / llms.txt), локалізовані Error Boundaries і Docker Demo',
+      ru: 'Production SEO (Sitemap / Robots / llms.txt), локализованные Error Boundaries и Docker Demo',
     },
     summary: {
-      en: 'Conversational LLM assistant built on @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, model fallbacks) gated behind our HttpOnly JWT auth cookie.',
-      uk: 'Діалоговий LLM-асистент на базі @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, фолбеки моделей) під захистом нашої HttpOnly JWT-куки.',
-      ru: 'Диалоговый LLM-ассистент на базе @nestjs/ai (AiModule.forRoot, @AgentFunction + Zod, фолбэки моделей) под защитой нашей HttpOnly JWT-куки.',
+      en: 'Shipped sitemap.ts (all localized SSG routes with hreflang), robots.ts, /llms.txt AI manifest, Obsidian Editorial Dark opengraph-image.tsx (1200x630) & terminal >_ icon.tsx, localized [locale]/not-found.tsx & error.tsx, and clean separation between 1-command Docker demo and strict production secrets.',
+      uk: 'Додано sitemap.ts (усі локалізовані SSG-маршрути з hreflang), robots.ts, AI-маніфест /llms.txt, Obsidian Editorial Dark opengraph-image.tsx (1200x630) та іконки >_ icon.tsx, локалізовані not-found.tsx / error.tsx та розділено 1-командне Docker Demo і суворі прод-секрети.',
+      ru: 'Добавлены sitemap.ts (все локализованные SSG-роуты с hreflang), robots.ts, AI-манифест /llms.txt, карточки Obsidian Editorial Dark opengraph-image.tsx (1200x630) и иконки >_ icon.tsx, локализованные not-found.tsx / error.tsx и разделены 1-командное Docker Demo и строгие прод-секреты.',
     },
     rationale: {
-      en: 'While the public $0/mo read-only concierge is shipped via zero-dep Native fetch, paid @nestjs/ai agents (generateObject pipelines, @AgentFunction RBAC tools, multi-vendor proprietary APIs) remain consciously deferred until a commercial product warrants recurring token spend (blueprint documented in nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
-      uk: 'Публічний $0/міс read-only консьєрж уже реалізовано на zero-dep Native fetch, а платні агенти на @nestjs/ai (generateObject пайплайни, @AgentFunction RBAC-інструменти, мультивендорні API) свідомо відкладено до комерційного сценарію (blueprint описано в nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
-      ru: 'Публичный $0/мес read-only консьерж уже реализован на zero-dep Native fetch, а платные агенты на @nestjs/ai (generateObject пайплайны, @AgentFunction RBAC-инструменты, мультивендорные API) осознанно отложены до коммерческого сценария (blueprint описан в nestjs/ai-mcp/nestjs-ai-enterprise-blueprint).',
+      en: 'Delivers full EN/UA/RU search indexing, branded 1200x630 social preview cards, localized 404/Error recovery, and effortless docker compose up --build without API keys while keeping strict fail-fast validation in docker-compose.prod.yml.',
+      uk: 'Забезпечує EN/UA/RU пошукову індексацію, брендовані 1200x630 картки-прев’ю, локалізовані 404/Error-сторінки та безшовний docker compose up --build без API-ключів при жорсткому fail-fast у docker-compose.prod.yml.',
+      ru: 'Обеспечивает EN/UA/RU индексацию, брендированные 1200x630 карточки-превью, локализованные 404/Error-страницы и лёгкий запуск docker compose up --build без API-ключей при строгой защите в docker-compose.prod.yml.',
     },
     pros: {
       en: [
-        'Natural-language Q&A for recruiters ("Summarize Stanislav’s FinTech & D3.js experience")',
-        'AiModule natively enforces maxOutputTokens, pricing tracking, and Claude -> GPT fallbacks',
+        'Full EN/UA/RU SEO sitemap coverage + branded 1200x630 OpenGraph cards & terminal >_ favicons via next/og',
+        '1-command Docker onboarding for reviewers with zero manual .env edits while docker-compose.prod.yml enforces strict secrets',
       ],
       uk: [
-        'Відповіді природною мовою для рекрутерів («Підсумуй досвід зі Stripe та D3.js»)',
-        'AiModule із коробки контролює maxOutputTokens, ціну запиту та фолбек Claude -> GPT',
+        'Повне EN/UA/RU SEO-покриття + брендовані 1200x630 OpenGraph-картки та іконки >_ через next/og',
+        'Запуск через Docker однією командою без ручного налаштування .env при суворому захисті docker-compose.prod.yml',
       ],
       ru: [
-        'Ответы естественным языком для рекрутеров («Резюмируй опыт со Stripe, D3.js и высокими нагрузками»)',
-        'AiModule из коробки даёт жёсткий лимит maxOutputTokens, подсчёт цены и авто-фолбэк Claude -> GPT',
+        'Полная EN/UA/RU индексация + брендированные 1200x630 OpenGraph-карточки и фавиконки >_ через next/og',
+        'Запуск в Docker одной командой без ручного создания .env при строгой защите в docker-compose.prod.yml',
       ],
     },
     constraints: {
       en: [
-        'Requires recurring paid LLM token budget, response caching for common questions, and prompt-injection defenses.',
-        'Adds 800–2000ms streaming latency where deterministic Cmd+K search responds instantaneously offline.',
+        'Uses the built-in offline Satori font buffer so social preview cards build deterministically in air-gapped Docker/CI environments',
       ],
       uk: [
-        'Вимагає постійного бюджету на платні токени LLM, кешування частих запитань і захисту від prompt-injection.',
-        'Додає 800–2000 мс мережевої затримки там, де детермінований пошук Cmd+K відповідає миттєво.',
+        'Використовує вбудований офлайн-буфер шрифту Satori, щоб картки стабільно збиралися в ізольованих Docker/CI середовищах',
       ],
       ru: [
-        'Требует постоянного бюджета на платные токены LLM, кэша частых вопросов и защиты от prompt-injection.',
-        'Добавляет 800–2000 мс сетевой задержки там, где детерминированный поиск Cmd+K отвечает мгновенно и оффлайн.',
+        'Использует встроенный офлайн-буфер шрифта Satori, чтобы карточки гарантированно собирались в изолированных Docker/CI контейнерах',
       ],
     },
   },

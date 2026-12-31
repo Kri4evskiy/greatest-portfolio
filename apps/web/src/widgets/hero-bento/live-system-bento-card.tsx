@@ -2,42 +2,27 @@
 
 import type { AuthModalOpenSource } from '@repo/shared-schemas'
 import { Button, HairlineRowButton } from '@repo/ui'
-import { ArrowUpRight, Flame, KeyRound, Lock } from 'lucide-react'
+import { ArrowUpRight, KeyRound, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { type PointerEvent, useMemo, useRef } from 'react'
-import { useTrendingArticles } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
+import { type PointerEvent, useRef } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
-import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
-export interface BentoArticleProjection {
-  slug: string
-  routePath: string
-  title: string
-}
-
 interface LiveSystemBentoCardProps {
-  articleMap: Record<string, BentoArticleProjection>
-  defaultTrending: readonly BentoArticleProjection[]
   architectureNotesCount: number
   labCount: number
 }
 
-export function LiveSystemBentoCard({
-  articleMap,
-  defaultTrending,
-  architectureNotesCount,
-  labCount,
-}: LiveSystemBentoCardProps) {
-  const t = useTranslations('Hero.bento')
+export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSystemBentoCardProps) {
+  const t = useTranslations('LiveSystemBento')
   const router = useRouter()
   const { openAuthModal } = useUIActions()
   const { data: profile } = useVisitorProfile()
   const { data: capabilities, isPending: isCapabilitiesPending, isError: isCapabilitiesError } = useSystemCapabilities()
-  const { data: trendingResponse } = useTrendingArticles(3)
 
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -72,38 +57,6 @@ export function LiveSystemBentoCard({
     trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source })
     openAuthModal(href)
   }
-
-  // Merge live Redis ZSET trending slugs with server-projected titles/paths (Zero-CLS fallback to featured notes)
-  const resolvedTrending = useMemo((): {
-    isLiveRedis: boolean
-    items: Array<BentoArticleProjection & { viewsCount?: number | undefined }>
-  } => {
-    const liveItems = trendingResponse?.items ?? []
-    const matched: Array<BentoArticleProjection & { viewsCount?: number | undefined }> = []
-
-    for (const entry of liveItems) {
-      const projection = articleMap[entry.slug]
-      if (projection) {
-        matched.push({
-          ...projection,
-          viewsCount: entry.viewsCount,
-        })
-      }
-      if (matched.length === 3) break
-    }
-
-    if (matched.length > 0) {
-      return {
-        isLiveRedis: trendingResponse?.source === 'redis-zset',
-        items: matched,
-      }
-    }
-
-    return {
-      isLiveRedis: false,
-      items: defaultTrending.slice(0, 3).map((item) => ({ ...item })),
-    }
-  }, [articleMap, defaultTrending, trendingResponse])
 
   return (
     <div
@@ -158,7 +111,7 @@ export function LiveSystemBentoCard({
         </div>
 
         {/* 2. Platform Access Doors & Auth Funnel CTA */}
-        <div className="space-y-2 border-b border-border/60 pb-3">
+        <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
               {t('platformHeading')}
@@ -262,41 +215,6 @@ export function LiveSystemBentoCard({
               <ArrowUpRight className="h-3.5 w-3.5 text-brand-accent" />
             </Button>
           )}
-        </div>
-
-        {/* 3. Trending Notes (Redis ZSET with Zero-CLS SSR Fallback) */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              <Flame className="h-3 w-3 text-brand-accent" />
-              <span>{t('trendingHeading')}</span>
-            </span>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              {resolvedTrending.isLiveRedis ? t('trendingRedisBadge') : t('trendingCuratedBadge')}
-            </span>
-          </div>
-
-          <div className="min-h-[4.75rem] divide-y divide-border/45">
-            {resolvedTrending.items.map((item) => {
-              const href = buildKnowledgeBasePath(item.routePath)
-              return (
-                <HairlineRowButton
-                  key={item.slug}
-                  onClick={() => openProtectedTarget(href, 'bento_trending_note')}
-                  className="group flex items-center justify-between gap-2 py-1 text-xs hover:text-brand-accent"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    {!isUnlocked ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground/70" /> : null}
-                    <span className="truncate text-foreground/90 group-hover:text-brand-accent">{item.title}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
-                    {typeof item.viewsCount === 'number' && item.viewsCount > 0 ? <span>{item.viewsCount}</span> : null}
-                    <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-                  </span>
-                </HairlineRowButton>
-              )
-            })}
-          </div>
         </div>
       </div>
     </div>

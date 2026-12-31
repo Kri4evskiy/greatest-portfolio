@@ -123,7 +123,7 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
               setCategoryFilter(matched)
             }
           }}
-          className="min-w-0 overflow-x-auto overflow-y-hidden"
+          className="min-w-0 overflow-x-auto overflow-y-hidden border-b border-border/70 lg:border-b-0"
         >
           <TabsList variant="underline" className="w-max border-b-0">
             {CATEGORIES.map((category) => (
@@ -156,7 +156,9 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
               >
                 <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
                   <span>
-                    #{String(item.adrNumber).padStart(2, '0')} · {item.category}
+                    <span className="font-medium text-brand-accent">#{String(item.adrNumber).padStart(2, '0')}</span>
+                    <span className="mx-1.5 text-border">·</span>
+                    <span>{item.category}</span>
                   </span>
                   <span>
                     {item.level} · {item.scope}

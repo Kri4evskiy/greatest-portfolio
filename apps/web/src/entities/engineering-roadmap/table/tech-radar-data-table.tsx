@@ -52,23 +52,26 @@ export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: D
   })
 
   return (
-    <div className="hidden overflow-x-auto rounded-lg border border-border bg-card shadow-xs md:block">
+    <div className="hidden overflow-x-auto border-y border-border/60 md:block">
       <table className="w-full border-collapse text-left text-sm">
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id} className="border-b border-border bg-muted/40">
+            <tr key={headerGroup.id} className="border-b border-border/70 bg-surface-subtle/40">
               {headerGroup.headers.map((header) => (
-                <th key={header.id} className="px-3.5 py-2.5 font-mono text-xs font-semibold text-muted-foreground">
+                <th
+                  key={header.id}
+                  className="px-3.5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground"
+                >
                   {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                 </th>
               ))}
             </tr>
           ))}
         </thead>
-        <tbody className="divide-y divide-border/70">
+        <tbody className="divide-y divide-border/60">
           {table.getRowModel().rows.length > 0 ? (
             table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="transition-colors hover:bg-muted/30">
+              <tr key={row.id} className="group transition-colors hover:bg-surface-subtle/60">
                 {row.getAllCells().map((cell) => (
                   <td key={cell.id} className="px-3.5 py-3 align-middle">
                     <table.FlexRender cell={cell} />

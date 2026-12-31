@@ -6,9 +6,10 @@ import { CaseStudyArchiveRow, CaseStudyReadButton } from './case-study-controls'
 interface CaseStudyConfig {
   id:
     | 'this-project-engine'
+    | 'ai-gateway-multi-llm'
+    | 'zero-trust-jwt-sse'
     | 'monorepo-adr'
     | 'react19-compiler-d3'
-    | 'zero-trust-jwt-sse'
     | 'offline-first-compiler-docker'
   tags: readonly string[]
   articleSlug: string
@@ -19,10 +20,22 @@ interface CaseStudyConfig {
 const CASE_STUDY_CONFIGS: readonly CaseStudyConfig[] = [
   {
     id: 'this-project-engine',
-    tags: ['Server MDX AST', 'Dual-Theme Shiki', 'Lazy Cmd+K', '3-Tier Multi-Slug', 'Mobile-First'],
+    tags: ['Zero-Eval HAST MDX', 'Dual-Theme Shiki v4', 'SSG Cmd+K', '3-Tier Multi-Slug', 'Route-Split RSC'],
     articleSlug: 'knowledge-engine/server-mdx-ast-dual-theme-shiki',
     articleCategory: 'this-project',
     isFlagship: true,
+  },
+  {
+    id: 'ai-gateway-multi-llm',
+    tags: ['Native Fetch', 'Multi-LLM Failover', 'Turnstile', '6-Key Redis Lua', 'MiniSearch BM25'],
+    articleSlug: 'ai-gateway/provider-agnostic-ai-gateway-architecture-and-security',
+    articleCategory: 'this-project',
+  },
+  {
+    id: 'zero-trust-jwt-sse',
+    tags: ['scrypt + OTP', 'HttpOnly JWT + Refresh', 'OAuth PKCE', 'Edge Web Crypto', 'Redis Revocation'],
+    articleSlug: 'security/production-auth-scrypt-dual-token-otp',
+    articleCategory: 'this-project',
   },
   {
     id: 'monorepo-adr',
@@ -35,12 +48,6 @@ const CASE_STUDY_CONFIGS: readonly CaseStudyConfig[] = [
     tags: ['React 19 Compiler', 'Next.js 16', 'D3.js', 'Zustand', 'SSG'],
     articleSlug: 'react-18-vs-19/rendering-diff-d3',
     articleCategory: 'react',
-  },
-  {
-    id: 'zero-trust-jwt-sse',
-    tags: ['NestJS', 'JWT HttpOnly', 'Prisma ORM', 'Microservices', 'RxJS SSE'],
-    articleSlug: 'security/nestjs-jwt-httponly-prisma-sse',
-    articleCategory: 'nestjs-prisma',
   },
   {
     id: 'offline-first-compiler-docker',

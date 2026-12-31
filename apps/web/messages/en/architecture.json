@@ -5,47 +5,79 @@
     "backToOverview": "Back to Profile",
     "eyebrow": "ARCHITECTURE & DECISIONS",
     "title": "Monorepo Architecture, {count} ADRs & Backlog",
-    "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to sign in and read its full MDX deep-dive."
+    "subtitle": "Openly inspect every technology choice, architectural trade-off, and live system case study. Click any case study row to sign in and read its full MDX deep-dive.",
+    "statAdrs": "{count} ADRs",
+    "statNotes": "{count} Deep-Dives",
+    "statLabs": "{count} Live Labs",
+    "jumpCaseStudies": "Case Studies",
+    "jumpTechRadar": "Tech Radar",
+    "jumpRoadmap": "Backlog"
+  },
+  "LiveSystemBento": {
+    "statusOnline": "API · Redis · SSE Live",
+    "statusFallback": "API · In-Memory · SSE",
+    "statusChecking": "API · Connecting...",
+    "statusOffline": "Static SSG Shell · Offline-First",
+    "inspectStatus": "Inspect",
+    "platformHeading": "Engineering Workspace",
+    "platformBadgeLocked": "Protected · Edge JWT",
+    "platformBadgeUnlocked": "Unlocked · {role}",
+    "doorNotesTitle": "This Project · {count, plural, one {# Deep-Dive} other {# Deep-Dives}}",
+    "doorNotesMeta": "Architecture blueprint · 0 KB Highlight JS",
+    "doorKbTitle": "Knowledge Base · Full Second Brain",
+    "doorKbMeta": "React, Next.js 16, NestJS, DevOps, SQL",
+    "doorStatusTitle": "System Status · Live Telemetry",
+    "doorStatusMeta": "SSE stream, Capabilities, Redis & Postgres",
+    "doorLabTitle": "Interactive Lab · XYFlow & Redis",
+    "doorLabMeta": "{count, plural, one {# isolated sandbox} other {# isolated sandboxes}} · KB ↔ Lab sync",
+    "unlockCta": "Sign in to unlock",
+    "unlockHint": "1-click Google / GitHub OAuth · Email OTP · HttpOnly JWT",
+    "openWorkspaceCta": "Open Knowledge Base"
   },
   "Projects": {
     "indexLabel": "SELECTED ARCHITECTURE",
     "flagshipBadge": "Flagship Monorepo",
     "title": "Live Monorepo Architecture Case Studies",
-    "subtitle": "Interactive modules built directly inside this repository, linked to in-depth MDX notes and D3.js simulations.",
+    "subtitle": "Production subsystems built directly inside this repository, linked to in-depth MDX deep-dives and interactive sandboxes.",
     "readUnlocked": "Read engineering deep-dive in Knowledge Base",
-    "readLocked": "🔒 Sign in to open article",
+    "readLocked": "Sign in to open article",
     "items": {
       "this-project-engine": {
         "title": "This Platform: 3-Tier Multi-Slug MDX Engine, Server Shiki & Cmd+K Search",
-        "subtitle": "How this dual-purpose CV & Second Brain was architected from scratch: folded multi-slug sidebar, subtopic tabs, 0 KB client JS syntax highlighting, RSC search index, and Mobile-First section navigator.",
-        "metrics": "Flagship Architecture • 0 KB Highlight JS • <5ms Cmd+K"
+        "subtitle": "How this dual-purpose CV & Second Brain was architected from scratch: route-split public pages, Zero-Eval HAST MDX engine, folded multi-slug sidebar, 0 KB client JS dual-theme Shiki, and static SSG Cmd+K search index.",
+        "metrics": "0 KB Highlight JS · <5ms Cmd+K · 3-Tier MDX"
+      },
+      "ai-gateway-multi-llm": {
+        "title": "Provider-Agnostic AI Gateway ($0/mo Multi-LLM, Turnstile & 6-Key Lua)",
+        "subtitle": "Zero-dependency Strategy Pattern over Node 24 native fetch across Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM, and offline fallback with MiniSearch BM25 grounding and anti-VPN quotas.",
+        "metrics": "$0/mo · 4 Cloud Waves + Fallback · 6-Key Lua"
+      },
+      "zero-trust-jwt-sse": {
+        "title": "Full Auth: scrypt, Dual-Token HttpOnly JWT, OAuth PKCE & Zero-SQL Revocation",
+        "subtitle": "Async scrypt + 6-digit OTP, 15m Access / 7d Rotating Refresh with Reuse Detection, server-side Google & GitHub OAuth PKCE S256, and <1ms Edge Web Crypto verification.",
+        "metrics": "0 XSS token leaks · <1ms Edge JWT · Zero-SQL Revoke"
       },
       "monorepo-adr": {
         "title": "Enterprise Monorepo & End-to-End Zod Contracts",
         "subtitle": "Unified pnpm + Turborepo build graph for Next.js 16, NestJS 12 (Native ESM), and the telemetry microservice with end-to-end type safety and zero OpenAPI codegen.",
-        "metrics": "-68% CI build time • 0 API schema drift"
+        "metrics": "-68% CI build time · 0 API schema drift"
       },
       "react19-compiler-d3": {
         "title": "React 18 vs React 19 Compiler & Interactive D3.js Simulations",
         "subtitle": "Deep dive into automatic memoization in React 19, the use() hook, and an interactive render pipeline visualization powered by D3.js + Zustand.",
-        "metrics": "-42% wasted re-renders • 60 FPS SVG Graph"
-      },
-      "zero-trust-jwt-sse": {
-        "title": "Zero-Trust Auth (JWT HttpOnly Cookies) & Real-Time SSE Telemetry",
-        "subtitle": "XSS protection via HttpOnly cookies, dual-layer RBAC in Next.js Edge Proxy + NestJS Guards, and reactive event streaming from a TCP microservice.",
-        "metrics": "0 XSS token leaks • <15ms Edge RBAC check"
+        "metrics": "-42% wasted re-renders · 60 FPS SVG Graph"
       },
       "offline-first-compiler-docker": {
         "title": "IndexedDB Offline-First Cache, React 19 Compiler & Multi-Stage Docker",
         "subtitle": "Persistent TanStack Query cache in IndexedDB (0ms offline reads), React 19 Compiler + RSC bundle diet, and 3-stage Docker builds with turbo prune.",
-        "metrics": "0ms Offline Reads • -32% JS Bundle"
+        "metrics": "0ms Offline Reads · -32% JS Bundle"
       }
     }
   },
   "TechRadar": {
     "indexLabel": "TECH RADAR",
     "title": "Tech Radar Database ({count} Architecture Decision Records)",
-    "subtitle": "Interactive tech-stack database powered by TanStack Table. Click \"Why / Where / How\" on any row to inspect its ADR.",
+    "subtitle": "Interactive stack database powered by TanStack Table v9. Select any row to inspect its ADR (Why / Where / How).",
     "shownCount": "Showing: {filtered} of {total}",
     "allDomains": "All Domains ({count})",
     "searchPlaceholder": "Search stack or ADR...",
@@ -53,12 +85,12 @@
     "colDomain": "Domain",
     "colStatus": "Status",
     "colScope": "Scope",
-    "inspectBtn": "Why / Where / How",
+    "inspectBtn": "Inspect ADR",
     "emptyResult": "No technologies match your search query.",
-    "dialogScopeBadge": "{scope} • {level}",
-    "whyHeading": "1. WHY IT WAS CHOSEN (WHY)",
-    "whereHeading": "2. WHERE IT IS USED IN MONOREPO (WHERE)",
-    "howHeading": "3. HOW IT IS IMPLEMENTED (HOW)"
+    "dialogScopeBadge": "{scope} · {level}",
+    "whyHeading": "01 / WHY IT WAS CHOSEN",
+    "whereHeading": "02 / WHERE IN THE MONOREPO",
+    "howHeading": "03 / HOW IT IS IMPLEMENTED"
   },
   "Roadmap": {
     "indexLabel": "ENGINEERING BACKLOG",
@@ -80,6 +112,6 @@
     "rationaleHeading": "Engineering Rationale (Why Now / Why Deferred)",
     "prosHeading": "Value & Arguments For",
     "constraintsHeading": "Constraints, Cost & Trade-offs",
-    "sourceNote": "Add new ideas, tech debt, and arguments directly in:"
+    "sourceNote": "Living engineering ledger sourced from:"
   }
 }

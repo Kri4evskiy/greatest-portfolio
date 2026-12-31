@@ -5,47 +5,79 @@
     "backToOverview": "Назад к профилю",
     "eyebrow": "АРХИТЕКТУРА И РЕШЕНИЯ",
     "title": "Архитектура системы, {count} ADR и бэклог",
-    "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы войти и открыть полную MDX-статью."
+    "subtitle": "Открытый разбор каждого технологического решения, компромиссов монорепозитория и живых кейсов. Нажмите на любой кейс, чтобы войти и открыть полную MDX-статью.",
+    "statAdrs": "{count} ADR",
+    "statNotes": "{count} разборов",
+    "statLabs": "{count} песочниц",
+    "jumpCaseStudies": "Кейсы",
+    "jumpTechRadar": "Tech Radar",
+    "jumpRoadmap": "Бэклог"
+  },
+  "LiveSystemBento": {
+    "statusOnline": "API · Redis · SSE Онлайн",
+    "statusFallback": "API · In-Memory · SSE",
+    "statusChecking": "API · Подключение...",
+    "statusOffline": "SSG-оболочка · Offline-First",
+    "inspectStatus": "Инспектор",
+    "platformHeading": "Инженерная платформа",
+    "platformBadgeLocked": "Защищено · Edge JWT",
+    "platformBadgeUnlocked": "Открыто · {role}",
+    "doorNotesTitle": "This Project · {count, plural, one {# разбор} few {# разбора} many {# разборов} other {# разбора}}",
+    "doorNotesMeta": "Архитектурный blueprint · 0 КБ JS подсветки",
+    "doorKbTitle": "База знаний · Полный Second Brain",
+    "doorKbMeta": "React, Next.js 16, NestJS, DevOps, SQL",
+    "doorStatusTitle": "System Status · Живая телеметрия",
+    "doorStatusMeta": "SSE-стрим, Capabilities, Redis и Postgres",
+    "doorLabTitle": "Interactive Lab · XYFlow и Redis",
+    "doorLabMeta": "{count, plural, one {# изолированная песочница} few {# изолированные песочницы} many {# изолированных песочниц} other {# изолированные песочницы}} · связь KB ↔ Lab",
+    "unlockCta": "Войти и открыть доступ",
+    "unlockHint": "Вход в 1 клик через Google / GitHub OAuth · Email OTP · HttpOnly JWT",
+    "openWorkspaceCta": "Открыть Базу знаний"
   },
   "Projects": {
     "indexLabel": "ИЗБРАННАЯ АРХИТЕКТУРА",
     "flagshipBadge": "Флагманский монорепо",
     "title": "Живые архитектурные кейсы этого монорепозитория",
-    "subtitle": "Интерактивные модули, реализованные прямо в этом проекте с переходом к подробным MDX-конспектам и D3.js симуляциям.",
+    "subtitle": "Продакшен-подсистемы, реализованные прямо в этом проекте с переходом к подробным MDX-разборам и интерактивным песочницам.",
     "readUnlocked": "Читать инженерный разбор в Базе Знаний",
-    "readLocked": "🔒 Войти и открыть статью",
+    "readLocked": "Войти и открыть статью",
     "items": {
       "this-project-engine": {
         "title": "Эта платформа: 3-уровневый движок MDX, серверный Shiki и поиск Cmd+K",
-        "subtitle": "Как с нуля спроектирован этот портал CV + Вторая память: свёрнутый мультислаг-сайдбар, вкладки подтем, 0 КБ клиентского JS на подсветку кода, RSC-индекс поиска и Mobile-First навигатор.",
-        "metrics": "Флагманский разбор • 0 KB Highlight JS • <5ms Cmd+K"
+        "subtitle": "Как с нуля спроектирован этот портал CV + Вторая память: разделённые публичные маршруты, Zero-Eval HAST MDX-движок, свёрнутый мультислаг-сайдбар, 0 КБ клиентского JS на dual-theme Shiki и статический SSG-индекс поиска Cmd+K.",
+        "metrics": "0 КБ JS подсветки · <5ms Cmd+K · 3-уровневый MDX"
+      },
+      "ai-gateway-multi-llm": {
+        "title": "Provider-Agnostic AI Gateway ($0/мес Multi-LLM, Turnstile и 6-ключевой Lua)",
+        "subtitle": "Zero-dependency Strategy Pattern поверх нативного fetch Node 24 для Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM и офлайн-фолбэка с MiniSearch BM25-граундингом и anti-VPN квотами.",
+        "metrics": "$0/мес · 4 облачные волны + Fallback · 6-Key Lua"
+      },
+      "zero-trust-jwt-sse": {
+        "title": "Full Auth: scrypt, Dual-Token HttpOnly JWT, OAuth PKCE и Zero-SQL отзыв",
+        "subtitle": "Async scrypt + 6-значный OTP, 15m Access / 7d Rotating Refresh с Reuse Detection, серверный Google & GitHub OAuth PKCE S256 и <1ms Edge Web Crypto верификация.",
+        "metrics": "0 утечек XSS · <1ms Edge JWT · Zero-SQL отзыв"
       },
       "monorepo-adr": {
         "title": "Enterprise Monorepo & End-to-End Zod Contracts",
         "subtitle": "Единый граф сборки pnpm + Turborepo для Next.js 16, NestJS 12 (Native ESM) и микросервиса телеметрии со сквозной типизацией без кодогенерации OpenAPI.",
-        "metrics": "-68% времени CI • 0 рассинхронизаций API"
+        "metrics": "-68% времени CI · 0 рассинхронизаций API"
       },
       "react19-compiler-d3": {
         "title": "React 18 vs React 19 Compiler & Interactive D3.js Simulations",
         "subtitle": "Глубокое исследование автоматической мемоизации в React 19, хука use() и визуализация графа рендера на базе D3.js + Zustand.",
-        "metrics": "-42% лишних ререндеров • 60 FPS SVG Graph"
-      },
-      "zero-trust-jwt-sse": {
-        "title": "Zero-Trust Auth (JWT HttpOnly Cookies) & Real-Time SSE Telemetry",
-        "subtitle": "Защита от XSS через HttpOnly куки, проверка ролей на уровне Next.js Edge Proxy + NestJS Guards и реактивный стрим событий из TCP-микросервиса.",
-        "metrics": "0 XSS token leaks • <15ms Edge RBAC check"
+        "metrics": "-42% лишних ререндеров · 60 FPS SVG Graph"
       },
       "offline-first-compiler-docker": {
         "title": "IndexedDB Offline-First Cache, React 19 Compiler & Multi-Stage Docker",
         "subtitle": "Персистентный кэш TanStack Query в IndexedDB (отдача за 0 мс в авиарежиме), React 19 Compiler + RSC-диета бандла и 3-ступенчатая сборка с turbo prune.",
-        "metrics": "0ms Offline Reads • -32% JS Bundle"
+        "metrics": "0ms Offline Reads · -32% JS Bundle"
       }
     }
   },
   "TechRadar": {
     "indexLabel": "TECH RADAR",
     "title": "Tech Radar Database ({count} Architecture Decision Records)",
-    "subtitle": "Интерактивная база данных стека на движке TanStack Table. Нажмите «Почему / Где / Как» на любой строке для просмотра ADR.",
+    "subtitle": "Интерактивная база решений стека на TanStack Table v9. Выберите любую строку, чтобы открыть ADR (Почему / Где / Как).",
     "shownCount": "Показано: {filtered} из {total}",
     "allDomains": "Все домены ({count})",
     "searchPlaceholder": "Поиск по стеку или ADR...",
@@ -53,12 +85,12 @@
     "colDomain": "Домен",
     "colStatus": "Статус",
     "colScope": "Контур",
-    "inspectBtn": "Почему / Где / Как",
+    "inspectBtn": "Открыть ADR",
     "emptyResult": "Ничего не найдено по вашему запросу.",
-    "dialogScopeBadge": "{scope} • {level}",
-    "whyHeading": "1. ПОЧЕМУ ВЫБРАНО (WHY)",
-    "whereHeading": "2. ГДЕ ПРИМЕНЕНО В МОНОРЕПОЗИТОРИИ (WHERE)",
-    "howHeading": "3. КАК РЕАЛИЗОВАНО (HOW)"
+    "dialogScopeBadge": "{scope} · {level}",
+    "whyHeading": "01 / ПОЧЕМУ ВЫБРАНО",
+    "whereHeading": "02 / ГДЕ ПРИМЕНЕНО В МОНОРЕПО",
+    "howHeading": "03 / КАК РЕАЛИЗОВАНО"
   },
   "Roadmap": {
     "indexLabel": "ИНЖЕНЕРНЫЙ БЭКЛОГ",
@@ -80,6 +112,6 @@
     "rationaleHeading": "Инженерная аргументация (Почему сейчас / Почему отложено)",
     "prosHeading": "Ценность и аргументы «За»",
     "constraintsHeading": "Ограничения, цена и компромиссы",
-    "sourceNote": "Добавлять новые идеи, техдолг и аргументы можно напрямую в файле:"
+    "sourceNote": "Источник данных живого бэклога:"
   }
 }

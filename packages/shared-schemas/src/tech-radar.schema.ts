@@ -43,7 +43,7 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
   {
     id: 'jwt-httponly-rbac',
     adrNumber: 2,
-    name: 'Full Auth v2: HttpOnly JWT, Rotating Refresh & OAuth PKCE',
+    name: 'Full Auth: HttpOnly JWT, Rotating Refresh & OAuth PKCE',
     category: 'Backend',
     scope: 'Web ↔ API',
     level: 'Core',
@@ -171,12 +171,12 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
       'В отличие от тяжёлых рантайм-библиотек (MUI/AntD), безголовые примитивы Radix UI + CVA дают полную доступность WAI-ARIA и нулевой lock-in, Tailwind v4 с нативными @starting-style и @container убирает лишний JS-рантайм, а Storybook 11 изолированно проверяет UI.',
     adrWhere: 'Пакет packages/ui (@repo/ui/theme.css), подключаемый в apps/web/src/app/globals.css через @source.',
     adrHow:
-      '2D HSL-токены + Zero-CLS Inter/JetBrains Mono/Lora (next/font) + 18/18 примитивов @repo/ui с 100% покрытием .stories.tsx и автоматическим guard-тестом ui-kit-hygiene.test.ts.',
+      '2D HSL-токены + Zero-CLS Inter/JetBrains Mono/Lora (next/font) + 19/19 примитивов @repo/ui с 100% покрытием .stories.tsx и автоматическим guard-тестом ui-kit-hygiene.test.ts.',
   },
   {
     id: 'tanstack-table-compiler',
     adrNumber: 11,
-    name: 'TanStack Table & React 19 Compiler',
+    name: 'TanStack Table v9 & React 19 Compiler',
     category: 'Frontend',
     scope: 'Web',
     level: 'Core',
@@ -197,7 +197,7 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
     summary: 'CSP-безопасный серверный MDX-движок (без unsafe-eval), dual-theme Shiki и ленивые графы D3.js.',
     adrWhy:
       'Классические MDX-раннеры используют eval/new Function и ломают строгий CSP. Серверный HAST-пайплайн рендерит статьи, директивы и подсветку Shiki с 0 KB лишнего JS, а D3.js и WebP подключаются точечно.',
-    adrWhere: 'apps/web/src/entities/knowledge-content/lib/*, /knowledge-base/* и /lab/*.',
+    adrWhere: 'apps/web/src/entities/knowledge-content/lib/*, /, /knowledge-base/* и /lab/*.',
     adrHow:
       'remark/rehype -> hast-util-to-jsx-runtime, серверный Shiki v4 с mtimeMs-кэшем, Zero-JS директивы :::qa/:::details, WebP next/image и lazy next/dynamic({ ssr: false }) для D3.js.',
   },
@@ -237,7 +237,7 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
     scope: 'Web ↔ API',
     level: 'Production',
     summary:
-      'Full-stack трассировка 5xx-ошибок, Privacy-First продуктовая аналитика, Session Replays и алерты в Telegram.',
+      'Fullstack трассировка 5xx-ошибок, Privacy-First продуктовая аналитика, Session Replays и алерты в Telegram.',
     adrWhy:
       'Продакшен без наблюдаемости — слепой полёт, а прямые запросы к Sentry/PostHog режутся AdBlock у ~70% разработчиков. Same-origin туннели сохраняют жёсткий CSP, а двухслойная очистка PII исключает утечку токенов и email.',
     adrWhere: 'Сквозная интеграция в apps/web (/monitoring, /ingest) и apps/api (instrument.ts, WebhooksModule).',
@@ -326,7 +326,7 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
   {
     id: 'jwt-httponly-rbac',
     adrNumber: 2,
-    name: 'Full Auth v2: HttpOnly JWT, Rotating Refresh & OAuth PKCE',
+    name: 'Full Auth: HttpOnly JWT, Rotating Refresh & OAuth PKCE',
     category: 'Backend',
     scope: 'Web ↔ API',
     level: 'Core',
@@ -453,12 +453,12 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
       'Unlike heavy runtime libraries (MUI/AntD), headless Radix UI primitives + CVA deliver full WAI-ARIA accessibility and zero lock-in, Tailwind v4 native @starting-style and @container eliminate JS animation runtimes, and Storybook 11 enables isolated visual verification.',
     adrWhere: 'Shared package packages/ui (@repo/ui/theme.css) wired into apps/web/src/app/globals.css via @source.',
     adrHow:
-      '2D HSL tokens + Zero-CLS Inter/JetBrains Mono/Lora (next/font) + 18/18 @repo/ui primitives with 100% .stories.tsx coverage and automated ui-kit-hygiene.test.ts enforcement.',
+      '2D HSL tokens + Zero-CLS Inter/JetBrains Mono/Lora (next/font) + 19/19 @repo/ui primitives with 100% .stories.tsx coverage and automated ui-kit-hygiene.test.ts enforcement.',
   },
   {
     id: 'tanstack-table-compiler',
     adrNumber: 11,
-    name: 'TanStack Table & React 19 Compiler',
+    name: 'TanStack Table v9 & React 19 Compiler',
     category: 'Frontend',
     scope: 'Web',
     level: 'Core',
@@ -480,7 +480,7 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     summary: 'CSP-safe server-rendered MDX engine (zero unsafe-eval), dual-theme Shiki, and lazy D3.js graphs.',
     adrWhy:
       'Traditional MDX runners rely on eval/new Function and break strict CSP. A server HAST pipeline renders articles, directives, and Shiki highlighting with 0 KB extra client JS while lazy-loading D3.js and WebP assets.',
-    adrWhere: 'apps/web/src/entities/knowledge-content/lib/*, /knowledge-base/*, and /lab/*.',
+    adrWhere: 'apps/web/src/entities/knowledge-content/lib/*, /, /knowledge-base/*, and /lab/*.',
     adrHow:
       'remark/rehype -> hast-util-to-jsx-runtime, server-side Shiki v4 with mtimeMs caching, Zero-JS :::qa/:::details accordions, WebP next/image, and lazy next/dynamic({ ssr: false }) for D3.js.',
   },
@@ -520,7 +520,7 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     scope: 'Web ↔ API',
     level: 'Production',
     summary:
-      'Full-stack 5xx error tracing, Privacy-First user analytics, Session Replays, and Telegram Admin Ops alerts.',
+      'Fullstack 5xx error tracing, Privacy-First user analytics, Session Replays, and Telegram Admin Ops alerts.',
     adrWhy:
       'Running production without observability is flying blind, and AdBlockers drop ~70% of direct Sentry/PostHog traffic. Same-origin proxies preserve strict CSP while dual-layer PII scrubbing keeps tokens and emails out of telemetry.',
     adrWhere: 'Integrated across apps/web (/monitoring, /ingest) and apps/api (instrument.ts, WebhooksModule).',
@@ -610,7 +610,7 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
   {
     id: 'jwt-httponly-rbac',
     adrNumber: 2,
-    name: 'Full Auth v2: HttpOnly JWT, Rotating Refresh & OAuth PKCE',
+    name: 'Full Auth: HttpOnly JWT, Rotating Refresh & OAuth PKCE',
     category: 'Backend',
     scope: 'Web ↔ API',
     level: 'Core',
@@ -737,12 +737,12 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
       'На відміну від важких рантайм-бібліотек (MUI/AntD), безголові примітиви Radix UI + CVA дають повну доступність WAI-ARIA і нульовий lock-in, Tailwind v4 з нативними @starting-style й @container прибирає зайвий JS-рантайм, а Storybook 11 ізольовано перевіряє UI.',
     adrWhere: 'Пакет packages/ui (@repo/ui/theme.css), що підключається в apps/web/src/app/globals.css через @source.',
     adrHow:
-      '2D HSL-токени + Zero-CLS Inter/JetBrains Mono/Lora (next/font) + 18/18 примітивів @repo/ui зі 100% покриттям .stories.tsx та автоматичним guard-тестом ui-kit-hygiene.test.ts.',
+      '2D HSL-токени + Zero-CLS Inter/JetBrains Mono/Lora (next/font) + 19/19 примітивів @repo/ui зі 100% покриттям .stories.tsx та автоматичним guard-тестом ui-kit-hygiene.test.ts.',
   },
   {
     id: 'tanstack-table-compiler',
     adrNumber: 11,
-    name: 'TanStack Table & React 19 Compiler',
+    name: 'TanStack Table v9 & React 19 Compiler',
     category: 'Frontend',
     scope: 'Web',
     level: 'Core',
@@ -764,7 +764,7 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
     summary: 'CSP-безпечний серверний MDX-рушій (без unsafe-eval), dual-theme Shiki та ліниві графіки D3.js.',
     adrWhy:
       'Класичні MDX-ранери використовують eval/new Function і ламають суворий CSP. Серверний HAST-пайплайн рендерить статті, директиви й підсвітку Shiki з 0 KB зайвого JS, а D3.js і WebP підключаються точково.',
-    adrWhere: 'apps/web/src/entities/knowledge-content/lib/*, /knowledge-base/* та /lab/*.',
+    adrWhere: 'apps/web/src/entities/knowledge-content/lib/*, /, /knowledge-base/* та /lab/*.',
     adrHow:
       'remark/rehype -> hast-util-to-jsx-runtime, серверний Shiki v4 із mtimeMs-кешем, Zero-JS директиви :::qa/:::details, WebP next/image та lazy next/dynamic({ ssr: false }) для D3.js.',
   },
@@ -804,7 +804,7 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
     scope: 'Web ↔ API',
     level: 'Production',
     summary:
-      'Full-stack трасування 5xx-помилок, Privacy-First продуктова аналітика, Session Replays та алерти в Telegram.',
+      'Fullstack трасування 5xx-помилок, Privacy-First продуктова аналітика, Session Replays та алерти в Telegram.',
     adrWhy:
       'Продакшен без спостережуваності — сліпий політ, а прямі запити до Sentry/PostHog ріжуться AdBlock у ~70% розробників. Same-origin тунелі зберігають жорсткий CSP, а двошарове очищення PII виключає витік токенів і email.',
     adrWhere: 'Наскрізна інтеграція в apps/web (/monitoring, /ingest) та apps/api (instrument.ts, WebhooksModule).',
