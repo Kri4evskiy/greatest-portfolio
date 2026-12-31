@@ -15,7 +15,7 @@ import type { CvDocumentsCollection, CvDocumentVariant, CvFileMetadata } from '.
 
 type CvViewMode = 'pdf' | 'structured'
 
-export function CvDownloadActions({ cvMeta }: { cvMeta: CvFileMetadata }) {
+function CvDownloadActions({ cvMeta }: { cvMeta: CvFileMetadata }) {
   const t = useTranslations('CvPage')
 
   const handleDownloadClick = (source: string) => {

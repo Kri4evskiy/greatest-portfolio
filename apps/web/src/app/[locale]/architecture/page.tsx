@@ -115,7 +115,7 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
             </div>
           </div>
 
-          <LiveSystemBentoCard locale={resolvedLocale} articleMap={articleMap} defaultTrending={defaultTrending} />
+          <LiveSystemBentoCard articleMap={articleMap} defaultTrending={defaultTrending} />
         </header>
 
         <WorkfolioProjectsSection locale={resolvedLocale} />

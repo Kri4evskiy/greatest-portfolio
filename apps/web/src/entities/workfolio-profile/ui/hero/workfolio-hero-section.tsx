@@ -23,12 +23,20 @@ export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale
 
           <div className="relative z-10 space-y-6">
             {/* Quiet availability status strip */}
-            <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <span aria-hidden="true" className="relative flex h-2 w-2 shrink-0">
+            <div className="inline-flex items-start gap-2 text-xs text-muted-foreground sm:items-center">
+              <span aria-hidden="true" className="relative mt-1 flex h-2 w-2 shrink-0 sm:mt-0">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-70" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
               </span>
-              <span className="font-mono text-[11px] sm:text-xs">{t('statusLine')}</span>
+              <span className="font-mono text-[11px] leading-snug sm:text-xs">
+                <span>{t('statusLine')}</span>{' '}
+                <span className="whitespace-nowrap">
+                  <span aria-hidden="true" className="mr-1.5 text-muted-foreground/60">
+                    ·
+                  </span>
+                  {t('statusLocation')}
+                </span>
+              </span>
             </div>
 
             <div className="space-y-4">

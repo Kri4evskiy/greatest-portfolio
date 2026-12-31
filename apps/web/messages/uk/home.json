@@ -1,6 +1,7 @@
 {
   "Hero": {
-    "statusLine": "Відкритий до ролей Senior Fullstack / Frontend · Київ / Віддалено",
+    "statusLine": "Відкритий до ролей Senior Fullstack / Frontend",
+    "statusLocation": "Київ / Віддалено",
     "headlinePrefix": "Senior Fullstack інженер, який будує",
     "headlineAccent": "надійні",
     "headlineSuffix": "веб-системи.",
@@ -103,7 +104,6 @@
     "verifyAllOnLinkedIn": "Перевірити всі 8 на LinkedIn",
     "originalBadge": "Оригінал · EN",
     "readMore": "Читати повністю",
-    "readLess": "Згорнути",
     "carouselAria": "Карусель рекомендацій колег і керівників",
     "prevSlide": "Попередня рекомендація",
     "nextSlide": "Наступна рекомендація",

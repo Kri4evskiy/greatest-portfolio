@@ -13,7 +13,7 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
 
   return (
     <footer className="mt-20 border-t border-border/60 bg-surface-subtle/60 sm:mt-28">
-      <div className="mx-auto max-w-336 space-y-6 px-4 pt-10 pb-20 sm:px-6 sm:pt-10 sm:pb-20">
+      <div className="mx-auto max-w-336 space-y-6 px-4 pt-10 pb-20 sm:px-6 sm:pb-24">
         {/* Top Row: Editorial Identity & Clean Contact Strip */}
         <div className="flex flex-col justify-between gap-5 border-b border-border/60 pb-6 md:flex-row md:items-end">
           <div className="space-y-1.5">
@@ -30,7 +30,7 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs md:justify-end">
             <Link
               href={APP_ROUTES.architecture}
               className="group inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-brand-accent"
@@ -81,38 +81,40 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
           </div>
         </div>
 
-        {/* Bottom Row: Designer Colophon (Typography · Interactive Palette Swatches · Live SSE) */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted-foreground">
-            <a
-              href={AUTHOR_PROFILE.contacts.repoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-mono font-medium text-foreground underline-offset-4 transition-colors hover:text-brand-accent hover:underline"
-            >
-              Kri4evskiy/greatest-portfolio
-            </a>
-            <span aria-hidden="true" className="text-border">
-              /
-            </span>
-            <span className="font-mono">{t('colophonTypography')}</span>
-            <span aria-hidden="true" className="hidden text-border sm:inline">
-              /
-            </span>
-            <PaletteSwatches label={t('colophonPaletteLabel')} />
-            <span aria-hidden="true" className="hidden text-border sm:inline">
-              /
-            </span>
-            <Link
-              href={APP_ROUTES.privacy}
-              className="underline-offset-4 transition-colors hover:text-brand-accent hover:underline"
-            >
-              {t('privacyPolicy')}
-            </Link>
+        {/* Bottom Row: 2-Row Balanced Colophon (Left: Repo/Fonts + Palette/Privacy · Right: Stack + Live SSE) */}
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-2 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <a
+                href={AUTHOR_PROFILE.contacts.repoUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono font-medium text-foreground underline-offset-4 transition-colors hover:text-brand-accent hover:underline"
+              >
+                Kri4evskiy/greatest-portfolio
+              </a>
+              <span aria-hidden="true" className="hidden text-border sm:inline">
+                /
+              </span>
+              <span className="font-mono">{t('colophonTypography')}</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <PaletteSwatches label={t('colophonPaletteLabel')} />
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <Link
+                href={APP_ROUTES.privacy}
+                className="underline-offset-4 transition-colors hover:text-brand-accent hover:underline"
+              >
+                {t('privacyPolicy')}
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="hidden font-mono text-[11px] text-muted-foreground xl:inline">{t('colophonStack')}</span>
+          <div className="flex flex-col gap-2 lg:items-end">
+            <span className="font-mono text-[11px] text-muted-foreground lg:text-right">{t('colophonStack')}</span>
             <FooterSseStatus waitingLabel={t('waitingPulse')} inspectLabel={t('inspectLiveApi')} />
           </div>
         </div>

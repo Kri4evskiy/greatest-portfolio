@@ -1,6 +1,7 @@
 {
   "Hero": {
-    "statusLine": "Открыт к ролям Senior Fullstack / Frontend · Киев / Удалённо",
+    "statusLine": "Открыт к ролям Senior Fullstack / Frontend",
+    "statusLocation": "Киев / Удалённо",
     "headlinePrefix": "Senior Fullstack инженер, создающий",
     "headlineAccent": "надёжные",
     "headlineSuffix": "веб-системы.",
@@ -103,7 +104,6 @@
     "verifyAllOnLinkedIn": "Проверить все 8 на LinkedIn",
     "originalBadge": "Оригинал · EN",
     "readMore": "Читать полностью",
-    "readLess": "Свернуть",
     "carouselAria": "Карусель рекомендаций коллег и руководителей",
     "prevSlide": "Предыдущая рекомендация",
     "nextSlide": "Следующая рекомендация",

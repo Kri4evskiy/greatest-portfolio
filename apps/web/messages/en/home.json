@@ -1,6 +1,7 @@
 {
   "Hero": {
-    "statusLine": "Open to Senior Fullstack / Frontend roles · Kyiv / Remote",
+    "statusLine": "Open to Senior Fullstack / Frontend roles",
+    "statusLocation": "Kyiv / Remote",
     "headlinePrefix": "Senior Fullstack Engineer building",
     "headlineAccent": "resilient",
     "headlineSuffix": "web systems.",
@@ -103,7 +104,6 @@
     "verifyAllOnLinkedIn": "Verify all 8 on LinkedIn",
     "originalBadge": "Original · EN",
     "readMore": "Read more",
-    "readLess": "Show less",
     "carouselAria": "Peer and manager recommendations carousel",
     "prevSlide": "Previous recommendation",
     "nextSlide": "Next recommendation",

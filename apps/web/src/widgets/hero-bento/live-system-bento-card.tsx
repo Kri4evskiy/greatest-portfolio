@@ -1,6 +1,6 @@
 'use client'
 
-import { type AuthModalOpenSource, type SupportedLocale } from '@repo/shared-schemas'
+import type { AuthModalOpenSource } from '@repo/shared-schemas'
 import { Button, HairlineRowButton } from '@repo/ui'
 import { ArrowUpRight, Flame, KeyRound, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -20,7 +20,6 @@ export interface BentoArticleProjection {
 }
 
 interface LiveSystemBentoCardProps {
-  locale: SupportedLocale
   articleMap: Record<string, BentoArticleProjection>
   defaultTrending: readonly BentoArticleProjection[]
 }

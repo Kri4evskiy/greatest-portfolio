@@ -118,10 +118,3 @@ export const getCvDocumentsCollection = cache(function getCvDocumentsCollection(
     variants,
   }
 })
-
-/**
- * Returns the primary (default ATS monochrome) CV PDF metadata.
- */
-export const getLatestCvFileMetadata = cache(function getLatestCvFileMetadata(): CvFileMetadata {
-  return getCvDocumentsCollection().primary
-})
