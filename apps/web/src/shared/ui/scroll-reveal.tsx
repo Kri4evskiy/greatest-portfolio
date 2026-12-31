@@ -16,9 +16,13 @@ interface ScrollRevealProps {
  */
 export function ScrollReveal({ children, className }: ScrollRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const hasRevealedRef = useRef(false)
   const [revealState, setRevealState] = useState<ScrollRevealState>('visible')
 
   useEffect(() => {
+    if (hasRevealedRef.current) {
+      return
+    }
     const node = containerRef.current
     if (!node || typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
       return
@@ -27,11 +31,13 @@ export function ScrollReveal({ children, className }: ScrollRevealProps) {
       return
     }
     if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      hasRevealedRef.current = true
       return
     }
 
     const rect = node.getBoundingClientRect()
     if (rect.top < window.innerHeight) {
+      hasRevealedRef.current = true
       setRevealState('visible')
       return
     }
@@ -46,6 +52,7 @@ export function ScrollReveal({ children, className }: ScrollRevealProps) {
         }
         if (entries.some((entry) => entry.isIntersecting || entry.boundingClientRect.top < 0)) {
           revealed = true
+          hasRevealedRef.current = true
           setRevealState('visible')
           observer.disconnect()
         }

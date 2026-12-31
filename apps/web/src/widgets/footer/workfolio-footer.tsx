@@ -12,7 +12,7 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
   const t = await getTranslations({ locale, namespace: 'Footer' })
 
   return (
-    <footer className="mt-20 border-t border-border/60 bg-surface-subtle/60 sm:mt-28">
+    <footer className="mt-20 border-t border-border/60 bg-surface-subtle/60 print:hidden sm:mt-28">
       <div className="mx-auto max-w-336 space-y-6 px-4 pt-10 pb-20 sm:px-6 sm:pb-24">
         {/* Top Row: Editorial Identity & Clean Contact Strip */}
         <div className="flex flex-col justify-between gap-5 border-b border-border/60 pb-6 md:flex-row md:items-end">

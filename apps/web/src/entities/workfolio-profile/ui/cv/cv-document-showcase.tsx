@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { getTranslations } from 'next-intl/server'
 import { Link } from '@/shared/i18n/navigation'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
+import { ScrollReveal } from '@/shared/ui/scroll-reveal'
 import {
   AUTHOR_CERTIFICATIONS,
   AUTHOR_PROFILE,
@@ -55,7 +56,9 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
         <HairlineList>
           {AUTHOR_SKILL_GROUPS.map((group) => (
             <HairlineRow key={group.id} className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:items-baseline sm:gap-6">
-              <span className="font-mono text-xs text-muted-foreground">{pickLocalized(group.label, locale)}</span>
+              <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                {pickLocalized(group.label, locale)}
+              </span>
               <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
             </HairlineRow>
           ))}
@@ -65,13 +68,11 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
       <CvResumeSection heading={t('experienceHeading')} layout="stack">
         <div className="divide-y divide-border/60 border-y border-border/60">
           {COMMERCIAL_EXPERIENCE.map((role) => (
-            <ExperienceTimelineRow
-              key={role.id}
-              item={role}
-              locale={locale}
-              impactLabel={t('impactLabel')}
-              variant="cv"
-            />
+            <div key={role.id}>
+              <ScrollReveal>
+                <ExperienceTimelineRow item={role} locale={locale} impactLabel={t('impactLabel')} variant="cv" />
+              </ScrollReveal>
+            </div>
           ))}
         </div>
       </CvResumeSection>
@@ -88,43 +89,45 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
           />
         }
       >
-        <HairlineList>
-          {AUTHOR_CERTIFICATIONS.map((cert) => (
-            <HairlineRow
-              key={cert.id}
-              className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center sm:gap-6"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium text-foreground">{cert.title}</p>
-                <p className="font-mono text-[11px] text-muted-foreground">
-                  <span>{cert.issuer}</span>
-                  <span className="mx-1.5 text-border">·</span>
-                  <span>{pickLocalized(cert.dateLabel, locale)}</span>
-                  <span className="mx-1.5 text-border">·</span>
-                  <span>
-                    {t('credentialIdLabel')}: {cert.credentialId}
-                  </span>
-                </p>
-              </div>
+        <ScrollReveal>
+          <HairlineList>
+            {AUTHOR_CERTIFICATIONS.map((cert) => (
+              <HairlineRow
+                key={cert.id}
+                className="flex flex-col justify-between gap-2 py-4 print:break-inside-avoid sm:flex-row sm:items-center sm:gap-6"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium text-foreground">{cert.title}</p>
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    <span>{cert.issuer}</span>
+                    <span className="mx-1.5 text-border">·</span>
+                    <span>{pickLocalized(cert.dateLabel, locale)}</span>
+                    <span className="mx-1.5 text-border">·</span>
+                    <span>
+                      {t('credentialIdLabel')}: {cert.credentialId}
+                    </span>
+                  </p>
+                </div>
 
-              <CertificationActionControl
-                certificationId={cert.id}
-                issuer={cert.issuer}
-                title={cert.title}
-                credentialId={cert.credentialId}
-                dateLabel={pickLocalized(cert.dateLabel, locale)}
-                source="cv_certifications"
-                verifyUrl={cert.verifyUrl}
-                previewImagePath={cert.previewImagePath}
-                verifyLabel={t('verifyCredentialBtn')}
-                previewLabel={t('previewCertificateBtn')}
-                linkedinAllUrl={AUTHOR_PROFILE.contacts.linkedinCertificationsUrl}
-                linkedinAllLabel={t('verifyAllCertifications')}
-                credentialIdLabel={t('credentialIdLabel')}
-              />
-            </HairlineRow>
-          ))}
-        </HairlineList>
+                <CertificationActionControl
+                  certificationId={cert.id}
+                  issuer={cert.issuer}
+                  title={cert.title}
+                  credentialId={cert.credentialId}
+                  dateLabel={pickLocalized(cert.dateLabel, locale)}
+                  source="cv_certifications"
+                  verifyUrl={cert.verifyUrl}
+                  previewImagePath={cert.previewImagePath}
+                  verifyLabel={t('verifyCredentialBtn')}
+                  previewLabel={t('previewCertificateBtn')}
+                  linkedinAllUrl={AUTHOR_PROFILE.contacts.linkedinCertificationsUrl}
+                  linkedinAllLabel={t('verifyAllCertifications')}
+                  credentialIdLabel={t('credentialIdLabel')}
+                />
+              </HairlineRow>
+            ))}
+          </HairlineList>
+        </ScrollReveal>
       </CvResumeSection>
 
       <CvResumeSection
@@ -138,74 +141,87 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
           />
         }
       >
-        <div className="divide-y divide-border/60 border-y border-border/60">
-          {featuredRecommendations.map((rec) => (
-            <article key={rec.id} className="grid gap-3 py-5 md:grid-cols-[14rem_1fr] md:gap-8">
-              <header className="flex items-start gap-3">
-                {rec.avatarPath ? (
-                  <Image
-                    src={rec.avatarPath}
-                    alt={rec.authorName}
-                    width={40}
-                    height={40}
-                    unoptimized
-                    className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-border/70"
-                  />
-                ) : null}
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
-                  <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
-                  <p className="pt-0.5 font-mono text-[11px] text-muted-foreground">
-                    {t(`relationships.${rec.relationship}`)} · {pickLocalized(rec.dateLabel, locale)}
-                  </p>
-                  {locale !== 'en' ? (
-                    <p className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
-                      {t('originalBadge')}
-                    </p>
+        <ScrollReveal>
+          <div className="divide-y divide-border/60 border-y border-border/60">
+            {featuredRecommendations.map((rec) => (
+              <article
+                key={rec.id}
+                className="grid gap-3 py-5 print:break-inside-avoid md:grid-cols-[14rem_1fr] md:gap-8"
+              >
+                <header className="flex items-start gap-3">
+                  {rec.avatarPath ? (
+                    <Image
+                      src={rec.avatarPath}
+                      alt={rec.authorName}
+                      width={40}
+                      height={40}
+                      unoptimized
+                      className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-border/70"
+                    />
                   ) : null}
-                </div>
-              </header>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-semibold tracking-tight text-foreground">{rec.authorName}</p>
+                    <p className="text-xs leading-snug text-muted-foreground">{rec.authorRole}</p>
+                    <p className="pt-0.5 font-mono text-[11px]">
+                      <span className="text-brand-accent">{t(`relationships.${rec.relationship}`)}</span>
+                      <span className="mx-1.5 text-border">·</span>
+                      <span className="text-muted-foreground">{pickLocalized(rec.dateLabel, locale)}</span>
+                    </p>
+                    {locale !== 'en' ? (
+                      <p className="pt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                        {t('originalBadge')}
+                      </p>
+                    ) : null}
+                  </div>
+                </header>
 
-              <RecommendationQuoteBody quote={rec.quote} readMoreLabel={t('readMore')} readLessLabel={t('readLess')} />
-            </article>
-          ))}
-        </div>
+                <RecommendationQuoteBody
+                  quote={rec.quote}
+                  readMoreLabel={t('readMore')}
+                  readLessLabel={t('readLess')}
+                />
+              </article>
+            ))}
+          </div>
+        </ScrollReveal>
       </CvResumeSection>
 
       {/* Education, Courses & Spoken Languages */}
-      <section className="grid gap-6 pt-2 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('educationHeading')}
+      <ScrollReveal>
+        <section className="grid gap-6 pt-2 print:break-inside-avoid sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {t('educationHeading')}
+            </div>
+            <div className="text-sm font-medium text-foreground">
+              {pickLocalized(AUTHOR_PROFILE.education.degree, locale)}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {pickLocalized(AUTHOR_PROFILE.education.institution, locale)}
+            </div>
           </div>
-          <div className="text-sm font-medium text-foreground">
-            {pickLocalized(AUTHOR_PROFILE.education.degree, locale)}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {pickLocalized(AUTHOR_PROFILE.education.institution, locale)}
-          </div>
-        </div>
 
-        <div className="space-y-1.5">
-          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('coursesHeading')}
+          <div className="space-y-1.5">
+            <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {t('coursesHeading')}
+            </div>
+            <ul className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+              {AUTHOR_PROFILE.courses.map((course) => (
+                <li key={course}>— {course}</li>
+              ))}
+            </ul>
           </div>
-          <ul className="space-y-1 text-xs leading-relaxed text-muted-foreground">
-            {AUTHOR_PROFILE.courses.map((course) => (
-              <li key={course}>— {course}</li>
-            ))}
-          </ul>
-        </div>
 
-        <div className="space-y-1.5">
-          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {t('languagesHeading')}
+          <div className="space-y-1.5">
+            <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {t('languagesHeading')}
+            </div>
+            <div className="text-xs font-medium leading-relaxed text-foreground">
+              {pickLocalized(AUTHOR_PROFILE.spokenLanguages, locale)}
+            </div>
           </div>
-          <div className="text-xs font-medium leading-relaxed text-foreground">
-            {pickLocalized(AUTHOR_PROFILE.spokenLanguages, locale)}
-          </div>
-        </div>
-      </section>
+        </section>
+      </ScrollReveal>
     </article>
   )
 
@@ -271,7 +287,7 @@ export async function CvDocumentShowcase({ cvDocs, locale }: CvDocumentShowcaseP
   )
 
   const discoverabilityNode = (
-    <aside className="flex flex-col justify-between gap-4 rounded-xl border border-border/70 bg-surface-subtle/60 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center">
+    <aside className="flex flex-col justify-between gap-4 rounded-xl border border-border/70 bg-surface-subtle/60 px-4 py-3.5 print:hidden sm:px-5 lg:flex-row lg:items-center">
       <div className="space-y-0.5">
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
           {t('discoverabilityLabel')}

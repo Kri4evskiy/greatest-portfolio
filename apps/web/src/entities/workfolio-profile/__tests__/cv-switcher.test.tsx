@@ -113,7 +113,11 @@ describe('Dual-CV Loader & Switcher', () => {
     expect(screen.getByText('PDF · 159 KB · Updated: 2026-12-29')).toBeTruthy()
     expect(screen.getByText('Clean monochrome layout · ATS-optimized')).toBeTruthy()
 
-    const getObjectData = () => container.querySelector('object')?.getAttribute('data')
+    const getObjects = () => Array.from(container.querySelectorAll('object'))
+    const getActiveObject = () => container.querySelector('object[aria-hidden="false"]')
+    const getObjectData = () => getActiveObject()?.getAttribute('data')
+
+    expect(getObjects()).toHaveLength(1)
     expect(getObjectData()).toBe(
       '/cv/CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf?v=1001#navpanes=0&view=FitH',
     )
@@ -130,7 +134,10 @@ describe('Dual-CV Loader & Switcher', () => {
     expect(atsToggle.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText('PDF · 182 KB · Updated: 2026-12-29')).toBeTruthy()
     expect(screen.getByText('Compact editorial layout · With photo')).toBeTruthy()
+    expect(getObjects()).toHaveLength(2)
     expect(getObjectData()).toBe('/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002#navpanes=0&view=FitH')
+    const atsObject = getObjects().find((el) => el.getAttribute('data')?.includes('Senior_Fullstack_Engineer'))
+    expect(atsObject?.getAttribute('aria-hidden')).toBe('true')
 
     const visualDownload = screen.getAllByRole('link', { name: 'Download CV (PDF)' })[0]
     expect(visualDownload?.getAttribute('href')).toBe('/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002')
@@ -151,5 +158,62 @@ describe('Dual-CV Loader & Switcher', () => {
     fireEvent.click(visualToggle)
     expect(visualToggle.getAttribute('aria-checked')).toBe('true')
     expect(getObjectData()).toBe('/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002#navpanes=0&view=FitH')
+
+    // Switching back keeps both PDFium <object> instances mounted with zero flicker
+    fireEvent.click(atsToggle)
+    expect(atsToggle.getAttribute('aria-checked')).toBe('true')
+    expect(getObjects()).toHaveLength(2)
+    expect(getObjectData()).toBe(
+      '/cv/CV_Stanislav_Krychevskyi_Senior_Fullstack_Engineer.pdf?v=1001#navpanes=0&view=FitH',
+    )
+    const visualObject = getObjects().find((el) => el.getAttribute('data')?.includes('Fullstack_colored'))
+    expect(visualObject?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('auto-switches to Full Web / ATS Version and scrolls #certifications into view on hash navigation', () => {
+    const originalHash = window.location.hash
+    const rafQueue: FrameRequestCallback[] = []
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    const cancelRafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined)
+    const scrollIntoViewMock = vi.fn()
+    const origScrollIntoView = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scrollIntoViewMock
+
+    try {
+      window.location.hash = '#certifications'
+      render(
+        <NextIntlClientProvider locale="en" messages={{ CvPage: cvMessages.CvPage }}>
+          <CvDocumentWorkspace
+            cvDocs={SAMPLE_CV_DOCS}
+            backLinkSlot={<a href="/">Back to Workfolio Home</a>}
+            identitySlot={<h1>Stanislav Krychevskyi</h1>}
+            contactsSlot={<div>Contacts</div>}
+            discoverabilitySlot={<aside>Discover</aside>}
+            structuredSlot={
+              <article>
+                <section id="certifications">Certifications</section>
+              </article>
+            }
+          />
+        </NextIntlClientProvider>,
+      )
+
+      while (rafQueue.length > 0) {
+        const next = rafQueue.shift()
+        next?.(0)
+      }
+
+      const structuredTab = screen.getByRole('tab', { name: 'Full Web / ATS Version' })
+      expect(structuredTab.getAttribute('aria-selected')).toBe('true')
+      expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+    } finally {
+      window.location.hash = originalHash
+      rafSpy.mockRestore()
+      cancelRafSpy.mockRestore()
+      Element.prototype.scrollIntoView = origScrollIntoView
+    }
   })
 })

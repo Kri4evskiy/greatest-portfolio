@@ -25,7 +25,7 @@ export function RecommendationQuoteBody({ quote, readMoreLabel, readLessLabel }:
   return (
     <div className="space-y-2.5">
       <blockquote
-        className={`space-y-2.5 text-xs leading-relaxed text-foreground/85 sm:text-[13px] ${
+        className={`space-y-2.5 text-xs leading-relaxed text-foreground/85 print:line-clamp-none sm:text-[13px] ${
           isLong && !expanded ? 'line-clamp-4' : ''
         }`}
       >
@@ -43,7 +43,7 @@ export function RecommendationQuoteBody({ quote, readMoreLabel, readLessLabel }:
           size="inline"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="font-mono text-[11px] font-normal text-muted-foreground hover:bg-transparent hover:text-brand-accent"
+          className="font-mono text-[11px] font-normal text-muted-foreground hover:bg-transparent hover:text-brand-accent print:hidden"
         >
           <span>{expanded ? readLessLabel : readMoreLabel}</span>
         </Button>

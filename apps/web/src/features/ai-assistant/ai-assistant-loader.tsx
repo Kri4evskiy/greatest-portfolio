@@ -89,7 +89,7 @@ export function AiAssistantLoader({ locale }: { locale: SupportedLocale }) {
       {hasLoaded ? <LazyAiAssistantSheet locale={locale} isOpen={isOpen} onClose={handleCloseSheet} /> : null}
 
       <div
-        className={`fixed bottom-4 right-[calc(1rem_+_var(--removed-body-scroll-bar-size,0px))] z-40 items-center gap-2 sm:bottom-6 sm:right-[calc(1.5rem_+_var(--removed-body-scroll-bar-size,0px))] ${isOpen ? 'hidden sm:flex' : 'flex'}`}
+        className={`fixed bottom-4 right-[calc(1rem_+_var(--removed-body-scroll-bar-size,0px))] z-40 items-center gap-2 print:hidden sm:bottom-6 sm:right-[calc(1.5rem_+_var(--removed-body-scroll-bar-size,0px))] ${isOpen ? 'hidden sm:flex' : 'flex'}`}
       >
         {showTooltip && !isOpen ? (
           <div

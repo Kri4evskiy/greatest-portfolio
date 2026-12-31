@@ -48,7 +48,7 @@ export function CvResumeSection({
           <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             {heading}
           </h2>
-          {action}
+          <div className="print:hidden">{action}</div>
         </div>
       ) : (
         <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">

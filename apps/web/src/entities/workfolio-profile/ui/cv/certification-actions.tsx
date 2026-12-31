@@ -73,7 +73,7 @@ export function CertificationActionControl({
   }
 
   return (
-    <div className="flex shrink-0 items-center justify-end gap-4">
+    <div className="flex shrink-0 items-center justify-end gap-4 print:hidden">
       {verifyUrl ? (
         <a
           href={verifyUrl}

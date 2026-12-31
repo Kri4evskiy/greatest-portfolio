@@ -62,7 +62,7 @@ export function WorkfolioHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-14 max-w-[84rem] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
         {/* Left Zone: Monogram + Identity */}
         <div className="flex min-w-0 items-center">

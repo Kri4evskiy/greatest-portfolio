@@ -313,8 +313,21 @@
   }
 }
 
-/* Unlayered print override guarantees below-the-fold reveal blocks always print at full opacity without !important */
+/* Unlayered print override ensures light paper palette and visible reveal blocks without !important */
 @media print {
+  :root,
+  :root.dark,
+  :root[data-palette],
+  :root.dark[data-palette] {
+    --background: 0 0% 100%;
+    --foreground: 24 10% 10%;
+    --surface-subtle: 0 0% 98%;
+    --surface-elevated: 0 0% 100%;
+    --muted-foreground: 25 8% 36%;
+    --border: 32 14% 85%;
+    color-scheme: light;
+  }
+
   [data-scroll-reveal] {
     opacity: 1;
     transform: none;

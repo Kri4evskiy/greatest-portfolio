@@ -28,8 +28,8 @@ export function ExperienceTimelineRow({
     <div
       className={
         isHome
-          ? 'grid gap-4 py-7 md:grid-cols-[12rem_1fr] md:gap-8'
-          : 'grid gap-4 py-6 md:grid-cols-[11rem_1fr] md:gap-8'
+          ? 'grid gap-4 py-7 print:break-inside-avoid md:grid-cols-[12rem_1fr] md:gap-8'
+          : 'grid gap-4 py-6 print:break-inside-avoid md:grid-cols-[11rem_1fr] md:gap-8'
       }
     >
       {/* Left Column: Monospace Period & Domain */}

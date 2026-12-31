@@ -187,9 +187,9 @@ export const AUTHOR_PROFILE = {
     ru: 'Senior Fullstack Engineer · Frontend-Heavy',
   } satisfies LocalizedText,
   location: {
-    en: 'Kyiv, Ukraine (Remote / Hybrid)',
-    uk: 'Київ, Україна (Remote / Hybrid)',
-    ru: 'Киев, Украина (Remote / Hybrid)',
+    en: 'Kyiv, Ukraine',
+    uk: 'Київ, Україна',
+    ru: 'Киев, Украина',
   } satisfies LocalizedText,
   yearsOfExperience: '6+',
   contacts: AUTHOR_CONTACTS,

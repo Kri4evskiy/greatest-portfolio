@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import { Activity } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ScrollReveal } from '../scroll-reveal'
@@ -237,5 +238,51 @@ describe('ScrollReveal', () => {
 
     unmount()
     expect(disconnectMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays visible and does not re-observe across React Activity hidden/visible toggles after reveal', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(createRect(1200))
+
+    const { container, rerender } = render(
+      <Activity mode="visible">
+        <ScrollReveal>
+          <p>Activity tab content</p>
+        </ScrollReveal>
+      </Activity>,
+    )
+
+    const wrapper = container.firstElementChild
+    expect(wrapper).not.toBeNull()
+    if (!wrapper) {
+      return
+    }
+
+    expect(wrapper.getAttribute('data-scroll-reveal')).toBe('hidden')
+    expect(observeMock).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      observerCallback?.([createEntry(wrapper, true, 650)], {} as IntersectionObserver)
+    })
+    expect(wrapper.getAttribute('data-scroll-reveal')).toBe('visible')
+    expect(disconnectMock).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <Activity mode="hidden">
+        <ScrollReveal>
+          <p>Activity tab content</p>
+        </ScrollReveal>
+      </Activity>,
+    )
+
+    rerender(
+      <Activity mode="visible">
+        <ScrollReveal>
+          <p>Activity tab content</p>
+        </ScrollReveal>
+      </Activity>,
+    )
+
+    expect(wrapper.getAttribute('data-scroll-reveal')).toBe('visible')
+    expect(observeMock).toHaveBeenCalledTimes(1)
   })
 })
