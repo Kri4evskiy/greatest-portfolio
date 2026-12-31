@@ -8,21 +8,7 @@ import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
-interface CaseStudyReadButtonProps {
-  category: string
-  slug: string
-  readUnlockedLabel: string
-  readLockedLabel: string
-  compact?: boolean | undefined
-}
-
-export function CaseStudyReadButton({
-  category,
-  slug,
-  readUnlockedLabel,
-  readLockedLabel,
-  compact = false,
-}: CaseStudyReadButtonProps) {
+function useCaseStudyNavigation(category: string, slug: string) {
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
   const { openAuthModal } = useUIActions()
@@ -30,7 +16,7 @@ export function CaseStudyReadButton({
   const targetUrl = `/knowledge-base/${category}/${slug}`
   const isAccessible = isUnlocked || !isProtectedRoutePath(targetUrl)
 
-  const handleReadCaseStudy = () => {
+  const handleOpen = () => {
     if (isAccessible) {
       router.push(targetUrl)
       return
@@ -39,15 +25,26 @@ export function CaseStudyReadButton({
     openAuthModal(targetUrl)
   }
 
+  return { isAccessible, handleOpen }
+}
+
+interface CaseStudyReadButtonProps {
+  category: string
+  slug: string
+  readUnlockedLabel: string
+  readLockedLabel: string
+}
+
+export function CaseStudyReadButton({ category, slug, readUnlockedLabel, readLockedLabel }: CaseStudyReadButtonProps) {
+  const { isAccessible, handleOpen } = useCaseStudyNavigation(category, slug)
+
   return (
     <Button
       type="button"
       variant="ghost"
       size="inline"
-      onClick={handleReadCaseStudy}
-      className={`group gap-1.5 font-mono text-xs text-foreground hover:bg-transparent hover:text-brand-accent focus-visible:ring-brand-accent/40 ${
-        compact ? '' : 'pt-1'
-      }`}
+      onClick={handleOpen}
+      className="group gap-1.5 font-mono text-xs text-foreground hover:bg-transparent hover:text-brand-accent focus-visible:ring-brand-accent/40"
     >
       {!isAccessible ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
       <span>{isAccessible ? readUnlockedLabel : readLockedLabel}</span>
@@ -66,26 +63,12 @@ interface CaseStudyArchiveRowProps {
 }
 
 export function CaseStudyArchiveRow({ category, slug, title, subtitle, metrics, tags }: CaseStudyArchiveRowProps) {
-  const router = useRouter()
-  const { isUnlocked } = useCachedAuth()
-  const { openAuthModal } = useUIActions()
-
-  const targetUrl = `/knowledge-base/${category}/${slug}`
-  const isAccessible = isUnlocked || !isProtectedRoutePath(targetUrl)
-
-  const handleClick = () => {
-    if (isAccessible) {
-      router.push(targetUrl)
-      return
-    }
-    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: `case_study_${slug}` })
-    openAuthModal(targetUrl)
-  }
+  const { isAccessible, handleOpen } = useCaseStudyNavigation(category, slug)
 
   return (
     <HairlineRowButton
       inset
-      onClick={handleClick}
+      onClick={handleOpen}
       className="group flex flex-col gap-2 py-4 md:flex-row md:items-baseline md:justify-between md:gap-8"
     >
       <div className="min-w-0 flex-1 space-y-1">

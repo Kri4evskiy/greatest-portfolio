@@ -37,17 +37,12 @@
   },
   "Projects": {
     "indexLabel": "ИЗБРАННАЯ АРХИТЕКТУРА",
-    "flagshipBadge": "Флагманский монорепо",
+    "flagshipBadge": "Флагманский кейс",
     "title": "Живые архитектурные кейсы этого монорепозитория",
     "subtitle": "Продакшен-подсистемы, реализованные прямо в этом проекте с переходом к подробным MDX-разборам и интерактивным песочницам.",
     "readUnlocked": "Читать инженерный разбор в Базе Знаний",
     "readLocked": "Войти и открыть статью",
     "items": {
-      "this-project-engine": {
-        "title": "Эта платформа: 3-уровневый движок MDX, серверный Shiki и поиск Cmd+K",
-        "subtitle": "Как с нуля спроектирован этот портал CV + Вторая память: разделённые публичные маршруты, Zero-Eval HAST MDX-движок, свёрнутый мультислаг-сайдбар, 0 КБ клиентского JS на dual-theme Shiki и статический SSG-индекс поиска Cmd+K.",
-        "metrics": "0 КБ JS подсветки · <5ms Cmd+K · 3-уровневый MDX"
-      },
       "ai-gateway-multi-llm": {
         "title": "Provider-Agnostic AI Gateway ($0/мес Multi-LLM, Turnstile и 6-ключевой Lua)",
         "subtitle": "Zero-dependency Strategy Pattern поверх нативного fetch Node 24 для Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM и офлайн-фолбэка с MiniSearch BM25-граундингом и anti-VPN квотами.",
@@ -58,20 +53,20 @@
         "subtitle": "Async scrypt + 6-значный OTP, 15m Access / 7d Rotating Refresh с Reuse Detection, серверный Google & GitHub OAuth PKCE S256 и <1ms Edge Web Crypto верификация.",
         "metrics": "0 утечек XSS · <1ms Edge JWT · Zero-SQL отзыв"
       },
-      "monorepo-adr": {
-        "title": "Enterprise Monorepo & End-to-End Zod Contracts",
-        "subtitle": "Единый граф сборки pnpm + Turborepo для Next.js 16, NestJS 12 (Native ESM) и микросервиса телеметрии со сквозной типизацией без кодогенерации OpenAPI.",
-        "metrics": "-68% времени CI · 0 рассинхронизаций API"
+      "redis-production-layer": {
+        "title": "Продакшен-слой Redis: атомарный Lua Rate Limiting, Cache-Aside и отзыв сессий",
+        "subtitle": "Нативный ioredis по TLS rediss://: атомарные 1-RTT Lua-лимиты, Cache-Aside с TTL Jitter и O(1) версионной инвалидацией, Sorted Sets и ограниченный In-Memory fallback.",
+        "metrics": "1-RTT Atomic Lua · ±10% TTL Jitter · Zero-SQL отзыв"
       },
-      "react19-compiler-d3": {
-        "title": "React 18 vs React 19 Compiler & Interactive D3.js Simulations",
-        "subtitle": "Глубокое исследование автоматической мемоизации в React 19, хука use() и визуализация графа рендера на базе D3.js + Zustand.",
-        "metrics": "-42% лишних ререндеров · 60 FPS SVG Graph"
+      "this-project-engine": {
+        "title": "Эта платформа: 3-уровневый движок MDX, серверный Shiki и поиск Cmd+K",
+        "subtitle": "Как с нуля спроектирован этот портал CV + Вторая память: разделённые публичные маршруты, Zero-Eval HAST MDX-движок, свёрнутый мультислаг-сайдбар, 0 КБ клиентского JS на dual-theme Shiki и статический SSG-индекс поиска Cmd+K.",
+        "metrics": "0 КБ JS подсветки · <5ms Cmd+K · 3-уровневый MDX"
       },
-      "offline-first-compiler-docker": {
-        "title": "IndexedDB Offline-First Cache, React 19 Compiler & Multi-Stage Docker",
-        "subtitle": "Персистентный кэш TanStack Query в IndexedDB (отдача за 0 мс в авиарежиме), React 19 Compiler + RSC-диета бандла и 3-ступенчатая сборка с turbo prune.",
-        "metrics": "0ms Offline Reads · -32% JS Bundle"
+      "monorepo-buildkit-docker": {
+        "title": "Enterprise Monorepo Blueprint: pnpm 12, Turborepo, TypeScript 7 и Zod v4 контракты",
+        "subtitle": "Единый граф воркспейсов для Next.js 16, NestJS 12 ESM и telemetry-ms со сквозными Zod v4 контрактами, Biome-гейтами и 3-ступенчатыми BuildKit Docker-образами.",
+        "metrics": "-68% времени CI · 0 рассинхронизаций API · 3-Stage Docker"
       }
     }
   },

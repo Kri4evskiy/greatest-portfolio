@@ -2,12 +2,6 @@
 
 import { EXPLORATION_STEPS, type TechCategory, type TechRadarItem } from '@repo/shared-schemas'
 import {
-  Badge,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   EditorialSectionHeader,
   HairlineList,
   HairlineRowButton,
@@ -27,6 +21,8 @@ import {
   useTechRadarSearch,
   useUIActions,
 } from '@/shared/store/use-ui-store'
+import { ScrollReveal } from '@/shared/ui/scroll-reveal'
+import { AdrInspectorDialog } from './adr-inspector-dialog'
 import { createTechRadarColumns } from './table/tech-radar-columns'
 import { DesktopTechRadarDataTable } from './table/tech-radar-data-table'
 
@@ -143,106 +139,56 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
         />
       </div>
 
-      {/* Mobile Hairline View (< md) — Zero horizontal scroll */}
-      <div className="md:hidden">
-        {filteredData.length > 0 ? (
-          <HairlineList>
-            {filteredData.map((item) => (
-              <HairlineRowButton
-                key={item.id}
-                inset
-                onClick={() => handleInspectAdr(item)}
-                className="group flex items-start justify-between gap-3 py-2.5"
-              >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="shrink-0 font-mono text-[11px] font-medium text-brand-accent">
-                      #{String(item.adrNumber).padStart(2, '0')}
-                    </span>
-                    <span className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
-                      {item.name}
-                    </span>
+      {/* Single static ScrollReveal so filtering/searching never retriggers reveal */}
+      <ScrollReveal>
+        {/* Mobile Compact 2-Line Swiss Index (< md) */}
+        <div className="md:hidden">
+          {filteredData.length > 0 ? (
+            <HairlineList>
+              {filteredData.map((item) => (
+                <HairlineRowButton
+                  key={item.id}
+                  inset
+                  onClick={() => handleInspectAdr(item)}
+                  className="group flex items-start justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-baseline gap-2">
+                      <span className="shrink-0 font-mono text-[11px] font-medium text-brand-accent">
+                        #{String(item.adrNumber).padStart(2, '0')}
+                      </span>
+                      <span className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
+                        {item.name}
+                      </span>
+                    </div>
+                    <p className="pl-7 font-mono text-[11px] text-muted-foreground">
+                      <span>{item.category}</span>
+                      <span aria-hidden="true" className="mx-1.5 text-border">
+                        ·
+                      </span>
+                      <span>{item.level}</span>
+                      <span aria-hidden="true" className="mx-1.5 text-border">
+                        ·
+                      </span>
+                      <span>{item.scope}</span>
+                    </p>
                   </div>
-                  <p className="pl-7 font-mono text-[11px] text-muted-foreground">
-                    <span>{item.category}</span>
-                    <span aria-hidden="true" className="mx-1.5 text-border">
-                      ·
-                    </span>
-                    <span>{item.level}</span>
-                    <span aria-hidden="true" className="mx-1.5 text-border">
-                      ·
-                    </span>
-                    <span>{item.scope}</span>
-                  </p>
-                </div>
-                <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-              </HairlineRowButton>
-            ))}
-          </HairlineList>
-        ) : (
-          <div className="border-y border-border/60 py-8 text-center text-sm text-muted-foreground">
-            {t('emptyResult')}
-          </div>
-        )}
-      </div>
+                  <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                </HairlineRowButton>
+              ))}
+            </HairlineList>
+          ) : (
+            <div className="border-y border-border/60 py-8 text-center text-sm text-muted-foreground">
+              {t('emptyResult')}
+            </div>
+          )}
+        </div>
 
-      {/* Desktop Data Table View (>= md) */}
-      <DesktopTechRadarDataTable data={filteredData} columns={columns} emptyResultLabel={t('emptyResult')} />
+        {/* Desktop Data Table View (>= md) */}
+        <DesktopTechRadarDataTable data={filteredData} columns={columns} emptyResultLabel={t('emptyResult')} />
+      </ScrollReveal>
 
-      <Dialog
-        open={activeDialogItem !== null}
-        onOpenChange={(open) => {
-          if (!open) closeAdrInspector()
-        }}
-      >
-        <DialogContent className="max-h-[88dvh] w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:max-w-xl sm:p-6">
-          {activeDialogItem ? (
-            <>
-              <DialogHeader className="border-b border-border/60 pb-4">
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
-                  <span className="font-medium text-brand-accent">
-                    ADR-{String(activeDialogItem.adrNumber).padStart(2, '0')}
-                  </span>
-                  <span>/</span>
-                  <span>{activeDialogItem.category}</span>
-                  <span>/</span>
-                  <Badge variant="secondary" className="px-1.5 py-0 font-mono text-[10px]">
-                    {t('dialogScopeBadge', {
-                      scope: activeDialogItem.scope,
-                      level: activeDialogItem.level,
-                    })}
-                  </Badge>
-                </div>
-                <DialogTitle className="mt-2 text-xl tracking-tight">{activeDialogItem.name}</DialogTitle>
-                <DialogDescription>{activeDialogItem.summary}</DialogDescription>
-              </DialogHeader>
-
-              <div className="divide-y divide-border/60 text-sm">
-                <div className="space-y-1.5 py-4">
-                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-accent">
-                    {t('whyHeading')}
-                  </p>
-                  <p className="leading-relaxed text-foreground/85">{activeDialogItem.adrWhy}</p>
-                </div>
-
-                <div className="space-y-1.5 py-4">
-                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                    {t('whereHeading')}
-                  </p>
-                  <p className="leading-relaxed text-foreground/85">{activeDialogItem.adrWhere}</p>
-                </div>
-
-                <div className="space-y-1.5 pt-4">
-                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                    {t('howHeading')}
-                  </p>
-                  <p className="leading-relaxed text-foreground/85">{activeDialogItem.adrHow}</p>
-                </div>
-              </div>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <AdrInspectorDialog item={activeDialogItem} onClose={closeAdrInspector} />
     </section>
   )
 }

@@ -26,7 +26,7 @@ tldr:
 - **Серверная проекция данных:** Главные секции (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioEndorsementsSection`, `WorkfolioFooter`) и `CvDocumentShowcase` исполняются на сервере, выбирают активную локаль через `pickLocalized(field, locale)` и отдают тонким клиентским островам готовые строки или `ReactNode`-слоты.
 - **Изолированные namespace через `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
   - Корневой `apps/web/src/app/[locale]/layout.tsx` забирает **только** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
-  - Целевые маршруты оборачивают свои клиентские поддеревья точечно: `/architecture` — `['Projects', 'TechRadar', 'Roadmap']`; `/cv` — `['CvPage']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
+  - Целевые маршруты оборачивают свои клиентские поддеревья точечно: `/architecture` — `['LiveSystemBento', 'Projects', 'TechRadar', 'Roadmap']`; `/cv` — `['CvPage']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
 
 ### Серверный остров `CvDocumentShowcase` + `CvViewTabs` (`forceMount`)
 На `/[locale]/cv` компонент `CvDocumentShowcase` рендерит семантический ATS-резюме HTML на сервере и передаёт его через слот `structuredSlot` внутрь `CvViewTabs` (`<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">`). Поисковики индексируют полное HTML-резюме при SSR, даже если по умолчанию открыта вкладка PDF, а словарь `author-profile.ts` весит `0 KB` в клиентском JS.
@@ -40,7 +40,7 @@ tldr:
 | Граница слоёв | Реализованный паттерн | Инженерный эффект |
 | :--- | :--- | :--- |
 | **`entities` ➔ `widgets`/`features`** (`MdxArticleRenderer`) | `KnowledgeCatchAllPage` (`app`) пробрасывает `renderWidget={({ name, widgetProps, childrenPayload }) => <MdxInteractiveWidget ... />}` в `MdxArticleRenderer` (`entities`). | Ядро рендера статей не знает о тяжёлых интерактивных песочницах (**Dependency Inversion**). |
-| **Общий `shared/api` для Capabilities** | `useSystemCapabilities()` живёт в `apps/web/src/shared/api/use-system-capabilities.ts`. | `AuthModal`, футер и карточка Hero читают возможности бэкенда без обратного импорта из `features/telemetry-stream`. |
+| **Общий `shared/api` для Capabilities** | `useSystemCapabilities()` живёт в `apps/web/src/shared/api/use-system-capabilities.ts`. | `AuthModal`, футер и `LiveSystemBentoCard` читают возможности бэкенда без обратного импорта из `features/telemetry-stream`. |
 | **Чистые `queries/` vs сайд-эффекты `lib/`** | `use-visitor-profile.ts` (`queries/`) делегирует синхронизацию `BroadcastChannel`/`localStorage` в чистый модуль `features/auth/lib/auth-session-effects.ts`. | Хуки `TanStack Query` остаются декларативными и не завязаны на глобальные API браузера. |
 
 ---

@@ -44,8 +44,8 @@ apps/web/
     │   └── [locale]/
     │       ├── layout.tsx                # Корневой layout: next/font, Zero-FOUC palette <script>, metadataBase, нарезанный NextIntlClientProvider
     │       ├── opengraph-image.tsx       # Локализованная (EN/UA/RU + Inter TTF) карточка-превью 1200×630 (Obsidian Editorial Dark, next/og)
-    │       ├── page.tsx                  # Главная страница Workfolio: Hero + Live Bento Card, Core Stack, Experience, Closing CTA (RSC)
-    │       ├── architecture/page.tsx     # Публичный роут Architecture & ADRs: Live Case Studies, 19 ADR Tech Radar, Engineering Backlog
+    │       ├── page.tsx                  # Главная страница Workfolio: Hero, Impact KPIs, Core Stack, D3 Timeline, Experience, Endorsements, Closing CTA (RSC)
+    │       ├── architecture/page.tsx     # Публичный роут Architecture: Header TOC + Bento, 19 ADR Tech Radar, curated this-project Case Studies, Backlog
     │       ├── error.tsx                 # Локализованный Error Boundary внутри LocaleRootLayout ('use client')
     │       ├── not-found.tsx             # Локализованная 404 страница внутри LocaleRootLayout (чистый RSC)
     │       ├── [...rest]/page.tsx        # Catch-all роут неизвестных путей внутри локали ➔ notFound()
@@ -58,7 +58,7 @@ apps/web/
     │
     ├── widgets/                          # [Слой 2: Composite UI Blocks]
     │   ├── header/                       # WorkfolioHeader + header-nav-config.ts + HeaderDesktopNav + HeaderSessionPopover/MobileSessionSection (header-session-menu.tsx) + MobileNavSheet + ContactPopover + LanguageSwitcher + ThemeToggle
-    │   ├── hero-bento/                   # LiveSystemBentoCard (API/Redis/SSE, Engineering Workspace CTA, Trending ZSET, 6-step Exploration Grid)
+    │   ├── hero-bento/                   # ArchitecturePageHeader (RSC TOC) + LiveSystemBentoCard (API/Redis/SSE + 4 Workspace Doors)
     │   └── footer/                       # WorkfolioFooter Colophon (PaletteSwatches + кликабельный SSE LIVE бейдж ➔ /system-status)
     │
     ├── features/                         # [Слой 3: User Scenarios & Interactions]
@@ -81,7 +81,7 @@ apps/web/
     │
     ├── entities/                         # [Слой 4: Business Data Representation]
     │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), lib/career-timeline.ts, ui/{hero,experience,endorsements,projects,cv,shared} (RSC секции + Embla-карусель + Dual-CV переключатель)
-    │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable + table/{tech-radar-data-table,tech-radar-columns}.tsx
+    │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable, AdrInspectorDialog + table/{tech-radar-data-table,tech-radar-columns}.tsx
     │   ├── interactive-lab/              # lab-types.ts + catalog/*.ts (1 файл на лабу) + тонкий lab-registry.ts (+ __tests__/lab-registry.test.ts) + ui/lab-guide-accordion.tsx (Zero-JS RSC <details> гайд)
     │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer, default-trending-slugs + __tests__)
     │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer с DI-слотом renderWidget и Zero-JS :::qa/:::details аккордеонами, TOC на IntersectionObserver, ArticleMetricsBar без лишнего catalog GET, knowledge-skeletons + __tests__),
@@ -97,7 +97,7 @@ apps/web/
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, url-redaction.ts (+ __tests__/url-redaction.test.ts), seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews + before_send URL redaction), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
         ├── store/                        # useUIStore (+ __tests__/use-ui-store.test.ts), useExplorationStore (Explored X/6 в sessionStorage + __tests__/use-exploration-store.test.ts)
-        └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / GoogleIcon / TelegramIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email), __tests__/ui-kit-hygiene.test.ts (guard на @repo/ui примитивы)
+        └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / GoogleIcon / TelegramIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email), scroll-reveal.tsx (SSR-visible ScrollReveal), __tests__/{scroll-reveal.test.tsx,ui-kit-hygiene.test.ts}
 ```
 
 ### Почему нет плоских папок `components/`, `hooks/`, `lib/` и как разделены хуки
@@ -190,8 +190,8 @@ apps/web/
 
 | Маршрут                              | Тип рендеринга                | Назначение                                                                                      |
 | :----------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------------- |
-| `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero + Bento Card, Core Stack, Experience, Closing CTA              |
-| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Live Case Studies (с AuthModal), Tech Radar (19 ADR), Backlog    |
+| `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero, KPI, Core Stack, D3 Timeline, Experience, Endorsements, CTA   |
+| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Header + Bento, 19 ADR Tech Radar, `this-project` кейсы, Backlog |
 | `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим            |
 | `/[locale]/privacy`                  | `SSG`                         | Публичная политика конфиденциальности (Google/GitHub OAuth & GDPR)                              |
 | `/[locale]/auth/*`                   | `SSG` (`noindex`)             | Подтверждение email (`verify-email`) и сброс пароля (`reset-password`) с `replaceState`         |

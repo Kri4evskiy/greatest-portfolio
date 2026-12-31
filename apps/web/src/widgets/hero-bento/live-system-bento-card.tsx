@@ -17,6 +17,13 @@ interface LiveSystemBentoCardProps {
   labCount: number
 }
 
+interface WorkspaceDoorConfig {
+  href: string
+  source: AuthModalOpenSource
+  title: string
+  meta: string
+}
+
 export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSystemBentoCardProps) {
   const t = useTranslations('LiveSystemBento')
   const router = useRouter()
@@ -57,6 +64,33 @@ export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSy
     trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source })
     openAuthModal(href)
   }
+
+  const workspaceDoors: readonly WorkspaceDoorConfig[] = [
+    {
+      href: `${APP_ROUTES.knowledgeBase}/this-project`,
+      source: 'bento_door_this_project',
+      title: t('doorNotesTitle', { count: architectureNotesCount }),
+      meta: t('doorNotesMeta'),
+    },
+    {
+      href: APP_ROUTES.knowledgeBase,
+      source: 'bento_door_kb',
+      title: t('doorKbTitle'),
+      meta: t('doorKbMeta'),
+    },
+    {
+      href: APP_ROUTES.systemStatus,
+      source: 'bento_door_status',
+      title: t('doorStatusTitle'),
+      meta: t('doorStatusMeta'),
+    },
+    {
+      href: APP_ROUTES.lab,
+      source: 'bento_door_lab',
+      title: t('doorLabTitle'),
+      meta: t('doorLabMeta', { count: labCount }),
+    },
+  ]
 
   return (
     <div
@@ -124,69 +158,24 @@ export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSy
           </div>
 
           <div className="divide-y divide-border/45">
-            <HairlineRowButton
-              onClick={() => openProtectedTarget(`${APP_ROUTES.knowledgeBase}/this-project`, 'bento_door_this_project')}
-              className="group flex items-center justify-between gap-3 py-1.5"
-            >
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                  {!isUnlocked ? (
-                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-                  ) : null}
-                  <span className="truncate">{t('doorNotesTitle', { count: architectureNotesCount })}</span>
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">{t('doorNotesMeta')}</p>
-              </div>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </HairlineRowButton>
-
-            <HairlineRowButton
-              onClick={() => openProtectedTarget(APP_ROUTES.knowledgeBase, 'bento_door_kb')}
-              className="group flex items-center justify-between gap-3 py-1.5"
-            >
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                  {!isUnlocked ? (
-                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-                  ) : null}
-                  <span className="truncate">{t('doorKbTitle')}</span>
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">{t('doorKbMeta')}</p>
-              </div>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </HairlineRowButton>
-
-            <HairlineRowButton
-              onClick={() => openProtectedTarget(APP_ROUTES.systemStatus, 'bento_door_status')}
-              className="group flex items-center justify-between gap-3 py-1.5"
-            >
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                  {!isUnlocked ? (
-                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-                  ) : null}
-                  <span className="truncate">{t('doorStatusTitle')}</span>
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">{t('doorStatusMeta')}</p>
-              </div>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </HairlineRowButton>
-
-            <HairlineRowButton
-              onClick={() => openProtectedTarget(APP_ROUTES.lab, 'bento_door_lab')}
-              className="group flex items-center justify-between gap-3 py-1.5"
-            >
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                  {!isUnlocked ? (
-                    <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-                  ) : null}
-                  <span className="truncate">{t('doorLabTitle')}</span>
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground">{t('doorLabMeta', { count: labCount })}</p>
-              </div>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-            </HairlineRowButton>
+            {workspaceDoors.map((door) => (
+              <HairlineRowButton
+                key={door.source}
+                onClick={() => openProtectedTarget(door.href, door.source)}
+                className="group flex items-center justify-between gap-3 py-1.5"
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
+                    {!isUnlocked ? (
+                      <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                    ) : null}
+                    <span className="truncate">{door.title}</span>
+                  </p>
+                  <p className="font-mono text-[10px] text-muted-foreground">{door.meta}</p>
+                </div>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+              </HairlineRowButton>
+            ))}
           </div>
 
           {!isUnlocked ? (

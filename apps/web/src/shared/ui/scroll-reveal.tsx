@@ -10,7 +10,7 @@ interface ScrollRevealProps {
 }
 
 /**
- * Progressive, SSR-visible scroll reveal wrapper strictly for below-the-fold home sections.
+ * Progressive, SSR-visible scroll reveal wrapper strictly for below-the-fold public workfolio sections (/, /cv, /architecture).
  * Renders visible in SSR HTML (`data-scroll-reveal="visible"`), hides on mount only when
  * strictly below the viewport, and reveals once via `IntersectionObserver`.
  */

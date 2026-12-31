@@ -287,7 +287,7 @@ export const TECH_RADAR_ITEMS_RU: readonly TechRadarItem[] = [
     adrWhere:
       'Корневой AGENTS.md, доменные спеки .agents/, локальные плейбуки (messages/AGENTS.md, interactive-labs/AGENTS.md), /llms.txt и Vitest-гард agents-docs-hygiene.test.ts.',
     adrHow:
-      'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> загрузка строго 1 доменного файла), 1 домен = 1 источник правды, Single-Locale First Audit для MDX, автоматический CI-гард путей/бюджета/legacy-терминов со scoped apps/web/turbo.json и явные границы Stop & Ask.',
+      'Progressive Disclosure (always-on AGENTS.md <= 11.5 KB -> загрузка строго 1 доменного файла), 1 домен = 1 источник правды, Single-Locale First Audit для MDX, автоматический CI-гард путей/бюджета/legacy-терминов со scoped apps/web/turbo.json и явные границы Stop & Ask.',
   },
   {
     id: 'ai-gateway-multi-llm',
@@ -571,7 +571,7 @@ export const TECH_RADAR_ITEMS_EN: readonly TechRadarItem[] = [
     adrWhere:
       'Root AGENTS.md, domain-scoped .agents/ specs, colocated playbooks (messages/AGENTS.md, interactive-labs/AGENTS.md), /llms.txt, and Vitest guard agents-docs-hygiene.test.ts.',
     adrHow:
-      'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> load 1 domain doc per task), 1 domain = 1 source of truth, Single-Locale First Audit for MDX, automated CI path/budget/legacy-term checks with scoped apps/web/turbo.json, and Stop & Ask boundaries.',
+      'Progressive Disclosure (always-on AGENTS.md <= 11.5 KB -> load 1 domain doc per task), 1 domain = 1 source of truth, Single-Locale First Audit for MDX, automated CI path/budget/legacy-term checks with scoped apps/web/turbo.json, and Stop & Ask boundaries.',
   },
   {
     id: 'ai-gateway-multi-llm',
@@ -854,7 +854,7 @@ export const TECH_RADAR_ITEMS_UK: readonly TechRadarItem[] = [
     adrWhere:
       'Кореневий AGENTS.md, доменні спеки .agents/, локальні плейбуки (messages/AGENTS.md, interactive-labs/AGENTS.md), /llms.txt та Vitest-гард agents-docs-hygiene.test.ts.',
     adrHow:
-      'Progressive Disclosure (always-on AGENTS.md <= 10.5 KB -> завантаження лише 1 доменного файлу), 1 домен = 1 джерело правди, Single-Locale First Audit для MDX, автоматичний CI-гард шляхів/бюджету/legacy-термінів зі scoped apps/web/turbo.json та явні межі Stop & Ask.',
+      'Progressive Disclosure (always-on AGENTS.md <= 11.5 KB -> завантаження лише 1 доменного файлу), 1 домен = 1 джерело правди, Single-Locale First Audit для MDX, автоматичний CI-гард шляхів/бюджету/legacy-термінів зі scoped apps/web/turbo.json та явні межі Stop & Ask.',
   },
   {
     id: 'ai-gateway-multi-llm',

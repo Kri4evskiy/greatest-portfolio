@@ -5,8 +5,8 @@ Operational guide for `apps/web` (`Next.js 16`, `React 19 Compiler`, `FSD-Modula
 ## 1. Public & Protected Route Architecture
 
 - **Public SEO-indexed routes:**
-  - `/[locale]` (`WorkfolioHomePage`): Statement Hero + `LiveSystemBentoCard`, Core Stack, Commercial Experience, Closing CTA.
-  - `/[locale]/architecture`: Live Monorepo Case Studies, `TechRadarTable` (`TanStack Table`, 19 ADRs), `EngineeringRoadmapBoard`.
+  - `/[locale]` (`WorkfolioHomePage`): Statement Hero, Impact KPIs, Core Stack, D3 Career Timeline, Commercial Experience, LinkedIn Endorsements, Closing CTA + Guided Exploration Tour (with progressive `ScrollReveal`).
+  - `/[locale]/architecture`: `ArchitecturePageHeader` TOC + `LiveSystemBentoCard`, `TechRadarTable` (`TanStack Table v9`, 19 ADRs), curated `this-project/` Case Studies (`WorkfolioProjectsSection`), `EngineeringRoadmapBoard` (with progressive `ScrollReveal`).
   - `/[locale]/cv`: `CvDocumentShowcase` (Server Island PDF preview) + `CvViewTabs` (ATS view).
   - `/[locale]/privacy`: Static privacy policy (OAuth & GDPR).
   - `/[locale]/auth/{verify-email,reset-password}`: Public `noindex` token-handling pages (`replaceState` scrubbing).

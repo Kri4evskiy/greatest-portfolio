@@ -15,8 +15,8 @@ Use this skill when adding UI sections, Knowledge Base topics/articles, navigati
   2. **Center (`lg+`, `header-nav-config.ts`):** Borderless top-level nav with bottom `--brand-accent` active indicator: `Overview` dropdown (`/` Profile & Experience, `/architecture` Architecture & ADRs), `Knowledge Base` (`/knowledge-base`), `CV` (`/cv`), `Live Status` (`/system-status`, pulsing live dot), and `Lab` (`/lab`).
   3. **Right:** Utility cluster (`Cmd+K` search trigger, `ContactPopover` with 1-click Copy Email, `ThemeToggle`, `LanguageSwitcher`, session Popover pill, and `MobileNavSheet` on `< lg`).
 - **Route-split public pages (no long anchor-scrolling monoliths or floating section navigators):**
-  - `/`: Statement Hero + `LiveSystemBentoCard`, Core Stack, Commercial Experience, `WorkfolioClosingCta`.
-  - `/architecture`: Live Monorepo Case Studies, `TechRadarTable` (19 ADRs), `EngineeringRoadmapBoard`.
+  - `/`: Statement Hero, Impact KPIs, Core Stack, D3 Career Timeline, Commercial Experience, LinkedIn Endorsements, `WorkfolioClosingCta` + Guided Exploration Tour (with progressive `ScrollReveal`).
+  - `/architecture`: `ArchitecturePageHeader` TOC + `LiveSystemBentoCard`, `TechRadarTable` (`TanStack Table v9`, 19 ADRs), curated `this-project/` Case Studies, `EngineeringRoadmapBoard` (with progressive `ScrollReveal`).
   - `/cv`: `CvDocumentShowcase` + `CvViewTabs`.
 
 ## 2. Responsive Data Views (`< md` Cards vs `>= md` Tables / Canvases)

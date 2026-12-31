@@ -37,17 +37,12 @@
   },
   "Projects": {
     "indexLabel": "SELECTED ARCHITECTURE",
-    "flagshipBadge": "Flagship Monorepo",
+    "flagshipBadge": "Flagship Architecture",
     "title": "Live Monorepo Architecture Case Studies",
     "subtitle": "Production subsystems built directly inside this repository, linked to in-depth MDX deep-dives and interactive sandboxes.",
     "readUnlocked": "Read engineering deep-dive in Knowledge Base",
     "readLocked": "Sign in to open article",
     "items": {
-      "this-project-engine": {
-        "title": "This Platform: 3-Tier Multi-Slug MDX Engine, Server Shiki & Cmd+K Search",
-        "subtitle": "How this dual-purpose CV & Second Brain was architected from scratch: route-split public pages, Zero-Eval HAST MDX engine, folded multi-slug sidebar, 0 KB client JS dual-theme Shiki, and static SSG Cmd+K search index.",
-        "metrics": "0 KB Highlight JS · <5ms Cmd+K · 3-Tier MDX"
-      },
       "ai-gateway-multi-llm": {
         "title": "Provider-Agnostic AI Gateway ($0/mo Multi-LLM, Turnstile & 6-Key Lua)",
         "subtitle": "Zero-dependency Strategy Pattern over Node 24 native fetch across Groq, OpenRouter :free, Cloudflare Workers AI, NVIDIA NIM, and offline fallback with MiniSearch BM25 grounding and anti-VPN quotas.",
@@ -58,20 +53,20 @@
         "subtitle": "Async scrypt + 6-digit OTP, 15m Access / 7d Rotating Refresh with Reuse Detection, server-side Google & GitHub OAuth PKCE S256, and <1ms Edge Web Crypto verification.",
         "metrics": "0 XSS token leaks · <1ms Edge JWT · Zero-SQL Revoke"
       },
-      "monorepo-adr": {
-        "title": "Enterprise Monorepo & End-to-End Zod Contracts",
-        "subtitle": "Unified pnpm + Turborepo build graph for Next.js 16, NestJS 12 (Native ESM), and the telemetry microservice with end-to-end type safety and zero OpenAPI codegen.",
-        "metrics": "-68% CI build time · 0 API schema drift"
+      "redis-production-layer": {
+        "title": "Production Redis Layer: Atomic Lua Rate Limiting, Cache-Aside & Session Revocation",
+        "subtitle": "Native ioredis over TLS rediss:// powering 1-RTT Lua rate limits, TTL-jittered Cache-Aside with O(1) versioned invalidation, Sorted Sets, and bounded In-Memory fallback.",
+        "metrics": "1-RTT Atomic Lua · ±10% TTL Jitter · Zero-SQL Revoke"
       },
-      "react19-compiler-d3": {
-        "title": "React 18 vs React 19 Compiler & Interactive D3.js Simulations",
-        "subtitle": "Deep dive into automatic memoization in React 19, the use() hook, and an interactive render pipeline visualization powered by D3.js + Zustand.",
-        "metrics": "-42% wasted re-renders · 60 FPS SVG Graph"
+      "this-project-engine": {
+        "title": "This Platform: 3-Tier Multi-Slug MDX Engine, Server Shiki & Cmd+K Search",
+        "subtitle": "How this dual-purpose CV & Second Brain was architected from scratch: route-split public pages, Zero-Eval HAST MDX engine, folded multi-slug sidebar, 0 KB client JS dual-theme Shiki, and static SSG Cmd+K search index.",
+        "metrics": "0 KB Highlight JS · <5ms Cmd+K · 3-Tier MDX"
       },
-      "offline-first-compiler-docker": {
-        "title": "IndexedDB Offline-First Cache, React 19 Compiler & Multi-Stage Docker",
-        "subtitle": "Persistent TanStack Query cache in IndexedDB (0ms offline reads), React 19 Compiler + RSC bundle diet, and 3-stage Docker builds with turbo prune.",
-        "metrics": "0ms Offline Reads · -32% JS Bundle"
+      "monorepo-buildkit-docker": {
+        "title": "Enterprise Monorepo Blueprint: pnpm 12, Turborepo, TypeScript 7 & Zod v4 Contracts",
+        "subtitle": "Unified workspace DAG for Next.js 16, NestJS 12 ESM, and telemetry-ms with shared Zod v4 contracts, Biome lint gates, and 3-stage BuildKit Docker images.",
+        "metrics": "-68% CI build time · 0 API schema drift · 3-Stage Docker"
       }
     }
   },

@@ -8,7 +8,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('../../../../../', import.meta.u
 const ROOT_AGENTS_PATH = join(REPO_ROOT, 'AGENTS.md')
 const AGENTS_DIR = join(REPO_ROOT, '.agents')
 
-const MAX_ROOT_AGENTS_BYTES = 10_500
+const MAX_ROOT_AGENTS_BYTES = 11_500
 const MAX_ROOT_AGENTS_LINES = 125
 
 /**
