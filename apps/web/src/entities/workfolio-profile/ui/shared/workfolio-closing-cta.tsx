@@ -106,38 +106,50 @@ export function WorkfolioClosingCta({
   return (
     <section className="rounded-2xl border border-border/75 bg-surface-subtle/60 p-6 sm:p-8">
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-        <div className="max-w-2xl space-y-2">
+        <div className="min-w-0 max-w-2xl space-y-2">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-accent">{eyebrow}</p>
           <h2 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl">{title}</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
         </div>
 
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-fit">
           <Button
             type="button"
             variant="accent"
             size="lg"
             onClick={handleWorkspaceClick}
-            className="group w-full justify-center gap-2 sm:w-auto"
+            className="group w-full justify-center gap-2 whitespace-nowrap"
           >
             {!isUnlocked ? <KeyRound className="h-4 w-4 shrink-0" /> : null}
             <span>{isUnlocked ? openKbCta : unlockCta}</span>
             <ArrowUpRight className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </Button>
 
-          <Button asChild variant="outline" size="lg" className="group w-full justify-center gap-2 sm:w-auto">
-            <Link href={APP_ROUTES.architecture}>
-              <span>{architectureCta}</span>
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
-            </Link>
-          </Button>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:gap-2">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="group w-full justify-center gap-2 whitespace-nowrap sm:w-auto sm:grow"
+            >
+              <Link href={APP_ROUTES.architecture}>
+                <span>{architectureCta}</span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
+              </Link>
+            </Button>
 
-          <Button asChild variant="ghost" size="lg" className="group w-full justify-center gap-1.5 sm:w-auto">
-            <Link href={APP_ROUTES.cv}>
-              <span>{cvCta}</span>
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
-            </Link>
-          </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="group w-full justify-center gap-1.5 whitespace-nowrap sm:w-auto sm:grow"
+            >
+              <Link href={APP_ROUTES.cv}>
+                <span>{cvCta}</span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
 
