@@ -3,7 +3,6 @@
 import { type AuthModalOpenSource, EXPLORATION_STEPS } from '@repo/shared-schemas'
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem } from '@repo/ui'
 import { ArrowUpRight, Download, ExternalLink, FileText, LayoutList, Lock } from 'lucide-react'
-import { useTranslations } from 'next-intl'
 import { Activity, type ReactNode, useEffect, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
@@ -15,9 +14,32 @@ import type { CvDocumentsCollection, CvDocumentVariant, CvFileMetadata } from '.
 
 type CvViewMode = 'pdf' | 'structured'
 
-function CvDownloadActions({ cvMeta }: { cvMeta: CvFileMetadata }) {
-  const t = useTranslations('CvPage')
+export interface CvWorkspaceLabels {
+  downloadPdfBtn: string
+  openFullscreenBtn: string
+  updatedLabel: string
+  missingPdfBadge: string
+  tabPdfPreview: string
+  tabStructuredCv: string
+  mobileViewerHint: string
+  pdfVariantAria: string
+  variantAtsLabel: string
+  variantAtsHint: string
+  variantVisualLabel: string
+  variantVisualHint: string
+  mobilePdfBanner: string
+  pdfFallbackText: string
+}
 
+function CvDownloadActions({
+  cvMeta,
+  downloadLabel,
+  openFullscreenLabel,
+}: {
+  cvMeta: CvFileMetadata
+  downloadLabel: string
+  openFullscreenLabel: string
+}) {
   const handleDownloadClick = (source: string) => {
     trackEvent(CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded, {
       source,
@@ -34,7 +56,7 @@ function CvDownloadActions({ cvMeta }: { cvMeta: CvFileMetadata }) {
           onClick={() => handleDownloadClick('cv_page_primary_btn')}
         >
           <Download className="h-3.5 w-3.5 shrink-0" />
-          <span>{t('downloadPdfBtn')}</span>
+          <span>{downloadLabel}</span>
         </a>
       </Button>
 
@@ -46,7 +68,7 @@ function CvDownloadActions({ cvMeta }: { cvMeta: CvFileMetadata }) {
           onClick={() => handleDownloadClick('cv_page_open_new_tab')}
         >
           <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span>{t('openFullscreenBtn')}</span>
+          <span>{openFullscreenLabel}</span>
         </a>
       </Button>
     </div>
@@ -55,6 +77,7 @@ function CvDownloadActions({ cvMeta }: { cvMeta: CvFileMetadata }) {
 
 interface CvDocumentWorkspaceProps {
   cvDocs: CvDocumentsCollection
+  labels: CvWorkspaceLabels
   backLinkSlot: ReactNode
   identitySlot: ReactNode
   contactsSlot: ReactNode
@@ -69,13 +92,13 @@ interface CvDocumentWorkspaceProps {
  */
 export function CvDocumentWorkspace({
   cvDocs,
+  labels,
   backLinkSlot,
   identitySlot,
   contactsSlot,
   discoverabilitySlot,
   structuredSlot,
 }: CvDocumentWorkspaceProps) {
-  const t = useTranslations('CvPage')
   const [selectedVariant, setSelectedVariant] = useState<CvDocumentVariant>(cvDocs.defaultVariant)
   const [mountedVariants, setMountedVariants] = useState<readonly CvDocumentVariant[]>([cvDocs.defaultVariant])
   const [viewMode, setViewMode] = useState<CvViewMode>('pdf')
@@ -114,7 +137,7 @@ export function CvDocumentWorkspace({
   }, [])
 
   const activeDoc = cvDocs.variants.find((doc) => doc.variant === selectedVariant) ?? cvDocs.primary
-  const activeVariantHint = activeDoc.variant === 'ats' ? t('variantAtsHint') : t('variantVisualHint')
+  const activeVariantHint = activeDoc.variant === 'ats' ? labels.variantAtsHint : labels.variantVisualHint
 
   const handleDownloadClick = (source: string) => {
     trackEvent(CLIENT_ANALYTICS_EVENTS.cvPdfDownloaded, {
@@ -132,14 +155,18 @@ export function CvDocumentWorkspace({
 
           <span className="font-mono text-[11px] text-muted-foreground">
             {activeDoc.exists
-              ? `PDF · ${activeDoc.sizeKb} KB · ${t('updatedLabel')} ${activeDoc.updatedAt}`
-              : t('missingPdfBadge')}
+              ? `PDF · ${activeDoc.sizeKb} KB · ${labels.updatedLabel} ${activeDoc.updatedAt}`
+              : labels.missingPdfBadge}
           </span>
         </div>
 
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           {identitySlot}
-          <CvDownloadActions cvMeta={activeDoc} />
+          <CvDownloadActions
+            cvMeta={activeDoc}
+            downloadLabel={labels.downloadPdfBtn}
+            openFullscreenLabel={labels.openFullscreenBtn}
+          />
         </div>
 
         {contactsSlot}
@@ -159,17 +186,17 @@ export function CvDocumentWorkspace({
           <TabsList variant="underline" className="w-auto border-b-0">
             <TabsTrigger variant="underline" value="pdf" className="gap-1.5 text-xs sm:text-sm">
               <FileText className="h-3.5 w-3.5" />
-              <span>{t('tabPdfPreview')}</span>
+              <span>{labels.tabPdfPreview}</span>
             </TabsTrigger>
 
             <TabsTrigger variant="underline" value="structured" className="gap-1.5 text-xs sm:text-sm">
               <LayoutList className="h-3.5 w-3.5" />
-              <span>{t('tabStructuredCv')}</span>
+              <span>{labels.tabStructuredCv}</span>
             </TabsTrigger>
           </TabsList>
 
           <span className="hidden pb-2 font-mono text-[11px] text-muted-foreground md:inline">
-            {t('mobileViewerHint')}
+            {labels.mobileViewerHint}
           </span>
         </div>
 
@@ -183,7 +210,7 @@ export function CvDocumentWorkspace({
                     variant="segmented"
                     size="sm"
                     value={activeDoc.variant}
-                    aria-label={t('pdfVariantAria')}
+                    aria-label={labels.pdfVariantAria}
                     onValueChange={(next) => {
                       if (next === 'ats' || next === 'visual') {
                         ensureVariantMounted(next)
@@ -199,7 +226,7 @@ export function CvDocumentWorkspace({
                         onPointerEnter={() => ensureVariantMounted(doc.variant)}
                         onFocus={() => ensureVariantMounted(doc.variant)}
                       >
-                        {doc.variant === 'ats' ? t('variantAtsLabel') : t('variantVisualLabel')}
+                        {doc.variant === 'ats' ? labels.variantAtsLabel : labels.variantVisualLabel}
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>
@@ -210,7 +237,7 @@ export function CvDocumentWorkspace({
 
               {/* Mobile Helper Banner (< md): Native Fullscreen / Download for Multi-Page PDFs */}
               <div className="flex flex-col gap-2.5 rounded-xl border border-brand-accent/25 bg-brand-accent/5 p-3.5 text-xs md:hidden">
-                <p className="leading-relaxed text-foreground/90">{t('mobilePdfBanner')}</p>
+                <p className="leading-relaxed text-foreground/90">{labels.mobilePdfBanner}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button asChild variant="accent" size="sm" className="h-8 gap-1.5 font-mono text-xs">
                     <a
@@ -220,7 +247,7 @@ export function CvDocumentWorkspace({
                       onClick={() => handleDownloadClick('cv_mobile_open_new_tab')}
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
-                      <span>{t('openFullscreenBtn')}</span>
+                      <span>{labels.openFullscreenBtn}</span>
                     </a>
                   </Button>
                   <Button
@@ -231,7 +258,7 @@ export function CvDocumentWorkspace({
                     className="h-8 gap-1.5 font-mono text-xs"
                   >
                     <LayoutList className="h-3.5 w-3.5" />
-                    <span>{t('tabStructuredCv')}</span>
+                    <span>{labels.tabStructuredCv}</span>
                   </Button>
                 </div>
               </div>
@@ -242,7 +269,7 @@ export function CvDocumentWorkspace({
                   .filter((doc) => mountedVariants.includes(doc.variant))
                   .map((doc) => {
                     const isActive = doc.variant === activeDoc.variant
-                    const variantLabel = doc.variant === 'ats' ? t('variantAtsLabel') : t('variantVisualLabel')
+                    const variantLabel = doc.variant === 'ats' ? labels.variantAtsLabel : labels.variantVisualLabel
                     return (
                       <object
                         key={doc.variant}
@@ -257,7 +284,7 @@ export function CvDocumentWorkspace({
                       >
                         <div className="flex flex-col items-center justify-center gap-3 p-10 text-center">
                           <FileText className="h-10 w-10 text-brand-accent" />
-                          <p className="max-w-md text-sm text-muted-foreground">{t('pdfFallbackText')}</p>
+                          <p className="max-w-md text-sm text-muted-foreground">{labels.pdfFallbackText}</p>
                           <Button asChild variant="accent" className="gap-2">
                             <a
                               href={doc.publicUrl}
@@ -270,7 +297,7 @@ export function CvDocumentWorkspace({
                               }
                             >
                               <Download className="h-4 w-4" />
-                              <span>{t('downloadPdfBtn')}</span>
+                              <span>{labels.downloadPdfBtn}</span>
                             </a>
                           </Button>
                         </div>

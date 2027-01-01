@@ -10,7 +10,7 @@ publishedAt: "2026-11-10"
 updatedAt: "2026-12-07"
 order: 1
 tldr:
-  - "Типизированные данные (`pickLocalized`) и словари `next-intl` (`pickIntlMessages`) нарезаются строго на сервере: корневой `layout.tsx` отдаёт только `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`, а маршруты `/architecture`, `/cv`, `/system-status` и `/auth/*` получают только свои namespace."
+  - "Типизированные данные (`pickLocalized`) и словари `next-intl` (`pickIntlMessages`) нарезаются строго на сервере: корневой `layout.tsx` отдаёт только `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`, а маршруты `/architecture`, `/system-status` и `/auth/*` получают только свои namespace."
   - "Соблюдаются строгие границы **FSD-Modular** (`app -> widgets -> features -> entities -> shared`): `MdxArticleRenderer` получает виджеты через DI-слот `renderWidget`, `useSystemCapabilities` вынесен в `shared/api/`, а сайд-эффекты вынесены из `queries/` в `features/auth/lib/auth-session-effects.ts`."
   - "Тяжёлые модалки (`AuthModalLoader`, `CommandPaletteLoader`) загружаются лениво через `next/dynamic(..., { ssr: false })`, а живая телеметрия сведена в единый `useSyncExternalStore`-синглтон (`use-telemetry-stream.ts`) с гигиеной `bfcache` (`pagehide`/`pageshow`) и паузой при сворачивании вкладки (`visibilitychange`)."
   - "Атомарные хуки Zustand (`useUIActions()` + `use*`), один глобальный `AuthCrossTabSyncBridge` и строгий белый список IndexedDB только для `['knowledge']` в `QueryProvider`."
@@ -26,7 +26,7 @@ tldr:
 - **Серверная проекция данных:** Главные секции (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioEndorsementsSection`, `WorkfolioFooter`) и `CvDocumentShowcase` исполняются на сервере, выбирают активную локаль через `pickLocalized(field, locale)` и отдают тонким клиентским островам готовые строки или `ReactNode`-слоты.
 - **Изолированные namespace через `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
   - Корневой `apps/web/src/app/[locale]/layout.tsx` забирает **только** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
-  - Целевые маршруты оборачивают свои клиентские поддеревья точечно: `/architecture` — `['LiveSystemBento', 'TechRadar', 'Roadmap']`; `/cv` — `['CvPage']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
+  - Целевые маршруты оборачивают свои клиентские поддеревья точечно: `/architecture` — `['LiveSystemBento', 'TechRadar', 'Roadmap']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
 
 ### Серверный остров `CvDocumentShowcase` + `CvViewTabs` (`forceMount`)
 На `/[locale]/cv` компонент `CvDocumentShowcase` рендерит семантический ATS-резюме HTML на сервере и передаёт его через слот `structuredSlot` внутрь `CvViewTabs` (`<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">`). Поисковики индексируют полное HTML-резюме при SSR, даже если по умолчанию открыта вкладка PDF, а словарь `author-profile.ts` весит `0 KB` в клиентском JS.

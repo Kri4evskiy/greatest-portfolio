@@ -10,7 +10,7 @@ publishedAt: "2026-11-10"
 updatedAt: "2026-12-07"
 order: 1
 tldr:
-  - "Slices typed trilingual records (`pickLocalized`) and `next-intl` dictionaries (`pickIntlMessages`) strictly on the server: root `layout.tsx` ships only `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`, while `/architecture`, `/cv`, `/system-status`, and `/auth/*` slice their own route namespaces."
+  - "Slices typed trilingual records (`pickLocalized`) and `next-intl` dictionaries (`pickIntlMessages`) strictly on the server: root `layout.tsx` ships only `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`, while `/architecture`, `/system-status`, and `/auth/*` slice their own route namespaces."
   - "Enforces strict **FSD-Modular** boundaries (`app -> widgets -> features -> entities -> shared`) using a `renderWidget` Dependency Inversion slot on `MdxArticleRenderer`, shared `useSystemCapabilities` in `shared/api/`, and `auth-session-effects.ts` in `features/auth/lib/`."
   - "Lazy-loads heavy modal trees (`AuthModalLoader`, `CommandPaletteLoader`) via `next/dynamic(..., { ssr: false })` and consolidates live telemetry into a ref-counted `useSyncExternalStore` singleton (`use-telemetry-stream.ts`) with `pagehide`/`pageshow` `bfcache` + `visibilitychange` pause/resume."
   - "Pairs atomic Zustand selectors (`useUIActions()` + `use*`), a single `AuthCrossTabSyncBridge`, and a `['knowledge']`-only IndexedDB persistence allowlist in `QueryProvider`."
@@ -26,7 +26,7 @@ We eliminate both leaks in **Server Components**:
 - **Typed Data Slicing:** Page sections (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioEndorsementsSection`, `WorkfolioFooter`) and `CvDocumentShowcase` render as Server Components, project the active locale via `pickLocalized(field, locale)`, and inject plain strings or server-rendered `ReactNode` slots into thin client wrappers.
 - **Route-Scoped `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
   - Root `apps/web/src/app/[locale]/layout.tsx` slices **only** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
-  - Feature pages wrap only their client islands in nested providers: `/architecture` slices `['LiveSystemBento', 'TechRadar', 'Roadmap']`; `/cv` slices `['CvPage']`; `/system-status` slices `['SystemStatusPage']`; `/auth/*` slices `['AuthPages']`.
+  - Feature pages wrap only their client islands in nested providers: `/architecture` slices `['LiveSystemBento', 'TechRadar', 'Roadmap']`; `/system-status` slices `['SystemStatusPage']`; `/auth/*` slices `['AuthPages']`.
 
 ### `CvDocumentShowcase` Server Island + `CvViewTabs` (`forceMount`)
 On `/[locale]/cv`, `CvDocumentShowcase` renders semantic ATS HTML on the server and passes it via `structuredSlot` into `CvViewTabs` (`<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">`). Search crawlers index the full resume on SSR even when the embedded PDF viewer tab is active, while `author-profile.ts` stays `0 KB` in client bundles.

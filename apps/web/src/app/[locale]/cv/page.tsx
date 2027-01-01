@@ -1,14 +1,12 @@
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, SupportedLocaleEnum } from '@repo/shared-schemas'
 import type { Metadata } from 'next'
-import { NextIntlClientProvider } from 'next-intl'
-import { getMessages, getTranslations } from 'next-intl/server'
+import { getTranslations } from 'next-intl/server'
 import { LAB_REGISTRY } from '@/entities/interactive-lab/lab-registry'
 import { getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { getCvDocumentsCollection } from '@/entities/workfolio-profile/cv-file'
 import { CvDocumentShowcase } from '@/entities/workfolio-profile/ui/cv/cv-document-showcase'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
-import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildOpenGraphMetadata, buildPageAlternates, buildProfilePageJsonLd } from '@/shared/lib/seo'
 
 export function generateStaticParams() {
@@ -46,11 +44,7 @@ export default async function CvResumePage({ params }: { params: Promise<{ local
     (note) => note.category === 'this-project',
   ).length
   const labCount = LAB_REGISTRY.length
-  const [t, messages] = await Promise.all([
-    getTranslations({ locale: resolvedLocale, namespace: 'CvPage' }),
-    getMessages({ locale: resolvedLocale }),
-  ])
-  const cvClientMessages = pickIntlMessages(messages, ['CvPage'])
+  const t = await getTranslations({ locale: resolvedLocale, namespace: 'CvPage' })
   const cvJsonLd = buildProfilePageJsonLd({
     locale: resolvedLocale,
     pathname: APP_ROUTES.cv,
@@ -69,14 +63,12 @@ export default async function CvResumePage({ params }: { params: Promise<{ local
     <>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Server-serialized JSON-LD escaped against < script injection */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: cvJsonLd }} />
-      <NextIntlClientProvider locale={resolvedLocale} messages={cvClientMessages}>
-        <CvDocumentShowcase
-          cvDocs={cvDocs}
-          locale={resolvedLocale}
-          architectureNotesCount={architectureNotesCount}
-          labCount={labCount}
-        />
-      </NextIntlClientProvider>
+      <CvDocumentShowcase
+        cvDocs={cvDocs}
+        locale={resolvedLocale}
+        architectureNotesCount={architectureNotesCount}
+        labCount={labCount}
+      />
     </>
   )
 }

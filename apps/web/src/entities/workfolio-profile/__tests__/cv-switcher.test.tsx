@@ -1,10 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { NextIntlClientProvider } from 'next-intl'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import cvMessages from '../../../../messages/en/cv.json'
 import { type CvDocumentsCollection, getCvDocumentsCollection } from '../cv-file'
-import { CvDocumentWorkspace } from '../ui/cv/cv-view-tabs'
+import { CvDocumentWorkspace, type CvWorkspaceLabels } from '../ui/cv/cv-view-tabs'
 
 const { trackEventMock, useTrackExplorationMock } = vi.hoisted(() => ({
   trackEventMock: vi.fn(),
@@ -75,6 +73,23 @@ const SAMPLE_CV_DOCS: CvDocumentsCollection = {
   ],
 }
 
+const SAMPLE_CV_LABELS: CvWorkspaceLabels = {
+  downloadPdfBtn: 'Download CV (PDF)',
+  openFullscreenBtn: 'Open PDF in New Tab',
+  updatedLabel: 'Updated:',
+  missingPdfBadge: 'PDF not found',
+  tabPdfPreview: 'PDF Document',
+  tabStructuredCv: 'Full Web / ATS Version',
+  mobileViewerHint: 'Embedded PDF preview',
+  pdfVariantAria: 'PDF version',
+  variantAtsLabel: 'ATS Classic (B&W)',
+  variantAtsHint: 'Clean monochrome layout · ATS-optimized',
+  variantVisualLabel: 'Visual (Colored)',
+  variantVisualHint: 'Compact editorial layout · With photo',
+  mobilePdfBanner: 'Open fullscreen for multi-page mobile viewing.',
+  pdfFallbackText: 'Preview unavailable in this browser.',
+}
+
 describe('Dual-CV Loader & Switcher', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -94,16 +109,15 @@ describe('Dual-CV Loader & Switcher', () => {
 
   it('defaults to ATS Classic (B&W), syncs viewer/actions/meta when toggling Visual (Colored), and tracks download', () => {
     const { container } = render(
-      <NextIntlClientProvider locale="en" messages={{ CvPage: cvMessages.CvPage }}>
-        <CvDocumentWorkspace
-          cvDocs={SAMPLE_CV_DOCS}
-          backLinkSlot={<a href="/">Back to Profile</a>}
-          identitySlot={<h1>Stanislav Krychevskyi</h1>}
-          contactsSlot={<div>Contacts</div>}
-          discoverabilitySlot={<aside>Discover</aside>}
-          structuredSlot={<article>Structured CV</article>}
-        />
-      </NextIntlClientProvider>,
+      <CvDocumentWorkspace
+        cvDocs={SAMPLE_CV_DOCS}
+        labels={SAMPLE_CV_LABELS}
+        backLinkSlot={<a href="/">Back to Profile</a>}
+        identitySlot={<h1>Stanislav Krychevskyi</h1>}
+        contactsSlot={<div>Contacts</div>}
+        discoverabilitySlot={<aside>Discover</aside>}
+        structuredSlot={<article>Structured CV</article>}
+      />,
     )
 
     const atsToggle = screen.getByRole('radio', { name: 'ATS Classic (B&W)' })
@@ -185,20 +199,19 @@ describe('Dual-CV Loader & Switcher', () => {
     try {
       window.location.hash = '#certifications'
       render(
-        <NextIntlClientProvider locale="en" messages={{ CvPage: cvMessages.CvPage }}>
-          <CvDocumentWorkspace
-            cvDocs={SAMPLE_CV_DOCS}
-            backLinkSlot={<a href="/">Back to Profile</a>}
-            identitySlot={<h1>Stanislav Krychevskyi</h1>}
-            contactsSlot={<div>Contacts</div>}
-            discoverabilitySlot={<aside>Discover</aside>}
-            structuredSlot={
-              <article>
-                <section id="certifications">Certifications</section>
-              </article>
-            }
-          />
-        </NextIntlClientProvider>,
+        <CvDocumentWorkspace
+          cvDocs={SAMPLE_CV_DOCS}
+          labels={SAMPLE_CV_LABELS}
+          backLinkSlot={<a href="/">Back to Profile</a>}
+          identitySlot={<h1>Stanislav Krychevskyi</h1>}
+          contactsSlot={<div>Contacts</div>}
+          discoverabilitySlot={<aside>Discover</aside>}
+          structuredSlot={
+            <article>
+              <section id="certifications">Certifications</section>
+            </article>
+          }
+        />,
       )
 
       while (rafQueue.length > 0) {

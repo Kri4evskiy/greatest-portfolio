@@ -20,7 +20,7 @@ import { ExperienceTimelineRow } from '../experience/experience-timeline-row'
 import { ImpactMetricsStrip } from '../shared/impact-metrics-strip'
 import { CertificationActionControl, TrackedCertificationsAllLink } from './certification-actions'
 import { CvResumeSection } from './cv-resume-section'
-import { CvDiscoverabilityLinks, CvDocumentWorkspace } from './cv-view-tabs'
+import { CvDiscoverabilityLinks, CvDocumentWorkspace, type CvWorkspaceLabels } from './cv-view-tabs'
 
 interface CvDocumentShowcaseProps {
   cvDocs: CvDocumentsCollection
@@ -312,9 +312,27 @@ export async function CvDocumentShowcase({
     </aside>
   )
 
+  const workspaceLabels: CvWorkspaceLabels = {
+    downloadPdfBtn: t('downloadPdfBtn'),
+    openFullscreenBtn: t('openFullscreenBtn'),
+    updatedLabel: t('updatedLabel'),
+    missingPdfBadge: t('missingPdfBadge'),
+    tabPdfPreview: t('tabPdfPreview'),
+    tabStructuredCv: t('tabStructuredCv'),
+    mobileViewerHint: t('mobileViewerHint'),
+    pdfVariantAria: t('pdfVariantAria'),
+    variantAtsLabel: t('variantAtsLabel'),
+    variantAtsHint: t('variantAtsHint'),
+    variantVisualLabel: t('variantVisualLabel'),
+    variantVisualHint: t('variantVisualHint'),
+    mobilePdfBanner: t('mobilePdfBanner'),
+    pdfFallbackText: t('pdfFallbackText'),
+  }
+
   return (
     <CvDocumentWorkspace
       cvDocs={cvDocs}
+      labels={workspaceLabels}
       backLinkSlot={backLinkNode}
       identitySlot={identityNode}
       contactsSlot={contactsNode}
