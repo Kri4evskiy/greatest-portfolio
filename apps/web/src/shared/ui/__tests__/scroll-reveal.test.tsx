@@ -178,7 +178,7 @@ describe('ScrollReveal', () => {
     }
 
     expect(wrapper.getAttribute('data-scroll-reveal')).toBe('hidden')
-    expect(observerOptions).toEqual({ threshold: 0, rootMargin: '0px 0px -12% 0px' })
+    expect(observerOptions).toEqual({ threshold: 0, rootMargin: '0px 0px -10% 0px' })
     expect(observeMock).toHaveBeenCalledWith(wrapper)
 
     act(() => {

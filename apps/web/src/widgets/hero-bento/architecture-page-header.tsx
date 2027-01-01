@@ -37,7 +37,7 @@ export function ArchitecturePageHeader({
   labCount,
 }: ArchitecturePageHeaderProps) {
   return (
-    <header className="grid gap-8 border-b border-border/60 pb-10 lg:grid-cols-[1.1fr_0.95fr] lg:items-start lg:gap-10">
+    <header className="grid gap-8 lg:grid-cols-[1.1fr_0.95fr] lg:items-start lg:gap-10">
       <div className="space-y-6">
         <div className="space-y-4">
           <Link
