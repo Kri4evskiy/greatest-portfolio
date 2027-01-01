@@ -60,7 +60,7 @@
   },
   "Footer": {
     "contactPrompt": "Available for Senior Fullstack / Frontend conversations",
-    "waitingPulse": "/api/telemetry/stream • Waiting for pulse...",
+    "waitingPulse": "/api/telemetry/stream · Waiting for pulse...",
     "inspectLiveApi": "Inspect Live API",
     "copyEmail": "Copy email",
     "emailCopied": "Copied",
@@ -70,14 +70,14 @@
     "privacyPolicy": "Privacy Policy"
   },
   "NotFound": {
-    "badge": "404 • Route Not Found",
+    "badge": "404 · Route Not Found",
     "title": "This page does not exist in Workfolio",
     "description": "The requested URL could not be matched to any Workfolio CV section or Knowledge Base engineering note. Use ⌘K global search or return to the main hubs below.",
     "backHomeBtn": "Back to Profile",
     "openKbBtn": "Explore Knowledge Base"
   },
   "ErrorPage": {
-    "badge": "Runtime Boundary • Caught Exception",
+    "badge": "Runtime Boundary · Caught Exception",
     "title": "Something went wrong while rendering this view",
     "description": "The localized React error boundary intercepted an unexpected runtime failure while preserving the active layout and navigation.",
     "digestLabel": "Error Digest:",

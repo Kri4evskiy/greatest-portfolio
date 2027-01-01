@@ -94,7 +94,7 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
                 Kri4evskiy/greatest-portfolio
               </a>
               <span aria-hidden="true" className="hidden text-border sm:inline">
-                /
+                ·
               </span>
               <span className="font-mono">{t('colophonTypography')}</span>
             </div>
@@ -102,11 +102,11 @@ export async function WorkfolioFooter({ locale }: { locale: SupportedLocale }) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <PaletteSwatches label={t('colophonPaletteLabel')} />
               <span aria-hidden="true" className="text-border">
-                /
+                ·
               </span>
               <Link
                 href={APP_ROUTES.privacy}
-                className="underline-offset-4 transition-colors hover:text-brand-accent hover:underline"
+                className="underline decoration-border underline-offset-4 transition-colors hover:text-brand-accent hover:decoration-brand-accent"
               >
                 {t('privacyPolicy')}
               </Link>
