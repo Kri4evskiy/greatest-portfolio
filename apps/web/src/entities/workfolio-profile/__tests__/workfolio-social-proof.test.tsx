@@ -9,7 +9,7 @@ import {
 import { CertificationActionControl } from '../ui/cv/certification-actions'
 import { RecommendationQuoteBody, TrackedRecommendationLink } from '../ui/endorsements/endorsements-islands'
 import { HeroActionRow } from '../ui/hero/hero-action-row'
-import { HeroMonogramMark } from '../ui/hero/hero-monogram-mark'
+import { HeroMonogramCodeOrbit } from '../ui/hero/hero-monogram-code-orbit'
 import { ImpactMetricsStrip } from '../ui/shared/impact-metrics-strip'
 
 const { pushMock, openAuthModalMock, openCommandPaletteMock, trackEventMock } = vi.hoisted(() => ({
@@ -259,7 +259,7 @@ describe('Workfolio Social Proof, Certifications & Migrated Closing Tour', () =>
   })
 
   it('renders decorative aria-hidden SK monogram SVG using theme CSS variables', () => {
-    const { container } = render(<HeroMonogramMark />)
+    const { container } = render(<HeroMonogramCodeOrbit />)
 
     const wrapper = container.firstElementChild
     expect(wrapper?.getAttribute('aria-hidden')).toBe('true')

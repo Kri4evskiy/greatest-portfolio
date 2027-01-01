@@ -7,7 +7,7 @@ import { ScrollReveal } from '@/shared/ui/scroll-reveal'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '../../author-profile'
 import { ImpactMetricsStrip } from '../shared/impact-metrics-strip'
 import { HeroActionRow } from './hero-action-row'
-import { HeroMonogramMark } from './hero-monogram-mark'
+import { HeroMonogramCodeOrbit } from './hero-monogram-code-orbit'
 
 export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale }) {
   const [t, tFooter] = await Promise.all([
@@ -20,7 +20,7 @@ export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale
       {/* Single-Column Left-Aligned Editorial Hero + Subtle SK Monogram */}
       <div className="space-y-6">
         <div className="relative isolate">
-          <HeroMonogramMark />
+          <HeroMonogramCodeOrbit />
 
           <div className="relative z-10 space-y-6">
             {/* Quiet availability status strip */}
