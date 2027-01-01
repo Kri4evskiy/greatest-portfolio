@@ -5,13 +5,16 @@ import {
   type AdminFinopsProvider,
   type AdminFinopsTabResponse,
   type AdminFinopsTone,
+  DEFAULT_LOCALE,
+  LOCALE_METADATA,
+  SupportedLocaleEnum,
 } from '@repo/shared-schemas'
 import { Badge, Button, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
 import { ArrowUpRight, KeyRound, Lock, RefreshCw, Shield } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Activity, useState } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useAdminFinopsTab, useRefreshAdminFinopsMutation } from '../queries/use-system-observability'
 
@@ -42,7 +45,8 @@ function getStatusBadgeVariant(status: AdminFinopsTabResponse['status']): 'succe
 function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider; isActive: boolean }) {
   const t = useTranslations('SystemStatusPage.finops')
   const locale = useLocale()
-  const dateLocale = locale === 'uk' ? 'uk-UA' : locale === 'ru' ? 'ru-RU' : 'en-US'
+  const parsedLocale = SupportedLocaleEnum.safeParse(locale)
+  const dateLocale = LOCALE_METADATA[parsedLocale.success ? parsedLocale.data : DEFAULT_LOCALE].intlLocale
 
   // Zero Idle Polling: inactive tabs remain completely disabled until opened by an authenticated ADMIN
   const { data, isPending, isError } = useAdminFinopsTab(provider, isActive)

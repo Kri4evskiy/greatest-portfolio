@@ -6,15 +6,15 @@ import { useSearchParams } from 'next/navigation'
 import { useLocale } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
+import { usePathname, useRouter } from '@/shared/i18n/navigation'
+import { AUTH_MODAL_SOURCES, CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
 import {
   AUTH_REDIRECT_QUERY_PARAMS,
   buildLocalizedPath,
   isAuthRedirectTarget,
   normalizeAuthRedirectPath,
-} from '@/shared/i18n/app-routes'
-import { usePathname, useRouter } from '@/shared/i18n/navigation'
-import { AUTH_MODAL_SOURCES, CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import { refreshSessionSingleFlight } from '@/shared/lib/api-client'
+} from '@/shared/routes/app-routes'
 import { useIsAuthModalOpen, useUIActions } from '@/shared/store/use-ui-store'
 import { broadcastAuthSessionChange } from './lib/auth-cross-tab-sync'
 import { buildCleanedAuthUrl } from './lib/auth-query-params'

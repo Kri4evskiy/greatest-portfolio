@@ -17,9 +17,9 @@ import {
   CASE_STUDY_COUNT,
   WorkfolioProjectsSection,
 } from '@/entities/workfolio-profile/ui/projects/workfolio-projects-section'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildOpenGraphMetadata, buildPageAlternates } from '@/shared/lib/seo'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { ArchitecturePageHeader } from '@/widgets/hero-bento/architecture-page-header'
 
 export function generateStaticParams() {

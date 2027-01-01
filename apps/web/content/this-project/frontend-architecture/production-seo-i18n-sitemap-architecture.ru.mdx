@@ -80,7 +80,7 @@ Next.js выполняет **поверхностное слияние (shallow 
 
 ## 3. Strict Edge Auth Gate SEO (`sitemap.ts`, `robots.ts` и `proxy.ts`)
 
-Если в `sitemap.xml` попадают закрытые авторизацией маршруты, Googlebot тратит краулинговый бюджет на `307 Temporary Redirect -> /?unlock=access` и фиксирует ошибки индексации в Search Console. Наша конфигурация роботов синхронизирована 1:1 с `PROTECTED_ROUTE_PREFIXES` (`apps/web/src/shared/i18n/app-routes.ts`):
+Если в `sitemap.xml` попадают закрытые авторизацией маршруты, Googlebot тратит краулинговый бюджет на `307 Temporary Redirect -> /?unlock=access` и фиксирует ошибки индексации в Search Console. Наша конфигурация роботов синхронизирована 1:1 с `PROTECTED_ROUTE_PREFIXES` (`apps/web/src/shared/routes/app-routes.ts`):
 
 1. **Строго публичный Sitemap (`apps/web/src/app/sitemap.ts`):**
    - Использует `export const dynamic = 'force-static'`.

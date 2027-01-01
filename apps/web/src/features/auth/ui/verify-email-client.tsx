@@ -6,8 +6,8 @@ import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
+import { APP_ROUTES, buildLocalizedPath } from '@/shared/routes/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useVerifyEmailMutation } from '../queries/use-visitor-profile'
 
@@ -51,8 +51,7 @@ export function VerifyEmailClient() {
       return
     }
 
-    const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
-    const targetPath = `${localePrefix}${APP_ROUTES.knowledgeBase}`
+    const targetPath = buildLocalizedPath(APP_ROUTES.knowledgeBase, locale)
 
     void verifyEmail({ token })
       .then(() => {

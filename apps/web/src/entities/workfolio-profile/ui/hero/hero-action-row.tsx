@@ -1,7 +1,7 @@
 import { Button } from '@repo/ui'
 import { ArrowUpRight } from 'lucide-react'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 
 interface HeroActionRowProps {
   ctaPrimary: string

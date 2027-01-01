@@ -3,9 +3,9 @@
 import { Badge, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
 import { Activity, ArrowUpRight, Lock, Radio, Server } from 'lucide-react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useTelemetryStream } from './use-telemetry-stream'
 

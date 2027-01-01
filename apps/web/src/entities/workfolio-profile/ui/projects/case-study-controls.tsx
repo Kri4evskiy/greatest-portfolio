@@ -3,9 +3,9 @@
 import { Button, HairlineRowButton } from '@repo/ui'
 import { ArrowUpRight, Lock } from 'lucide-react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { isProtectedRoutePath } from '@/shared/routes/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
 function useCaseStudyNavigation(category: string, slug: string) {

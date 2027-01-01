@@ -4,7 +4,7 @@ Frontend auth boundaries, Silent Refresh flow, `AuthModal` invariants, and dev/p
 
 ## 1. Next.js 16 Edge Proxy (`apps/web/src/proxy.ts`)
 
-- **Route Boundary (`isProtectedRoutePath` in `apps/web/src/shared/i18n/app-routes.ts`):**
+- **Route Boundary (`isProtectedRoutePath` in `apps/web/src/shared/routes/app-routes.ts`):**
   - **Public SEO-indexed:** `/`, `/architecture`, `/cv`, `/privacy`.
   - **Public `noindex`:** `/auth/verify-email`, `/auth/reset-password` (guarded by `isAuthActionTokenRoutePath` / `isValidAuthActionTokenFormat` Edge gate: `307` redirect to localized home with `Cache-Control: no-store, private` on missing/malformed `?token=`, and `Cache-Control: no-store, private` + `Referrer-Policy: no-referrer` on pass-through).
   - **Edge-protected:** `/knowledge-base*`, `/system-status*`, `/lab*`.

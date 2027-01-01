@@ -3,9 +3,9 @@ import { ArrowLeft } from 'lucide-react'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { AUTHOR_PROFILE } from '@/entities/workfolio-profile/author-profile'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { buildOpenGraphMetadata, buildPageAlternates } from '@/shared/lib/seo'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 
 export function generateStaticParams() {
   return SUPPORTED_LOCALES.map((locale) => ({ locale }))

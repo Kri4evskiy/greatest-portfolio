@@ -5,7 +5,7 @@ import { ExternalLink, KeyRound, Lock, RefreshCw, ShieldAlert } from 'lucide-rea
 import { useTranslations } from 'next-intl'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { useAdminDiagnostics } from '../queries/use-system-observability'
 

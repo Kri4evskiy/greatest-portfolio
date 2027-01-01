@@ -1,7 +1,7 @@
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@repo/shared-schemas'
 import type { MetadataRoute } from 'next'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { buildLanguageAlternatesMap, buildLocalizedUrl } from '@/shared/lib/seo'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 
 export const dynamic = 'force-static'
 

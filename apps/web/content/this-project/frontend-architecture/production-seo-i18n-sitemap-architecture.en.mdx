@@ -80,7 +80,7 @@ Next.js performs a **shallow merge** on `openGraph` between `layout.tsx` and chi
 
 ## 3. Strict Edge Auth Gate SEO (`sitemap.ts`, `robots.ts` & `proxy.ts`)
 
-If `sitemap.xml` advertises routes guarded by Edge authentication, Googlebot wastes crawl budget hitting `307 Temporary Redirect -> /?unlock=access` and flags redirect errors in Search Console. Our crawler policy mirrors `PROTECTED_ROUTE_PREFIXES` (`apps/web/src/shared/i18n/app-routes.ts`) 1:1:
+If `sitemap.xml` advertises routes guarded by Edge authentication, Googlebot wastes crawl budget hitting `307 Temporary Redirect -> /?unlock=access` and flags redirect errors in Search Console. Our crawler policy mirrors `PROTECTED_ROUTE_PREFIXES` (`apps/web/src/shared/routes/app-routes.ts`) 1:1:
 
 1. **Strict Public Sitemap (`apps/web/src/app/sitemap.ts`):**
    - Marked `export const dynamic = 'force-static'`.

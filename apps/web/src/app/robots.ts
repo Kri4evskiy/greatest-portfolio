@@ -1,7 +1,7 @@
 import { LOCALE_METADATA, SUPPORTED_LOCALES } from '@repo/shared-schemas'
 import type { MetadataRoute } from 'next'
 import { resolvePublicSiteUrl } from '@/shared/config/env'
-import { PROTECTED_ROUTE_PREFIXES } from '@/shared/i18n/app-routes'
+import { PROTECTED_ROUTE_PREFIXES } from '@/shared/routes/app-routes'
 
 export const dynamic = 'force-static'
 

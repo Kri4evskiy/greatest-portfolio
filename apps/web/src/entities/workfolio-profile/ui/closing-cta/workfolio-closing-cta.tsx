@@ -8,8 +8,8 @@ import {
 import { Button } from '@repo/ui'
 import { ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { ScrollReveal } from '@/shared/ui/scroll-reveal'
 import {
   type GuidedExplorationLabels,

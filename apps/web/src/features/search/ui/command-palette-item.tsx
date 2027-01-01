@@ -4,7 +4,7 @@ import { getKnowledgeFormatLabel, type SupportedLocale } from '@repo/shared-sche
 import { Badge } from '@repo/ui'
 import { Activity, ArrowRight, BookOpen, Compass, Cpu, FileDown, FileText, Home, Lock, Sparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
+import { buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/routes/app-routes'
 import type { ArticlePaletteEntry, PaletteSection, QuickActionPaletteEntry } from '../lib/filter-command-entries'
 
 export function PaletteSectionHeader({ section }: { section: PaletteSection }) {

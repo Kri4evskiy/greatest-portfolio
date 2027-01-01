@@ -10,8 +10,8 @@ import { Badge } from '@repo/ui'
 import { ArrowUpRight, Clock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { MdxArticleFrontmatter } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { buildKnowledgeBasePath } from '@/shared/routes/app-routes'
 
 interface FilteredArticleCardProps {
   article: MdxArticleFrontmatter

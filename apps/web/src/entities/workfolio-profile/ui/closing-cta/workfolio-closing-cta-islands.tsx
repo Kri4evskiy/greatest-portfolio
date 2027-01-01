@@ -10,9 +10,9 @@ import { Button } from '@repo/ui'
 import { ArrowRight, ArrowUpRight, Check, KeyRound } from 'lucide-react'
 import { useEffect } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import {
   useExplorationActions,
   useExploredMilestones,

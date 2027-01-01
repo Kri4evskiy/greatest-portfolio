@@ -19,13 +19,13 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
+import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import {
   APP_ROUTES,
   AUTH_REDIRECT_QUERY_PARAMS,
   buildLocalizedPath,
   normalizeAuthRedirectPath,
-} from '@/shared/i18n/app-routes'
-import { usePathname, useRouter } from '@/shared/i18n/navigation'
+} from '@/shared/routes/app-routes'
 import {
   useAuthModalInitialTab,
   useIsAuthModalOpen,

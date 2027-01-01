@@ -1,4 +1,4 @@
-import { APP_ROUTES, type AppStaticRoute } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, type AppStaticRoute } from '@/shared/routes/app-routes'
 
 export type HeaderRouteLabelKey =
   | 'routes.overviewProfileTitle'

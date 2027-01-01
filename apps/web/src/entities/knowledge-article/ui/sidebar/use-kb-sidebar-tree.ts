@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from 'react'
 import type { KnowledgeTreeFolderNode, KnowledgeTreeNode } from '@/entities/knowledge-content'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
 
 function collectAllFolderKeys(nodes: readonly KnowledgeTreeNode[]): string[] {

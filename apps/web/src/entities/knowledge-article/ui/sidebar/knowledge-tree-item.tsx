@@ -12,8 +12,8 @@ import {
 import { ChevronRight, Folder, FolderOpen, Layers, Sparkles } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { KnowledgeTreeNode } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { buildKnowledgeBasePath } from '@/shared/routes/app-routes'
 import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
 
 interface OptionalTooltipProps {

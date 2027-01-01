@@ -12,7 +12,7 @@ import {
 } from '@repo/ui'
 import { KeyRound, LogOut, Settings } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 
 interface SessionIdentityProps {
   readonly currentRole: string

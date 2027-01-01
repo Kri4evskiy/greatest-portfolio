@@ -1,4 +1,4 @@
-import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget } from '@/shared/i18n/app-routes'
+import { AUTH_REDIRECT_QUERY_PARAMS, isAuthRedirectTarget } from '@/shared/routes/app-routes'
 
 interface SearchParamsLike {
   get(name: string): string | null

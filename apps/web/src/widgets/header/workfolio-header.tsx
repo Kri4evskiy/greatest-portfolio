@@ -8,9 +8,9 @@ import { useLocale, useTranslations } from 'next-intl'
 import type { MouseEvent } from 'react'
 import { useLogoutMutation, useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { prefetchKnowledgeSearchIndex } from '@/shared/api/search-index-client'
-import { APP_ROUTES, type AppStaticRoute, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { Link, usePathname } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { APP_ROUTES, type AppStaticRoute, buildLocalizedPath, isProtectedRoutePath } from '@/shared/routes/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { ContactPopover } from './contact-popover'
 import { HeaderDesktopNav } from './header-desktop-nav'
@@ -37,7 +37,7 @@ export function WorkfolioHeader() {
   const currentRole = profile?.role ?? 'GUEST'
   const isUnlocked = currentRole === 'USER' || currentRole === 'ADMIN'
   const isInsideProtectedRoute = isProtectedRoutePath(pathname)
-  const localizedHomePath = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : APP_ROUTES.home
+  const localizedHomePath = buildLocalizedPath(APP_ROUTES.home, locale)
 
   const handleLogout = () => {
     if (isInsideProtectedRoute) {

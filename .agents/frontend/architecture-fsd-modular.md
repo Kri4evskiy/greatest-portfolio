@@ -23,7 +23,7 @@ apps/web/
     ├── widgets/               # [Layer 2] Composite page blocks (header/, hero-bento/, footer/)
     ├── features/              # [Layer 3] User workflows (auth/, search/, telemetry-stream/, interactive-labs/, kb-sandboxes/)
     ├── entities/              # [Layer 4] Domain models & views (knowledge-article/, knowledge-content/, workfolio-profile/, interactive-lab/, engineering-roadmap/)
-    └── shared/                # [Layer 5] Infrastructure (api/, config/, hooks/, i18n/, lib/, providers/, store/, ui/)
+    └── shared/                # [Layer 5] Infrastructure (api/, config/, hooks/, i18n/, lib/, providers/, routes/, store/, ui/)
 ```
 
 **Forbidden flat folders:** Never create `src/components/`, `src/data/`, `src/hooks/`, or `src/lib/`.

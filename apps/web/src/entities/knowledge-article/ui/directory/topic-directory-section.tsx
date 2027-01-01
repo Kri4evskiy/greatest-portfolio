@@ -4,8 +4,8 @@ import { Button } from '@repo/ui'
 import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
-import { buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { buildKnowledgeBasePath } from '@/shared/routes/app-routes'
 import { SubtopicPreviewCard } from './subtopic-preview-card'
 
 const MAX_VISIBLE_SUBTOPICS = 6

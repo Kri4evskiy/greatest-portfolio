@@ -11,6 +11,7 @@ import {
   isRouteActive,
   isValidAuthActionTokenFormat,
   normalizeAuthRedirectPath,
+  resolveLocalizedHomePath,
 } from '../app-routes'
 
 describe('normalizeAuthRedirectPath (Open Redirect & i18n prefix guard)', () => {
@@ -59,6 +60,16 @@ describe('route helpers', () => {
     expect(buildLocalizedPath('/knowledge-base', 'ru')).toBe('/ru/knowledge-base')
     expect(buildLocalizedPath('/knowledge-base', 'uk')).toBe('/ua/knowledge-base')
     expect(buildLocalizedPath('lab/redis', 'ru')).toBe('/ru/lab/redis')
+  })
+
+  it('resolves localized home paths from prefixed and unprefixed request paths', () => {
+    expect(resolveLocalizedHomePath('/')).toBe('/')
+    expect(resolveLocalizedHomePath('/auth/verify-email')).toBe('/')
+    expect(resolveLocalizedHomePath('/en/knowledge-base')).toBe('/')
+    expect(resolveLocalizedHomePath('/ru/auth/reset-password')).toBe('/ru')
+    expect(resolveLocalizedHomePath('/ua/system-status')).toBe('/ua')
+    expect(resolveLocalizedHomePath('/uk/auth/verify-email')).toBe('/ua')
+    expect(resolveLocalizedHomePath('/RU/LAB')).toBe('/ru')
   })
 
   it('builds normalized knowledge-base subpaths', () => {

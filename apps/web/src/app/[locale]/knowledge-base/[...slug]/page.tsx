@@ -14,13 +14,13 @@ import {
 } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { MdxInteractiveWidget } from '@/features/kb-sandboxes/ui/mdx-client-widgets'
-import { APP_ROUTES, buildKnowledgeBasePath, buildLabPath } from '@/shared/i18n/app-routes'
 import {
   buildBreadcrumbListJsonLd,
   buildOpenGraphMetadata,
   buildPageAlternates,
   buildTechArticleJsonLd,
 } from '@/shared/lib/seo'
+import { APP_ROUTES, buildKnowledgeBasePath, buildLabPath } from '@/shared/routes/app-routes'
 
 interface CatchAllKnowledgePageProps {
   params: Promise<{

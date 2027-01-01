@@ -10,9 +10,9 @@ import { LabExplorationTracker } from '@/entities/interactive-lab/ui/lab-explora
 import { LabGuideAccordion } from '@/entities/interactive-lab/ui/lab-guide-accordion'
 import { getArticleByPathSegments, type MdxArticleFrontmatter } from '@/entities/knowledge-content'
 import { LabWorkspaceLoader } from '@/features/interactive-labs/lab-workspace-loader'
-import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
+import { APP_ROUTES, buildKnowledgeBasePath } from '@/shared/routes/app-routes'
 
 interface EngineeringLabDetailPageProps {
   params: Promise<{ locale: string; slug: string }>

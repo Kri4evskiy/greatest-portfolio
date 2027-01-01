@@ -7,9 +7,9 @@ import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { usePathname } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { hasSeenAiIntroTooltip, markAiIntroTooltipSeen } from './lib/ai-chat-session-storage'
 
 // Mount strictly on public routes: the read-only AI assistant has zero access to

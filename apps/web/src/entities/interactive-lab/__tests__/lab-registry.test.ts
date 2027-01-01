@@ -2,7 +2,7 @@
 import { SUPPORTED_LOCALES } from '@repo/shared-schemas'
 import { describe, expect, it } from 'vitest'
 import { getArticleByPathSegments } from '@/entities/knowledge-content'
-import { APP_ROUTES, buildLabPath, isProtectedRoutePath, normalizeAuthRedirectPath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, buildLabPath, isProtectedRoutePath, normalizeAuthRedirectPath } from '@/shared/routes/app-routes'
 import { getAllLabs, getLabBySlug, getLabsForArticle, LAB_REGISTRY, normalizeLabBackArticlePath } from '../lab-registry'
 
 describe('LAB_REGISTRY & KB <-> Lab integrity', () => {

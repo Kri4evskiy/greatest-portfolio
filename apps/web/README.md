@@ -93,9 +93,10 @@ apps/web/
         ├── api/                          # use-system-capabilities.ts (shared SYSTEM_CAPABILITIES_QUERY_KEY + useSystemCapabilities), search-index-client.ts (Zod + in-flight dedup)
         ├── config/                       # env.ts (Zod env + fail-closed Edge JWT) + sentry/{sentry.config,sentry.server.config,sentry.edge.config}.ts + posthog/posthog.config.ts (+ __tests__)
         ├── hooks/                        # Read-only auth cache subscriber (use-cached-auth.ts на useSyncExternalStore) и декларативный use-track-exploration.ts
-        ├── i18n/                         # app-routes.ts (+ __tests__/app-routes.test.ts), load-messages.ts (+ __tests__/messages-parity.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
+        ├── i18n/                         # load-messages.ts (+ __tests__/messages-parity.test.ts), pick-messages.ts, routing.ts, request.ts, navigation.ts
         ├── lib/                          # api-client.ts (+ __tests__/api-client.test.ts), auth-refresh-coordinator.ts (single-flight + navigator.locks), edge-jwt.ts (+ __tests__/edge-jwt.test.ts), exploration-tracker.ts, url-redaction.ts (+ __tests__/url-redaction.test.ts), seo.ts, palette.ts, analytics.ts
         ├── providers/                    # ThemeProvider (next-themes), PostHogProvider (/ingest EU proxy + SPA pageviews + before_send URL redaction), QueryProvider (IDB allowlist ['knowledge'] + __tests__/query-provider.test.tsx)
+        ├── routes/                       # app-routes.ts (+ __tests__/app-routes.test.ts) — маршруты, локали, Edge Auth & ?token= предикаты
         ├── store/                        # useUIStore (+ __tests__/use-ui-store.test.ts), useExplorationStore (Explored X/6 в sessionStorage + __tests__/use-exploration-store.test.ts)
         └── ui/                           # brand-icons.tsx (локальные SVG GithubIcon / GoogleIcon / TelegramIcon / LinkedinIcon), copy-email-button.tsx (1-click Copy Email), scroll-reveal.tsx (SSR-visible ScrollReveal), __tests__/{scroll-reveal.test.tsx,ui-kit-hygiene.test.ts}
 ```

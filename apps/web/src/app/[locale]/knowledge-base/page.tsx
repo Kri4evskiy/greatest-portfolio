@@ -10,8 +10,8 @@ import {
   getKnowledgeTree,
   type MdxArticleFrontmatter,
 } from '@/entities/knowledge-content'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { buildOpenGraphMetadata, buildPageAlternates } from '@/shared/lib/seo'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params

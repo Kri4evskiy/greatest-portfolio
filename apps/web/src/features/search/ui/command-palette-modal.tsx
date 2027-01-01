@@ -4,7 +4,7 @@ import type { SupportedLocale } from '@repo/shared-schemas'
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@repo/ui'
 import { Hash, Loader2, Lock, Search, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { useCommandPaletteController } from '../hooks/use-command-palette-controller'
 import { ArticlePaletteRow, PaletteSectionHeader, QuickActionPaletteRow } from './command-palette-item'
 

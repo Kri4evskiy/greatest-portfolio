@@ -4,8 +4,8 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { getAllLabs, pickLabCopy } from '@/entities/interactive-lab/lab-registry'
 import { LabExplorationTracker } from '@/entities/interactive-lab/ui/lab-exploration-tracker'
-import { APP_ROUTES, buildLabPath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { APP_ROUTES, buildLabPath } from '@/shared/routes/app-routes'
 
 interface EngineeringLabHubPageProps {
   params: Promise<{ locale: string }>

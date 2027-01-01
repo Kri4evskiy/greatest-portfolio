@@ -1,4 +1,4 @@
-import { AUTH_OAUTH_QUERY_PARAMS } from '@repo/shared-schemas'
+import { AUTH_OAUTH_QUERY_PARAMS, DEFAULT_LOCALE, LOCALE_METADATA, SupportedLocaleEnum } from '@repo/shared-schemas'
 
 export const APP_ROUTES = {
   home: '/',
@@ -36,11 +36,20 @@ export const PROTECTED_ROUTE_PREFIXES = [APP_ROUTES.knowledgeBase, APP_ROUTES.sy
 export const AUTH_ACTION_TOKEN_ROUTES = [APP_ROUTES.authVerifyEmail, APP_ROUTES.authResetPassword] as const
 const AUTH_ACTION_TOKEN_FORMAT_REGEX = /^[A-Za-z0-9_-]{16,128}$/
 
-const LOCALE_PREFIX_REGEX = /^\/(en|ua|uk|ru)(?=\/|$)/
+const LOCALE_PREFIX_REGEX = /^\/(en|ua|uk|ru)(?=\/|$)/i
 
 function stripLocalePrefix(pathname: string): string {
   const stripped = pathname.replace(LOCALE_PREFIX_REGEX, '')
   return stripped || '/'
+}
+
+export function normalizeRoutePathname(pathname: string): string {
+  const trimmed = pathname.trim()
+  if (!trimmed || trimmed === '/') {
+    return '/'
+  }
+  const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return withLeadingSlash.replace(/\/+$/, '') || '/'
 }
 
 export function isRouteActive(pathname: string, route: AppStaticRoute, matchPrefix = false): boolean {
@@ -99,13 +108,21 @@ export function isValidAuthActionTokenFormat(token: string | null | undefined): 
   return Boolean(trimmed && AUTH_ACTION_TOKEN_FORMAT_REGEX.test(trimmed))
 }
 
-export function buildLocalizedPath(path: string, locale: string): string {
-  const localePrefix = locale === 'uk' ? '/ua' : locale === 'ru' ? '/ru' : ''
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+export function buildLocalizedPath(path: string, locale: string = DEFAULT_LOCALE): string {
+  const parsedLocale = SupportedLocaleEnum.safeParse(locale)
+  const resolvedLocale = parsedLocale.success ? parsedLocale.data : DEFAULT_LOCALE
+  const prefix = LOCALE_METADATA[resolvedLocale].urlPrefix
+  const normalizedPath = normalizeRoutePathname(path)
   if (normalizedPath === '/') {
-    return localePrefix || '/'
+    return prefix || '/'
   }
-  return `${localePrefix}${normalizedPath}`
+  return `${prefix}${normalizedPath}`
+}
+
+export function resolveLocalizedHomePath(pathname: string): string {
+  const rawPrefix = pathname.match(LOCALE_PREFIX_REGEX)?.[1]?.toLowerCase()
+  const locale = rawPrefix === 'ua' || rawPrefix === 'uk' ? 'uk' : rawPrefix === 'ru' ? 'ru' : DEFAULT_LOCALE
+  return buildLocalizedPath(APP_ROUTES.home, locale)
 }
 
 /**

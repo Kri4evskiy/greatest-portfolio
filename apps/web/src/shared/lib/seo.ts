@@ -1,26 +1,14 @@
 import { DEFAULT_LOCALE, LOCALE_METADATA, SUPPORTED_LOCALES, type SupportedLocale } from '@repo/shared-schemas'
 import type { Metadata } from 'next'
 import { resolvePublicSiteUrl } from '@/shared/config/env'
+import { buildLocalizedPath, normalizeRoutePathname } from '@/shared/routes/app-routes'
+
+export { buildLocalizedPath }
 
 export const SITE_NAME = 'Stanislav Krychevskyi — Workfolio & Knowledge Base'
 
 export function normalizeSeoPathname(pathname: string): string {
-  const trimmed = pathname.trim()
-  if (!trimmed || trimmed === '/') {
-    return '/'
-  }
-  const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-  return withLeadingSlash.replace(/\/+$/, '')
-}
-
-export function buildLocalizedPath(pathname: string, locale: SupportedLocale = DEFAULT_LOCALE): string {
-  const normalizedPath = normalizeSeoPathname(pathname)
-  const prefix = LOCALE_METADATA[locale].urlPrefix
-
-  if (normalizedPath === '/') {
-    return prefix || '/'
-  }
-  return `${prefix}${normalizedPath}`
+  return normalizeRoutePathname(pathname)
 }
 
 export function buildLocalizedUrl(pathname: string, locale: SupportedLocale = DEFAULT_LOCALE): string {

@@ -6,8 +6,8 @@ import { BookOpen, ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
 import { prefetchKnowledgeSearchIndex } from '@/shared/api/search-index-client'
-import { APP_ROUTES, isRouteActive } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { APP_ROUTES, isRouteActive } from '@/shared/routes/app-routes'
 import { KnowledgeTreeItem } from './knowledge-tree-item'
 
 interface KnowledgeSidebarPanelProps {

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowLeft } from 'lucide-react'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { LiveSystemBentoCard } from './live-system-bento-card'
 
 interface ArchitecturePageTocItem {

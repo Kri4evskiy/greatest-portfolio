@@ -3,9 +3,9 @@ import type { Metadata } from 'next'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages, getTranslations } from 'next-intl/server'
 import { SystemStatusDashboard } from '@/features/telemetry-stream/ui/system-status-dashboard'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { pickIntlMessages } from '@/shared/i18n/pick-messages'
 import { buildOpenGraphMetadata, buildPageAlternates } from '@/shared/lib/seo'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 
 export function generateStaticParams() {
   return SUPPORTED_LOCALES.map((locale) => ({ locale }))

@@ -6,8 +6,8 @@ import { ChevronDown, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { MouseEvent } from 'react'
 import { useState } from 'react'
-import { APP_ROUTES, type AppStaticRoute, isRouteActive } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { APP_ROUTES, type AppStaticRoute, isRouteActive } from '@/shared/routes/app-routes'
 import { HEADER_OVERVIEW_ROUTES, HEADER_PRIMARY_ROUTES } from './header-nav-config'
 
 interface HeaderDesktopNavProps {

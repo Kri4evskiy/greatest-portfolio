@@ -3,8 +3,8 @@
 import { Button } from '@repo/ui'
 import { ArrowUpRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { buildKnowledgeBasePath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
+import { buildKnowledgeBasePath } from '@/shared/routes/app-routes'
 import type { ArchNode } from '../lib/xyflow-presets'
 
 export function SelectedNodeBar({ node, onClose }: { node: ArchNode; onClose: () => void }) {

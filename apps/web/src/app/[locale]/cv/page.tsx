@@ -6,8 +6,8 @@ import { getAllKnowledgeFrontmatters } from '@/entities/knowledge-content'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
 import { getCvDocumentsCollection } from '@/entities/workfolio-profile/cv-file'
 import { CvDocumentShowcase } from '@/entities/workfolio-profile/ui/cv/cv-document-showcase'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { buildOpenGraphMetadata, buildPageAlternates, buildProfilePageJsonLd } from '@/shared/lib/seo'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 
 export function generateStaticParams() {
   return SUPPORTED_LOCALES.map((locale) => ({ locale }))

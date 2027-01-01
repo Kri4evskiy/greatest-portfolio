@@ -7,9 +7,9 @@ import { useTranslations } from 'next-intl'
 import { type PointerEvent, useRef } from 'react'
 import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
-import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { APP_ROUTES } from '@/shared/routes/app-routes'
 import { useUIActions } from '@/shared/store/use-ui-store'
 
 interface LiveSystemBentoCardProps {

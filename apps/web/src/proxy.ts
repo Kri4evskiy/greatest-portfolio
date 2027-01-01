@@ -1,25 +1,18 @@
 import { KB_ACCESS_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_NAME, KB_HAS_REFRESH_COOKIE_VALUE } from '@repo/shared-schemas'
 import { type NextRequest, NextResponse } from 'next/server'
 import createMiddleware from 'next-intl/middleware'
+import { routing } from './shared/i18n/routing'
+import { verifyEdgeJwtHs256 } from './shared/lib/edge-jwt'
 import {
   AUTH_REDIRECT_QUERY_PARAMS,
   AUTH_REDIRECT_TARGETS,
   isAuthActionTokenRoutePath,
   isProtectedRoutePath,
   isValidAuthActionTokenFormat,
-} from './shared/i18n/app-routes'
-import { routing } from './shared/i18n/routing'
-import { verifyEdgeJwtHs256 } from './shared/lib/edge-jwt'
+  resolveLocalizedHomePath,
+} from './shared/routes/app-routes'
 
 const handleI18nRouting = createMiddleware(routing)
-
-const LOCALE_PREFIX_MATCH_REGEX = /^\/(en|ua|uk|ru)(?=\/|$)/i
-
-function resolveLocalizedHomePath(pathname: string): string {
-  const rawLocale = pathname.match(LOCALE_PREFIX_MATCH_REGEX)?.[1]?.toLowerCase()
-  const matchedLocale = rawLocale === 'uk' ? 'ua' : rawLocale
-  return matchedLocale && matchedLocale !== routing.defaultLocale ? `/${matchedLocale}` : '/'
-}
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
