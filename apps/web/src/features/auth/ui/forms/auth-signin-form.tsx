@@ -124,7 +124,7 @@ export function AuthSignInForm({
               variant="link"
               size="inline"
               onClick={() => onSwitchToForgot(form.getValues('email'))}
-              className="text-[11px] text-muted-foreground hover:text-primary"
+              className="text-[11px] text-muted-foreground hover:text-brand-accent"
             >
               {t('forgotLink')}
             </Button>
@@ -152,7 +152,13 @@ export function AuthSignInForm({
           </p>
         ) : null}
 
-        <Button type="submit" data-testid="auth-signin-submit" disabled={isBusy} className="w-full gap-2">
+        <Button
+          type="submit"
+          variant="accent"
+          data-testid="auth-signin-submit"
+          disabled={isBusy}
+          className="w-full gap-2"
+        >
           {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {isBusy ? t('actions.signingIn') : t('actions.signIn')}
         </Button>

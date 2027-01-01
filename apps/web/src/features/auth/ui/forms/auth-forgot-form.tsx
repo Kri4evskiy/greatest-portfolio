@@ -67,7 +67,7 @@ export function AuthForgotForm({ initialEmail, locale, onEmailChange, onBackToSi
   if (forgotSent) {
     return (
       <div className="space-y-4">
-        <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3.5 text-xs leading-relaxed text-foreground">
+        <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-surface-subtle/60 p-3.5 text-xs leading-relaxed text-foreground">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
           <span>{t('forgotSentNotice')}</span>
         </div>
@@ -109,6 +109,7 @@ export function AuthForgotForm({ initialEmail, locale, onEmailChange, onBackToSi
 
         <Button
           type="submit"
+          variant="accent"
           data-testid="auth-forgot-submit"
           disabled={forgotMutation.isPending}
           className="w-full gap-2"

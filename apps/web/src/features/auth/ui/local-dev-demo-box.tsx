@@ -15,10 +15,10 @@ export function LocalDevDemoBox({ disabled, onFillCredentials }: LocalDevDemoBox
   return (
     <div
       data-testid="auth-local-demo-box"
-      className="rounded-lg border border-dashed border-border bg-muted/25 p-3 text-[11px] text-muted-foreground"
+      className="rounded-lg border border-dashed border-border/75 bg-surface-subtle/50 p-3 text-[11px] text-muted-foreground"
     >
       <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-foreground">
-        <Terminal className="h-3 w-3 text-primary" />
+        <Terminal className="h-3 w-3 text-brand-accent" />
         <span>{t('localDev.title')}</span>
       </div>
       <p className="mb-2 leading-relaxed">{t('localDev.hint')}</p>

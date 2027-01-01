@@ -189,10 +189,10 @@ export function AuthSignUpForm({ initialEmail, locale, onEmailChange, onRegister
       {/* Privacy & Zero-Spam Notice — shown strictly on Sign Up */}
       <div
         data-testid="auth-privacy-notice"
-        className="rounded-lg border border-border/70 bg-muted/35 p-3 text-xs leading-relaxed text-muted-foreground"
+        className="rounded-lg border border-border/70 bg-surface-subtle/60 p-3 text-xs leading-relaxed text-muted-foreground"
       >
         <div className="mb-1.5 flex items-center gap-1.5 font-medium text-foreground">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand-accent" />
           <span>{t('privacyNotice.title')}</span>
         </div>
         <ul className="list-disc space-y-1 pl-5 text-[11px] marker:text-muted-foreground/60">
@@ -252,7 +252,13 @@ export function AuthSignUpForm({ initialEmail, locale, onEmailChange, onRegister
             </p>
           ) : null}
 
-          <Button type="submit" data-testid="auth-signup-submit" disabled={isBusy} className="w-full gap-2">
+          <Button
+            type="submit"
+            variant="accent"
+            data-testid="auth-signup-submit"
+            disabled={isBusy}
+            className="w-full gap-2"
+          >
             {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {isBusy ? t('actions.creatingAccount') : t('actions.createAccount')}
           </Button>

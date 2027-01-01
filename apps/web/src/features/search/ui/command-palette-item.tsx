@@ -53,26 +53,26 @@ export function QuickActionPaletteRow({
       onMouseEnter={onHover}
       onClick={onSelect}
       className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors sm:text-sm ${
-        isSelected ? 'bg-primary/10 font-medium text-primary' : 'text-foreground hover:bg-muted/60'
+        isSelected ? 'bg-brand-accent/12 font-medium text-brand-accent' : 'text-foreground hover:bg-surface-subtle/70'
       }`}
     >
       <span className="flex min-w-0 items-center gap-2.5 truncate">
         {entry.actionType === 'cv-home' ? (
-          <Home className="h-4 w-4 shrink-0 text-primary" />
+          <Home className="h-4 w-4 shrink-0 text-brand-accent" />
         ) : entry.actionType === 'cv-pdf' ? (
-          <FileDown className="h-4 w-4 shrink-0 text-primary" />
+          <FileDown className="h-4 w-4 shrink-0 text-brand-accent" />
         ) : entry.actionType === 'system-status' ? (
-          <Activity className="h-4 w-4 shrink-0 text-primary" />
+          <Activity className="h-4 w-4 shrink-0 text-brand-accent" />
         ) : entry.actionType === 'tech-radar' ? (
-          <Cpu className="h-4 w-4 shrink-0 text-primary" />
+          <Cpu className="h-4 w-4 shrink-0 text-brand-accent" />
         ) : entry.actionType === 'roadmap' ? (
-          <Compass className="h-4 w-4 shrink-0 text-primary" />
+          <Compass className="h-4 w-4 shrink-0 text-brand-accent" />
         ) : (
-          <BookOpen className="h-4 w-4 shrink-0 text-primary" />
+          <BookOpen className="h-4 w-4 shrink-0 text-brand-accent" />
         )}
         <span className="truncate">{entry.label}</span>
       </span>
-      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+      <ArrowRight className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-brand-accent' : 'text-muted-foreground'}`} />
     </button>
   )
 }
@@ -110,10 +110,10 @@ export function ArticlePaletteRow({
         isSelected
           ? isLockedArticle
             ? 'bg-warning/10'
-            : 'bg-primary/10'
+            : 'bg-brand-accent/10'
           : isLockedArticle
             ? 'opacity-85 hover:bg-warning/5 hover:opacity-100'
-            : 'hover:bg-muted/60'
+            : 'hover:bg-surface-subtle/70'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -121,9 +121,9 @@ export function ArticlePaletteRow({
           {isLockedArticle ? (
             <Lock className="h-3 w-3 shrink-0 text-warning" />
           ) : entry.item.category === 'this-project' ? (
-            <Sparkles className="h-3 w-3 shrink-0 text-primary" />
+            <Sparkles className="h-3 w-3 shrink-0 text-brand-accent" />
           ) : (
-            <FileText className="h-3 w-3 shrink-0 text-primary" />
+            <FileText className={`h-3 w-3 shrink-0 ${isSelected ? 'text-brand-accent' : 'text-brand-accent/80'}`} />
           )}
           <span className="truncate">
             {entry.item.topicLabel}
@@ -132,9 +132,9 @@ export function ArticlePaletteRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <Badge variant="outline" className="px-1.5 py-0 font-mono text-[10px]">
+          <span className="font-mono text-[10px] font-medium text-brand-accent">
             {getKnowledgeFormatLabel(entry.item.format, locale)}
-          </Badge>
+          </span>
           {isLockedArticle ? (
             <Badge variant="warning" size="sm" className="gap-1 font-mono">
               <Lock className="h-2.5 w-2.5" />
@@ -149,7 +149,7 @@ export function ArticlePaletteRow({
           isSelected
             ? isLockedArticle
               ? 'text-warning'
-              : 'text-primary'
+              : 'text-brand-accent'
             : isLockedArticle
               ? 'text-foreground/85'
               : 'text-foreground'
@@ -159,7 +159,7 @@ export function ArticlePaletteRow({
       </div>
 
       {entry.matchedHeading ? (
-        <div className="inline-flex items-center gap-1 font-mono text-[11px] text-primary">
+        <div className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-accent">
           <span>↳ {t('cmdHeadingsMatch')}</span>
           <span className="truncate underline underline-offset-2">{entry.matchedHeading.text}</span>
         </div>

@@ -87,8 +87,8 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
   return (
     <form onSubmit={form.handleSubmit(handleSubmit)} noValidate>
       <FieldGroup className="space-y-4">
-        <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-3 text-xs text-muted-foreground">
-          <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-surface-subtle/60 p-3 text-xs text-muted-foreground">
+          <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" />
           <span>{t('verifyHint')}</span>
         </div>
 
@@ -105,7 +105,7 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
             aria-invalid={Boolean(codeError) || undefined}
             aria-describedby={codeError ? 'auth-verify-otp-error' : undefined}
             placeholder="000000"
-            className="text-center font-mono text-lg tracking-[0.35em]"
+            className="text-center font-mono text-lg tabular-nums tracking-[0.35em]"
             {...form.register('code')}
           />
           <FieldError id="auth-verify-otp-error" errors={[codeError]} />
@@ -122,6 +122,7 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
 
         <Button
           type="submit"
+          variant="accent"
           data-testid="auth-verify-submit"
           disabled={verifyMutation.isPending}
           className="w-full gap-2"
@@ -139,6 +140,7 @@ export function AuthVerifyOtpForm({ email, locale, initialCooldownSeconds, onVer
             data-testid="auth-resend-btn"
             disabled={resendCooldown > 0 || resendMutation.isPending}
             onClick={() => void handleResendCode()}
+            className="text-brand-accent hover:text-brand-accent"
           >
             {resendCooldown > 0 ? t('actions.resendCooldown', { seconds: resendCooldown }) : t('actions.resendCode')}
           </Button>

@@ -47,17 +47,17 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
           event.preventDefault()
           inputRef.current?.focus()
         }}
-        className="top-[10dvh] flex max-h-[80dvh] w-[calc(100%-1.5rem)] max-w-2xl translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border-border bg-card p-0 shadow-2xl sm:top-[12dvh]"
+        className="top-[10dvh] flex max-h-[80dvh] w-[calc(100%-1.5rem)] max-w-2xl translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border-border/80 bg-surface-elevated p-0 shadow-2xl sm:top-[12dvh]"
       >
         <DialogTitle className="sr-only">{t('cmdPlaceholder')}</DialogTitle>
         <DialogDescription className="sr-only">{t('cmdHintNavigate')}</DialogDescription>
 
         {/* Search Input Header */}
-        <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-3.5 py-3 sm:px-4">
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-border/70 px-3.5 py-3 sm:px-4">
           {isLoadingIndex ? (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand-accent" />
           ) : (
-            <Search className="h-4 w-4 shrink-0 text-primary" />
+            <Search className="h-4 w-4 shrink-0 text-brand-accent" />
           )}
           <input
             ref={inputRef}
@@ -90,7 +90,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
             variant="outline"
             size="sm"
             onClick={closePalette}
-            className="h-6 bg-muted/60 px-1.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
+            className="h-6 border-border/70 bg-surface-subtle/70 px-1.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
           >
             ESC
           </Button>
@@ -98,7 +98,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
 
         {/* Quick #Tag Chips */}
         {topTags.length > 0 ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/60 bg-muted/20 px-3.5 py-2.5 sm:px-4">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/60 bg-surface-subtle/50 px-3.5 py-2.5 sm:px-4">
             <Hash className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             {topTags.slice(0, 10).map(({ tag }) => {
               const tagQuery = `#${tag}`
@@ -107,14 +107,14 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
                 <Button
                   key={tag}
                   type="button"
-                  variant={isSelectedTag ? 'default' : 'outline'}
+                  variant="outline"
                   size="sm"
                   aria-pressed={isSelectedTag}
                   onClick={() => updateQuery(isSelectedTag ? '' : tagQuery)}
-                  className={`h-6 shrink-0 rounded-md px-2 font-mono text-[11px] font-normal ${
+                  className={`h-6 shrink-0 rounded-md px-2 font-mono text-[11px] ${
                     isSelectedTag
-                      ? ''
-                      : 'border-border/80 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                      ? 'border-brand-accent/55 bg-brand-accent/12 font-medium text-brand-accent hover:border-brand-accent hover:bg-brand-accent/15 hover:text-brand-accent'
+                      : 'border-border/75 bg-background font-normal text-muted-foreground hover:border-brand-accent/45 hover:text-foreground'
                   }`}
                 >
                   #{tag}
@@ -194,7 +194,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
         </div>
 
         {/* Keyboard Hints Footer */}
-        <div className="flex shrink-0 items-center justify-between border-t border-border bg-muted/30 px-4 py-2 font-mono text-[10px] text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between border-t border-border/60 bg-surface-subtle/50 px-4 py-2 font-mono text-[10px] text-muted-foreground">
           <div className="flex items-center gap-3">
             <span>{t('cmdHintNavigate')}</span>
             <span className={isActiveEntryLocked ? 'text-warning' : undefined}>
