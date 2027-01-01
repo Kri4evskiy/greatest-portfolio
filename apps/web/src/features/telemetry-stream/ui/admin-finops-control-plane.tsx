@@ -48,11 +48,20 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
 
   if (isPending && !data) {
     return (
-      <div className="space-y-4 pt-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-20 rounded-xl" />
+      <div className="pt-4">
+        <div className="grid gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-2 bg-background px-4 py-3.5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-6 w-20" />
+          </div>
+          <div className="space-y-2 bg-background px-4 py-3.5">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-6 w-24" />
+          </div>
+          <div className="space-y-2 bg-background px-4 py-3.5">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-6 w-16" />
+          </div>
         </div>
       </div>
     )
@@ -79,12 +88,18 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
       {/* Summary & Controls Strip */}
       <div className="flex flex-col justify-between gap-3 border-b border-border/50 pb-4 sm:flex-row sm:items-center">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={getStatusBadgeVariant(data.status)} className="font-mono text-[10px]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <Badge variant={getStatusBadgeVariant(data.status)} size="sm" className="font-mono text-[10px]">
               {t(`status.${data.status}`)}
             </Badge>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
             <span className="font-mono text-[11px] text-muted-foreground">{ttlBadgeText}</span>
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
               {new Date(data.cachedAt).toLocaleTimeString(dateLocale, {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -121,11 +136,13 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
 
       {/* KPI Metrics Grid */}
       {data.metrics.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-3">
           {data.metrics.map((metric) => (
-            <div key={metric.label} className="rounded-xl border border-border/65 bg-background/80 p-3.5">
+            <div key={metric.label} className="bg-background px-4 py-3.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{metric.label}</p>
-              <p className={`mt-1 font-mono text-lg font-semibold tracking-tight ${getToneClass(metric.tone)}`}>
+              <p
+                className={`mt-1 font-mono text-lg font-semibold tracking-tight tabular-nums ${getToneClass(metric.tone)}`}
+              >
                 {metric.value}
               </p>
               {metric.hint ? <p className="mt-0.5 text-[11px] text-muted-foreground">{metric.hint}</p> : null}
@@ -152,7 +169,7 @@ function FinopsTabPanel({ provider, isActive }: { provider: AdminFinopsProvider;
                 </div>
                 <div className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
                   {item.badge ? <span className={getToneClass(item.tone)}>{item.badge}</span> : null}
-                  {item.timestamp ? <span className="text-muted-foreground">{item.timestamp}</span> : null}
+                  {item.timestamp ? <span className="tabular-nums text-muted-foreground">{item.timestamp}</span> : null}
                 </div>
               </div>
             ))}
@@ -185,7 +202,7 @@ export function AdminFinopsControlPlane() {
     <section
       data-testid="admin-finops-control-plane"
       data-ph-no-capture="true"
-      className="rounded-2xl border border-border/80 bg-surface-subtle/45 p-5 sm:p-6"
+      className="overflow-hidden rounded-xl border border-brand-accent/35 border-l-4 border-l-brand-accent bg-surface-subtle/40 p-4 sm:p-6"
     >
       <div className="flex flex-col justify-between gap-2 pb-4 sm:flex-row sm:items-end">
         <div className="space-y-1">
