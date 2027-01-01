@@ -12,8 +12,14 @@ const FOCUSABLE_SELECTOR = [
 ].join(', ')
 
 function hasHigherLayerOverlay(): boolean {
-  if (document.querySelector('[data-popover-content], [data-radix-popper-content-wrapper]')) {
+  if (document.querySelector('[data-popover-content]')) {
     return true
+  }
+  const popperWrappers = document.querySelectorAll('[data-radix-popper-content-wrapper]')
+  for (const wrapper of popperWrappers) {
+    if (!wrapper.querySelector('[data-tooltip-content]')) {
+      return true
+    }
   }
   return document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 0
 }

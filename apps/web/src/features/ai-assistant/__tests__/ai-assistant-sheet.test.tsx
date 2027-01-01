@@ -1,4 +1,5 @@
 import { AI_CHAT_LIMITS, AI_PROVIDER_PROFILES, AI_STARTER_PROMPT_IDS, AI_TURNSTILE_ACTION } from '@repo/shared-schemas'
+import { TooltipProvider } from '@repo/ui'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
@@ -179,7 +180,9 @@ function renderSheet() {
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <QueryClientProvider client={queryClient}>
-        <AiAssistantSheet locale="en" isOpen onClose={() => undefined} />
+        <TooltipProvider>
+          <AiAssistantSheet locale="en" isOpen onClose={() => undefined} />
+        </TooltipProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,
   )
@@ -461,10 +464,12 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     render(
       <NextIntlClientProvider locale="en" messages={enMessages}>
         <QueryClientProvider client={queryClient}>
-          <button type="button" data-testid="outside-page-button">
-            Outside Page Action
-          </button>
-          <AiAssistantSheet locale="en" isOpen onClose={onClose} />
+          <TooltipProvider>
+            <button type="button" data-testid="outside-page-button">
+              Outside Page Action
+            </button>
+            <AiAssistantSheet locale="en" isOpen onClose={onClose} />
+          </TooltipProvider>
         </QueryClientProvider>
       </NextIntlClientProvider>,
     )
@@ -534,7 +539,9 @@ describe('AiAssistantSheet (MSW Integration)', () => {
     const onCloseSheet = vi.fn()
     render(
       <NextIntlClientProvider locale="en" messages={enMessages}>
-        <AiArchitectureInfoPopover isUnlocked onCloseSheet={onCloseSheet} />
+        <TooltipProvider>
+          <AiArchitectureInfoPopover isUnlocked onCloseSheet={onCloseSheet} />
+        </TooltipProvider>
       </NextIntlClientProvider>,
     )
 

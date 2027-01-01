@@ -1,7 +1,7 @@
 'use client'
 
 import { AI_CHAT_LIMITS, AUTH_MODAL_SOURCES } from '@repo/shared-schemas'
-import { Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
+import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
 import { ArrowRight, ArrowUpRight, BookOpen, Lock } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -24,11 +24,23 @@ export function AiArchitectureInfoPopover({
   onCloseSheet,
 }: AiArchitectureInfoPopoverProps) {
   const t = useTranslations('AiAssistant.architecturePopover')
-  const [open, setOpen] = useState(false)
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [tooltipOpen, setTooltipOpen] = useState(false)
   const { openAuthModal } = useUIActions()
 
+  const handlePopoverOpenChange = (nextOpen: boolean) => {
+    setPopoverOpen(nextOpen)
+    if (nextOpen) {
+      setTooltipOpen(false)
+    }
+  }
+
+  const handleTooltipOpenChange = (nextOpen: boolean) => {
+    setTooltipOpen(popoverOpen ? false : nextOpen)
+  }
+
   const handleGuestReadClick = () => {
-    setOpen(false)
+    setPopoverOpen(false)
     trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, {
       source: AUTH_MODAL_SOURCES.aiAssistantQuota,
     })
@@ -36,19 +48,24 @@ export function AiArchitectureInfoPopover({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t('triggerAria')}
-          data-testid="ai-architecture-info-trigger"
-          className="bg-brand-accent/8 text-brand-accent hover:bg-brand-accent/15 hover:text-brand-accent"
-        >
-          <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
+    <Popover open={popoverOpen} onOpenChange={handlePopoverOpenChange}>
+      <Tooltip open={tooltipOpen} onOpenChange={handleTooltipOpenChange}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('triggerAria')}
+              data-testid="ai-architecture-info-trigger"
+              className="bg-brand-accent/8 text-brand-accent hover:bg-brand-accent/15 hover:text-brand-accent"
+            >
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{t('triggerAria')}</TooltipContent>
+      </Tooltip>
       <PopoverContent
         side="bottom"
         align="end"
@@ -78,7 +95,7 @@ export function AiArchitectureInfoPopover({
               <Link
                 href={AI_GATEWAY_ARTICLE_PATH}
                 onClick={() => {
-                  setOpen(false)
+                  setPopoverOpen(false)
                   onCloseSheet()
                 }}
               >
