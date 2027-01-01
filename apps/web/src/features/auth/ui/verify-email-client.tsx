@@ -72,12 +72,12 @@ export function VerifyEmailClient() {
   return (
     <div
       data-ph-no-capture="true"
-      className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center"
+      className="mx-auto flex min-h-[65vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center"
     >
-      <div className="w-full rounded-2xl border border-border/70 bg-card p-6 shadow-xs sm:p-8">
+      <div className="w-full rounded-2xl border border-border/75 bg-surface-subtle/45 p-6 sm:p-8">
         {status === 'verifying' ? (
           <div className="space-y-3">
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-brand-accent" />
             <h1 className="text-lg font-semibold tracking-tight">{t('verifyingTitle')}</h1>
             <p className="text-xs leading-relaxed text-muted-foreground">{t('verifyingSubtitle')}</p>
           </div>
@@ -101,7 +101,7 @@ export function VerifyEmailClient() {
               </p>
             </div>
             <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-center">
-              <Button type="button" onClick={() => openAuthModal(APP_ROUTES.knowledgeBase, 'signin')}>
+              <Button type="button" variant="accent" onClick={() => openAuthModal(APP_ROUTES.knowledgeBase, 'signin')}>
                 {t('openSignIn')}
               </Button>
               <Button type="button" variant="outline" onClick={() => router.push(APP_ROUTES.home)}>

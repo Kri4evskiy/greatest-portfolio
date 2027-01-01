@@ -185,10 +185,10 @@ export function ResetPasswordClient() {
       data-ph-no-capture="true"
       className="mx-auto flex min-h-[65vh] max-w-md flex-col items-center justify-center px-4 py-16"
     >
-      <div className="w-full rounded-2xl border border-border/70 bg-card p-6 shadow-xs sm:p-8">
+      <div className="w-full rounded-2xl border border-border/75 bg-surface-subtle/45 p-6 sm:p-8">
         {step.status === 'checking' ? (
           <div className="flex justify-center py-6">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <Loader2 className="h-6 w-6 animate-spin text-brand-accent" />
           </div>
         ) : step.status === 'completed' ? (
           <div className="space-y-4 text-center">
@@ -199,6 +199,7 @@ export function ResetPasswordClient() {
             </div>
             <Button
               type="button"
+              variant="accent"
               onClick={() => {
                 router.push(APP_ROUTES.home)
                 openAuthModal(APP_ROUTES.knowledgeBase, 'signin')
@@ -251,7 +252,7 @@ export function ResetPasswordClient() {
                   </p>
                 ) : null}
 
-                <Button type="submit" disabled={resetMutation.isPending} className="w-full gap-2">
+                <Button type="submit" variant="accent" disabled={resetMutation.isPending} className="w-full gap-2">
                   {resetMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {resetMutation.isPending ? t('submitting') : t('submit')}
                 </Button>
