@@ -26,7 +26,7 @@ tldr:
 - **Серверна проєкція даних:** Головні секції (`WorkfolioHeroSection`, `WorkfolioProjectsSection`, `WorkfolioExperienceSection`, `WorkfolioEndorsementsSection`, `WorkfolioFooter`) і `CvDocumentShowcase` виконуються на сервері, обирають активну локаль через `pickLocalized(field, locale)` і віддають тонким клієнтським островам готові рядки або `ReactNode`-слоти.
 - **Ізольовані namespace через `pickIntlMessages()` (`apps/web/src/shared/i18n/pick-messages.ts`):**
   - Кореневий `apps/web/src/app/[locale]/layout.tsx` забирає **лише** `['Header', 'AuthModal', 'KnowledgeBase', 'ErrorPage']`.
-  - Цільові маршрути обгортають свої клієнтські піддерева точково: `/architecture` — `['LiveSystemBento', 'Projects', 'TechRadar', 'Roadmap']`; `/cv` — `['CvPage']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
+  - Цільові маршрути обгортають свої клієнтські піддерева точково: `/architecture` — `['LiveSystemBento', 'TechRadar', 'Roadmap']`; `/cv` — `['CvPage']`; `/system-status` — `['SystemStatusPage']`; `/auth/*` — `['AuthPages']`.
 
 ### Серверний острів `CvDocumentShowcase` + `CvViewTabs` (`forceMount`)
 На `/[locale]/cv` компонент `CvDocumentShowcase` рендерить семантичний ATS-резюме HTML на сервері та передає його через слот `structuredSlot` всередину `CvViewTabs` (`<TabsContent value="structured" forceMount className="mt-0 data-[state=inactive]:hidden">`). Пошуковики індексують повне HTML-резюме при SSR, навіть якщо за замовчуванням відкрита вкладка PDF, а словник `author-profile.ts` важить `0 KB` у клієнтському JS.

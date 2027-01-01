@@ -97,7 +97,7 @@ describe('Dual-CV Loader & Switcher', () => {
       <NextIntlClientProvider locale="en" messages={{ CvPage: cvMessages.CvPage }}>
         <CvDocumentWorkspace
           cvDocs={SAMPLE_CV_DOCS}
-          backLinkSlot={<a href="/">Back to Workfolio Home</a>}
+          backLinkSlot={<a href="/">Back to Profile</a>}
           identitySlot={<h1>Stanislav Krychevskyi</h1>}
           contactsSlot={<div>Contacts</div>}
           discoverabilitySlot={<aside>Discover</aside>}
@@ -188,7 +188,7 @@ describe('Dual-CV Loader & Switcher', () => {
         <NextIntlClientProvider locale="en" messages={{ CvPage: cvMessages.CvPage }}>
           <CvDocumentWorkspace
             cvDocs={SAMPLE_CV_DOCS}
-            backLinkSlot={<a href="/">Back to Workfolio Home</a>}
+            backLinkSlot={<a href="/">Back to Profile</a>}
             identitySlot={<h1>Stanislav Krychevskyi</h1>}
             contactsSlot={<div>Contacts</div>}
             discoverabilitySlot={<aside>Discover</aside>}

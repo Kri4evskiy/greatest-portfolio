@@ -36,7 +36,7 @@ export default async function EngineeringLabHubPage({ params }: EngineeringLabHu
   const labs = getAllLabs()
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
       <LabExplorationTracker />
       <header className="max-w-3xl space-y-3 border-b border-border/70 pb-6">
         <p className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-accent">

@@ -2,7 +2,7 @@
   "CvPage": {
     "metaTitle": "Stanislav Krychevskyi — CV / Resume (PDF & Full Profile)",
     "metaDescription": "View and download the latest PDF resume of Stanislav Krychevskyi (Senior Fullstack Engineer (Frontend-Heavy), 6+ years React, Next.js, TypeScript, NestJS).",
-    "backToWorkfolio": "Back to Workfolio Home",
+    "backToWorkfolio": "Back to Profile",
     "discoverabilityLabel": "Built as a Live Fullstack Monorepo",
     "discoverabilityDesc": "This CV runs inside a live Next.js 16, NestJS 12 & Redis monorepo — explore the architecture, ADRs, telemetry, and interactive sandboxes behind it.",
     "discoverabilityNotes": "{count, plural, one {# Architecture Note} other {# Architecture Notes}}",

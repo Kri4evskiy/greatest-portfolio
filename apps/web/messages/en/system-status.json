@@ -2,7 +2,7 @@
   "SystemStatusPage": {
     "metaTitle": "System Observability & API Inspector — Workfolio Live Architecture",
     "metaDescription": "Live architecture capabilities matrix, Cursor-paginated telemetry event stream (SSE), and Offset-paginated Knowledge Base popularity leaderboard.",
-    "backToWorkfolio": "Back to Workfolio CV",
+    "backToWorkfolio": "Back to Profile",
     "readOnlyBadge": "Read-Only • Throttled 100 req/min",
     "heroTitle": "System Observability & Live API Inspector",
     "heroSubtitle": "Hybrid SSG shell powered by TanStack Query v5 (IndexedDB Offline-First), live EventSource (SSE) telemetry, and real Cursor vs Offset pagination against the NestJS 12 backend.",

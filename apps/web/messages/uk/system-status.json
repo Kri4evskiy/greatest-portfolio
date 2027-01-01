@@ -2,7 +2,7 @@
   "SystemStatusPage": {
     "metaTitle": "Системна телеметрія та Інспектор API — Архітектура Workfolio",
     "metaDescription": "Жива матриця можливостей архітектури, журнал подій із Cursor-пагінацією (SSE) та рейтинг популярності Бази Знань із Offset-пагінацією.",
-    "backToWorkfolio": "На головну Workfolio CV",
+    "backToWorkfolio": "Назад до профілю",
     "readOnlyBadge": "Read-Only • Ліміт 100 req/min",
     "heroTitle": "System Observability та Інспектор Live API",
     "heroSubtitle": "Гібридна SSG-оболонка на TanStack Query v5 (IndexedDB Offline-First), живому EventSource (SSE) та реальній Cursor/Offset пагінації до бекенду NestJS 12.",

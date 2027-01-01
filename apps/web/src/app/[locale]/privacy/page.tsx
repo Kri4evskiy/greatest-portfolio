@@ -61,7 +61,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
   ] as const
 
   return (
-    <article className="mx-auto max-w-3xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
+    <article className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
       <header className="space-y-6 border-b border-border/60 pb-8">
         <Link
           href={APP_ROUTES.home}

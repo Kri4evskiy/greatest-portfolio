@@ -2,7 +2,7 @@
   "CvPage": {
     "metaTitle": "Станіслав Кричевський — CV / Резюме (PDF та повний профіль)",
     "metaDescription": "Перегляд і завантаження актуального PDF-резюме Станіслава Кричевського (Senior Fullstack Engineer (Frontend-Heavy), 6+ років React, Next.js, TypeScript, NestJS).",
-    "backToWorkfolio": "На головну Workfolio",
+    "backToWorkfolio": "Назад до профілю",
     "discoverabilityLabel": "Працює всередині живого Fullstack-монорепозиторію",
     "discoverabilityDesc": "Це резюме працює всередині живої платформи на Next.js 16, NestJS 12 та Upstash Redis — дослідіть архітектуру, ADR, телеметрію та інтерактивні стенди під капотом.",
     "discoverabilityNotes": "{count, plural, one {# розбір архітектури} few {# розбори архітектури} many {# розборів архітектури} other {# розбори архітектури}}",

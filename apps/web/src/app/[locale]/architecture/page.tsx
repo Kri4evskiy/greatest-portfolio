@@ -58,7 +58,7 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
     getMessages({ locale: resolvedLocale }),
   ])
 
-  const architectureClientMessages = pickIntlMessages(messages, ['LiveSystemBento', 'Projects', 'TechRadar', 'Roadmap'])
+  const architectureClientMessages = pickIntlMessages(messages, ['LiveSystemBento', 'TechRadar', 'Roadmap'])
   const techRadarItems = getTechRadarItems(resolvedLocale)
   const roadmapItems = getLocalizedRoadmapItems(resolvedLocale)
   const plannedRoadmapCount = roadmapItems.filter((item) => item.status === 'planned').length
