@@ -1,7 +1,7 @@
 'use client'
 
 import type { SupportedLocale } from '@repo/shared-schemas'
-import { Button, EditorialSectionHeader, Skeleton, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
+import { Badge, Button, EditorialSectionHeader, Skeleton, Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui'
 import { Bot, Database, HardDrive, Lock, Network, RefreshCw, Server, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useSystemCapabilities } from '@/shared/api/use-system-capabilities'
@@ -38,9 +38,12 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
   }
 
   const nodes = capabilities ? buildArchitectureNodes(capabilities, stats?.totalEventsProcessed) : []
+  const onlineCount = nodes.filter((node) => node.statusKind === 'online').length
+  const fallbackCount = nodes.filter((node) => node.statusKind === 'fallback').length
+  const gatedCount = nodes.length - onlineCount - fallbackCount
 
   return (
-    <section aria-labelledby="capabilities-matrix-heading" className="space-y-5">
+    <section aria-labelledby="capabilities-matrix-heading" className="space-y-4">
       <EditorialSectionHeader
         headingId="capabilities-matrix-heading"
         indexLabel={t('module1Index')}
@@ -89,14 +92,17 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
       />
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }, (_, idx) => (
-            <div key={`node-skeleton-${String(idx)}`} className="space-y-3 bg-background p-4">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-4 w-24" />
-            </div>
-          ))}
+        <div className="space-y-3">
+          <Skeleton className="h-11 w-full rounded-lg" />
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {Array.from({ length: 8 }, (_, idx) => (
+              <div key={`node-skeleton-${String(idx)}`} className="space-y-2.5 rounded-lg border border-border/60 p-4">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-3.5 w-2/3" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : isCapabilitiesError ? (
         <div className="rounded-lg border border-warning/35 bg-warning/10 p-4 text-sm text-foreground">
@@ -105,10 +111,79 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
         </div>
       ) : (
         <div className="space-y-3">
-          <div
-            data-testid="capabilities-nodes-grid"
-            className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-4"
-          >
+          {/* System Posture Strip */}
+          <div className="flex flex-col gap-3 rounded-lg border border-border/60 bg-surface-subtle/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex items-center gap-1" aria-hidden="true">
+                {nodes.map((node) => {
+                  const statusLabel =
+                    node.statusKind === 'online'
+                      ? t('statusOnline')
+                      : node.statusKind === 'fallback'
+                        ? t('statusFallback')
+                        : t('statusCapabilityGated')
+                  const segmentClass =
+                    node.statusKind === 'online'
+                      ? 'bg-success'
+                      : node.statusKind === 'fallback'
+                        ? 'bg-warning'
+                        : 'bg-border'
+
+                  return (
+                    <span
+                      key={`posture-${node.id}`}
+                      title={`${t(`nodes.${node.id}.title`)}: ${statusLabel}`}
+                      className={`h-4 w-1.5 rounded-xs ${segmentClass}`}
+                    />
+                  )
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs tabular-nums">
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
+                  <span>
+                    {onlineCount}/{nodes.length} {t('statusOnline')}
+                  </span>
+                </span>
+                {fallbackCount > 0 ? (
+                  <>
+                    <span aria-hidden="true" className="text-border">
+                      ·
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-warning">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-warning" />
+                      <span>
+                        {fallbackCount} {t('statusFallback')}
+                      </span>
+                    </span>
+                  </>
+                ) : null}
+                {gatedCount > 0 ? (
+                  <>
+                    <span aria-hidden="true" className="text-border">
+                      ·
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
+                      <span>
+                        {gatedCount} {t('statusCapabilityGated')}
+                      </span>
+                    </span>
+                  </>
+                ) : null}
+              </div>
+            </div>
+
+            {capabilities ? (
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                {capabilities.mode}
+              </span>
+            ) : null}
+          </div>
+
+          {/* 2-Column Operational Nodes Grid */}
+          <div data-testid="capabilities-nodes-grid" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {nodes.map((node) => {
               const Icon = NODE_ICONS[node.id]
               const statusLabel =
@@ -117,28 +192,20 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
                   : node.statusKind === 'fallback'
                     ? t('statusFallback')
                     : t('statusCapabilityGated')
-              const statusDotClass =
+              const cardToneClass =
                 node.statusKind === 'online'
-                  ? 'bg-success'
+                  ? 'border-l-success bg-background hover:border-border'
                   : node.statusKind === 'fallback'
-                    ? 'bg-warning'
-                    : 'bg-muted-foreground/50'
-              const statusTextClass =
-                node.statusKind === 'online'
-                  ? 'font-medium text-foreground'
-                  : node.statusKind === 'fallback'
-                    ? 'text-warning'
-                    : 'text-muted-foreground'
+                    ? 'border-l-warning bg-background hover:border-border'
+                    : 'border-l-border bg-surface-subtle/40 hover:bg-surface-subtle/60'
 
               return (
                 <div
                   key={node.id}
-                  className={`flex flex-col justify-between gap-4 p-4 transition-colors ${
-                    node.capabilityGated ? 'bg-surface-subtle/50' : 'bg-background'
-                  }`}
+                  className={`flex flex-col justify-between rounded-lg border border-border/70 border-l-2 p-4 transition-colors ${cardToneClass}`}
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-2">
                         <Icon
                           aria-hidden="true"
@@ -150,34 +217,52 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
                           {t(`nodes.${node.id}.title`)}
                         </h3>
                       </div>
-                      {node.capabilityGated ? (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="locked"
-                              size="icon-xs"
-                              aria-label={t('capabilityGatedTooltip')}
-                              className="shrink-0"
-                            >
-                              <Lock className="h-3 w-3" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent side="top">{t('capabilityGatedTooltip')}</TooltipContent>
-                        </Tooltip>
-                      ) : null}
+
+                      <div className="shrink-0">
+                        {node.capabilityGated ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="inline"
+                                aria-label={t('capabilityGatedTooltip')}
+                                className="h-auto p-0 hover:bg-transparent"
+                              >
+                                <Badge variant="outline" size="sm" className="cursor-help gap-1 font-mono text-[10px]">
+                                  <Lock className="h-2.5 w-2.5" />
+                                  <span>{statusLabel}</span>
+                                </Badge>
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">{t('capabilityGatedTooltip')}</TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          <Badge
+                            variant={node.statusKind === 'online' ? 'success' : 'warning'}
+                            size="sm"
+                            className="gap-1.5 font-mono text-[10px]"
+                          >
+                            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+                            <span>{statusLabel}</span>
+                          </Badge>
+                        )}
+                      </div>
                     </div>
 
-                    <p className="text-xs leading-relaxed text-muted-foreground">{t(`nodes.${node.id}.desc`)}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t(`nodes.${node.id}.desc`)}</p>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass}`} />
-                      <span className={statusTextClass}>{statusLabel}</span>
-                    </span>
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/50 pt-2.5 font-mono text-[11px]">
+                    <span className="truncate text-muted-foreground/75">{node.id}</span>
                     {node.metaValue ? (
-                      <span className="tabular-nums text-muted-foreground">{node.metaValue}</span>
+                      <span
+                        className={`shrink-0 tabular-nums ${
+                          node.capabilityGated ? 'text-muted-foreground' : 'font-medium text-foreground'
+                        }`}
+                      >
+                        {node.metaValue}
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -185,44 +270,58 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
             })}
           </div>
 
+          {/* Structured 5-Column Runtime Parameters Strip */}
           {capabilities ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/60 pb-3 font-mono text-[11px] text-muted-foreground">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>
-                  {t('rateLimiterLabel')}:{' '}
-                  <strong className="font-medium text-foreground">{capabilities.rateLimiter}</strong>
-                </span>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <span>
-                  {t('telemetryModeLabel')}:{' '}
-                  <strong className="font-medium text-foreground">{capabilities.telemetryMode}</strong>
-                </span>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <span>
-                  {t('sentryLabel')}:{' '}
-                  <strong className="font-medium text-foreground">
-                    {capabilities.integrations.sentryObservability ? t('configured') : t('noApiKeyShort')}
-                  </strong>
-                </span>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <span>
-                  {t('posthogLabel')}:{' '}
-                  <strong className="font-medium text-foreground">
-                    {capabilities.integrations.posthogAnalytics ? t('configured') : t('noApiKeyShort')}
-                  </strong>
-                </span>
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="bg-surface-subtle/35 px-3.5 py-2.5">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {t('rateLimiterLabel')}
+                </dt>
+                <dd className="mt-1 truncate font-mono text-xs font-medium tabular-nums text-foreground">
+                  {capabilities.rateLimiter}
+                </dd>
               </div>
-              <span>
-                {t('tcpProcessedLabel')}:{' '}
-                <strong className="font-medium tabular-nums text-foreground">{stats?.totalEventsProcessed ?? 0}</strong>
-              </span>
-            </div>
+              <div className="bg-surface-subtle/35 px-3.5 py-2.5">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {t('telemetryModeLabel')}
+                </dt>
+                <dd className="mt-1 truncate font-mono text-xs font-medium tabular-nums text-foreground">
+                  {capabilities.telemetryMode}
+                </dd>
+              </div>
+              <div className="bg-surface-subtle/35 px-3.5 py-2.5">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {t('sentryLabel')}
+                </dt>
+                <dd
+                  className={`mt-1 truncate font-mono text-xs font-medium tabular-nums ${
+                    capabilities.integrations.sentryObservability ? 'text-foreground' : 'text-muted-foreground'
+                  }`}
+                >
+                  {capabilities.integrations.sentryObservability ? t('configured') : t('noApiKeyShort')}
+                </dd>
+              </div>
+              <div className="bg-surface-subtle/35 px-3.5 py-2.5">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {t('posthogLabel')}
+                </dt>
+                <dd
+                  className={`mt-1 truncate font-mono text-xs font-medium tabular-nums ${
+                    capabilities.integrations.posthogAnalytics ? 'text-foreground' : 'text-muted-foreground'
+                  }`}
+                >
+                  {capabilities.integrations.posthogAnalytics ? t('configured') : t('noApiKeyShort')}
+                </dd>
+              </div>
+              <div className="col-span-2 bg-surface-subtle/35 px-3.5 py-2.5 sm:col-span-1">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {t('tcpProcessedLabel')}
+                </dt>
+                <dd className="mt-1 truncate font-mono text-xs font-medium tabular-nums text-brand-accent">
+                  {stats?.totalEventsProcessed ?? 0}
+                </dd>
+              </div>
+            </dl>
           ) : null}
         </div>
       )}
