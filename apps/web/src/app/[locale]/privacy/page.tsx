@@ -61,11 +61,11 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
   ] as const
 
   return (
-    <article className="mx-auto max-w-3xl space-y-10 px-4 py-8 sm:px-6 sm:py-12">
-      <header className="space-y-4 border-b border-border/60 pb-8">
+    <article className="mx-auto max-w-3xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
+      <header className="space-y-6 border-b border-border/60 pb-8">
         <Link
           href={APP_ROUTES.home}
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="flex w-fit items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{t('backToOverview')}</span>

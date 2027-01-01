@@ -2,14 +2,17 @@ import { Skeleton } from '@repo/ui'
 
 export default function SystemStatusLoading() {
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-5 w-32 rounded-full" />
-          <Skeleton className="h-5 w-28 rounded-full" />
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-4 w-56" />
         </div>
-        <Skeleton className="h-8 w-72" />
-        <Skeleton className="h-4 w-full max-w-2xl" />
+        <div className="space-y-2.5">
+          <Skeleton className="h-4 w-44" />
+          <Skeleton className="h-10 w-full max-w-xl" />
+          <Skeleton className="h-5 w-full max-w-2xl" />
+        </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card p-5 shadow-xs">

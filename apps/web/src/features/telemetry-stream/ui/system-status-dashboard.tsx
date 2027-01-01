@@ -1,10 +1,11 @@
 'use client'
 
 import { EXPLORATION_STEPS, type SupportedLocale } from '@repo/shared-schemas'
-import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
-import { Activity, ArrowLeft, Radio, ShieldCheck } from 'lucide-react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui'
+import { Activity, ArrowLeft } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
+import { APP_ROUTES } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 import { useTelemetryStream } from '../use-telemetry-stream'
 import { AdminDiagnosticsCard } from './admin-diagnostics-card'
@@ -22,39 +23,49 @@ export function SystemStatusDashboard({ locale }: { locale: SupportedLocale }) {
   useTrackExploration(EXPLORATION_STEPS.SYSTEM_STATUS)
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      {/* Header / SSG Hero Shell */}
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3.5">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      <header className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
-            href="/"
+            href={APP_ROUTES.home}
             className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{t('backToWorkfolio')}</span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono text-[10px]">
-              <ShieldCheck className="h-3 w-3 text-primary" />
-              <span>{t('readOnlyBadge')}</span>
-            </Badge>
-            <Badge variant={sseConnected ? 'success' : 'warning'} className="font-mono text-[10px]">
-              <Radio className="h-3 w-3" />
-              <span>{sseConnected ? 'SSE LIVE' : 'SSE STANDBY'}</span>
-            </Badge>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
+            <span>{t('readOnlyBadge')}</span>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                {sseConnected ? (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-70" />
+                ) : null}
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${sseConnected ? 'bg-success' : 'bg-warning'}`}
+                />
+              </span>
+              <span className={sseConnected ? 'font-medium text-foreground' : 'text-warning'}>
+                {sseConnected ? 'SSE LIVE' : 'SSE STANDBY'}
+              </span>
+            </span>
           </div>
         </div>
 
-        <div className="mt-4 space-y-2">
-          <div className="flex items-center gap-2 font-mono text-xs text-primary">
-            <Activity className="h-4 w-4" />
+        <div className="space-y-2.5">
+          <p className="inline-flex items-center gap-2 font-mono text-xs font-medium text-brand-accent">
+            <Activity aria-hidden="true" className="h-3.5 w-3.5" />
             <span>/[locale]/system-status</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{t('heroTitle')}</h1>
-          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{t('heroSubtitle')}</p>
+          </p>
+          <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+            {t('heroTitle')}
+          </h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{t('heroSubtitle')}</p>
         </div>
-      </div>
+      </header>
 
       {/* Interactive Inspector Tabs */}
       <Tabs defaultValue={'all' satisfies InspectorTab} className="space-y-4">

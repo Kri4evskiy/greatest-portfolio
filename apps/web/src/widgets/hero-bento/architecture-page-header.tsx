@@ -37,10 +37,10 @@ export function ArchitecturePageHeader({
   labCount,
 }: ArchitecturePageHeaderProps) {
   return (
-    <header className="space-y-5">
+    <header className="space-y-6">
       <Link
         href={APP_ROUTES.home}
-        className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+        className="flex w-fit items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         <span>{backToOverview}</span>

@@ -89,7 +89,7 @@ export default async function ArchitecturePage({ params }: { params: Promise<{ l
 
   return (
     <NextIntlClientProvider locale={resolvedLocale} messages={architectureClientMessages}>
-      <div className="mx-auto max-w-6xl space-y-20 px-4 py-8 sm:space-y-24 sm:px-6 sm:py-12">
+      <div className="mx-auto max-w-6xl space-y-20 px-4 py-8 sm:space-y-24 sm:px-6 sm:py-10">
         <ArchitecturePageHeader
           backToOverview={t('backToOverview')}
           eyebrow={t('eyebrow')}
