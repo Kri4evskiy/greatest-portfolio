@@ -23,6 +23,7 @@ tldr:
 - **`command-palette-loader.tsx`:** крихітний глобальний слухач `Cmd+K` / `Ctrl+K`, який підвантажує інтерфейс на вимогу (`next/dynamic(..., { ssr: false })`).
 - **`search-index-client.ts`:** запит `/search-index/` + locale, дедуплікація паралельних завантажень, Zod-валідація (`KnowledgeSearchPayloadSchema`) і обмежений кеш у пам'яті (`resolvedCache` + `inflightCache`).
 - **`lib/filter-command-entries.ts`:** чистий рушій `MiniSearch`, фільтрація за `#тегами` та групування результатів.
+- **`hooks/use-command-palette-controller.ts`:** локальний хук-контролер слайсу (завантаження/кеш індексу, навігація з клавіатури із захистом IME та збереження `#hash` при авторизації).
 - **`ui/command-palette-modal.tsx` і `ui/command-palette-item.tsx`:** лінива модалка з повною підтримкою клавіатури та ARIA.
 
 ---
@@ -81,14 +82,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ loc
 - **Зважені поля та відкат `AND -> OR`:** ваги розподілені як `title (4) > sidebarLabel (3.5) > subtopicLabel (3) > tags (2.5) > topicLabel / headings (2) > summary (1.2)`. Багатослівний запит спершу шукає суворо за `AND`, відкочуючись до `OR` лише при 0 збігах.
 - **Режим `#тегів` і точні якорі:** префікс `#` фільтрує за тегами (`#zod`, `#jwt`), а знайдений підзаголовок `h2/h3` зберігається в `matchedHeading: { id, text }`.
 
-### Доступність, IME та передавання фрагмента при авторизації (`ui/command-palette-modal.tsx`)
+### Доступність, IME та передавання фрагмента при авторизації (`hooks/use-command-palette-controller.ts` і `ui/command-palette-modal.tsx`)
 1. **Захист IME без застарілого `keyCode`:** Перевірка `event.nativeEvent.isComposing || event.key === 'Process'` не дає клавіші `Enter` відкрити статтю завчасно, доки користувач підтверджує вибір ієрогліфа чи діакритики в системному вікні введення.
 2. **Повний патерн WAI-ARIA `combobox` + `listbox` + `option`:**
    - Поле введення: `<input role="combobox" aria-expanded={isOpen} aria-controls="command-palette-listbox" aria-autocomplete="list" aria-activedescendant={...} />`.
    - Кнопка очищення: локалізований `aria-label={t('cmdClearSearch')}` (`"Очистити пошук"`).
    - Список і пункти: `id="command-palette-listbox"` із `role="listbox"` та `role="option"` + `aria-selected`.
 3. **Збереження `#matchedHeading` під час відкриття `AuthModal`:**
-   ```typescript title="apps/web/src/features/search/ui/command-palette-modal.tsx"
+   ```typescript title="apps/web/src/features/search/hooks/use-command-palette-controller.ts"
    const baseArticlePath = buildKnowledgeBasePath(entry.item.routePath)
    const hashSuffix = entry.matchedHeading ? `#${entry.matchedHeading.id}` : ''
    const targetHref = `${baseArticlePath}${hashSuffix}`

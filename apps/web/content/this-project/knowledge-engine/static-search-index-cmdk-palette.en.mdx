@@ -23,6 +23,7 @@ We split the feature cleanly under `apps/web/src/features/search/`:
 - **`command-palette-loader.tsx`:** Tiny always-mounted global `Cmd+K` / `Ctrl+K` listener calling `next/dynamic(..., { ssr: false })` only on open.
 - **`search-index-client.ts`:** `fetch('/search-index/' + locale)`, request deduplication, Zod parsing (`KnowledgeSearchPayloadSchema`), and bounded memory caching (`resolvedCache` + `inflightCache`).
 - **`lib/filter-command-entries.ts`:** Pure `MiniSearch` ranking engine, `#tag` filter mode, and Public/Protected grouping.
+- **`hooks/use-command-palette-controller.ts`:** Slice-local controller handling index fetching/caching, keyboard & IME navigation, and `#hash` auth deep-links.
 - **`ui/command-palette-modal.tsx` & `ui/command-palette-item.tsx`:** Lazy-loaded WAI-ARIA `combobox` + `listbox` UI.
 
 ---
@@ -83,14 +84,14 @@ Never set `public, max-age=3600` on an endpoint whose payload varies by session 
 - **Weighted Boosts & `AND -> OR` Fallback:** boosts prioritize `title (4) > sidebarLabel (3.5) > subtopicLabel (3) > tags (2.5) > topicLabel / headings (2) > summary (1.2)`. Multi-word queries attempt strict `AND` first and fall back to `OR` only if `AND` returns zero results.
 - **`#tag` Mode & Deep-Link Anchors:** Leading `#` queries filter strictly by normalized tag slugs (`#zod`, `#jwt`), and matched `h2/h3` headings attach `matchedHeading: { id, text }`.
 
-### Accessibility, IME & Auth Flow (`ui/command-palette-modal.tsx`)
+### Accessibility, IME & Auth Flow (`hooks/use-command-palette-controller.ts` & `ui/command-palette-modal.tsx`)
 1. **Modern IME Composition Guard:** Checking `event.nativeEvent.isComposing || event.key === 'Process'` prevents `Enter` from prematurely executing a search entry while CJK/multilingual IME candidate windows are confirming characters — without using deprecated `event.keyCode`.
 2. **Full WAI-ARIA `combobox` + `listbox` + `option` Pattern:**
    - `<input role="combobox" aria-expanded={isOpen} aria-controls="command-palette-listbox" aria-autocomplete="list" aria-activedescendant={...} />`
    - Clear button carries localized `aria-label={t('cmdClearSearch')}` (`"Clear search"` / `"Очистить поиск"` / `"Очистити пошук"`).
    - Results container renders `id="command-palette-listbox"` with `role="listbox"` and options carry `role="option"` + `aria-selected`.
 3. **Preserving `#matchedHeading` Across `AuthModal` Redirects:**
-   ```typescript title="apps/web/src/features/search/ui/command-palette-modal.tsx"
+   ```typescript title="apps/web/src/features/search/hooks/use-command-palette-controller.ts"
    const baseArticlePath = buildKnowledgeBasePath(entry.item.routePath)
    const hashSuffix = entry.matchedHeading ? `#${entry.matchedHeading.id}` : ''
    const targetHref = `${baseArticlePath}${hashSuffix}`

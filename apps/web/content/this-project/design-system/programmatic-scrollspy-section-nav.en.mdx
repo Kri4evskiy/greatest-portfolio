@@ -29,7 +29,7 @@ Long-form engineering notes and interactive CV dashboards suffer from three subt
 
 Our article table of contents (`apps/web/src/entities/knowledge-article/ui/article-toc.tsx`) avoids per-frame layout reads by delegating visibility detection to the browser's asynchronous **`IntersectionObserver`** API whenever available, while keeping a `resolveActiveHeadingId()` geometric fallback for bottom-of-page activation and environments without `IntersectionObserver` (e.g., default `jsdom` unit tests).
 
-```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
+```typescript title="apps/web/src/entities/knowledge-article/hooks/use-active-heading.ts"
 const ACTIVE_HEADING_OFFSET_PX = 120
 const BOTTOM_THRESHOLD_PX = 40
 const CLICK_SCROLL_LOCK_MS = 650
@@ -55,7 +55,7 @@ Attaching an unbounded `MutationObserver` directly to `document.body` for the en
 2. **Scope to `<article>`:** When headings are still missing, observes `document.querySelector('article') ?? document.body` (`{ childList: true, subtree: true }`).
 3. **Dual Auto-Disconnect:** Tears down both the observer and a `5000ms` safety timer as soon as `mountedCount >= items.length`, when the `5s` timeout fires, or on component unmount:
 
-```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
+```typescript title="apps/web/src/entities/knowledge-article/hooks/use-active-heading.ts"
 const disconnectSuspenseObserver = () => {
   if (mutationObserver) {
     mutationObserver.disconnect()
@@ -84,7 +84,7 @@ When the user clicks a TOC item, the browser scrolls smoothly across several int
 - **Click-Scroll Lock (`650ms`):** `selectHeading(id)` optimistically sets `activeId = id` and sets `clickLockUntilRef.current = performance.now() + 650`. Passive `wheel` and `touchstart` listeners immediately reset that lock to `0` if the reader interrupts the programmatic scroll manually.
 - **Deterministic Jump (`scrollToHeadingId`):** Uses `element.scrollIntoView({ behavior: 'smooth', block: 'start' })` paired with `window.history.replaceState(null, '', '#' + id)` so repeated clicks always re-center the heading without polluting browser history with dozens of duplicate back-button entries.
 - **Heading Offset & Document Smooth Scroll:** Root `<html>` in `apps/web/src/app/[locale]/layout.tsx` sets `data-scroll-behavior="smooth"`, while article headings apply `scroll-mt-24` (`96px`) via `MdxArticleRenderer`.
-- **`Cmd+K` Auth Deep-Link Preservation:** In `apps/web/src/features/search/ui/command-palette-modal.tsx`, clicking a heading-level search match while unauthenticated passes the full `targetHref = "${baseArticlePath}#${entry.matchedHeading.id}"` into `openAuthModal(targetHref)` rather than stripping the fragment, so signing in redirects straight to the exact matched section.
+- **`Cmd+K` Auth Deep-Link Preservation:** In `apps/web/src/features/search/hooks/use-command-palette-controller.ts`, clicking a heading-level search match while unauthenticated passes the full `targetHref = "${baseArticlePath}#${entry.matchedHeading.id}"` into `openAuthModal(targetHref)` rather than stripping the fragment, so signing in redirects straight to the exact matched section.
 
 ---
 

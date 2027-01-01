@@ -65,7 +65,7 @@ apps/web/
     │   ├── auth/                         # AuthModalLoader (next/dynamic) + тонкий AuthModal (Radix Tabs + sharedEmailRef) + ui/forms/{auth-signin-form,auth-signup-form,auth-verify-otp-form,auth-forgot-form}.tsx + ui/{password-strength-meter,local-dev-demo-box,social-auth-divider,verify-email-client,reset-password-client}.tsx + AuthCrossTabSyncBridge + ObservabilityIdentityBridge (+ __tests__) + lib/{auth-cross-tab-sync,auth-session-effects,clear-client-auth-state,oauth-helpers,onboarding-sync}.ts + queries/use-visitor-profile.ts
     │   ├── ai-assistant/                 # Lazy AI Concierge (0 KB до клика, pulsing FAB, non-modal Popover model picker, Turnstile bridge, sessionStorage draft, XSS-safe AiSafeMarkdown, hooks/ + queries/use-ai-config.ts + lib/ + ui/ + __tests__)
     │   ├── search/                       # CommandPaletteLoader (Cmd+K, next/dynamic)
-    │   │                                 # + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx (IME guard + WAI-ARIA combobox/listbox + #hash auth redirect)
+    │   │                                 # + hooks/use-command-palette-controller.ts + lib/filter-command-entries.ts (MiniSearch fuzzy/prefix) + ui/{command-palette-modal,command-palette-item}.tsx (IME guard + WAI-ARIA combobox/listbox + #hash auth redirect)
     │   │                                 # + __tests__/filter-command-entries.test.ts
     │   ├── telemetry-stream/             # FooterSseStatus + use-telemetry-stream.ts (single ref-counted EventSource + visibilitychange + backoff + __tests__) + queries/use-system-observability.ts
     │   │                                 # + lib/system-status-helpers.ts + ui/{system-status-dashboard,capabilities-matrix-card,admin-diagnostics-card,admin-finops-control-plane,live-event-log-card,knowledge-leaderboard-card}.tsx
@@ -76,15 +76,15 @@ apps/web/
     │   │                                 #   • redis-playground/ui/{redis-playground-lab,redis-batch-benchmark-section,redis-burst-probe-section}.tsx
     │   │                                 #   • rwa-onchain-explorer/{ui/{rwa-onchain-explorer-lab,rwa-d3-chart},lib/rwa-format.ts,__tests__/rwa-format.test.ts}
     │   │                                 #   • react-compiler/{ui/{react-compiler-lab,render-tree-node-card},lib/react-compiler-engine.ts,__tests__/react-compiler-engine.test.ts}
-    │   │                                 #   • xyflow-architecture/{ui/xyflow-architecture-lab.tsx,lib/xyflow-presets.ts,__tests__/xyflow-presets.test.ts}
-    │   └── kb-sandboxes/ui/              # Ленивые клиентские острова (mdx-client-widgets.tsx через next/dynamic, точечный D3, MCP)
+    │   │                                 #   • xyflow-architecture/{ui/{xyflow-architecture-lab,controlled-flow-workspace,uncontrolled-flow-workspace,selected-node-bar}.tsx,lib/xyflow-presets.ts,__tests__/xyflow-presets.test.ts}
+    │   └── kb-sandboxes/                 # Ленивые клиентские острова (ui/mdx-client-widgets.tsx через next/dynamic, точечный D3, MCP + lib/nest-ai-mcp-diagram.data.ts)
     │
     ├── entities/                         # [Слой 4: Business Data Representation]
     │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), lib/career-timeline.ts, ui/{hero,experience,endorsements,closing-cta,projects,cv,shared} (RSC секции + Embla-карусель + Dual-CV переключатель)
     │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable, AdrInspectorDialog + table/{tech-radar-data-table,tech-radar-columns}.tsx
     │   ├── interactive-lab/              # lab-types.ts + catalog/*.ts (1 файл на лабу) + тонкий lab-registry.ts (+ __tests__/lab-registry.test.ts) + ui/lab-guide-accordion.tsx (Zero-JS RSC <details> гайд)
-    │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer, default-trending-slugs + __tests__)
-    │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer с DI-слотом renderWidget и Zero-JS :::qa/:::details аккордеонами, TOC на IntersectionObserver, ArticleMetricsBar без лишнего catalog GET, knowledge-skeletons + __tests__),
+    │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-tree-builder, mdx-ast-parser, shiki FIFO, sanitizer, default-trending-slugs + __tests__)
+    │   └── knowledge-article/            # Рендеринг статей (MdxArticleRenderer с DI-слотом renderWidget и Zero-JS :::qa/:::details аккордеонами, ui/{knowledge-breadcrumbs,knowledge-folder-view,knowledge-article-view}, TOC + hooks/use-active-heading.ts, ArticleMetricsBar без лишнего catalog GET, knowledge-skeletons + __tests__),
     │                                     # ui/sidebar/{knowledge-sidebar,knowledge-sidebar-panel,knowledge-tree-item,use-kb-sidebar-tree},
     │                                     # ui/directory/{knowledge-directory-explorer,directory-filter-bar,filtered-article-card,topic-directory-section,subtopic-preview-card},
     │                                     # + queries/use-knowledge-metrics.ts

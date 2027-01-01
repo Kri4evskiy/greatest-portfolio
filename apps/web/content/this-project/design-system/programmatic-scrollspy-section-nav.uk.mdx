@@ -29,7 +29,7 @@ tldr:
 
 Зміст статті (`apps/web/src/entities/knowledge-article/ui/article-toc.tsx`) уникає зайвих перерахунків геометрії завдяки асинхронному браузерному API **`IntersectionObserver`**, зберігаючи при цьому геометричний fallback `resolveActiveHeadingId()` для доскролу до самого низу сторінки та середовищ без `IntersectionObserver` (наприклад, стандартних тестів у `jsdom`).
 
-```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
+```typescript title="apps/web/src/entities/knowledge-article/hooks/use-active-heading.ts"
 const ACTIVE_HEADING_OFFSET_PX = 120
 const BOTTOM_THRESHOLD_PX = 40
 const CLICK_SCROLL_LOCK_MS = 650
@@ -55,7 +55,7 @@ const TOC_INTERSECTION_ROOT_MARGIN = '-96px 0px -65% 0px'
 2. **Область спостереження обмежена `<article>`:** Якщо частина заголовків ще відсутня, observer слухає `document.querySelector('article') ?? document.body` (`{ childList: true, subtree: true }`).
 3. **Подвійне автовідключення:** Observer і захисний таймер `5000ms` миттєво очищуються, щойно `mountedCount >= items.length`, після спрацювання таймауту `5s` або під час розмонтування компонента:
 
-```typescript title="apps/web/src/entities/knowledge-article/ui/article-toc.tsx"
+```typescript title="apps/web/src/entities/knowledge-article/hooks/use-active-heading.ts"
 const disconnectSuspenseObserver = () => {
   if (mutationObserver) {
     mutationObserver.disconnect()
@@ -84,7 +84,7 @@ if (!allMountedNow && typeof MutationObserver !== 'undefined') {
 - **Click-Scroll Lock (`650ms`):** `selectHeading(id)` оптимістично встановлює `activeId = id` і блокує автоперемикання на `650ms`. Пасивні слухачі `wheel` і `touchstart` миттєво скидають блокування в `0`, якщо користувач почав крутити сторінку вручну.
 - **Програмний перехід (`scrollToHeadingId`):** Викликає `element.scrollIntoView({ behavior: 'smooth', block: 'start' })` та `window.history.replaceState(null, '', '#' + id)`, завдяки чому повторні кліки завжди центрують заголовок і не засмічують історію кнопки «Назад».
 - **Відступ заголовків і глобальний smooth scroll:** Тег `<html>` у `apps/web/src/app/[locale]/layout.tsx` задає `data-scroll-behavior="smooth"`, а заголовки в `MdxArticleRenderer` застосовують `scroll-mt-24` (`96px`).
-- **Збереження `#matchedHeading` у `Cmd+K`:** У `apps/web/src/features/search/ui/command-palette-modal.tsx` при кліку на знайдений підзаголовок для гостя передається повний `targetHref = "${baseArticlePath}#${entry.matchedHeading.id}"` у `openAuthModal(targetHref)`, тому після входу браузер одразу відкриває потрібний розділ статті.
+- **Збереження `#matchedHeading` у `Cmd+K`:** У `apps/web/src/features/search/hooks/use-command-palette-controller.ts` при кліку на знайдений підзаголовок для гостя передається повний `targetHref = "${baseArticlePath}#${entry.matchedHeading.id}"` у `openAuthModal(targetHref)`, тому після входу браузер одразу відкриває потрібний розділ статті.
 
 ---
 
