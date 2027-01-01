@@ -40,7 +40,7 @@ export function buildArchitectureNodes(
       capabilityGated: false,
       badgeVariant: 'success',
       statusKind: 'online',
-      metaValue: 'HS256 • next-intl',
+      metaValue: 'HS256 · next-intl',
     },
     {
       id: 'nestjs-api',
@@ -66,10 +66,10 @@ export function buildArchitectureNodes(
       statusKind: isTcpMicroservice ? 'online' : 'fallback',
       metaValue: isTcpMicroservice
         ? typeof totalEventsProcessed === 'number'
-          ? `TCP :4001 • ${totalEventsProcessed}`
+          ? `TCP :4001 · ${totalEventsProcessed}`
           : 'TCP :4001'
         : typeof totalEventsProcessed === 'number'
-          ? `In-Process • ${totalEventsProcessed}`
+          ? `In-Process · ${totalEventsProcessed}`
           : 'In-Process Fallback',
     },
     {

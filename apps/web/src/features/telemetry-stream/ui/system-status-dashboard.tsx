@@ -68,15 +68,25 @@ export function SystemStatusDashboard({ locale }: { locale: SupportedLocale }) {
       </header>
 
       {/* Interactive Inspector Tabs */}
-      <Tabs defaultValue={'all' satisfies InspectorTab} className="space-y-4">
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="all">{t('tabAll')}</TabsTrigger>
-          <TabsTrigger value="capabilities">{t('tabCapabilities')}</TabsTrigger>
-          <TabsTrigger value="events">{t('tabEvents')}</TabsTrigger>
-          <TabsTrigger value="leaderboard">{t('tabLeaderboard')}</TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue={'all' satisfies InspectorTab} className="space-y-6">
+        <div className="overflow-x-auto overflow-y-hidden border-b border-border/70">
+          <TabsList variant="underline" className="w-max border-b-0">
+            <TabsTrigger value="all" variant="underline" className="font-mono">
+              {t('tabAll')}
+            </TabsTrigger>
+            <TabsTrigger value="capabilities" variant="underline" className="font-mono">
+              {t('tabCapabilities')}
+            </TabsTrigger>
+            <TabsTrigger value="events" variant="underline" className="font-mono">
+              {t('tabEvents')}
+            </TabsTrigger>
+            <TabsTrigger value="leaderboard" variant="underline" className="font-mono">
+              {t('tabLeaderboard')}
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-        <TabsContent value="all" className="space-y-6">
+        <TabsContent value="all" className="mt-0 space-y-12 pt-2 sm:space-y-14">
           <CapabilitiesMatrixCard locale={locale} />
           <AdminDiagnosticsCard />
           <AdminFinopsControlPlane />
@@ -84,17 +94,17 @@ export function SystemStatusDashboard({ locale }: { locale: SupportedLocale }) {
           <KnowledgeLeaderboardCard locale={locale} />
         </TabsContent>
 
-        <TabsContent value="capabilities" className="space-y-6">
+        <TabsContent value="capabilities" className="mt-0 space-y-12 pt-2">
           <CapabilitiesMatrixCard locale={locale} />
           <AdminDiagnosticsCard />
           <AdminFinopsControlPlane />
         </TabsContent>
 
-        <TabsContent value="events">
+        <TabsContent value="events" className="mt-0 pt-2">
           <LiveEventLogCard locale={locale} sseConnected={sseConnected} recentLiveEvents={recentEvents} />
         </TabsContent>
 
-        <TabsContent value="leaderboard">
+        <TabsContent value="leaderboard" className="mt-0 pt-2">
           <KnowledgeLeaderboardCard locale={locale} />
         </TabsContent>
       </Tabs>
