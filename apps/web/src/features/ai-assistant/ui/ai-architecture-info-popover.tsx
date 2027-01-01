@@ -25,15 +25,7 @@ export function AiArchitectureInfoPopover({
 }: AiArchitectureInfoPopoverProps) {
   const t = useTranslations('AiAssistant.architecturePopover')
   const [open, setOpen] = useState(false)
-  const [hasOpened, setHasOpened] = useState(false)
   const { openAuthModal } = useUIActions()
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    setOpen(nextOpen)
-    if (nextOpen) {
-      setHasOpened(true)
-    }
-  }
 
   const handleGuestReadClick = () => {
     setOpen(false)
@@ -44,7 +36,7 @@ export function AiArchitectureInfoPopover({
   }
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -52,15 +44,9 @@ export function AiArchitectureInfoPopover({
           size="icon-xs"
           aria-label={t('triggerAria')}
           data-testid="ai-architecture-info-trigger"
-          className="relative text-muted-foreground hover:text-foreground"
+          className="bg-brand-accent/8 text-brand-accent hover:bg-brand-accent/15 hover:text-brand-accent"
         >
           <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-          {!hasOpened ? (
-            <span className="pointer-events-none absolute top-0.5 right-0.5 flex h-1.5 w-1.5" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-brand-accent opacity-75" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand-accent" />
-            </span>
-          ) : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent
