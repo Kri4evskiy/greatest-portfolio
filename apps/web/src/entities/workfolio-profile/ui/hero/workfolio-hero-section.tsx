@@ -113,7 +113,7 @@ export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale
                 key={group.id}
                 className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8"
               >
-                <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
+                <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
                   {pickLocalized(group.label, locale)}
                 </span>
                 <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>

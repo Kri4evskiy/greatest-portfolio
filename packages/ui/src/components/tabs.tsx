@@ -20,13 +20,13 @@ const tabsListVariants = cva('inline-flex items-center text-muted-foreground', {
 })
 
 const tabsTriggerVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap text-xs font-medium transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center whitespace-nowrap text-xs font-medium transition-all focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        pill: 'rounded-md px-3 py-1 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
+        pill: 'rounded-md px-3 py-1 focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
         underline:
-          'rounded-none border-b-2 border-transparent px-0.5 pb-2.5 pt-1 text-muted-foreground hover:text-foreground data-[state=active]:border-brand-accent data-[state=active]:text-foreground',
+          'rounded-t-sm border-b-2 border-transparent px-1 pb-2.5 pt-1 text-muted-foreground hover:text-foreground focus-visible:bg-surface-subtle/90 focus-visible:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-border data-[state=active]:border-brand-accent data-[state=active]:text-foreground',
       },
     },
     defaultVariants: {
