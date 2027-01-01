@@ -1,15 +1,7 @@
 'use client'
 
 import { EXPLORATION_STEPS, type TechCategory, type TechRadarItem } from '@repo/shared-schemas'
-import {
-  EditorialSectionHeader,
-  HairlineList,
-  HairlineRowButton,
-  SearchInput,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from '@repo/ui'
+import { EditorialSectionHeader, HairlineRowButton, SearchInput, Tabs, TabsList, TabsTrigger } from '@repo/ui'
 import { ArrowUpRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useMemo } from 'react'
@@ -139,45 +131,47 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
         />
       </div>
 
-      {/* Mobile Compact 2-Line Swiss Index (< md) with per-row ScrollReveal inside rigid divide-y */}
+      {/* Mobile Compact 2-Line Swiss Index (< md) with per-row ScrollReveal owning its hairline borders */}
       <div className="md:hidden">
         {filteredData.length > 0 ? (
-          <HairlineList>
+          <div>
             {filteredData.map((item) => (
-              <div key={item.id}>
-                <ScrollReveal>
-                  <HairlineRowButton
-                    inset
-                    onClick={() => handleInspectAdr(item)}
-                    className="group flex items-start justify-between gap-3 py-2.5"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-baseline gap-2">
-                        <span className="shrink-0 font-mono text-[11px] font-medium text-brand-accent">
-                          #{String(item.adrNumber).padStart(2, '0')}
-                        </span>
-                        <span className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
-                          {item.name}
-                        </span>
-                      </div>
-                      <p className="pl-7 font-mono text-[11px] text-muted-foreground">
-                        <span>{item.category}</span>
-                        <span aria-hidden="true" className="mx-1.5 text-border">
-                          ·
-                        </span>
-                        <span>{item.level}</span>
-                        <span aria-hidden="true" className="mx-1.5 text-border">
-                          ·
-                        </span>
-                        <span>{item.scope}</span>
-                      </p>
+              <ScrollReveal
+                key={item.id}
+                rootMargin="0px 0px -6% 0px"
+                className="border-t border-border/60 last:border-b"
+              >
+                <HairlineRowButton
+                  inset
+                  onClick={() => handleInspectAdr(item)}
+                  className="group flex items-start justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-baseline gap-2">
+                      <span className="shrink-0 font-mono text-[11px] font-medium text-brand-accent">
+                        #{String(item.adrNumber).padStart(2, '0')}
+                      </span>
+                      <span className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-brand-accent">
+                        {item.name}
+                      </span>
                     </div>
-                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-                  </HairlineRowButton>
-                </ScrollReveal>
-              </div>
+                    <p className="pl-7 font-mono text-[11px] text-muted-foreground">
+                      <span>{item.category}</span>
+                      <span aria-hidden="true" className="mx-1.5 text-border">
+                        ·
+                      </span>
+                      <span>{item.level}</span>
+                      <span aria-hidden="true" className="mx-1.5 text-border">
+                        ·
+                      </span>
+                      <span>{item.scope}</span>
+                    </p>
+                  </div>
+                  <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                </HairlineRowButton>
+              </ScrollReveal>
             ))}
-          </HairlineList>
+          </div>
         ) : (
           <div className="border-y border-border/60 py-8 text-center text-sm text-muted-foreground">
             {t('emptyResult')}

@@ -305,7 +305,7 @@ describe('ScrollReveal', () => {
     const { container } = render(
       <table>
         <tbody>
-          <ScrollRevealTableRow className="group">
+          <ScrollRevealTableRow className="group" rootMargin="0px 0px -6% 0px">
             <td>ADR row</td>
           </ScrollRevealTableRow>
         </tbody>
@@ -319,7 +319,7 @@ describe('ScrollReveal', () => {
     }
 
     expect(row.getAttribute('data-scroll-reveal')).toBe('hidden')
-    expect(observerOptions).toEqual({ threshold: 0, rootMargin: '0px 0px -12% 0px' })
+    expect(observerOptions).toEqual({ threshold: 0, rootMargin: '0px 0px -6% 0px' })
     expect(observeMock).toHaveBeenCalledWith(row)
 
     act(() => {

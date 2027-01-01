@@ -4,12 +4,15 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 export type ScrollRevealState = 'visible' | 'hidden'
 
+const DEFAULT_ROOT_MARGIN = '0px 0px -10% 0px'
+
 interface ScrollRevealProps {
   children: ReactNode
   className?: string | undefined
+  rootMargin?: string | undefined
 }
 
-function useScrollReveal<T extends HTMLElement>() {
+function useScrollReveal<T extends HTMLElement>(rootMargin: string) {
   const elementRef = useRef<T>(null)
   const hasRevealedRef = useRef(false)
   const [revealState, setRevealState] = useState<ScrollRevealState>('visible')
@@ -52,14 +55,14 @@ function useScrollReveal<T extends HTMLElement>() {
           observer.disconnect()
         }
       },
-      { threshold: 0, rootMargin: '0px 0px -12% 0px' },
+      { threshold: 0, rootMargin },
     )
 
     observer.observe(node)
     return () => {
       observer.disconnect()
     }
-  }, [])
+  }, [rootMargin])
 
   return { elementRef, revealState }
 }
@@ -69,8 +72,8 @@ function useScrollReveal<T extends HTMLElement>() {
  * Renders visible in SSR HTML (`data-scroll-reveal="visible"`), hides on mount only when
  * strictly below the viewport, and reveals once via `IntersectionObserver`.
  */
-export function ScrollReveal({ children, className }: ScrollRevealProps) {
-  const { elementRef, revealState } = useScrollReveal<HTMLDivElement>()
+export function ScrollReveal({ children, className, rootMargin = DEFAULT_ROOT_MARGIN }: ScrollRevealProps) {
+  const { elementRef, revealState } = useScrollReveal<HTMLDivElement>(rootMargin)
 
   return (
     <div ref={elementRef} data-scroll-reveal={revealState} className={className}>
@@ -82,8 +85,8 @@ export function ScrollReveal({ children, className }: ScrollRevealProps) {
 /**
  * Semantic `<tr>` counterpart of `ScrollReveal` for valid `<tbody>` per-row progressive reveals.
  */
-export function ScrollRevealTableRow({ children, className }: ScrollRevealProps) {
-  const { elementRef, revealState } = useScrollReveal<HTMLTableRowElement>()
+export function ScrollRevealTableRow({ children, className, rootMargin = DEFAULT_ROOT_MARGIN }: ScrollRevealProps) {
+  const { elementRef, revealState } = useScrollReveal<HTMLTableRowElement>(rootMargin)
 
   return (
     <tr ref={elementRef} data-scroll-reveal={revealState} className={className}>

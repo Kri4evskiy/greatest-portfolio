@@ -1,5 +1,5 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
-import { EditorialSectionHeader, HairlineList } from '@repo/ui'
+import { EditorialSectionHeader } from '@repo/ui'
 import { getTranslations } from 'next-intl/server'
 import { ScrollReveal } from '@/shared/ui/scroll-reveal'
 import { CaseStudyArchiveRow, CaseStudyReadButton } from './case-study-controls'
@@ -93,22 +93,20 @@ export async function WorkfolioProjectsSection({ locale }: { locale: SupportedLo
       ) : null}
 
       {/* Editorial Work Archive (Hairline List) */}
-      <HairlineList>
+      <div>
         {archiveItems.map((item) => (
-          <div key={item.id}>
-            <ScrollReveal>
-              <CaseStudyArchiveRow
-                category={item.articleCategory}
-                slug={item.articleSlug}
-                title={t(`items.${item.id}.title`)}
-                subtitle={t(`items.${item.id}.subtitle`)}
-                metrics={t(`items.${item.id}.metrics`)}
-                tags={item.tags}
-              />
-            </ScrollReveal>
-          </div>
+          <ScrollReveal key={item.id} className="border-t border-border/60 last:border-b">
+            <CaseStudyArchiveRow
+              category={item.articleCategory}
+              slug={item.articleSlug}
+              title={t(`items.${item.id}.title`)}
+              subtitle={t(`items.${item.id}.subtitle`)}
+              metrics={t(`items.${item.id}.metrics`)}
+              tags={item.tags}
+            />
+          </ScrollReveal>
         ))}
-      </HairlineList>
+      </div>
     </section>
   )
 }

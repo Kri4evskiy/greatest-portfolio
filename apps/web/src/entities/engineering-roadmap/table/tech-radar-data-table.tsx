@@ -81,7 +81,7 @@ export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: D
         <tbody>
           {table.getRowModel().rows.length > 0 ? (
             table.getRowModel().rows.map((row) => (
-              <ScrollRevealTableRow key={row.original.id} className="group">
+              <ScrollRevealTableRow key={row.original.id} className="group" rootMargin="0px 0px -6% 0px">
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
