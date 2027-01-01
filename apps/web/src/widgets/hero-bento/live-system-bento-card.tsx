@@ -96,7 +96,7 @@ export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSy
     <div
       ref={cardRef}
       onPointerMove={handlePointerMove}
-      className="group/bento relative overflow-hidden rounded-2xl border border-border/80 bg-surface-subtle/65 p-4 shadow-2xs sm:p-4.5"
+      className="group/bento relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-surface-subtle/65 p-4 shadow-2xs sm:p-4.5"
     >
       {/* Subtle zero-rerender spotlight glow (dark & light friendly, disabled under reduced-motion) */}
       <div
@@ -108,7 +108,7 @@ export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSy
         }}
       />
 
-      <div className="relative space-y-3">
+      <div className="relative flex flex-1 flex-col gap-3">
         {/* 1. Live System Heartbeat Bar */}
         <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
           <Button
@@ -145,37 +145,39 @@ export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSy
         </div>
 
         {/* 2. Platform Access Doors & Auth Funnel CTA */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              {t('platformHeading')}
-            </p>
-            <span
-              className={`font-mono text-[10px] ${isUnlocked ? 'font-medium text-success' : 'text-muted-foreground'}`}
-            >
-              {isUnlocked ? t('platformBadgeUnlocked', { role: currentRole }) : t('platformBadgeLocked')}
-            </span>
-          </div>
-
-          <div className="divide-y divide-border/45">
-            {workspaceDoors.map((door) => (
-              <HairlineRowButton
-                key={door.source}
-                onClick={() => openProtectedTarget(door.href, door.source)}
-                className="group flex items-center justify-between gap-3 py-1.5"
+        <div className="flex flex-1 flex-col justify-between gap-2.5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                {t('platformHeading')}
+              </p>
+              <span
+                className={`font-mono text-[10px] ${isUnlocked ? 'font-medium text-success' : 'text-muted-foreground'}`}
               >
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
-                    {!isUnlocked ? (
-                      <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-                    ) : null}
-                    <span className="truncate">{door.title}</span>
-                  </p>
-                  <p className="font-mono text-[10px] text-muted-foreground">{door.meta}</p>
-                </div>
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
-              </HairlineRowButton>
-            ))}
+                {isUnlocked ? t('platformBadgeUnlocked', { role: currentRole }) : t('platformBadgeLocked')}
+              </span>
+            </div>
+
+            <div className="divide-y divide-border/45">
+              {workspaceDoors.map((door) => (
+                <HairlineRowButton
+                  key={door.source}
+                  onClick={() => openProtectedTarget(door.href, door.source)}
+                  className="group flex items-center justify-between gap-3 py-1.5"
+                >
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 truncate text-xs font-medium text-foreground group-hover:text-brand-accent">
+                      {!isUnlocked ? (
+                        <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                      ) : null}
+                      <span className="truncate">{door.title}</span>
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground">{door.meta}</p>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                </HairlineRowButton>
+              ))}
+            </div>
           </div>
 
           {!isUnlocked ? (
@@ -193,16 +195,18 @@ export function LiveSystemBentoCard({ architectureNotesCount, labCount }: LiveSy
               <p className="text-center font-mono text-[10px] text-muted-foreground">{t('unlockHint')}</p>
             </div>
           ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push(APP_ROUTES.knowledgeBase)}
-              className="h-8 w-full justify-between px-3 font-mono text-xs"
-            >
-              <span>{t('openWorkspaceCta')}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-brand-accent" />
-            </Button>
+            <div className="pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => router.push(APP_ROUTES.knowledgeBase)}
+                className="h-8 w-full justify-between px-3 font-mono text-xs"
+              >
+                <span>{t('openWorkspaceCta')}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-brand-accent" />
+              </Button>
+            </div>
           )}
         </div>
       </div>
