@@ -1,5 +1,5 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
-import { ChevronDown, FlaskConical, Lightbulb, ShieldCheck, Wrench } from 'lucide-react'
+import { BookOpen, ChevronDown, FlaskConical, Lightbulb, ShieldCheck, Wrench } from 'lucide-react'
 import { type LabGuideContent, pickLabCopy } from '../lab-registry'
 
 export interface LabGuideLabels {
@@ -25,19 +25,24 @@ export function LabGuideAccordion({ guide, locale, labels }: LabGuideAccordionPr
   return (
     <details
       data-testid="lab-guide-accordion"
-      className="group border-y border-border/70 transition-colors open:border-brand-accent/40"
+      className="group overflow-hidden rounded-lg border border-border/70 border-l-2 border-l-brand-accent/70 bg-surface-subtle/40 transition-colors hover:border-brand-accent/50 hover:bg-surface-subtle/60 open:border-brand-accent/45 open:bg-surface-subtle/30"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 select-none [&::-webkit-details-marker]:hidden">
-        <div className="min-w-0">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
-            {labels.accordionTitle}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{labels.accordionSubtitle}</p>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 select-none [&::-webkit-details-marker]:hidden">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <BookOpen aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" />
+          <div className="min-w-0">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
+              {labels.accordionTitle}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{labels.accordionSubtitle}</p>
+          </div>
         </div>
-        <ChevronDown
+        <span
           aria-hidden="true"
-          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 group-open:text-brand-accent"
-        />
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background/80 text-muted-foreground transition-colors group-hover:border-brand-accent/50 group-hover:text-brand-accent"
+        >
+          <ChevronDown className="h-4 w-4 transition-transform duration-200 group-open:rotate-180" />
+        </span>
       </summary>
 
       <div className="grid gap-px overflow-hidden border-t border-border/60 bg-border/60 sm:grid-cols-2">

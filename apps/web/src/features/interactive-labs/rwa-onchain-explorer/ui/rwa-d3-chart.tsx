@@ -152,7 +152,13 @@ export function RwaD3Chart({
           .tickFormat(() => ''),
       )
       .call((g) => g.select('.domain').remove())
-      .call((g) => g.selectAll('line').attr('stroke', 'hsl(var(--border))').attr('stroke-opacity', 0.45))
+      .call((g) =>
+        g
+          .selectAll('line')
+          .attr('stroke', 'hsl(var(--border))')
+          .attr('stroke-opacity', 0.55)
+          .attr('stroke-dasharray', '2 3'),
+      )
 
     const chartBody = root.append('g').attr('clip-path', `url(#${clipId})`)
 
@@ -239,7 +245,7 @@ export function RwaD3Chart({
       .append('circle')
       .attr('r', 4.5)
       .attr('fill', 'hsl(var(--brand-accent))')
-      .attr('stroke', 'hsl(var(--card))')
+      .attr('stroke', 'hsl(var(--background))')
       .attr('stroke-width', 2)
 
     const bisectTimestamp = bisector<RwaDataPoint, number>((d) => d.timestamp).left
@@ -345,7 +351,7 @@ export function RwaD3Chart({
   }, [points, chartWidth, brushDomain, onBrushDomainChange])
 
   return (
-    <div className="rounded-xl border border-border/80 bg-card p-4">
+    <div className="rounded-xl border border-border/75 bg-surface-subtle/45 p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-foreground">{title}</h2>
@@ -383,7 +389,11 @@ export function RwaD3Chart({
             aria-label="Moving average overlay"
           >
             {SMA_OPTIONS.map((opt) => (
-              <ToggleGroupItem key={opt.value} value={String(opt.value)} className="font-mono">
+              <ToggleGroupItem
+                key={opt.value}
+                value={String(opt.value)}
+                className="font-mono data-[state=on]:text-brand-accent"
+              >
                 {opt.label}
               </ToggleGroupItem>
             ))}
@@ -392,7 +402,7 @@ export function RwaD3Chart({
       </div>
 
       {/* Live Hover Strip */}
-      <div className="mb-2 flex min-h-6 flex-wrap items-center gap-3 font-mono text-[11px]">
+      <div className="mb-2 flex min-h-6 flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
         {hoveredPoint ? (
           <>
             <span className="text-muted-foreground">{hoveredPoint.date}</span>

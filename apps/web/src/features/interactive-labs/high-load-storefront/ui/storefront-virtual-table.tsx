@@ -49,10 +49,10 @@ function SkuRowView({ item, isFresh, stockLabels }: SkuRowViewProps) {
         isFresh ? (isPriceUp ? 'bg-success/10' : 'bg-destructive/10') : 'hover:bg-surface-subtle/60'
       }`}
     >
-      <span className="font-mono text-[11px] text-muted-foreground">{item.skuCode}</span>
+      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{item.skuCode}</span>
       <span className="truncate font-medium text-foreground">{item.name}</span>
       <span className="truncate font-mono text-[11px] capitalize text-muted-foreground">{item.category}</span>
-      <div className="flex items-center justify-end gap-1.5 font-mono">
+      <div className="flex items-center justify-end gap-1.5 font-mono tabular-nums">
         <span className="font-semibold text-foreground">{formatPriceUsd(item.priceCents)}</span>
         {item.deltaCents !== 0 ? (
           <span className={`text-[10px] ${isPriceUp ? 'text-success' : 'text-destructive'}`}>
@@ -61,7 +61,7 @@ function SkuRowView({ item, isFresh, stockLabels }: SkuRowViewProps) {
           </span>
         ) : null}
       </div>
-      <span className="text-right font-mono text-[11px] text-foreground">{item.stock}</span>
+      <span className="text-right font-mono text-[11px] tabular-nums text-foreground">{item.stock}</span>
       <div className="flex justify-end">
         <Badge size="sm" variant={getStockBadgeVariant(item.stockStatus)} className="font-mono">
           {stockLabels[item.stockStatus]}
@@ -108,8 +108,8 @@ export function StorefrontVirtualTable({
   const visibleCount = renderMode === 'optimized' ? filteredIds.length : naiveFilteredCount
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
-      <div className="flex items-center justify-between border-b border-border/70 bg-surface-subtle/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+    <div className="overflow-hidden border-y border-border/60 bg-background">
+      <div className="flex items-center justify-between border-b border-border/70 bg-surface-subtle/40 px-3 py-2 font-mono text-[11px] tabular-nums text-muted-foreground">
         <span>
           {t('showingCount', {
             filtered: visibleCount.toLocaleString(),

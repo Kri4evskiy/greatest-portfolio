@@ -78,7 +78,7 @@ export function RwaOnchainExplorerLab() {
   return (
     <div data-testid="rwa-onchain-explorer-lab" className="space-y-5">
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-surface-subtle/40 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="w-64">
             <Select value={pair} onValueChange={(nextValue) => setPair(nextValue as RwaMarketPair)}>
@@ -107,7 +107,7 @@ export function RwaOnchainExplorerLab() {
             aria-label={t('rangeLabel')}
           >
             {RWA_RANGES.map((r) => (
-              <ToggleGroupItem key={r} value={r} className="font-mono">
+              <ToggleGroupItem key={r} value={r} className="font-mono data-[state=on]:text-brand-accent">
                 {r}
               </ToggleGroupItem>
             ))}
@@ -158,29 +158,29 @@ export function RwaOnchainExplorerLab() {
               >
                 CB: {metrics.circuitState}
               </Badge>
-              <span className="font-mono text-[11px] text-muted-foreground">{metrics.durationMs}ms</span>
+              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{metrics.durationMs}ms</span>
             </>
           ) : null}
         </div>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
+      <div className="grid gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="bg-surface-subtle/35 px-3.5 py-3">
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t('kpiPrice')}</p>
-          <p className="mt-1.5 font-mono text-xl font-bold text-foreground">
+          <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-foreground">
             {metrics ? formatUsdPrice(metrics.latestPriceUsd) : '—'}
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{metrics?.assetClass ?? '...'}</p>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
+        <div className="bg-surface-subtle/35 px-3.5 py-3">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             <span>{t('kpiChange', { range })}</span>
             <TrendingUp aria-hidden="true" className="h-3.5 w-3.5" />
           </div>
           <p
-            className={`mt-1.5 font-mono text-xl font-bold ${
+            className={`mt-1.5 font-mono text-xl font-bold tabular-nums ${
               metrics && metrics.changePct >= 0 ? 'text-success' : 'text-destructive'
             }`}
           >
@@ -189,24 +189,24 @@ export function RwaOnchainExplorerLab() {
           <p className="mt-0.5 text-[11px] text-muted-foreground">{metrics?.chain ?? '...'}</p>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
+        <div className="bg-surface-subtle/35 px-3.5 py-3">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             <span>{t('kpiVolume')}</span>
             <Activity aria-hidden="true" className="h-3.5 w-3.5" />
           </div>
-          <p className="mt-1.5 font-mono text-xl font-bold text-foreground">
+          <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-foreground">
             {metrics ? formatUsdCompact(metrics.latestVolumeUsd) : '—'}
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{t('kpiVolumeHint')}</p>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
+        <div className="bg-surface-subtle/35 px-3.5 py-3">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             <span>{t('kpiSafety')}</span>
             <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
           </div>
           <p className="mt-1.5 font-mono text-sm font-semibold text-foreground">{t('kpiSafetyValue')}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
             {t('kpiCacheTtl', { ttl: metrics?.cacheTtlSeconds ?? 60 })}
           </p>
         </div>

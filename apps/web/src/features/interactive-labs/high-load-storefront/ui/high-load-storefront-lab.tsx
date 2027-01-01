@@ -23,7 +23,7 @@ export function HighLoadStorefrontLab() {
   }
 
   return (
-    <div data-testid="high-load-storefront-lab" className="space-y-5">
+    <div data-testid="high-load-storefront-lab" className="space-y-6">
       <StorefrontPerformanceHud
         liveFps={engine.hudMetrics.liveFps}
         frameTimeP95Ms={engine.hudMetrics.frameTimeP95Ms}
@@ -76,7 +76,7 @@ export function HighLoadStorefrontLab() {
       <StorefrontStampedeSection />
 
       {/* Mutual Cross-Link to Backend High-Load Companion Lab */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-surface-subtle/50 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5">
         <div className="min-w-0 flex-1 space-y-1">
           <p className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
             <Database aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />

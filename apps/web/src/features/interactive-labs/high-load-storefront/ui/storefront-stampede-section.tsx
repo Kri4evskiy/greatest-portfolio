@@ -54,12 +54,12 @@ export function StorefrontStampedeSection() {
     : 2
 
   return (
-    <section
-      data-testid="storefront-stampede-section"
-      className="space-y-4 rounded-xl border border-border/80 bg-card p-5"
-    >
+    <section data-testid="storefront-stampede-section" className="space-y-4 border-t border-border/60 pt-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-brand-accent">
+            02 / CACHE STAMPEDE VS SINGLE-FLIGHT
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
               <Server aria-hidden="true" className="h-4 w-4 text-brand-accent" />
@@ -85,7 +85,7 @@ export function StorefrontStampedeSection() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 border-y border-border/60 py-3 font-mono text-xs">
+      <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border/60 bg-surface-subtle/40 px-4 py-3 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] text-muted-foreground">{t('stampedeConcurrencyLabel')}:</span>
           <ToggleGroup
@@ -100,7 +100,11 @@ export function StorefrontStampedeSection() {
             aria-label={t('stampedeConcurrencyLabel')}
           >
             {CONCURRENT_OPTIONS.map((count) => (
-              <ToggleGroupItem key={count} value={String(count)} className="font-mono">
+              <ToggleGroupItem
+                key={count}
+                value={String(count)}
+                className="font-mono data-[state=on]:text-brand-accent"
+              >
                 {count} req
               </ToggleGroupItem>
             ))}
@@ -121,7 +125,7 @@ export function StorefrontStampedeSection() {
             aria-label={t('stampedeOriginLatencyLabel')}
           >
             {ORIGIN_LATENCY_OPTIONS.map((ms) => (
-              <ToggleGroupItem key={ms} value={String(ms)} className="font-mono">
+              <ToggleGroupItem key={ms} value={String(ms)} className="font-mono data-[state=on]:text-brand-accent">
                 {ms} ms
               </ToggleGroupItem>
             ))}
@@ -161,20 +165,20 @@ export function StorefrontStampedeSection() {
 
           <div className="grid gap-3 md:grid-cols-2">
             {/* Arm 1: Naive Cache Stampede */}
-            <div className="space-y-3 rounded-lg border border-warning/40 bg-warning/5 p-4">
+            <div className="space-y-3 rounded-lg border border-border/70 border-l-2 border-l-warning bg-background p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
                   <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5 text-warning" />
                   <span>{t('stampedeNaiveTitle')}</span>
                 </p>
-                <Badge variant="warning" size="sm" className="font-mono">
+                <Badge variant="warning" size="sm" className="font-mono tabular-nums">
                   {result.naive.originCalls} / {result.concurrentRequests} DB hits
                 </Badge>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
                 <div className="h-full w-full bg-warning/80 transition-all" />
               </div>
-              <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+              <div className="grid grid-cols-2 gap-2 font-mono text-xs tabular-nums">
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground">p50 / p95</p>
                   <p className="font-semibold text-foreground">
@@ -191,20 +195,20 @@ export function StorefrontStampedeSection() {
             </div>
 
             {/* Arm 2: Single-Flight Promise Coalescing */}
-            <div className="space-y-3 rounded-lg border border-success/40 bg-success/5 p-4">
+            <div className="space-y-3 rounded-lg border border-border/70 border-l-2 border-l-success bg-background p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
                   <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-success" />
                   <span>{t('stampedeSingleFlightTitle')}</span>
                 </p>
-                <Badge variant="success" size="sm" className="font-mono">
+                <Badge variant="success" size="sm" className="font-mono tabular-nums">
                   {result.singleFlight.originCalls} / {result.concurrentRequests} DB hit
                 </Badge>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
                 <div className="h-full bg-success transition-all" style={{ width: `${sfPressurePercent}%` }} />
               </div>
-              <div className="grid grid-cols-3 gap-2 font-mono text-xs">
+              <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground">p50 / p95</p>
                   <p className="font-semibold text-foreground">
@@ -228,9 +232,12 @@ export function StorefrontStampedeSection() {
           <p className="font-mono text-[10px] text-muted-foreground">Server-Timing: {result.serverTiming}</p>
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-border/80 bg-surface-subtle/40 px-4 py-6 text-center font-mono text-xs text-muted-foreground">
-          {t('stampedeEmptyHint')}
-        </p>
+        <div className="flex items-start gap-2.5 rounded-lg border border-border/60 border-l-2 border-l-brand-accent/50 bg-surface-subtle/35 px-4 py-3.5 font-mono text-xs text-muted-foreground">
+          <span aria-hidden="true" className="select-none text-brand-accent">
+            ›
+          </span>
+          <span>{t('stampedeEmptyHint')}</span>
+        </div>
       )}
     </section>
   )

@@ -55,27 +55,29 @@ export function StorefrontPerformanceHud({
   const fpsLabel = liveFps >= 50 ? t('fpsSmooth') : liveFps >= 30 ? t('fpsDegraded') : t('fpsJank')
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="rounded-xl border border-border/80 bg-card p-3.5">
+    <div className="grid gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="bg-surface-subtle/35 px-3.5 py-3">
         <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
           <span>{t('hudFps')}</span>
           <Gauge aria-hidden="true" className="h-3.5 w-3.5" />
         </div>
         <div className="mt-2 flex flex-wrap items-baseline gap-2">
-          <span className="font-mono text-2xl font-bold text-foreground">{liveFps}</span>
+          <span className="font-mono text-2xl font-bold tabular-nums text-foreground">{liveFps}</span>
           <Badge size="sm" variant={getFpsBadgeVariant(liveFps)} className="font-mono">
             {fpsLabel}
           </Badge>
         </div>
-        <p className="mt-1 font-mono text-[10px] text-muted-foreground">{t('hudFrameP95', { ms: frameTimeP95Ms })}</p>
+        <p className="mt-1 font-mono text-[10px] tabular-nums text-muted-foreground">
+          {t('hudFrameP95', { ms: frameTimeP95Ms })}
+        </p>
       </div>
 
-      <div className="rounded-xl border border-border/80 bg-card p-3.5">
+      <div className="bg-surface-subtle/35 px-3.5 py-3">
         <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
           <span>{t('hudDomNodes')}</span>
           <Layers aria-hidden="true" className="h-3.5 w-3.5" />
         </div>
-        <div className="mt-2 flex items-baseline gap-1.5 font-mono">
+        <div className="mt-2 flex items-baseline gap-1.5 font-mono tabular-nums">
           <span className="text-2xl font-bold text-foreground">{renderedDomCount.toLocaleString()}</span>
           <span className="text-xs text-muted-foreground">/ {filteredCount.toLocaleString()}</span>
         </div>
@@ -84,30 +86,30 @@ export function StorefrontPerformanceHud({
         </p>
       </div>
 
-      <div className="rounded-xl border border-border/80 bg-card p-3.5">
+      <div className="bg-surface-subtle/35 px-3.5 py-3">
         <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
           <span>{t('hudWorkerTime')}</span>
           <Cpu aria-hidden="true" className="h-3.5 w-3.5" />
         </div>
-        <div className="mt-2 flex flex-wrap items-baseline gap-2 font-mono">
+        <div className="mt-2 flex flex-wrap items-baseline gap-2 font-mono tabular-nums">
           <span className="text-lg font-bold text-foreground">
             {generateMs}ms / {filterMs}ms
           </span>
-          <Badge size="sm" variant={getLongTaskBadgeVariant(longTaskCount)} className="font-mono">
+          <Badge size="sm" variant={getLongTaskBadgeVariant(longTaskCount)} className="font-mono tabular-nums">
             {t('hudLongTasks', { count: longTaskCount })}
           </Badge>
         </div>
-        <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+        <p className="mt-1 font-mono text-[10px] tabular-nums text-muted-foreground">
           {isOptimizedWorker ? t('hudWorkerRtt', { ms: roundTripMs }) : t('hudMainThreadSync')}
         </p>
       </div>
 
-      <div className="rounded-xl border border-border/80 bg-card p-3.5">
+      <div className="bg-surface-subtle/35 px-3.5 py-3">
         <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
           <span>{t('hudStream')}</span>
           <Activity aria-hidden="true" className="h-3.5 w-3.5" />
         </div>
-        <div className="mt-2 flex flex-wrap items-baseline gap-2 font-mono">
+        <div className="mt-2 flex flex-wrap items-baseline gap-2 font-mono tabular-nums">
           <span className="text-lg font-bold text-foreground">
             {isStreaming ? `${eventsPerSecActual.toLocaleString()}/s` : 'Idle'}
           </span>
@@ -117,7 +119,9 @@ export function StorefrontPerformanceHud({
             </span>
           ) : null}
         </div>
-        <p className={`mt-1 font-mono text-[10px] ${bufferDrops > 0 ? 'text-warning' : 'text-muted-foreground'}`}>
+        <p
+          className={`mt-1 font-mono text-[10px] tabular-nums ${bufferDrops > 0 ? 'text-warning' : 'text-muted-foreground'}`}
+        >
           {isStreaming && renderMode === 'optimized'
             ? t('hudDrops', { count: bufferDrops.toLocaleString() })
             : renderMode === 'optimized'

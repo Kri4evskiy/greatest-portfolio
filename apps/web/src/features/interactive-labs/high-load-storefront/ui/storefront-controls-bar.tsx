@@ -61,7 +61,7 @@ export function StorefrontControlsBar({
   const t = useTranslations('EngineeringLab.storefront')
 
   return (
-    <div className="space-y-3 rounded-xl border border-border/80 bg-card p-4">
+    <div className="space-y-3 rounded-lg border border-border/60 bg-surface-subtle/40 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -102,7 +102,7 @@ export function StorefrontControlsBar({
             aria-label={t('hudStream')}
           >
             {STREAM_RATE_OPTIONS.map((rate) => (
-              <ToggleGroupItem key={rate} value={String(rate)} className="font-mono">
+              <ToggleGroupItem key={rate} value={String(rate)} className="font-mono data-[state=on]:text-brand-accent">
                 {(rate / 1000).toFixed(0)}k/s
               </ToggleGroupItem>
             ))}
@@ -145,7 +145,7 @@ export function StorefrontControlsBar({
           aria-label="Catalog size"
         >
           {CATALOG_SIZE_OPTIONS.map((size) => (
-            <ToggleGroupItem key={size} value={String(size)} className="font-mono">
+            <ToggleGroupItem key={size} value={String(size)} className="font-mono data-[state=on]:text-brand-accent">
               {(size / 1000).toFixed(0)}k SKU
             </ToggleGroupItem>
           ))}

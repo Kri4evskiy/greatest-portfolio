@@ -75,6 +75,9 @@ export function RedisBatchBenchmarkSection() {
     <section className="space-y-4 border-t border-border/60 pt-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-brand-accent">
+            02 / TOKEN BUCKET BENCHMARK
+          </p>
           <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
             <Gauge aria-hidden="true" className="h-4 w-4 text-brand-accent" />
             <span>{t('batchTitle')}</span>
@@ -240,9 +243,12 @@ export function RedisBatchBenchmarkSection() {
           </div>
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-border/60 bg-surface-subtle/30 px-4 py-5 text-center font-mono text-xs text-muted-foreground">
-          {t('batchEmptyHint')}
-        </p>
+        <div className="flex items-start gap-2.5 rounded-lg border border-border/60 border-l-2 border-l-brand-accent/50 bg-surface-subtle/35 px-4 py-3.5 font-mono text-xs text-muted-foreground">
+          <span aria-hidden="true" className="select-none text-brand-accent">
+            ›
+          </span>
+          <span>{t('batchEmptyHint')}</span>
+        </div>
       )}
     </section>
   )
