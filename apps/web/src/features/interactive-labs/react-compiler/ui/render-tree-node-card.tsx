@@ -17,10 +17,10 @@ interface RenderTreeNodeCardProps {
 }
 
 function getCardBorderClass(outcome: NodeRenderSnapshot['lastOutcome']): string {
-  if (outcome === 'rendered') return 'border-brand-accent/70 bg-brand-accent/5'
-  if (outcome === 'opt-out-rendered') return 'border-warning/70 bg-warning/10'
-  if (outcome === 'skipped') return 'border-success/50 bg-success/5'
-  return 'border-border/80 bg-card'
+  if (outcome === 'rendered') return 'border-l-brand-accent bg-background'
+  if (outcome === 'opt-out-rendered') return 'border-l-warning bg-background'
+  if (outcome === 'skipped') return 'border-l-success bg-surface-subtle/40'
+  return 'border-l-border bg-background'
 }
 
 export function RenderTreeNodeCard({ spec, snapshot, mode, labels }: RenderTreeNodeCardProps) {
@@ -35,21 +35,24 @@ export function RenderTreeNodeCard({ spec, snapshot, mode, labels }: RenderTreeN
           ? labels.skipped
           : labels.idle
 
+  const badgeVariant =
+    snapshot.lastOutcome === 'skipped' ? 'success' : snapshot.lastOutcome === 'opt-out-rendered' ? 'warning' : 'outline'
+
   return (
     <div
       data-testid={`compiler-node-${spec.id}`}
-      className={`rounded-xl border p-3.5 transition-colors ${getCardBorderClass(snapshot.lastOutcome)}`}
+      className={`rounded-lg border border-border/70 border-l-2 p-3 transition-colors ${getCardBorderClass(snapshot.lastOutcome)}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-xs font-semibold text-foreground">{spec.label}</span>
-        <Badge variant={snapshot.lastOutcome === 'skipped' ? 'secondary' : 'outline'} className="font-mono text-[10px]">
+        <Badge variant={badgeVariant} size="sm" className="font-mono text-[10px]">
           {statusText}
         </Badge>
       </div>
 
       <p className="mt-1.5 truncate font-mono text-[11px] text-muted-foreground">{spec.propsSummary}</p>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2 font-mono text-[10px]">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tabular-nums">
         <span className="text-foreground">
           {labels.commits}: <strong>{snapshot.renderCount}</strong>
         </span>

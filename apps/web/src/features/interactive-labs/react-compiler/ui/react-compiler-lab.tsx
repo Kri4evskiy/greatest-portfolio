@@ -64,34 +64,34 @@ export function ReactCompilerLab() {
   return (
     <div data-testid="react-compiler-lab" className="space-y-5">
       {/* Performance HUD */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
+      <div className="grid gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-3">
+        <div className="bg-surface-subtle/35 px-4 py-3">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             <span>{t('hudCommits')}</span>
             <Cpu aria-hidden="true" className="h-3.5 w-3.5" />
           </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-foreground">{totalRendered}</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">{totalRendered}</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{t('hudCommitsHint')}</p>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
+        <div className="bg-surface-subtle/35 px-4 py-3">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             <span>{t('hudSaved')}</span>
             <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2 font-mono">
+          <div className="mt-1.5 flex items-baseline gap-2 font-mono tabular-nums">
             <span className="text-2xl font-bold text-success">{totalSkipped}</span>
             <span className="text-xs text-muted-foreground">({savedPct}%)</span>
           </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{t('hudSavedHint')}</p>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3.5">
+        <div className="bg-surface-subtle/35 px-4 py-3">
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t('hudLastCommit')}</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-foreground">
+          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
             {commitLog[0] ? `${commitLog[0].estimatedMs}ms` : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
             {commitLog[0]
               ? t('hudLastSummary', {
                   rendered: commitLog[0].renderedCount,
@@ -103,7 +103,7 @@ export function ReactCompilerLab() {
       </div>
 
       {/* Control Bar */}
-      <div className="space-y-3 rounded-xl border border-border/80 bg-card p-4">
+      <div className="space-y-3 rounded-lg border border-border/60 bg-surface-subtle/40 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -121,13 +121,13 @@ export function ReactCompilerLab() {
               aria-label={t('modeLabel')}
               className="max-w-full flex-wrap"
             >
-              <ToggleGroupItem value="compiler" className="font-mono">
+              <ToggleGroupItem value="compiler" className="font-mono data-[state=on]:text-brand-accent">
                 {t('modeCompiler')}
               </ToggleGroupItem>
-              <ToggleGroupItem value="legacy" className="font-mono">
+              <ToggleGroupItem value="legacy" className="font-mono data-[state=on]:text-brand-accent">
                 {t('modeLegacy')}
               </ToggleGroupItem>
-              <ToggleGroupItem value="opt-out" className="font-mono">
+              <ToggleGroupItem value="opt-out" className="font-mono data-[state=on]:text-brand-accent">
                 {t('modeOptOut')}
               </ToggleGroupItem>
             </ToggleGroup>
@@ -160,7 +160,7 @@ export function ReactCompilerLab() {
       </div>
 
       {/* Hierarchical Render Tree */}
-      <div className="space-y-3 rounded-xl border border-border/80 bg-surface-subtle/30 p-4">
+      <div className="space-y-3 border-y border-border/60 py-5">
         {rootNode ? (
           <div className="mx-auto max-w-md">
             <RenderTreeNodeCard spec={rootNode} snapshot={snapshots[rootNode.id]} mode={mode} labels={nodeLabels} />
@@ -188,19 +188,16 @@ export function ReactCompilerLab() {
 
       {/* Commit Log */}
       {commitLog.length > 0 ? (
-        <div className="rounded-xl border border-border/80 bg-card p-4">
-          <p className="mb-2.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="space-y-2">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t('logTitle')}
           </p>
-          <ul className="divide-y divide-border/50 font-mono text-xs">
+          <ul className="divide-y divide-border/50 border-y border-border/50 font-mono text-xs">
             {commitLog.map((entry) => (
-              <li
-                key={entry.seq}
-                className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
-              >
+              <li key={entry.seq} className="flex flex-wrap items-center justify-between gap-2 py-2 tabular-nums">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">#{entry.seq}</span>
-                  <Badge variant="outline" className="font-mono text-[10px]">
+                  <Badge variant="outline" size="sm" className="font-mono text-[10px]">
                     {entry.mode}
                   </Badge>
                   <span className="text-foreground">{entry.trigger}</span>

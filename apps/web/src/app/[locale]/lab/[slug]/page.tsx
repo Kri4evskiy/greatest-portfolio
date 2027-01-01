@@ -145,7 +145,7 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
 
         {/* Bidirectional Lab -> KB Sidebar (rendered only when authentic linked notes or capabilities exist) */}
         {hasSidebar ? (
-          <aside className="space-y-5 rounded-xl border border-border/80 bg-card p-5">
+          <aside className="space-y-5 border-t border-border/60 pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
             {relatedArticles.length > 0 ? (
               <>
                 <div className="space-y-1">

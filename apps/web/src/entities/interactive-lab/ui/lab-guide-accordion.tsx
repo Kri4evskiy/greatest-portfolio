@@ -25,9 +25,9 @@ export function LabGuideAccordion({ guide, locale, labels }: LabGuideAccordionPr
   return (
     <details
       data-testid="lab-guide-accordion"
-      className="group rounded-xl border border-border/80 bg-card transition-colors open:border-brand-accent/40"
+      className="group border-y border-border/70 transition-colors open:border-brand-accent/40"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 select-none [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 select-none [&::-webkit-details-marker]:hidden">
         <div className="min-w-0">
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
             {labels.accordionTitle}
@@ -40,8 +40,8 @@ export function LabGuideAccordion({ guide, locale, labels }: LabGuideAccordionPr
         />
       </summary>
 
-      <div className="grid gap-4 border-t border-border/70 p-4 sm:grid-cols-2">
-        <div className="space-y-1.5 rounded-lg border border-border/60 bg-surface-subtle/40 p-3.5">
+      <div className="grid gap-px overflow-hidden border-t border-border/60 bg-border/60 sm:grid-cols-2">
+        <div className="space-y-1.5 bg-background p-4">
           <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
             <Wrench aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
             <span>{labels.howItWorksTitle}</span>
@@ -49,7 +49,7 @@ export function LabGuideAccordion({ guide, locale, labels }: LabGuideAccordionPr
           <p className="text-xs leading-relaxed text-muted-foreground">{pickLabCopy(guide.howItWorks, locale)}</p>
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-border/60 bg-surface-subtle/40 p-3.5">
+        <div className="space-y-1.5 bg-background p-4">
           <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
             <FlaskConical aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
             <span>{labels.whatToTryTitle}</span>
@@ -57,7 +57,7 @@ export function LabGuideAccordion({ guide, locale, labels }: LabGuideAccordionPr
           <p className="text-xs leading-relaxed text-muted-foreground">{pickLabCopy(guide.whatToTry, locale)}</p>
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-border/60 bg-surface-subtle/40 p-3.5">
+        <div className="space-y-1.5 bg-background p-4">
           <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
             <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
             <span>{labels.scopeBoundariesTitle}</span>
@@ -65,7 +65,7 @@ export function LabGuideAccordion({ guide, locale, labels }: LabGuideAccordionPr
           <p className="text-xs leading-relaxed text-muted-foreground">{pickLabCopy(guide.scopeBoundaries, locale)}</p>
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-brand-accent/30 bg-brand-accent/5 p-3.5">
+        <div className="space-y-1.5 border-l-2 border-l-brand-accent bg-surface-subtle/50 p-4">
           <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
             <Lightbulb aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
             <span>{labels.keyTakeawayTitle}</span>
