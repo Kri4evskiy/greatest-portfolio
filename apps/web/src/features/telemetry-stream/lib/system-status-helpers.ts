@@ -19,10 +19,8 @@ export type ArchitectureNodeId =
 
 export interface ArchitectureNodeDescriptor {
   id: ArchitectureNodeId
-  active: boolean
   capabilityGated: boolean
-  badgeVariant: 'success' | 'info' | 'warning' | 'outline'
-  statusKind: 'online' | 'fallback' | 'gated' | 'offline'
+  statusKind: 'online' | 'fallback' | 'gated'
   metaValue?: string | undefined
 }
 
@@ -36,33 +34,25 @@ export function buildArchitectureNodes(
   return [
     {
       id: 'edge-proxy',
-      active: true,
       capabilityGated: false,
-      badgeVariant: 'success',
       statusKind: 'online',
       metaValue: 'HS256 · next-intl',
     },
     {
       id: 'nestjs-api',
-      active: capabilities.status === 'ok',
       capabilityGated: false,
-      badgeVariant: capabilities.mode === 'production' ? 'success' : 'info',
       statusKind: 'online',
       metaValue: capabilities.mode.toUpperCase(),
     },
     {
       id: 'persistence',
-      active: isPostgres,
       capabilityGated: false,
-      badgeVariant: isPostgres ? 'success' : 'warning',
       statusKind: isPostgres ? 'online' : 'fallback',
       metaValue: isPostgres ? 'PostgreSQL' : 'In-Memory Store',
     },
     {
       id: 'telemetry-tcp',
-      active: isTcpMicroservice,
       capabilityGated: false,
-      badgeVariant: isTcpMicroservice ? 'success' : 'info',
       statusKind: isTcpMicroservice ? 'online' : 'fallback',
       metaValue: isTcpMicroservice
         ? typeof totalEventsProcessed === 'number'
@@ -74,33 +64,25 @@ export function buildArchitectureNodes(
     },
     {
       id: 'redis-cache',
-      active: capabilities.integrations.redisCache,
       capabilityGated: !capabilities.integrations.redisCache,
-      badgeVariant: capabilities.integrations.redisCache ? 'success' : 'outline',
       statusKind: capabilities.integrations.redisCache ? 'online' : 'gated',
       metaValue: capabilities.integrations.redisCache ? 'REDIS_URL' : 'In-Memory Throttler',
     },
     {
       id: 'ai-assistant',
-      active: capabilities.integrations.aiAssistant,
       capabilityGated: !capabilities.integrations.aiAssistant,
-      badgeVariant: capabilities.integrations.aiAssistant ? 'success' : 'outline',
       statusKind: capabilities.integrations.aiAssistant ? 'online' : 'gated',
       metaValue: capabilities.integrations.aiAssistant ? 'Multi-Provider LLM' : 'Local Fallback',
     },
     {
       id: 's3-storage',
-      active: capabilities.integrations.s3ObjectStorage,
       capabilityGated: !capabilities.integrations.s3ObjectStorage,
-      badgeVariant: capabilities.integrations.s3ObjectStorage ? 'success' : 'outline',
       statusKind: capabilities.integrations.s3ObjectStorage ? 'online' : 'gated',
       metaValue: capabilities.integrations.s3ObjectStorage ? 'R2 / MinIO' : 'Local SSG / FS',
     },
     {
       id: 'telegram-auth',
-      active: capabilities.integrations.telegramBotAuth,
       capabilityGated: !capabilities.integrations.telegramBotAuth,
-      badgeVariant: capabilities.integrations.telegramBotAuth ? 'success' : 'outline',
       statusKind: capabilities.integrations.telegramBotAuth ? 'online' : 'gated',
       metaValue: capabilities.integrations.telegramBotAuth ? 'Bot Webhook / Poll' : 'Email + JWT Auth',
     },

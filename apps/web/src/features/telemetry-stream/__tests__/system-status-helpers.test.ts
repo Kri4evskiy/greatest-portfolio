@@ -33,9 +33,7 @@ describe('buildArchitectureNodes', () => {
     expect(nodes).toHaveLength(8)
     expect(nodes.find((node) => node.id === 'ai-assistant')).toEqual({
       id: 'ai-assistant',
-      active: true,
       capabilityGated: false,
-      badgeVariant: 'success',
       statusKind: 'online',
       metaValue: 'Multi-Provider LLM',
     })
@@ -46,9 +44,7 @@ describe('buildArchitectureNodes', () => {
     expect(nodes).toHaveLength(8)
     expect(nodes.find((node) => node.id === 'ai-assistant')).toEqual({
       id: 'ai-assistant',
-      active: false,
       capabilityGated: true,
-      badgeVariant: 'outline',
       statusKind: 'gated',
       metaValue: 'Local Fallback',
     })

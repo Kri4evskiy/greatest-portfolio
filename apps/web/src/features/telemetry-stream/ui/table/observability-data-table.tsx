@@ -25,7 +25,6 @@ interface ObservabilityDataTableProps<TData extends RowData> {
   emptyState: string
   getRowId?: (row: TData) => string
   getRowClassName?: (row: TData) => string
-  minTableWidthClass?: string
   responsiveStack?: boolean
   mobileRowClassName?: string
   isDimmed?: boolean
@@ -44,7 +43,6 @@ export function ObservabilityDataTable<TData extends RowData>({
   emptyState,
   getRowId,
   getRowClassName,
-  minTableWidthClass = '',
   responsiveStack = false,
   mobileRowClassName,
   isDimmed = false,
@@ -65,7 +63,7 @@ export function ObservabilityDataTable<TData extends RowData>({
     >
       <table
         data-testid={tableTestId}
-        className={`${responsiveStack ? 'block md:table ' : ''}w-full ${minTableWidthClass} border-collapse text-left text-xs`.trim()}
+        className={`${responsiveStack ? 'block md:table ' : ''}w-full border-collapse text-left text-xs`}
       >
         <thead className={responsiveStack ? 'hidden md:table-header-group' : undefined}>
           {table.getHeaderGroups().map((headerGroup) => (

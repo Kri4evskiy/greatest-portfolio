@@ -80,7 +80,7 @@
     "colEventTime": "Время",
     "nextCursorLabel": "nextCursor (UUID)",
     "cursorEndReached": "null (конец ленты)",
-    "loadOlderEventsBtn": "Load older events (Cursor)",
+    "loadOlderEventsBtn": "Загрузить старые события (Cursor)",
     "loadingOlderEvents": "Загрузка курсора...",
     "noOlderEventsBtn": "Больше событий нет",
     "module3Index": "03 / РЕЙТИНГ БЗ · GET /api/knowledge/metrics/paginated",
