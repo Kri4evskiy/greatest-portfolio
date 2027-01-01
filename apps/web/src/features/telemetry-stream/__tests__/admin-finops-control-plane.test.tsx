@@ -39,7 +39,7 @@ function renderControlPlane(profile: SessionProfile) {
 }
 
 describe('AdminFinopsControlPlane (ADMIN-only Zero Idle Polling)', () => {
-  it('renders nothing and fires 0 HTTP requests for USER/GUEST visitors', () => {
+  it('renders locked preview with data-ph-no-capture and fires 0 HTTP requests for USER/GUEST visitors', () => {
     let requestCount = 0
     server.use(
       http.get('http://localhost:3000/api/admin/finops/:provider', () => {
@@ -48,14 +48,17 @@ describe('AdminFinopsControlPlane (ADMIN-only Zero Idle Polling)', () => {
       }),
     )
 
-    const { container } = renderControlPlane({
+    renderControlPlane({
       id: '550e8400-e29b-41d4-a716-446655440000',
       displayName: 'Demo User',
       role: 'USER',
       expiresAt: '2026-12-06T00:00:00.000Z',
     })
 
-    expect(container).toBeEmptyDOMElement()
+    const section = screen.getByTestId('admin-finops-control-plane')
+    expect(section).toHaveAttribute('data-ph-no-capture', 'true')
+    expect(screen.getByText('Admin-Only Cloud FinOps')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /unlock admin mode/i })).toBeInTheDocument()
     expect(requestCount).toBe(0)
   })
 

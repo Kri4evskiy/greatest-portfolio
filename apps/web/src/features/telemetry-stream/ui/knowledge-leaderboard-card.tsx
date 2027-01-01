@@ -148,30 +148,32 @@ export function KnowledgeLeaderboardCard({ locale }: { locale: SupportedLocale }
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="divide-y divide-border/60 border-y border-border/60">
-          {Array.from({ length: 5 }, (_, idx) => (
-            <div key={`leaderboard-skeleton-${String(idx)}`} className="px-3 py-3">
-              <Skeleton className="h-5 w-full" />
-            </div>
-          ))}
-        </div>
-      ) : isError && !data ? (
-        <div className="rounded-lg border border-warning/35 bg-warning/10 p-4 text-xs text-muted-foreground">
-          {t('leaderboardFetchError')}
-        </div>
-      ) : (
-        <ObservabilityDataTable
-          data={data?.items ?? EMPTY_ARTICLES}
-          columns={columns}
-          emptyState={t('leaderboardEmptyState')}
-          responsiveStack
-          mobileRowClassName="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-baseline gap-x-2.5 gap-y-1 px-3 py-3 md:table-row md:px-0 md:py-0"
-          getRowId={(row) => row.slug}
-          isDimmed={isPlaceholderData}
-          tableTestId="leaderboard-table"
-        />
-      )}
+      <div className="min-h-[220px]">
+        {isLoading ? (
+          <div className="divide-y divide-border/60 border-y border-border/60">
+            {Array.from({ length: 5 }, (_, idx) => (
+              <div key={`leaderboard-skeleton-${String(idx)}`} className="px-3 py-3">
+                <Skeleton className="h-5 w-full" />
+              </div>
+            ))}
+          </div>
+        ) : isError && !data ? (
+          <div className="rounded-lg border border-warning/35 bg-warning/10 p-4 text-xs text-muted-foreground">
+            {t('leaderboardFetchError')}
+          </div>
+        ) : (
+          <ObservabilityDataTable
+            data={data?.items ?? EMPTY_ARTICLES}
+            columns={columns}
+            emptyState={t('leaderboardEmptyState')}
+            responsiveStack
+            mobileRowClassName="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-baseline gap-x-2.5 gap-y-1 px-3 py-3 md:table-row md:px-0 md:py-0"
+            getRowId={(row) => row.slug}
+            isDimmed={isPlaceholderData}
+            tableTestId="leaderboard-table"
+          />
+        )}
+      </div>
 
       {/* Offset Pagination Footer */}
       <div className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:items-center">

@@ -120,6 +120,8 @@
       "title": "Cloud FinOps & Infrastructure Telemetry",
       "subtitle": "Zero Idle Polling: external Read-Only APIs are never polled in the background and fetch strictly on-demand with a 15-minute server-side Redis cache.",
       "zeroIdleBadge": "On-Demand · 15m Redis Cache",
+      "lockedBadge": "Admin-Only Cloud FinOps",
+      "lockedHint": "Strictly restricted to the repository owner's ADMIN account — guest and demo accounts cannot query live Upstash, Neon, Render, Vercel, Sentry, or PostHog usage telemetry.",
       "refreshBtn": "Refresh (60s cooldown)",
       "openConsole": "Console",
       "fetchError": "Unable to load FinOps metrics for this provider right now.",

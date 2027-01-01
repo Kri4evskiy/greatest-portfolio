@@ -120,6 +120,8 @@
       "title": "Cloud FinOps и телеметрия облачных провайдеров",
       "subtitle": "Zero Idle Polling: внешние Read-Only API никогда не опрашиваются в фоне — запрос уходит строго on-demand при открытии вкладки с 15-минутным Redis-кэшем.",
       "zeroIdleBadge": "On-Demand · 15m Redis Cache",
+      "lockedBadge": "Только ADMIN · Cloud FinOps",
+      "lockedHint": "Доступ строго ограничен для учётной записи владельца (ADMIN) — обычные и демо-аккаунты не имеют прав на запросы к метрикам Upstash, Neon, Render, Vercel, Sentry и PostHog.",
       "refreshBtn": "Обновить (кулдаун 60с)",
       "openConsole": "Консоль",
       "fetchError": "Не удалось загрузить FinOps-метрики для этого провайдера.",

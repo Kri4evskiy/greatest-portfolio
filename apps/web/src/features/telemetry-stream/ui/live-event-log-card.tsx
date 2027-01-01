@@ -167,34 +167,36 @@ export function LiveEventLogCard({ locale, sseConnected, recentLiveEvents }: Liv
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="divide-y divide-border/60 border-y border-border/60">
-          {Array.from({ length: 4 }, (_, idx) => (
-            <div key={`event-skeleton-${String(idx)}`} className="px-3 py-3">
-              <Skeleton className="h-5 w-full" />
-            </div>
-          ))}
-        </div>
-      ) : isError && displayItems.length === 0 ? (
-        <div className="rounded-lg border border-warning/35 bg-warning/10 p-4 text-xs text-muted-foreground">
-          {t('eventsFetchError')}
-        </div>
-      ) : (
-        <ObservabilityDataTable
-          data={visibleItems}
-          columns={columns}
-          emptyState={t('eventsEmptyState')}
-          responsiveStack
-          mobileRowClassName="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 px-3 py-3 md:table-row md:px-0 md:py-0"
-          tableTestId="live-events-table"
-          getRowId={(row) => row.id}
-          getRowClassName={(row) =>
-            liveIds.has(row.id)
-              ? 'bg-background shadow-[inset_2px_0_0_hsl(var(--success))] transition-colors hover:bg-surface-subtle/50'
-              : 'bg-background transition-colors hover:bg-surface-subtle/50'
-          }
-        />
-      )}
+      <div className="min-h-[168px]">
+        {isLoading ? (
+          <div className="divide-y divide-border/60 border-y border-border/60">
+            {Array.from({ length: 4 }, (_, idx) => (
+              <div key={`event-skeleton-${String(idx)}`} className="px-3 py-3">
+                <Skeleton className="h-5 w-full" />
+              </div>
+            ))}
+          </div>
+        ) : isError && displayItems.length === 0 ? (
+          <div className="rounded-lg border border-warning/35 bg-warning/10 p-4 text-xs text-muted-foreground">
+            {t('eventsFetchError')}
+          </div>
+        ) : (
+          <ObservabilityDataTable
+            data={visibleItems}
+            columns={columns}
+            emptyState={t('eventsEmptyState')}
+            responsiveStack
+            mobileRowClassName="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 px-3 py-3 md:table-row md:px-0 md:py-0"
+            tableTestId="live-events-table"
+            getRowId={(row) => row.id}
+            getRowClassName={(row) =>
+              liveIds.has(row.id)
+                ? 'bg-background shadow-[inset_2px_0_0_hsl(var(--success))] transition-colors hover:bg-surface-subtle/50'
+                : 'bg-background transition-colors hover:bg-surface-subtle/50'
+            }
+          />
+        )}
+      </div>
 
       {/* Cursor Pagination Footer */}
       <div className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:items-center">

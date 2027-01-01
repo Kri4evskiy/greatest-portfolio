@@ -46,20 +46,10 @@ export function AdminDiagnosticsCard() {
       data-ph-no-capture="true"
       data-testid="admin-diagnostics-card"
       aria-labelledby="admin-diagnostics-heading"
-      className={
-        isAdmin
-          ? 'overflow-hidden rounded-xl border border-brand-accent/35 border-l-4 border-l-brand-accent bg-surface-subtle/40'
-          : 'overflow-hidden rounded-xl border border-warning/35 border-l-4 border-l-warning bg-surface-subtle/50'
-      }
+      className="overflow-hidden rounded-xl border border-warning/35 border-l-4 border-l-warning bg-surface-subtle/45"
     >
       {/* Top Security Clearance Banner */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 font-mono text-[11px] sm:px-5 ${
-          isAdmin
-            ? 'border-brand-accent/20 bg-brand-accent/10 text-brand-accent'
-            : 'border-warning/25 bg-warning/10 text-warning'
-        }`}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/25 bg-warning/10 px-4 py-2 font-mono text-[11px] text-warning sm:px-5">
         <span className="inline-flex items-center gap-1.5 font-medium uppercase tracking-[0.12em]">
           <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span>{t('adminClearanceBanner')}</span>
@@ -77,11 +67,7 @@ export function AdminDiagnosticsCard() {
       <div className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">
-            <p
-              className={`font-mono text-[11px] font-medium uppercase tracking-[0.14em] ${
-                isAdmin ? 'text-brand-accent' : 'text-warning'
-              }`}
-            >
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-warning">
               {t('adminIndex')}
             </p>
             <h2
