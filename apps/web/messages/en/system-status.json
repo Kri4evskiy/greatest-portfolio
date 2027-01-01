@@ -64,6 +64,7 @@
         "desc": "Deep-link nonce verification via Telegram Bot API alongside Email + Password JWT auth."
       }
     },
+    "module2Index": "02 / EVENT STREAM · GET /api/telemetry/events",
     "module2Title": "Live Event Log (Cursor Pagination + SSE)",
     "module2Subtitle": "Prevents page drift under concurrent writes via UUID cursor (take: limit + 1) and highlights incoming Server-Sent Events in real time.",
     "eventFilterAria": "Filter events by type",
@@ -80,6 +81,7 @@
     "loadOlderEventsBtn": "Load older events (Cursor)",
     "loadingOlderEvents": "Loading cursor page...",
     "noOlderEventsBtn": "End of event log",
+    "module3Index": "03 / LEADERBOARD · GET /api/knowledge/metrics/paginated",
     "module3Title": "Knowledge Base Popularity Leaderboard (Offset Pagination)",
     "module3Subtitle": "Public Read-Only ranking powered by useQuery + keepPreviousData so page transitions never flash empty layouts.",
     "updatingPage": "Refreshing...",

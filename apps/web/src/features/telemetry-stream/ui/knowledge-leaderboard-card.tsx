@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  API_ENDPOINTS,
   type ArticleMeta,
   getKnowledgeCategoryLabel,
   type KnowledgeCategory,
@@ -10,20 +9,8 @@ import {
   KnowledgeMetricsSortByEnum,
   type SupportedLocale,
 } from '@repo/shared-schemas'
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Skeleton,
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@repo/ui'
-import { BarChart3, ChevronLeft, ChevronRight, Eye, ThumbsUp } from 'lucide-react'
+import { Button, EditorialSectionHeader, Skeleton, ToggleGroup, ToggleGroupItem } from '@repo/ui'
+import { ChevronLeft, ChevronRight, Eye, ThumbsUp } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useMemo, useState } from 'react'
 import { usePaginatedKnowledgeMetrics } from '@/entities/knowledge-article/queries/use-knowledge-metrics'
@@ -96,92 +83,113 @@ export function KnowledgeLeaderboardCard({ locale }: { locale: SupportedLocale }
   )
 
   return (
-    <Card>
-      <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info" className="font-mono text-[10px]">
-              {`useQuery + keepPreviousData ➔ GET ${API_ENDPOINTS.knowledgeMetricsPaginated}`}
-            </Badge>
-            {isPlaceholderData ? (
-              <Badge variant="warning" className="font-mono text-[10px]">
-                {t('updatingPage')}
-              </Badge>
-            ) : null}
-          </div>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <BarChart3 className="h-4 w-4 text-primary" />
-            <span>{t('module3Title')}</span>
-          </CardTitle>
-          <CardDescription>{t('module3Subtitle')}</CardDescription>
-        </div>
-
-        <ToggleGroup
-          type="single"
-          value={sortBy}
-          onValueChange={handleSortChange}
-          variant="segmented"
-          size="sm"
-          aria-label={t('sortByAria')}
-          className="shrink-0"
-        >
-          <ToggleGroupItem value="viewsCount" className="gap-1 font-mono text-[11px]">
-            <Eye className="h-3 w-3" />
-            <span>{t('sortViews')}</span>
-          </ToggleGroupItem>
-          <ToggleGroupItem value="helpfulCount" className="gap-1 font-mono text-[11px]">
-            <ThumbsUp className="h-3 w-3" />
-            <span>{t('sortHelpful')}</span>
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        <ToggleGroup
-          type="single"
-          value={categoryFilter}
-          onValueChange={handleCategoryChange}
-          variant="outline"
-          size="xs"
-          aria-label={t('categoryFilterAria')}
-        >
-          <ToggleGroupItem value="ALL" className="font-mono text-[11px]">
-            {t('filterAllCategories')}
-          </ToggleGroupItem>
-          {KnowledgeCategoryEnum.options.map((category) => (
-            <ToggleGroupItem key={category} value={category} className="font-mono text-[11px]">
-              {getKnowledgeCategoryLabel(category, locale)}
+    <section aria-labelledby="knowledge-leaderboard-heading" className="space-y-4">
+      <EditorialSectionHeader
+        headingId="knowledge-leaderboard-heading"
+        indexLabel={t('module3Index')}
+        title={t('module3Title')}
+        description={t('module3Subtitle')}
+        action={
+          <ToggleGroup
+            type="single"
+            value={sortBy}
+            onValueChange={handleSortChange}
+            variant="segmented"
+            size="sm"
+            aria-label={t('sortByAria')}
+            className="shrink-0"
+          >
+            <ToggleGroupItem
+              value="viewsCount"
+              className="gap-1 font-mono text-[11px] data-[state=on]:text-brand-accent"
+            >
+              <Eye className="h-3 w-3" />
+              <span>{t('sortViews')}</span>
             </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+            <ToggleGroupItem
+              value="helpfulCount"
+              className="gap-1 font-mono text-[11px] data-[state=on]:text-brand-accent"
+            >
+              <ThumbsUp className="h-3 w-3" />
+              <span>{t('sortHelpful')}</span>
+            </ToggleGroupItem>
+          </ToggleGroup>
+        }
+      />
 
-        {isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 4 }, (_, idx) => (
-              <Skeleton key={`leaderboard-skeleton-${String(idx)}`} className="h-12 w-full rounded-lg" />
+      {/* Category Filter Control Strip */}
+      <div className="rounded-lg border border-border/60 bg-surface-subtle/40 px-3.5 py-2.5">
+        <div className="overflow-x-auto pb-0.5 sm:pb-0">
+          <ToggleGroup
+            type="single"
+            value={categoryFilter}
+            onValueChange={handleCategoryChange}
+            variant="outline"
+            size="xs"
+            aria-label={t('categoryFilterAria')}
+            className="flex-nowrap sm:flex-wrap"
+          >
+            <ToggleGroupItem
+              value="ALL"
+              className="h-7 shrink-0 border-border/70 bg-background/80 px-2.5 font-mono text-[11px] text-muted-foreground hover:bg-background hover:text-foreground data-[state=on]:border-brand-accent/60 data-[state=on]:bg-brand-accent/10 data-[state=on]:text-brand-accent"
+            >
+              {t('filterAllCategories')}
+            </ToggleGroupItem>
+            {KnowledgeCategoryEnum.options.map((category) => (
+              <ToggleGroupItem
+                key={category}
+                value={category}
+                className="h-7 shrink-0 border-border/70 bg-background/80 px-2.5 font-mono text-[11px] text-muted-foreground hover:bg-background hover:text-foreground data-[state=on]:border-brand-accent/60 data-[state=on]:bg-brand-accent/10 data-[state=on]:text-brand-accent"
+              >
+                {getKnowledgeCategoryLabel(category, locale)}
+              </ToggleGroupItem>
             ))}
-          </div>
-        ) : isError && !data ? (
-          <div className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-xs text-muted-foreground">
-            {t('leaderboardFetchError')}
-          </div>
-        ) : (
-          <ObservabilityDataTable
-            data={data?.items ?? EMPTY_ARTICLES}
-            columns={columns}
-            emptyState={t('leaderboardEmptyState')}
-            minTableWidthClass="min-w-[560px]"
-            getRowId={(row) => row.slug}
-            isDimmed={isPlaceholderData}
-            tableTestId="leaderboard-table"
-          />
-        )}
-      </CardContent>
+          </ToggleGroup>
+        </div>
+      </div>
 
-      <CardFooter className="flex-col items-stretch justify-between gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
-          <span>
-            limit={data?.limit ?? PAGE_LIMIT} • offset={data?.offset ?? offset} • total={total}
+      {isLoading ? (
+        <div className="divide-y divide-border/60 border-y border-border/60">
+          {Array.from({ length: 5 }, (_, idx) => (
+            <div key={`leaderboard-skeleton-${String(idx)}`} className="px-3 py-3">
+              <Skeleton className="h-5 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : isError && !data ? (
+        <div className="rounded-lg border border-warning/35 bg-warning/10 p-4 text-xs text-muted-foreground">
+          {t('leaderboardFetchError')}
+        </div>
+      ) : (
+        <ObservabilityDataTable
+          data={data?.items ?? EMPTY_ARTICLES}
+          columns={columns}
+          emptyState={t('leaderboardEmptyState')}
+          responsiveStack
+          mobileRowClassName="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-baseline gap-x-2.5 gap-y-1 px-3 py-3 md:table-row md:px-0 md:py-0"
+          getRowId={(row) => row.slug}
+          isDimmed={isPlaceholderData}
+          tableTestId="leaderboard-table"
+        />
+      )}
+
+      {/* Offset Pagination Footer */}
+      <div className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center font-mono text-[11px] tabular-nums text-muted-foreground">
+          <span>limit={data?.limit ?? PAGE_LIMIT}</span>
+          <span aria-hidden="true" className="mx-1.5 text-border">
+            ·
+          </span>
+          <span>offset={data?.offset ?? offset}</span>
+          <span aria-hidden="true" className="mx-1.5 text-border">
+            ·
+          </span>
+          <span>total={total}</span>
+          <span
+            aria-live="polite"
+            className={`ml-2 text-warning transition-opacity ${isPlaceholderData ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          >
+            {t('updatingPage')}
           </span>
         </div>
 
@@ -201,11 +209,15 @@ export function KnowledgeLeaderboardCard({ locale }: { locale: SupportedLocale }
             <Button
               key={`page-${String(pageNum)}`}
               data-testid={`leaderboard-page-${String(pageNum)}-btn`}
-              variant={pageNum === currentPage ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
               disabled={isFetching}
               onClick={() => goToPage(pageNum)}
-              className="h-8 min-w-8 px-2.5 font-mono text-xs"
+              className={`h-8 min-w-8 px-2.5 font-mono text-xs tabular-nums ${
+                pageNum === currentPage
+                  ? 'border-brand-accent/70 bg-brand-accent/10 text-brand-accent hover:bg-brand-accent/15 hover:text-brand-accent'
+                  : ''
+              }`}
             >
               {pageNum}
             </Button>
@@ -222,7 +234,7 @@ export function KnowledgeLeaderboardCard({ locale }: { locale: SupportedLocale }
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
-      </CardFooter>
-    </Card>
+      </div>
+    </section>
   )
 }

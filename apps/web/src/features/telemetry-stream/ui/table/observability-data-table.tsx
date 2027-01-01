@@ -26,6 +26,8 @@ interface ObservabilityDataTableProps<TData extends RowData> {
   getRowId?: (row: TData) => string
   getRowClassName?: (row: TData) => string
   minTableWidthClass?: string
+  responsiveStack?: boolean
+  mobileRowClassName?: string
   isDimmed?: boolean
   tableTestId?: string
 }
@@ -42,7 +44,9 @@ export function ObservabilityDataTable<TData extends RowData>({
   emptyState,
   getRowId,
   getRowClassName,
-  minTableWidthClass = 'min-w-[560px]',
+  minTableWidthClass = '',
+  responsiveStack = false,
+  mobileRowClassName,
   isDimmed = false,
   tableTestId,
 }: ObservabilityDataTableProps<TData>) {
@@ -57,16 +61,17 @@ export function ObservabilityDataTable<TData extends RowData>({
 
   return (
     <div
-      className={`overflow-x-auto rounded-lg border border-border/80 transition-opacity ${
-        isDimmed ? 'opacity-70' : 'opacity-100'
-      }`}
+      className={`overflow-x-auto border-y border-border/60 transition-opacity ${isDimmed ? 'opacity-70' : 'opacity-100'}`}
     >
-      <table data-testid={tableTestId} className={`w-full ${minTableWidthClass} border-collapse text-left text-xs`}>
-        <thead>
+      <table
+        data-testid={tableTestId}
+        className={`${responsiveStack ? 'block md:table ' : ''}w-full ${minTableWidthClass} border-collapse text-left text-xs`.trim()}
+      >
+        <thead className={responsiveStack ? 'hidden md:table-header-group' : undefined}>
           {table.getHeaderGroups().map((headerGroup) => (
             <tr
               key={headerGroup.id}
-              className="border-b border-border/70 bg-surface-subtle font-mono text-[11px] text-muted-foreground"
+              className="border-b border-border/70 bg-surface-subtle/40 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"
             >
               {headerGroup.headers.map((header) => {
                 const headerClassName = header.column.columnDef.meta?.headerClassName
@@ -79,30 +84,46 @@ export function ObservabilityDataTable<TData extends RowData>({
             </tr>
           ))}
         </thead>
-        <tbody className="divide-y divide-border/60">
+        <tbody
+          className={
+            responsiveStack ? 'block divide-y divide-border/60 md:table-row-group' : 'divide-y divide-border/60'
+          }
+        >
           {table.getRowModel().rows.length > 0 ? (
-            table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
+            table.getRowModel().rows.map((row) => {
+              const stackClass = responsiveStack
+                ? (mobileRowClassName ?? 'flex flex-col gap-1.5 px-3 py-3 md:table-row md:px-0 md:py-0')
+                : ''
+              const toneClass = getRowClassName
+                ? getRowClassName(row.original)
+                : 'bg-background transition-colors hover:bg-surface-subtle/50'
+
+              return (
+                <tr key={row.id} className={`${stackClass} ${toneClass}`.trim()}>
+                  {row.getAllCells().map((cell) => {
+                    const cellClassName = cell.column.columnDef.meta?.cellClassName
+                    const defaultCellClass = responsiveStack
+                      ? 'block md:table-cell md:px-3 md:py-2.5 md:align-middle'
+                      : 'px-3 py-2.5 align-middle'
+                    return (
+                      <td key={cell.id} className={cellClassName ?? defaultCellClass}>
+                        <table.FlexRender cell={cell} />
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })
+          ) : (
+            <tr className={responsiveStack ? 'block md:table-row' : undefined}>
+              <td
+                colSpan={columns.length}
                 className={
-                  getRowClassName
-                    ? getRowClassName(row.original)
-                    : 'bg-background transition-colors hover:bg-surface-subtle/60'
+                  responsiveStack
+                    ? 'block px-4 py-8 text-center text-xs text-muted-foreground md:table-cell'
+                    : 'px-4 py-8 text-center text-xs text-muted-foreground'
                 }
               >
-                {row.getAllCells().map((cell) => {
-                  const cellClassName = cell.column.columnDef.meta?.cellClassName
-                  return (
-                    <td key={cell.id} className={cellClassName ?? 'px-3 py-2.5 align-top'}>
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  )
-                })}
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan={columns.length} className="px-4 py-6 text-center text-xs text-muted-foreground">
                 {emptyState}
               </td>
             </tr>

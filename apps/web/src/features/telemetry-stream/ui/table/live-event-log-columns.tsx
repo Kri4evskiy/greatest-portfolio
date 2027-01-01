@@ -2,7 +2,6 @@
 
 import type { SupportedLocale, SystemEventLogItem } from '@repo/shared-schemas'
 import { Badge } from '@repo/ui'
-import { Sparkles } from 'lucide-react'
 import { formatSystemTimestamp, getTelemetryEventBadgeVariant } from '../../lib/system-status-helpers'
 import type { ObservabilityColumnDef } from './observability-data-table'
 
@@ -29,21 +28,23 @@ export function createLiveEventLogColumns({
       accessorKey: 'type',
       header: () => labels.eventType,
       meta: {
-        cellClassName: 'whitespace-nowrap px-3 py-2.5 align-top',
+        headerClassName: 'w-px whitespace-nowrap px-3 py-2.5 font-medium',
+        cellClassName:
+          'col-start-1 row-start-1 block md:table-cell md:w-px md:whitespace-nowrap md:px-3 md:py-0.5 md:align-middle',
       },
       cell: ({ row }) => {
         const item = row.original
         const isLiveHighlight = liveIds.has(item.id)
         return (
-          <div className="flex items-center gap-1.5">
-            <Badge variant={getTelemetryEventBadgeVariant(item.type)} className="font-mono text-[10px]">
+          <div className="inline-flex flex-nowrap items-center gap-2 whitespace-nowrap">
+            <Badge variant={getTelemetryEventBadgeVariant(item.type)} size="sm" className="font-mono text-[10px]">
               {item.type}
             </Badge>
             {isLiveHighlight ? (
-              <Badge variant="success" className="font-mono text-[10px]">
-                <Sparkles className="h-2.5 w-2.5" />
-                <span>SSE</span>
-              </Badge>
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-success">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
+                <span>LIVE</span>
+              </span>
             ) : null}
           </div>
         )
@@ -53,7 +54,9 @@ export function createLiveEventLogColumns({
       accessorKey: 'message',
       header: () => labels.eventMessage,
       meta: {
-        cellClassName: 'max-w-md px-3 py-2.5 align-top font-mono text-[11px] text-foreground',
+        headerClassName: 'w-full px-3 py-2.5 font-medium',
+        cellClassName:
+          'col-span-2 row-start-2 block min-w-0 font-mono text-xs leading-snug text-foreground md:table-cell md:w-full md:px-3 md:py-0.5 md:align-middle',
       },
       cell: ({ row }) => <span className="break-words">{row.original.message}</span>,
     },
@@ -61,12 +64,20 @@ export function createLiveEventLogColumns({
       id: 'context',
       header: () => labels.eventContext,
       meta: {
-        cellClassName: 'whitespace-nowrap px-3 py-2.5 align-top font-mono text-[11px] text-muted-foreground',
+        headerClassName: 'px-3 py-2.5 font-medium md:w-[220px]',
+        cellClassName:
+          'col-span-2 row-start-3 block min-w-0 font-mono text-[11px] text-muted-foreground md:table-cell md:w-[220px] md:max-w-[220px] md:px-3 md:py-0.5 md:align-middle',
       },
       cell: ({ row }) => {
         const item = row.original
-        if (item.slug) return <span>/{item.slug}</span>
-        if (item.actorRole) return <span>{item.actorRole}</span>
+        if (item.slug) {
+          return (
+            <span title={`/${item.slug}`} className="block truncate">
+              /{item.slug.replaceAll('--', '/')}
+            </span>
+          )
+        }
+        if (item.actorRole) return <span className="block truncate">{item.actorRole}</span>
         return <span>—</span>
       },
     },
@@ -74,8 +85,9 @@ export function createLiveEventLogColumns({
       accessorKey: 'createdAt',
       header: () => labels.eventTime,
       meta: {
-        headerClassName: 'px-3 py-2.5 text-right font-medium',
-        cellClassName: 'whitespace-nowrap px-3 py-2.5 text-right align-top font-mono text-[11px] text-muted-foreground',
+        headerClassName: 'w-px whitespace-nowrap px-3 py-2.5 text-right font-medium',
+        cellClassName:
+          'col-start-2 row-start-1 block whitespace-nowrap text-right font-mono text-[11px] tabular-nums text-muted-foreground md:table-cell md:w-px md:px-3 md:py-0.5 md:align-middle',
       },
       cell: ({ row }) => formatSystemTimestamp(row.original.createdAt, locale),
     },

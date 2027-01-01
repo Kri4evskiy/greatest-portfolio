@@ -6,8 +6,8 @@ import {
   type KnowledgeMetricsSortBy,
   type SupportedLocale,
 } from '@repo/shared-schemas'
-import { Badge, Button } from '@repo/ui'
-import { ArrowDown } from 'lucide-react'
+import { Button } from '@repo/ui'
+import { ArrowDown, Eye, ThumbsUp } from 'lucide-react'
 import type { ObservabilityColumnDef } from './observability-data-table'
 
 export interface KnowledgeLeaderboardColumnLabels {
@@ -37,16 +37,19 @@ export function createKnowledgeLeaderboardColumns({
       id: 'rank',
       header: () => '#',
       meta: {
-        headerClassName: 'w-12 px-3 py-2.5 font-medium',
-        cellClassName: 'px-3 py-2.5 font-mono text-[11px] text-muted-foreground',
+        headerClassName: 'w-px whitespace-nowrap px-3 py-2.5 font-medium',
+        cellClassName:
+          'col-start-1 row-start-1 block font-mono text-xs font-medium tabular-nums text-brand-accent md:table-cell md:w-px md:whitespace-nowrap md:px-3 md:py-2.5 md:align-middle',
       },
-      cell: ({ row }) => offset + row.index + 1,
+      cell: ({ row }) => `#${String(offset + row.index + 1).padStart(2, '0')}`,
     },
     {
       accessorKey: 'slug',
       header: () => labels.articleSlug,
       meta: {
-        cellClassName: 'px-3 py-2.5 font-mono text-xs font-medium text-foreground',
+        headerClassName: 'w-full px-3 py-2.5 font-medium',
+        cellClassName:
+          'col-start-2 col-span-3 row-start-1 block min-w-0 break-all font-mono text-xs font-medium text-foreground md:table-cell md:w-full md:break-words md:px-3 md:py-2.5 md:align-middle',
       },
       cell: ({ row }) => row.original.slug,
     },
@@ -54,13 +57,11 @@ export function createKnowledgeLeaderboardColumns({
       accessorKey: 'category',
       header: () => labels.category,
       meta: {
-        cellClassName: 'px-3 py-2.5',
+        headerClassName: 'w-px whitespace-nowrap px-3 py-2.5 font-medium',
+        cellClassName:
+          'col-start-2 row-start-2 block truncate font-mono text-[11px] text-muted-foreground md:table-cell md:w-px md:whitespace-nowrap md:px-3 md:py-2.5 md:align-middle',
       },
-      cell: ({ row }) => (
-        <Badge variant="secondary" className="font-mono text-[10px]">
-          {getKnowledgeCategoryLabel(row.original.category, locale)}
-        </Badge>
-      ),
+      cell: ({ row }) => getKnowledgeCategoryLabel(row.original.category, locale),
     },
     {
       accessorKey: 'viewsCount',
@@ -70,8 +71,8 @@ export function createKnowledgeLeaderboardColumns({
           variant="ghost"
           size="inline"
           onClick={() => onSortChange('viewsCount')}
-          className={`gap-1 hover:bg-transparent hover:text-foreground ${
-            sortBy === 'viewsCount' ? 'text-primary' : 'text-muted-foreground'
+          className={`gap-1 font-mono text-[10px] uppercase tracking-[0.12em] hover:bg-transparent hover:text-foreground ${
+            sortBy === 'viewsCount' ? 'text-brand-accent' : 'text-muted-foreground'
           }`}
         >
           <span>{labels.views}</span>
@@ -79,10 +80,16 @@ export function createKnowledgeLeaderboardColumns({
         </Button>
       ),
       meta: {
-        headerClassName: 'px-3 py-2.5 text-right font-medium',
-        cellClassName: 'px-3 py-2.5 text-right font-mono text-xs font-semibold text-foreground',
+        headerClassName: 'w-px whitespace-nowrap px-3 py-2.5 text-right font-medium',
+        cellClassName:
+          'col-start-3 row-start-2 block whitespace-nowrap text-right font-mono text-xs font-semibold tabular-nums text-foreground md:table-cell md:w-px md:px-3 md:py-2.5 md:align-middle',
       },
-      cell: ({ row }) => row.original.viewsCount,
+      cell: ({ row }) => (
+        <span className="inline-flex items-center justify-end gap-1">
+          <Eye aria-hidden="true" className="h-3 w-3 text-muted-foreground md:hidden" />
+          <span>{row.original.viewsCount}</span>
+        </span>
+      ),
     },
     {
       accessorKey: 'helpfulCount',
@@ -92,8 +99,8 @@ export function createKnowledgeLeaderboardColumns({
           variant="ghost"
           size="inline"
           onClick={() => onSortChange('helpfulCount')}
-          className={`gap-1 hover:bg-transparent hover:text-foreground ${
-            sortBy === 'helpfulCount' ? 'text-primary' : 'text-muted-foreground'
+          className={`gap-1 font-mono text-[10px] uppercase tracking-[0.12em] hover:bg-transparent hover:text-foreground ${
+            sortBy === 'helpfulCount' ? 'text-brand-accent' : 'text-muted-foreground'
           }`}
         >
           <span>{labels.helpful}</span>
@@ -101,10 +108,16 @@ export function createKnowledgeLeaderboardColumns({
         </Button>
       ),
       meta: {
-        headerClassName: 'px-3 py-2.5 text-right font-medium',
-        cellClassName: 'px-3 py-2.5 text-right font-mono text-xs font-semibold text-success',
+        headerClassName: 'w-px whitespace-nowrap px-3 py-2.5 text-right font-medium',
+        cellClassName:
+          'col-start-4 row-start-2 block whitespace-nowrap text-right font-mono text-xs font-semibold tabular-nums text-success md:table-cell md:w-px md:px-3 md:py-2.5 md:align-middle',
       },
-      cell: ({ row }) => row.original.helpfulCount,
+      cell: ({ row }) => (
+        <span className="inline-flex items-center justify-end gap-1">
+          <ThumbsUp aria-hidden="true" className="h-3 w-3 text-success/80 md:hidden" />
+          <span>{row.original.helpfulCount}</span>
+        </span>
+      ),
     },
   ]
 }

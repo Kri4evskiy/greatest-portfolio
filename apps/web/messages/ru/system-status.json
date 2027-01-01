@@ -64,6 +64,7 @@
         "desc": "Подтверждение доступа через Deep Link бота в дополнение к Email + Password JWT-авторизации."
       }
     },
+    "module2Index": "02 / ПОТОК СОБЫТИЙ · GET /api/telemetry/events",
     "module2Title": "Журнал событий (Cursor-пагинация + SSE)",
     "module2Subtitle": "Исключает смещение строк при частых записях за счёт UUID-курсора (take: limit + 1) и мгновенно подсвечивает новые события из SSE-стрима.",
     "eventFilterAria": "Фильтр событий по типу",
@@ -80,6 +81,7 @@
     "loadOlderEventsBtn": "Load older events (Cursor)",
     "loadingOlderEvents": "Загрузка курсора...",
     "noOlderEventsBtn": "Больше событий нет",
+    "module3Index": "03 / РЕЙТИНГ БЗ · GET /api/knowledge/metrics/paginated",
     "module3Title": "Рейтинг популярности Базы Знаний (Offset-пагинация)",
     "module3Subtitle": "Публичное Read-Only чтение на useQuery + keepPreviousData без мигания интерфейса при переключении страниц.",
     "updatingPage": "Обновление...",
