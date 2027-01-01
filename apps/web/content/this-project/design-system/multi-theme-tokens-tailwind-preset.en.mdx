@@ -7,7 +7,7 @@ format: "deep-dive"
 tags: ["design-tokens", "tailwind", "ui-system", "storybook", "architecture"]
 readingTime: "8 min"
 publishedAt: "2026-11-24"
-updatedAt: "2026-12-31"
+updatedAt: "2027-01-01"
 order: 1
 tldr:
   - "Defines a full 2D semantic HSL token matrix (`Light / Dark / System` × `Warm Paper / Graphite / Sepia`) in `packages/ui/src/styles/theme.css` exposed via `@theme inline` and controlled live in `ThemeToggle` with a Zero-FOUC `<head>` init script (`PALETTE_INIT_SCRIPT`)."
@@ -101,7 +101,7 @@ Both `apps/web/package.json` and `packages/ui/package.json` pin `"browserslist":
 ## 3. Zero-CLS Typography, `@container` Queries & Conscious Trade-offs
 
 - **Self-Hosted Zero-CLS Web Fonts:** `LocaleRootLayout` loads `Inter`, `JetBrains_Mono`, and the editorial italic serif `Lora` (`italic 400/500`, `latin` + `cyrillic` subsets, `display: 'swap'`) via `next/font/google`, mapping `--font-inter`, `--font-jetbrains-mono`, and `--font-lora` to `--font-sans`, `--font-mono`, and `--font-serif` in `@theme inline`. Next.js downloads and bundles `.woff2` assets statically under `'self'` at build time (`0` external requests at runtime, `0` CLS), allowing CSP `font-src` to stay locked down to `'self' data:`.
-- **Targeted Container Queries (`@container`):** `@repo/ui` `Card` declares `@container` so Knowledge Base article cards (`@xs:flex-row`, `@sm:text-lg`) and MDX `<ArticleImageGrid />` (`@md:grid-cols-2`) adapt to the width of their actual column—whether displayed full-width or squeezed between the sidebar and TOC.
+- **Targeted Container Queries (`@container`):** `@repo/ui` `Card` declares `@container` so embedded card surfaces and MDX `<ArticleImageGrid />` (`@md:grid-cols-2`) adapt to the width of their actual column—whether displayed full-width or squeezed between the sidebar and TOC.
 - **Conscious Modern Web Platform Trade-offs:**
   - **Radix Dialog + `@starting-style` vs raw `<dialog>`:** Keeping `@radix-ui/react-dialog` (and migrating `CommandPaletteModal` onto it) guarantees battle-tested focus trapping, `aria-modal`, and cross-browser scroll-locking, while layering modern CSS `@starting-style` transitions cleanly on top.
   - **Deferring `oklch()`, CSS Anchor Positioning & `light-dark()`:** Native anchor positioning and `light-dark()` still trail our `browserslist` baseline (`Safari 16.4+`, `Firefox 128+`), while channel-based HSL (`H S% L%`) keeps tokens human-readable, natively compatible with `hsl(var(--chart-*))` in D3 SVG nodes, and works with Tailwind v4 `color-mix()` opacity modifiers.
@@ -115,6 +115,7 @@ For information-dense components, rather than squeezing wide tables onto `360px`
 | Component | Smartphones (`< md`) | Tablets & Desktop (`>= md`) |
 | :--- | :--- | :--- |
 | **`TechRadarTable`** | Compact 2-line Swiss index (`md:hidden`) opening full ADR dialog on tap | Hairline 6-column `TanStack Table v9` (`hidden md:block`) with sorting, filtering & native `title` |
+| **`ObservabilityDataTable`** | Single-DOM CSS-stacked cards (`block md:table`, zero duplicate DOM nodes under RTL/Playwright) | Compact hairline `TanStack Table v9` (`w-px whitespace-nowrap` utility columns, `'use no memo'`) |
 | **`D3.js` / `SVG` Graphs** | Horizontal scroll container `overflow-x-auto` with `min-w-[540px]` | Full-width interactive vector simulation |
 | **`Storybook 11` (`@repo/ui`)** | Viewport presets for `360px` and `768px` contrast verification | Live toolbar switcher for `Warm Paper / Dark / Graphite / Sepia` (100% coverage) |
 
@@ -129,4 +130,4 @@ For information-dense components, rather than squeezing wide tables onto `360px`
 - **`@starting-style`:** Native CSS rule defining entry keyframes (`opacity`, `scale`) for elements transitioning from `display: none`, powering GPU-composited Radix Dialog mount animations with zero animation JS.
 - **`scrollbar-gutter: stable` & `data-scroll-locked`:** Reserving scrollbar width to stop layout shifts across navigation, while reverting to `scrollbar-gutter: auto` when Radix Dialog locks body scroll so backdrops span full viewport width.
 - **`"sideEffects": ["*.css"]` & `'use client'` Boundaries:** Package configuration in `packages/ui/package.json` allowing JS tree-shaking without dropping CSS imports, paired with explicit `'use client'` directives on Radix primitives (`dialog.tsx`, `tabs.tsx`) for RSC safety.
-- **Zero-CLS Typography (`next/font/google`) & `@container` Queries:** Build-time self-hosted `.woff2` fonts (`Inter`, `JetBrains_Mono`, `Lora` with `0` external runtime requests and `0` CLS) combined with container-width breakpoints (`@xs:`, `@md:`) adapting cards to their column width.
+- **Zero-CLS Typography (`next/font/google`) & `@container` Queries:** Build-time self-hosted `.woff2` fonts (`Inter`, `JetBrains_Mono`, `Lora` with `0` external runtime requests and `0` CLS) combined with container-width breakpoints (`@md:`) adapting grids and cards to their column width.

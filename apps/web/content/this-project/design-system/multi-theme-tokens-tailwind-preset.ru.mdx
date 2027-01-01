@@ -7,7 +7,7 @@ format: "deep-dive"
 tags: ["design-tokens", "tailwind", "ui-system", "storybook", "architecture"]
 readingTime: "8 мин"
 publishedAt: "2026-11-24"
-updatedAt: "2026-12-31"
+updatedAt: "2027-01-01"
 order: 1
 tldr:
   - "Полная 2D-матрица семантических HSL-токенов (`Light / Dark / System` × `Warm Paper / Graphite / Sepia`) описана в `packages/ui/src/styles/theme.css` через `@theme inline` и управляется из `ThemeToggle` с Zero-FOUC скриптом в `<head>` (`PALETTE_INIT_SCRIPT`)."
@@ -101,7 +101,7 @@ tldr:
 ## 3. Zero-CLS шрифты, `@container` queries и осознанные компромиссы
 
 - **Локальные Zero-CLS веб-шрифты:** `LocaleRootLayout` подключает `Inter`, `JetBrains_Mono` и акцентный Editorial Serif `Lora` (`italic 400/500`, `subsets: ['latin', 'cyrillic']`, `display: 'swap'`) через `next/font/google` и связывает `--font-inter`, `--font-jetbrains-mono` и `--font-lora` с `--font-sans`, `--font-mono` и `--font-serif` в `@theme inline`. Next.js скачивает `.woff2` на этапе `next build` и раздаёт их как собственную статику `'self'` (`0` внешних запросов в рантайме, `0` CLS), что позволяет сузить CSP `font-src` до `'self' data:`.
-- **Точечные Container Queries (`@container`):** базовый `Card` из `@repo/ui` включает `@container`, поэтому карточки Базы Знаний (`@xs:flex-row`, `@sm:text-lg`) и сетка MDX `<ArticleImageGrid />` (`@md:grid-cols-2`) адаптируются к ширине своей реальной колонки (в том числе зажатой между сайдбаром и TOC), а не ширине окна браузера.
+- **Точечные Container Queries (`@container`):** базовый `Card` из `@repo/ui` включает `@container`, поэтому встроенные карточки и сетка MDX `<ArticleImageGrid />` (`@md:grid-cols-2`) адаптируются к ширине своей реальной колонки (в том числе зажатой между сайдбаром и TOC), а не ширине окна браузера.
 - **Осознанные компромиссы (Trade-offs):**
   - **Radix Dialog + `@starting-style` вместо нативного `<dialog>`:** `Radix UI Dialog` (на который переведён и `CommandPaletteModal`) даёт надёжный focus-trap, `aria-modal` и scroll-lock во всех браузерах, а нативные CSS-переходы входа реализованы поверх него через `@starting-style`.
   - **Отложенные `oklch()`, `CSS Anchor Positioning` и `light-dark()`:** нативное якорение и `light-dark()` пока не закрывают весь наш `browserslist` (`Safari 16.4+`, `Firefox 128+`), а канальный HSL (`H S% L%`) остаётся наглядным, совместимым с `hsl(var(--chart-*))` в SVG-графах `D3.js` и отлично работает с `color-mix()` в Tailwind v4.
@@ -115,6 +115,7 @@ tldr:
 | Компонент | Смартфоны (`< md`) | Планшеты и десктоп (`>= md`) |
 | :--- | :--- | :--- |
 | **`TechRadarTable`** | Компактный 2-строчный Swiss-индекс (`md:hidden`), открывающий ADR-диалог по тапу | Hairline 6-колоночная таблица `TanStack Table v9` (`hidden md:block`) с сортировкой, фильтрами и нативным `title` |
+| **`ObservabilityDataTable`** | Однодомный CSS-стек карточек (`block md:table`, без дублирования DOM под RTL/Playwright) | Компактная hairline-таблица `TanStack Table v9` (`w-px whitespace-nowrap` на вспомогательных колонках, `'use no memo'`) |
 | **`D3.js` / `SVG` графы** | Горизонтальный скролл-контейнер `overflow-x-auto` с `min-w-[540px]` | Полная интерактивная векторная сцена на всю ширину колонки |
 | **`Storybook 11` (`@repo/ui`)** | Проверка контраста и переносов во вьюпортах `360px` и `768px` | Интерактивное переключение тем `Warm Paper / Dark / Graphite / Sepia` (100% покрытие) |
 
@@ -129,4 +130,4 @@ tldr:
 - **`@starting-style`:** Нативное CSS-правило, задающее начальное состояние анимации (`opacity`, `scale`) при появлении элемента из `display: none`, что даёт плавное открытие Radix Dialog средствами GPU без JS-библиотек анимации.
 - **`scrollbar-gutter: stable` и `data-scroll-locked`:** Резервирование ширины скроллбара от горизонтальных скачков вёрстки с переключением в `scrollbar-gutter: auto` во время блокировки скролла диалогом Radix, чтобы затемнение охватывало 100% экрана.
 - **`"sideEffects": ["*.css"]` и `'use client'`-границы:** Настройка `packages/ui/package.json` для агрессивного tree-shaking JS без удаления импортов CSS в связке с явными директивами `'use client'` на Radix-примитивах (`dialog.tsx`, `tabs.tsx`) для совместимости с RSC.
-- **Zero-CLS Typography (`next/font/google`) и `@container`-запросы:** Локальное встраивание `.woff2`-шрифтов (`Inter`, `JetBrains_Mono`, `Lora` с `0` внешних запросов и `0` CLS) и контейнерные медиа-запросы (`@xs:`, `@md:`), адаптирующие карточки под ширину конкретной колонки.
+- **Zero-CLS Typography (`next/font/google`) и `@container`-запросы:** Локальное встраивание `.woff2`-шрифтов (`Inter`, `JetBrains_Mono`, `Lora` с `0` внешних запросов и `0` CLS) и контейнерные медиа-запросы (`@md:`), адаптирующие сетки и карточки под ширину конкретной колонки.
