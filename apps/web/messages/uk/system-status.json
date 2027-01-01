@@ -70,6 +70,8 @@
     "eventFilterAria": "Фільтр подій за типом",
     "filterAllEvents": "Усі події",
     "loadedEventsCount": "Показано: {count}",
+    "showAllEventsBtn": "Показати всі ({count})",
+    "collapseEventsBtn": "Згорнути до {count}",
     "eventsFetchError": "Не вдалося завантажити події з /api/telemetry/events.",
     "eventsEmptyState": "Системних подій поки що немає. Увійдіть в акаунт або відкрийте статтю Бази Знань, щоб побачити потік у реальному часі.",
     "colEventType": "Тип події",

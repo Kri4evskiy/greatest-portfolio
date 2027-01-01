@@ -70,6 +70,8 @@
     "eventFilterAria": "Filter events by type",
     "filterAllEvents": "All Events",
     "loadedEventsCount": "Shown: {count}",
+    "showAllEventsBtn": "Show all ({count})",
+    "collapseEventsBtn": "Show latest {count}",
     "eventsFetchError": "Failed to load telemetry events from /api/telemetry/events.",
     "eventsEmptyState": "No telemetry events recorded yet. Sign in or view a Knowledge Base article to emit live events.",
     "colEventType": "Event Type",

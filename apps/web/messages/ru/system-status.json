@@ -70,6 +70,8 @@
     "eventFilterAria": "Фильтр событий по типу",
     "filterAllEvents": "Все события",
     "loadedEventsCount": "Показано: {count}",
+    "showAllEventsBtn": "Показать все ({count})",
+    "collapseEventsBtn": "Свернуть до {count}",
     "eventsFetchError": "Не удалось загрузить события из /api/telemetry/events.",
     "eventsEmptyState": "Системных событий пока нет. Войдите в аккаунт или откройте статью Базы Знаний, чтобы увидеть поток в реальном времени.",
     "colEventType": "Тип события",

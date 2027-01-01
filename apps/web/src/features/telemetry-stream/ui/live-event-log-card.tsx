@@ -17,7 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@repo/ui'
-import { ArrowDownCircle, RefreshCw } from 'lucide-react'
+import { ArrowDownCircle, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
 import { mergeLiveEventsWithPages, truncateUuid } from '../lib/system-status-helpers'
@@ -33,6 +33,7 @@ interface LiveEventLogCardProps {
   recentLiveEvents: readonly TelemetryEvent[]
 }
 
+const DEFAULT_VISIBLE_EVENTS = 5
 const EVENT_TYPE_OPTIONS: readonly EventFilterValue[] = ['ALL', ...TelemetryEventTypeEnum.options]
 
 const EVENT_FILTER_ACTIVE_CLASSES: Record<EventFilterValue, string> = {
@@ -46,6 +47,7 @@ const EVENT_FILTER_ACTIVE_CLASSES: Record<EventFilterValue, string> = {
 export function LiveEventLogCard({ locale, sseConnected, recentLiveEvents }: LiveEventLogCardProps) {
   const t = useTranslations('SystemStatusPage')
   const [eventTypeFilter, setEventTypeFilter] = useState<EventFilterValue>('ALL')
+  const [isExpanded, setIsExpanded] = useState(false)
 
   const activeFilter = eventTypeFilter === 'ALL' ? undefined : eventTypeFilter
   const {
@@ -69,9 +71,12 @@ export function LiveEventLogCard({ locale, sseConnected, recentLiveEvents }: Liv
     () => mergeLiveEventsWithPages(recentLiveEvents, fetchedItems, activeFilter),
     [activeFilter, fetchedItems, recentLiveEvents],
   )
+  const hasHiddenEvents = displayItems.length > DEFAULT_VISIBLE_EVENTS
+  const visibleItems = isExpanded ? displayItems : displayItems.slice(0, DEFAULT_VISIBLE_EVENTS)
 
   const handleFilterChange = (value: string) => {
     if (!value) return
+    setIsExpanded(false)
     if (value === 'ALL') {
       setEventTypeFilter('ALL')
       return
@@ -155,7 +160,10 @@ export function LiveEventLogCard({ locale, sseConnected, recentLiveEvents }: Liv
           <span aria-hidden="true" className="text-border">
             ·
           </span>
-          <span>{t('loadedEventsCount', { count: displayItems.length })}</span>
+          <span>
+            {t('loadedEventsCount', { count: visibleItems.length })}
+            {!isExpanded && hasHiddenEvents ? ` / ${displayItems.length}` : ''}
+          </span>
         </div>
       </div>
 
@@ -173,7 +181,7 @@ export function LiveEventLogCard({ locale, sseConnected, recentLiveEvents }: Liv
         </div>
       ) : (
         <ObservabilityDataTable
-          data={displayItems}
+          data={visibleItems}
           columns={columns}
           emptyState={t('eventsEmptyState')}
           responsiveStack
@@ -208,22 +216,44 @@ export function LiveEventLogCard({ locale, sseConnected, recentLiveEvents }: Liv
           )}
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!hasNextPage || isFetchingNextPage}
-          onClick={() => void fetchNextPage()}
-          className="h-8 gap-1.5 font-mono text-xs"
-        >
-          <ArrowDownCircle className="h-3.5 w-3.5" />
-          <span>
-            {isFetchingNextPage
-              ? t('loadingOlderEvents')
-              : hasNextPage
-                ? t('loadOlderEventsBtn')
-                : t('noOlderEventsBtn')}
-          </span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {hasHiddenEvents ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              className="h-8 gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+            >
+              {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              <span>
+                {isExpanded
+                  ? t('collapseEventsBtn', { count: DEFAULT_VISIBLE_EVENTS })
+                  : t('showAllEventsBtn', { count: displayItems.length })}
+              </span>
+            </Button>
+          ) : null}
+
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!hasNextPage || isFetchingNextPage}
+            onClick={() => {
+              setIsExpanded(true)
+              void fetchNextPage()
+            }}
+            className="h-8 gap-1.5 font-mono text-xs"
+          >
+            <ArrowDownCircle className="h-3.5 w-3.5" />
+            <span>
+              {isFetchingNextPage
+                ? t('loadingOlderEvents')
+                : hasNextPage
+                  ? t('loadOlderEventsBtn')
+                  : t('noOlderEventsBtn')}
+            </span>
+          </Button>
+        </div>
       </div>
     </section>
   )
