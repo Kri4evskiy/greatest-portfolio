@@ -10,6 +10,7 @@
     "relatedArticlesCount": "{count, plural, one {# linked note} other {# linked notes}}",
     "standaloneLabLabel": "Standalone lab",
     "openLabCta": "Open workspace",
+    "backToProfile": "Back to Profile",
     "backToAllLabs": "All Labs",
     "backToArticle": "Back to Article",
     "relatedArticlesHeading": "Linked Knowledge Base Notes",

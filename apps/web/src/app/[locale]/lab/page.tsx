@@ -1,11 +1,11 @@
 import { DEFAULT_LOCALE, SupportedLocaleEnum } from '@repo/shared-schemas'
 import { Badge } from '@repo/ui'
-import { ArrowUpRight, BookOpen, Cpu, FlaskConical, Server } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, Cpu, FlaskConical, Server } from 'lucide-react'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { getAllLabs, pickLabCopy } from '@/entities/interactive-lab/lab-registry'
 import { LabExplorationTracker } from '@/entities/interactive-lab/ui/lab-exploration-tracker'
-import { buildLabPath } from '@/shared/i18n/app-routes'
+import { APP_ROUTES, buildLabPath } from '@/shared/i18n/app-routes'
 import { Link } from '@/shared/i18n/navigation'
 
 interface EngineeringLabHubPageProps {
@@ -36,15 +36,29 @@ export default async function EngineeringLabHubPage({ params }: EngineeringLabHu
   const labs = getAllLabs()
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
       <LabExplorationTracker />
-      <header className="max-w-3xl space-y-3 border-b border-border/70 pb-6">
-        <p className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-accent">
-          <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
-          <span>{t('eyebrow')}</span>
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{t('title')}</h1>
-        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">{t('description')}</p>
+      <header className="space-y-6">
+        <div>
+          <Link
+            href={APP_ROUTES.home}
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>{t('backToProfile')}</span>
+          </Link>
+        </div>
+
+        <div className="space-y-2.5">
+          <p className="inline-flex items-center gap-2 font-mono text-xs font-medium text-brand-accent">
+            <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>{t('eyebrow')}</span>
+          </p>
+          <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+            {t('title')}
+          </h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{t('description')}</p>
+        </div>
       </header>
 
       <section aria-label={t('eyebrow')} className="grid gap-5 md:grid-cols-2">

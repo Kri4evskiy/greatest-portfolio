@@ -10,6 +10,7 @@
     "relatedArticlesCount": "{count, plural, one {# связ. статья} few {# связ. статьи} other {# связ. статей}}",
     "standaloneLabLabel": "Автономный стенд",
     "openLabCta": "Открыть стенд",
+    "backToProfile": "Назад к профилю",
     "backToAllLabs": "Все лаборатории",
     "backToArticle": "Назад к статье",
     "relatedArticlesHeading": "Связанные статьи Базы знаний",

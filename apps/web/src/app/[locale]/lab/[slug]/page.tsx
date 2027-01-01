@@ -74,7 +74,7 @@ export default async function EngineeringLabDetailPage({ params, searchParams }:
   const hasSidebar = relatedArticles.length > 0
 
   return (
-    <div className="mx-auto max-w-[84rem] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-[84rem] space-y-6 px-4 py-8 sm:px-6 sm:py-10">
       <LabExplorationTracker />
       {/* Compact Top Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
