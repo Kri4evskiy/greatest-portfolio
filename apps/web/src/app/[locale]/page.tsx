@@ -1,10 +1,10 @@
 import { DEFAULT_LOCALE, SupportedLocaleEnum } from '@repo/shared-schemas'
 import { getTranslations } from 'next-intl/server'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '@/entities/workfolio-profile/author-profile'
+import { WorkfolioClosingCta } from '@/entities/workfolio-profile/ui/closing-cta/workfolio-closing-cta'
 import { WorkfolioEndorsementsSection } from '@/entities/workfolio-profile/ui/endorsements/workfolio-endorsements-section'
 import { WorkfolioExperienceSection } from '@/entities/workfolio-profile/ui/experience/workfolio-experience-section'
 import { WorkfolioHeroSection } from '@/entities/workfolio-profile/ui/hero/workfolio-hero-section'
-import { WorkfolioClosingCta } from '@/entities/workfolio-profile/ui/shared/workfolio-closing-cta'
 import { buildProfilePageJsonLd } from '@/shared/lib/seo'
 
 export default async function WorkfolioHomePage({ params }: { params: Promise<{ locale: string }> }) {

@@ -1,16 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  type GuidedExplorationLabels,
+  GuidedExplorationTour,
+  WorkspaceUnlockButton,
+} from '../ui/closing-cta/workfolio-closing-cta-islands'
 import { CertificationActionControl } from '../ui/cv/certification-actions'
 import { RecommendationQuoteBody, TrackedRecommendationLink } from '../ui/endorsements/endorsements-islands'
 import { HeroActionRow } from '../ui/hero/hero-action-row'
 import { HeroMonogramMark } from '../ui/hero/hero-monogram-mark'
 import { ImpactMetricsStrip } from '../ui/shared/impact-metrics-strip'
-import {
-  type GuidedExplorationLabels,
-  GuidedExplorationTour,
-  WorkspaceUnlockButton,
-} from '../ui/shared/workfolio-closing-cta-islands'
 
 const { pushMock, openAuthModalMock, openCommandPaletteMock, trackEventMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),

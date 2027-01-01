@@ -10,6 +10,7 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/react-table'
+import { ScrollRevealTableRow } from '@/shared/ui/scroll-reveal'
 
 /**
  * Tree-shaken TanStack Table v9 feature set for the desktop Tech Radar table:
@@ -61,15 +62,15 @@ export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: D
   })
 
   return (
-    <div className="hidden overflow-x-auto border-y border-border/60 md:block">
-      <table className="w-full border-collapse text-left text-sm">
+    <div className="hidden overflow-x-auto overflow-y-hidden border-y border-border/60 md:block">
+      <table className="w-full border-separate border-spacing-0 text-left text-sm">
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id} className="border-b border-border/70 bg-surface-subtle/40">
+            <tr key={headerGroup.id}>
               {headerGroup.headers.map((header) => (
                 <th
                   key={header.id}
-                  className={`${COLUMN_CELL_CLASS[header.column.id] ?? 'px-3'} py-2.5 font-mono text-[11px] font-medium uppercase tracking-widest text-muted-foreground`}
+                  className={`${COLUMN_CELL_CLASS[header.column.id] ?? 'px-3'} border-b border-border/70 bg-surface-subtle/40 py-2.5 font-mono text-[11px] font-medium uppercase tracking-widest text-muted-foreground`}
                 >
                   {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                 </th>
@@ -77,16 +78,19 @@ export function DesktopTechRadarDataTable({ data, columns, emptyResultLabel }: D
             </tr>
           ))}
         </thead>
-        <tbody className="divide-y divide-border/60">
+        <tbody>
           {table.getRowModel().rows.length > 0 ? (
             table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="group transition-colors hover:bg-surface-subtle/60">
+              <ScrollRevealTableRow key={row.original.id} className="group">
                 {row.getAllCells().map((cell) => (
-                  <td key={cell.id} className={`${COLUMN_CELL_CLASS[cell.column.id] ?? 'px-3'} py-3 align-middle`}>
+                  <td
+                    key={cell.id}
+                    className={`${COLUMN_CELL_CLASS[cell.column.id] ?? 'px-3'} border-b border-border/60 py-3 align-middle transition-colors group-last:border-b-0 group-hover:bg-surface-subtle/60`}
+                  >
                     <table.FlexRender cell={cell} />
                   </td>
                 ))}
-              </tr>
+              </ScrollRevealTableRow>
             ))
           ) : (
             <tr>

@@ -99,28 +99,29 @@ export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale
       </div>
 
       {/* 01 / CAPABILITIES — Border-Diet Hairline Skills Table */}
-      <div className="space-y-6">
-        <EditorialSectionHeader
-          indexLabel={t('capabilitiesIndex')}
-          title={t('capabilitiesTitle')}
-          description={t('capabilitiesSubtitle')}
-        />
+      <ScrollReveal>
+        <div className="space-y-6">
+          <EditorialSectionHeader
+            indexLabel={t('capabilitiesIndex')}
+            title={t('capabilitiesTitle')}
+            description={t('capabilitiesSubtitle')}
+          />
 
-        <HairlineList>
-          {AUTHOR_SKILL_GROUPS.map((group) => (
-            <div key={group.id}>
-              <ScrollReveal>
-                <HairlineRow className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8">
-                  <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
-                    {pickLocalized(group.label, locale)}
-                  </span>
-                  <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
-                </HairlineRow>
-              </ScrollReveal>
-            </div>
-          ))}
-        </HairlineList>
-      </div>
+          <HairlineList>
+            {AUTHOR_SKILL_GROUPS.map((group) => (
+              <HairlineRow
+                key={group.id}
+                className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8"
+              >
+                <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
+                  {pickLocalized(group.label, locale)}
+                </span>
+                <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
+              </HairlineRow>
+            ))}
+          </HairlineList>
+        </div>
+      </ScrollReveal>
     </section>
   )
 }

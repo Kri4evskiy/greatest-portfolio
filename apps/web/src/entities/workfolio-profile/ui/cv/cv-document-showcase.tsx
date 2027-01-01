@@ -58,18 +58,20 @@ export async function CvDocumentShowcase({
         <ImpactMetricsStrip locale={locale} variant="cv" />
       </CvResumeSection>
 
-      <CvResumeSection heading={t('hardSkillsHeading')}>
-        <HairlineList>
-          {AUTHOR_SKILL_GROUPS.map((group) => (
-            <HairlineRow key={group.id} className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:items-baseline sm:gap-6">
-              <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-                {pickLocalized(group.label, locale)}
-              </span>
-              <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
-            </HairlineRow>
-          ))}
-        </HairlineList>
-      </CvResumeSection>
+      <ScrollReveal>
+        <CvResumeSection heading={t('hardSkillsHeading')}>
+          <HairlineList>
+            {AUTHOR_SKILL_GROUPS.map((group) => (
+              <HairlineRow key={group.id} className="grid gap-1 sm:grid-cols-[10rem_1fr] sm:items-baseline sm:gap-6">
+                <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                  {pickLocalized(group.label, locale)}
+                </span>
+                <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
+              </HairlineRow>
+            ))}
+          </HairlineList>
+        </CvResumeSection>
+      </ScrollReveal>
 
       <CvResumeSection heading={t('experienceHeading')} layout="stack">
         <div className="divide-y divide-border/60 border-y border-border/60">

@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { Activity } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ScrollReveal } from '../scroll-reveal'
+import { ScrollReveal, ScrollRevealTableRow } from '../scroll-reveal'
 
 function createRect(top: number, height = 240): DOMRect {
   return {
@@ -284,5 +284,48 @@ describe('ScrollReveal', () => {
 
     expect(wrapper.getAttribute('data-scroll-reveal')).toBe('visible')
     expect(observeMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders ScrollRevealTableRow as a semantic <tr> with SSR visibility and one-shot reveal', () => {
+    const html = renderToString(
+      <table>
+        <tbody>
+          <ScrollRevealTableRow className="group">
+            <td>ADR row</td>
+          </ScrollRevealTableRow>
+        </tbody>
+      </table>,
+    )
+
+    expect(html).toContain('<tr data-scroll-reveal="visible" class="group">')
+    expect(html).not.toContain('style=')
+
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(createRect(1100, 64))
+
+    const { container } = render(
+      <table>
+        <tbody>
+          <ScrollRevealTableRow className="group">
+            <td>ADR row</td>
+          </ScrollRevealTableRow>
+        </tbody>
+      </table>,
+    )
+
+    const row = container.querySelector('tr')
+    expect(row).not.toBeNull()
+    if (!row) {
+      return
+    }
+
+    expect(row.getAttribute('data-scroll-reveal')).toBe('hidden')
+    expect(observerOptions).toEqual({ threshold: 0, rootMargin: '0px 0px -12% 0px' })
+    expect(observeMock).toHaveBeenCalledWith(row)
+
+    act(() => {
+      observerCallback?.([createEntry(row, true, 680)], {} as IntersectionObserver)
+    })
+    expect(row.getAttribute('data-scroll-reveal')).toBe('visible')
+    expect(disconnectMock).toHaveBeenCalledTimes(1)
   })
 })

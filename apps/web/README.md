@@ -80,7 +80,7 @@ apps/web/
     │   └── kb-sandboxes/ui/              # Ленивые клиентские острова (mdx-client-widgets.tsx через next/dynamic, точечный D3, MCP)
     │
     ├── entities/                         # [Слой 4: Business Data Representation]
-    │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), lib/career-timeline.ts, ui/{hero,experience,endorsements,projects,cv,shared} (RSC секции + Embla-карусель + Dual-CV переключатель)
+    │   ├── workfolio-profile/            # author-contacts.ts, author-profile.ts, cv-file.ts (React.cache), lib/career-timeline.ts, ui/{hero,experience,endorsements,closing-cta,projects,cv,shared} (RSC секции + Embla-карусель + Dual-CV переключатель)
     │   ├── engineering-roadmap/          # engineering-roadmap.ts, EngineeringRoadmapBoard, TechRadarTable, AdrInspectorDialog + table/{tech-radar-data-table,tech-radar-columns}.tsx
     │   ├── interactive-lab/              # lab-types.ts + catalog/*.ts (1 файл на лабу) + тонкий lab-registry.ts (+ __tests__/lab-registry.test.ts) + ui/lab-guide-accordion.tsx (Zero-JS RSC <details> гайд)
     │   ├── knowledge-content/            # Серверный MDX/HAST-движок (mdx-fs-loader с примитивным React.cache, mdx-ast-parser, shiki FIFO, sanitizer, default-trending-slugs + __tests__)

@@ -9,13 +9,8 @@ interface ScrollRevealProps {
   className?: string | undefined
 }
 
-/**
- * Progressive, SSR-visible scroll reveal wrapper strictly for below-the-fold public workfolio sections (/, /cv, /architecture).
- * Renders visible in SSR HTML (`data-scroll-reveal="visible"`), hides on mount only when
- * strictly below the viewport, and reveals once via `IntersectionObserver`.
- */
-export function ScrollReveal({ children, className }: ScrollRevealProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
+function useScrollReveal<T extends HTMLElement>() {
+  const elementRef = useRef<T>(null)
   const hasRevealedRef = useRef(false)
   const [revealState, setRevealState] = useState<ScrollRevealState>('visible')
 
@@ -23,7 +18,7 @@ export function ScrollReveal({ children, className }: ScrollRevealProps) {
     if (hasRevealedRef.current) {
       return
     }
-    const node = containerRef.current
+    const node = elementRef.current
     if (!node || typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
       return
     }
@@ -66,9 +61,33 @@ export function ScrollReveal({ children, className }: ScrollRevealProps) {
     }
   }, [])
 
+  return { elementRef, revealState }
+}
+
+/**
+ * Progressive, SSR-visible scroll reveal wrapper strictly for below-the-fold public workfolio sections (/, /cv, /architecture).
+ * Renders visible in SSR HTML (`data-scroll-reveal="visible"`), hides on mount only when
+ * strictly below the viewport, and reveals once via `IntersectionObserver`.
+ */
+export function ScrollReveal({ children, className }: ScrollRevealProps) {
+  const { elementRef, revealState } = useScrollReveal<HTMLDivElement>()
+
   return (
-    <div ref={containerRef} data-scroll-reveal={revealState} className={className}>
+    <div ref={elementRef} data-scroll-reveal={revealState} className={className}>
       {children}
     </div>
+  )
+}
+
+/**
+ * Semantic `<tr>` counterpart of `ScrollReveal` for valid `<tbody>` per-row progressive reveals.
+ */
+export function ScrollRevealTableRow({ children, className }: ScrollRevealProps) {
+  const { elementRef, revealState } = useScrollReveal<HTMLTableRowElement>()
+
+  return (
+    <tr ref={elementRef} data-scroll-reveal={revealState} className={className}>
+      {children}
+    </tr>
   )
 }

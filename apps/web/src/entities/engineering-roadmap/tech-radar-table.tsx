@@ -185,10 +185,8 @@ export function TechRadarTable({ items: localizedItems }: { items: readonly Tech
         )}
       </div>
 
-      {/* Desktop Data Table View (>= md) — single ScrollReveal because <tbody> forbids <div> row wrappers */}
-      <ScrollReveal>
-        <DesktopTechRadarDataTable data={filteredData} columns={columns} emptyResultLabel={t('emptyResult')} />
-      </ScrollReveal>
+      {/* Desktop Data Table View (>= md) — per-row ScrollRevealTableRow (<tr>) inside border-separate table */}
+      <DesktopTechRadarDataTable data={filteredData} columns={columns} emptyResultLabel={t('emptyResult')} />
 
       <AdrInspectorDialog item={activeDialogItem} onClose={closeAdrInspector} />
     </section>
