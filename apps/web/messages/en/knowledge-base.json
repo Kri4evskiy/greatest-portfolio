@@ -15,7 +15,7 @@
     "topicBadge": "Topic",
     "subtopicBadge": "Subtopic",
     "allSubtopicsTab": "All Subtopics",
-    "subtopicsCountBadge": "{subtopics} subtopics • {articles} articles",
+    "subtopicsCountBadge": "{subtopics} subtopics · {articles} articles",
     "subtopicsHeading": "Subtopics",
     "articlesInSectionHeading": "Articles in this subtopic",
     "itemsCountBadge": "{count} notes",

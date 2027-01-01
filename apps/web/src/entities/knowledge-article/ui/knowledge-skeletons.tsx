@@ -2,16 +2,14 @@ import { Skeleton } from '@repo/ui'
 
 export function KnowledgeDirectorySkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        <Skeleton className="h-8 w-24 rounded-md" />
-        <Skeleton className="h-8 w-28 rounded-md" />
-        <Skeleton className="h-8 w-20 rounded-md" />
-        <Skeleton className="h-8 w-24 rounded-md" />
+    <div className="space-y-4">
+      <div className="flex items-center justify-between pb-1">
+        <Skeleton className="h-6 w-40 rounded-sm" />
+        <Skeleton className="h-4 w-32 rounded-sm" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {Array.from({ length: 4 }, (_, idx) => (
-          <Skeleton key={`kb-dir-skeleton-${String(idx)}`} className="h-44 w-full rounded-xl" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }, (_, idx) => (
+          <Skeleton key={`kb-dir-skeleton-${String(idx)}`} className="h-36 w-full rounded-xl" />
         ))}
       </div>
     </div>

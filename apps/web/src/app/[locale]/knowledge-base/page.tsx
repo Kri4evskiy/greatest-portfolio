@@ -48,7 +48,7 @@ export default async function KnowledgeBaseIndexPage({ params }: { params: Promi
   return (
     <div className="space-y-8">
       <header className="space-y-2.5 border-b border-border/60 pb-6">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-accent">
           Topic → Subtopic → Notes · ⌘K · #Tags
         </p>
         <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">{t('title')}</h1>

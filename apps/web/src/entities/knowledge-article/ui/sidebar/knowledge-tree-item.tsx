@@ -61,13 +61,13 @@ export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSele
           }}
           className={`group flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors ${
             isActive
-              ? 'bg-primary/10 font-medium text-primary'
-              : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+              ? 'bg-brand-accent/10 font-medium text-brand-accent'
+              : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
           }`}
         >
           <span
             className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors ${
-              isActive ? 'bg-primary' : 'bg-border group-hover:bg-muted-foreground/70'
+              isActive ? 'bg-brand-accent' : 'bg-border group-hover:bg-brand-accent/60'
             }`}
           />
           <span className="truncate">{node.article.sidebarLabel}</span>
@@ -84,13 +84,17 @@ export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSele
   const isThisProjectRoot = depth === 0 && node.segment === 'this-project'
 
   const levelIcon = isThisProjectRoot ? (
-    <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+    <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-accent" />
   ) : depth === 0 ? (
-    <Layers className={`h-3.5 w-3.5 shrink-0 ${isInsideBranch ? 'text-primary' : 'text-muted-foreground'}`} />
+    <Layers
+      className={`h-3.5 w-3.5 shrink-0 ${
+        isInsideBranch ? 'text-brand-accent' : 'text-brand-accent/75 group-hover:text-brand-accent'
+      }`}
+    />
   ) : isExpanded ? (
-    <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+    <FolderOpen className="h-3.5 w-3.5 shrink-0 text-brand-accent" />
   ) : (
-    <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+    <Folder className="h-3.5 w-3.5 shrink-0 text-brand-accent/65 group-hover:text-brand-accent" />
   )
 
   return (
@@ -98,10 +102,10 @@ export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSele
       <div
         className={`group flex items-start justify-between gap-1 rounded-md py-0.5 pr-1.5 transition-colors ${
           isExactFolderActive
-            ? 'bg-primary/10 font-semibold text-primary'
+            ? 'bg-brand-accent/12 font-semibold text-brand-accent'
             : isInsideBranch
-              ? 'bg-muted/40 text-foreground'
-              : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+              ? 'bg-background/55 text-foreground'
+              : 'text-muted-foreground hover:bg-background/55 hover:text-foreground'
         }`}
       >
         <CollapsibleTrigger asChild>
@@ -139,7 +143,7 @@ export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSele
           </span>
         </Link>
 
-        <span className="mt-1 shrink-0 rounded-sm bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+        <span className="mt-1 shrink-0 rounded-sm bg-background/70 px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums text-muted-foreground">
           {node.articleCount}
         </span>
       </div>

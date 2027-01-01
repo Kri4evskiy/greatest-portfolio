@@ -15,7 +15,7 @@
     "topicBadge": "Тема",
     "subtopicBadge": "Подтема",
     "allSubtopicsTab": "Все подтемы",
-    "subtopicsCountBadge": "{subtopics} подтемы • {articles} статей",
+    "subtopicsCountBadge": "{subtopics} подтемы · {articles} статей",
     "subtopicsHeading": "Подтемы",
     "articlesInSectionHeading": "Статьи в этой подтеме",
     "itemsCountBadge": "{count} консп.",

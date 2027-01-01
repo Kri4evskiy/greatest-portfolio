@@ -9,9 +9,10 @@ const MAX_PREVIEW_NOTES_PER_SUBTOPIC = 3
 
 interface SubtopicPreviewCardProps {
   subtopic: KnowledgeTreeFolderNode
+  insideHighlighted?: boolean
 }
 
-export function SubtopicPreviewCard({ subtopic }: SubtopicPreviewCardProps) {
+export function SubtopicPreviewCard({ subtopic, insideHighlighted = false }: SubtopicPreviewCardProps) {
   const t = useTranslations('KnowledgeBase')
   const directNotes = subtopic.children.filter((child): child is KnowledgeTreeArticleNode => child.type === 'article')
   const previewNotes = directNotes.slice(0, MAX_PREVIEW_NOTES_PER_SUBTOPIC)
@@ -20,12 +21,20 @@ export function SubtopicPreviewCard({ subtopic }: SubtopicPreviewCardProps) {
 
   return (
     <Link href={subHref} className="group block h-full">
-      <div className="flex h-full flex-col justify-between rounded-xl border border-border/70 bg-background/80 p-4 transition-colors group-hover:border-brand-accent/45 group-hover:bg-surface-subtle/75">
+      <div
+        className={`flex h-full flex-col justify-between rounded-xl border border-border/75 p-4 transition-colors group-hover:border-brand-accent/45 ${
+          insideHighlighted
+            ? 'bg-background/85 group-hover:bg-background'
+            : 'bg-surface-subtle/45 group-hover:bg-surface-subtle/75'
+        }`}
+      >
         <div className="flex items-baseline justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground group-hover:text-brand-accent">
             <span className="truncate">{subtopic.label}</span>
           </span>
-          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{subtopic.articleCount}</span>
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            {subtopic.articleCount}
+          </span>
         </div>
 
         {previewNotes.length > 0 || remainingNotesCount > 0 ? (

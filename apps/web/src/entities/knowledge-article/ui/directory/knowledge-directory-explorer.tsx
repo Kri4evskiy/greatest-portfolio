@@ -82,7 +82,7 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
           </h2>
 
           {filteredArticles.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+            <div className="rounded-xl border border-border/75 bg-surface-subtle/45 p-8 text-center text-sm text-muted-foreground">
               {t('noFilteredResults')}
             </div>
           ) : (
@@ -105,8 +105,8 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
           ))}
 
           {tree.length > INITIAL_VISIBLE_TOPICS ? (
-            <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3 sm:flex-row">
-              <span className="font-mono text-xs text-muted-foreground">
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-4 sm:flex-row">
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {t('shownTopicsProgress', { shown: visibleTopics.length, total: tree.length })}
               </span>
 
@@ -117,7 +117,7 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
                     variant="outline"
                     size="sm"
                     onClick={() => setVisibleTopicsCount((prev) => Math.min(tree.length, prev + TOPICS_LOAD_STEP))}
-                    className="h-auto gap-1.5 rounded-lg border-primary/40 bg-primary/10 px-3.5 py-1.5 font-mono text-xs font-medium text-primary hover:border-primary hover:bg-primary/15 hover:text-primary"
+                    className="h-auto gap-1.5 rounded-lg border-brand-accent/45 bg-surface-subtle/45 px-3.5 py-1.5 font-mono text-xs font-medium text-brand-accent hover:border-brand-accent hover:bg-brand-accent/10 hover:text-brand-accent"
                   >
                     <ChevronDown className="h-3.5 w-3.5" />
                     <span>{t('showMoreTopics', { count: nextTopicsBatchCount })}</span>
@@ -127,12 +127,12 @@ export function KnowledgeDirectoryExplorer({ tree, articles, tags, locale }: Kno
                 {canCollapseTopics ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={() => setVisibleTopicsCount(INITIAL_VISIBLE_TOPICS)}
-                    className="h-auto gap-1.5 rounded-lg bg-background px-3.5 py-1.5 font-mono text-xs font-medium text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
+                    className="h-auto gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
-                    <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                    <ChevronUp className="h-3.5 w-3.5 text-brand-accent" />
                     <span>{t('showLessTopics')}</span>
                   </Button>
                 ) : null}

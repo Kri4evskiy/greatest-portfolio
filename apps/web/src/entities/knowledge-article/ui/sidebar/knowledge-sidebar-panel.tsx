@@ -46,7 +46,7 @@ export function KnowledgeSidebarPanel({
       size="icon-sm"
       aria-label={toggleAllLabel}
       onClick={onToggleAll}
-      className="h-7 w-7 shrink-0 border-border/60 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+      className="h-7 w-7 shrink-0 border-border/70 bg-background/70 text-muted-foreground hover:border-brand-accent/40 hover:bg-background hover:text-foreground"
     >
       {hasAnyExpanded ? <ChevronsDownUp className="h-3.5 w-3.5" /> : <ChevronsUpDown className="h-3.5 w-3.5" />}
     </Button>
@@ -54,8 +54,8 @@ export function KnowledgeSidebarPanel({
 
   return (
     <div
-      className={`flex flex-col rounded-xl border border-border bg-card shadow-xs ${
-        scrollable ? 'max-h-[calc(100dvh-6rem)] overflow-hidden' : ''
+      className={`flex flex-col rounded-xl border border-border/75 bg-surface-subtle/45 ${
+        scrollable ? 'max-h-[calc(100dvh-7.5rem)] overflow-hidden' : ''
       }`}
     >
       {/* Pinned Top Controls: Search trigger + Overview + Expand/Collapse */}
@@ -67,13 +67,13 @@ export function KnowledgeSidebarPanel({
           onMouseEnter={() => prefetchKnowledgeSearchIndex(locale, true)}
           onFocus={() => prefetchKnowledgeSearchIndex(locale, true)}
           onClick={onOpenSearch}
-          className="h-auto w-full justify-between gap-2 rounded-lg border-border/80 bg-muted/30 px-2.5 py-1.5 text-left text-xs font-normal text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-foreground"
+          className="h-auto w-full justify-between gap-2 rounded-lg border-border/80 bg-background px-2.5 py-1.5 text-left text-xs font-normal text-muted-foreground hover:border-brand-accent/50 hover:bg-background hover:text-foreground"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <Search className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <Search className="h-3.5 w-3.5 shrink-0 text-brand-accent" />
             <span className="truncate">{t('sidebarSearchTrigger')}</span>
           </span>
-          <kbd className="shrink-0 rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
+          <kbd className="shrink-0 rounded-sm border border-border/70 bg-surface-subtle/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             ⌘K
           </kbd>
         </Button>
@@ -85,16 +85,18 @@ export function KnowledgeSidebarPanel({
               if (closeOnSelect) onSelectLeaf()
             }}
             className={`flex min-w-0 flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-              isOverviewActive ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
+              isOverviewActive
+                ? 'border border-brand-accent/35 bg-brand-accent/12 text-foreground'
+                : 'border border-transparent text-foreground hover:bg-background/65'
             }`}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-brand-accent" />
               <span className="truncate">{t('sidebarOverview')}</span>
             </span>
             <span
-              className={`ml-2 shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] ${
-                isOverviewActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+              className={`ml-2 shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                isOverviewActive ? 'bg-brand-accent/15 text-brand-accent' : 'bg-background/75 text-muted-foreground'
               }`}
             >
               {totalArticles}

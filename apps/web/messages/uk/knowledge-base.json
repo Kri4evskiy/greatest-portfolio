@@ -15,7 +15,7 @@
     "topicBadge": "Тема",
     "subtopicBadge": "Підтема",
     "allSubtopicsTab": "Усі підтеми",
-    "subtopicsCountBadge": "{subtopics} підтеми • {articles} статей",
+    "subtopicsCountBadge": "{subtopics} підтеми · {articles} статей",
     "subtopicsHeading": "Підтеми",
     "articlesInSectionHeading": "Статті у підтемі",
     "itemsCountBadge": "{count} стат.",

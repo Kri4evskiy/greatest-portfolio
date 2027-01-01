@@ -42,7 +42,7 @@ export function TopicDirectorySection({ topic, isExpanded, onToggleExpand }: Top
           <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
         </Link>
 
-        <span className="font-mono text-[11px] text-muted-foreground">
+        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
           {t('subtopicsCountBadge', { subtopics: subtopics.length, articles: topic.articleCount })}
         </span>
       </div>
@@ -52,7 +52,7 @@ export function TopicDirectorySection({ topic, isExpanded, onToggleExpand }: Top
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleSubtopics.map((sub) => (
-              <SubtopicPreviewCard key={sub.pathKey} subtopic={sub} />
+              <SubtopicPreviewCard key={sub.pathKey} subtopic={sub} insideHighlighted={isThisProject} />
             ))}
           </div>
 

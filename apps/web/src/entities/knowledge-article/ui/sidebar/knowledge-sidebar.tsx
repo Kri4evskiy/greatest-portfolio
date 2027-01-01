@@ -29,21 +29,21 @@ export function KnowledgeSidebar({
   const { hasAnyExpanded, toggleAllFolders } = useKbSidebarTree(tree, pathname)
 
   return (
-    <aside className="w-full shrink-0 md:sticky md:top-20 md:w-64 lg:w-72">
+    <aside className="w-full shrink-0 md:sticky md:top-22.25 md:w-64 lg:w-72">
       {/* Mobile collapsible navigation drawer — closed by default so content starts immediately */}
       <Collapsible open={isMobileOpen} onOpenChange={setIsMobileOpen} className="md:hidden">
         <CollapsibleTrigger asChild>
           <Button
             type="button"
             variant="outline"
-            className="h-auto w-full justify-between rounded-xl border-border bg-card px-3.5 py-2.5 text-left text-xs font-medium text-foreground shadow-xs hover:bg-accent/50"
+            className="h-auto w-full justify-between rounded-xl border-border/75 bg-surface-subtle/45 px-3.5 py-2.5 text-left text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-surface-subtle/75"
           >
             <span className="flex items-center gap-2 font-mono uppercase tracking-wider text-muted-foreground">
-              <PanelLeft className="h-3.5 w-3.5 text-primary" />
+              <PanelLeft className="h-3.5 w-3.5 text-brand-accent" />
               <span>{t('sidebarNavTitle')}</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <Badge variant="secondary" className="font-mono text-[10px]">
+              <Badge variant="secondary" className="font-mono text-[10px] tabular-nums">
                 {totalArticles} MDX
               </Badge>
               <ChevronDown
