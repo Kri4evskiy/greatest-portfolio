@@ -44,11 +44,12 @@ export async function generateMetadata({ params }: CatchAllKnowledgePageProps): 
   const { locale, slug } = await params
   const parsed = SupportedLocaleEnum.safeParse(locale)
   const resolvedLocale = parsed.success ? parsed.data : DEFAULT_LOCALE
+  const t = await getTranslations({ locale: resolvedLocale, namespace: 'KnowledgeBase' })
   const pathname = buildKnowledgeBasePath(slug.join('/'))
 
   const article = getArticleByPathSegments(slug, resolvedLocale)
   if (article) {
-    const title = `${article.title} | Engineering Knowledge Base`
+    const title = `${article.title} | ${t('metaTitleSuffix')}`
     return {
       title,
       description: article.summary,
@@ -67,8 +68,8 @@ export async function generateMetadata({ params }: CatchAllKnowledgePageProps): 
 
   const folder = getFolderByPathSegments(slug, resolvedLocale)
   if (folder) {
-    const title = `${folder.label} | Engineering Knowledge Base`
-    const description = `${folder.label} (${folder.articleCount} engineering notes)`
+    const title = `${folder.label} | ${t('metaTitleSuffix')}`
+    const description = t('metaFolderDescription', { label: folder.label, count: folder.articleCount })
     return {
       title,
       description,
@@ -84,7 +85,7 @@ export async function generateMetadata({ params }: CatchAllKnowledgePageProps): 
   }
 
   return {
-    title: 'Not Found | Knowledge Base',
+    title: t('metaNotFoundTitle'),
     robots: {
       index: false,
       follow: false,

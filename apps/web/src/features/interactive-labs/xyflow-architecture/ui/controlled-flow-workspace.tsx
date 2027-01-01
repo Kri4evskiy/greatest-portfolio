@@ -13,7 +13,7 @@ import {
 } from '@xyflow/react'
 import { Check, Copy, Plus, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   type ArchEdge,
   type ArchNode,
@@ -46,12 +46,21 @@ export function ControlledFlowWorkspace({
   onNotice: (message: string | null) => void
 }) {
   const t = useTranslations('EngineeringLab.xyflow')
-  const initial = clonePresetGraph(presetId)
+  const [initial] = useState(() => clonePresetGraph(presetId))
   const [nodes, setNodes, onNodesChange] = useNodesState<ArchNode>(initial.nodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState<ArchEdge>(initial.edges)
   const [past, setPast] = useState<GraphSnapshot[]>([])
   const [future, setFuture] = useState<GraphSnapshot[]>([])
   const [copied, setCopied] = useState(false)
+  const copiedTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current)
+      }
+    }
+  }, [])
 
   const pushHistory = useCallback((snapshot: GraphSnapshot) => {
     setPast((prev) => [...prev.slice(-(MAX_HISTORY - 1)), snapshot])
@@ -127,10 +136,24 @@ export function ControlledFlowWorkspace({
   }
 
   const handleExportJson = async () => {
+    if (!navigator.clipboard?.writeText) {
+      setCopied(false)
+      return
+    }
     const payload = JSON.stringify({ mode: 'controlled', presetId, nodes, edges }, null, 2)
-    await navigator.clipboard?.writeText(payload)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
+    try {
+      await navigator.clipboard.writeText(payload)
+      setCopied(true)
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current)
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null
+        setCopied(false)
+      }, 1800)
+    } catch {
+      setCopied(false)
+    }
   }
 
   return (

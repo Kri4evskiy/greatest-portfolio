@@ -3,12 +3,12 @@
 import { type SupportedLocale, TECH_RADAR_COUNT } from '@repo/shared-schemas'
 import { useTranslations } from 'next-intl'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useVisitorProfile } from '@/features/auth/queries/use-visitor-profile'
 import {
   getCachedKnowledgeSearchIndex,
   type KnowledgeSearchPayload,
   loadKnowledgeSearchIndex,
 } from '@/shared/api/search-index-client'
+import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
 import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/i18n/app-routes'
 import { useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
@@ -23,7 +23,7 @@ import {
 export function useCommandPaletteController(locale: SupportedLocale) {
   const t = useTranslations('KnowledgeBase')
   const router = useRouter()
-  const { data: profile } = useVisitorProfile()
+  const { isUnlocked } = useCachedAuth()
 
   const isOpen = useIsCommandPaletteOpen()
   const initialQuery = useCommandPaletteInitialQuery()
@@ -31,7 +31,6 @@ export function useCommandPaletteController(locale: SupportedLocale) {
 
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const isUnlocked = profile?.role === 'USER' || profile?.role === 'ADMIN'
   const [indexState, setIndexState] = useState<{
     locale: SupportedLocale
     isUnlocked: boolean

@@ -4,7 +4,7 @@ import { Button } from '@repo/ui'
 import { Background, Controls, MiniMap, ReactFlow, useReactFlow } from '@xyflow/react'
 import { Check, Copy, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   type ArchEdge,
   type ArchNode,
@@ -26,6 +26,15 @@ export function UncontrolledFlowInner({
   const { addNodes, getEdges, getNodes, toObject } = useReactFlow<ArchNode, ArchEdge>()
   const [initial] = useState(() => clonePresetGraph(presetId))
   const [copied, setCopied] = useState(false)
+  const copiedTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current)
+      }
+    }
+  }, [])
 
   const handleAddNode = () => {
     const nextIndex = getNodes().length + 1
@@ -41,10 +50,24 @@ export function UncontrolledFlowInner({
   }
 
   const handleExportJson = async () => {
+    if (!navigator.clipboard?.writeText) {
+      setCopied(false)
+      return
+    }
     const payload = JSON.stringify({ mode: 'uncontrolled', presetId, ...toObject() }, null, 2)
-    await navigator.clipboard?.writeText(payload)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
+    try {
+      await navigator.clipboard.writeText(payload)
+      setCopied(true)
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current)
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null
+        setCopied(false)
+      }, 1800)
+    } catch {
+      setCopied(false)
+    }
   }
 
   return (

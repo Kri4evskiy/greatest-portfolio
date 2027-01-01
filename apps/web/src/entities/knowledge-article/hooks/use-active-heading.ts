@@ -49,6 +49,16 @@ export function resolveActiveHeadingId(items: readonly ArticleTocItem[]): string
   return currentId
 }
 
+function readDecodedHashId(): string {
+  const raw = window.location.hash.replace(/^#/, '')
+  if (!raw) return ''
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
+}
+
 export function useActiveHeading(items: readonly ArticleTocItem[]) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? '')
   const clickLockUntilRef = useRef<number>(0)
@@ -64,7 +74,7 @@ export function useActiveHeading(items: readonly ArticleTocItem[]) {
     }
 
     const firstId = items[0]?.id ?? ''
-    const hashId = window.location.hash.replace(/^#/, '')
+    const hashId = readDecodedHashId()
     const initialFromHash = hashId && items.some((item) => item.id === hashId) ? hashId : firstId
     setActiveId(initialFromHash)
 
@@ -143,7 +153,7 @@ export function useActiveHeading(items: readonly ArticleTocItem[]) {
     }
 
     const handleHashChange = () => {
-      const nextHash = window.location.hash.replace(/^#/, '')
+      const nextHash = readDecodedHashId()
       if (nextHash && items.some((item) => item.id === nextHash)) {
         clickLockUntilRef.current = performance.now() + CLICK_SCROLL_LOCK_MS
         setActiveId(nextHash)

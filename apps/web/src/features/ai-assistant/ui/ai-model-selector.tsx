@@ -121,7 +121,22 @@ export function AiModelSelector({
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent side="top" align="start" sideOffset={8} className="w-68 p-1">
+        <PopoverContent
+          side="top"
+          align="start"
+          sideOffset={8}
+          className="w-68 p-1"
+          onOpenAutoFocus={(event) => {
+            const target =
+              listboxRef.current?.querySelector<HTMLButtonElement>(
+                '[role="option"][aria-selected="true"]:not(:disabled)',
+              ) ?? listboxRef.current?.querySelector<HTMLButtonElement>('[role="option"]:not(:disabled)')
+            if (target) {
+              event.preventDefault()
+              target.focus()
+            }
+          }}
+        >
           <TooltipProvider delayDuration={150}>
             <div
               ref={listboxRef}

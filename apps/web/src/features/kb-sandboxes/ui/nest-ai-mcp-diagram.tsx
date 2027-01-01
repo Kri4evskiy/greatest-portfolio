@@ -4,7 +4,7 @@ import { DEFAULT_LOCALE, type SupportedLocale, SupportedLocaleEnum } from '@repo
 import { Badge, ToggleGroup, ToggleGroupItem } from '@repo/ui'
 import { Cpu, ShieldCheck, Sparkles, Terminal } from 'lucide-react'
 import { useLocale } from 'next-intl'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { AI_EDGES, AI_NODES, type DiagramMode, MCP_EDGES, MCP_NODES, UI_LABELS } from '../lib/nest-ai-mcp-diagram.data'
 
 export function NestAiMcpDiagram({ defaultMode = 'mcp' }: { defaultMode?: DiagramMode | undefined }) {
@@ -12,6 +12,8 @@ export function NestAiMcpDiagram({ defaultMode = 'mcp' }: { defaultMode?: Diagra
   const parsedLocale = SupportedLocaleEnum.safeParse(rawLocale)
   const locale: SupportedLocale = parsedLocale.success ? parsedLocale.data : DEFAULT_LOCALE
 
+  const rawMarkerId = useId()
+  const arrowMarkerId = `nest-flow-arrow-${rawMarkerId.replace(/[^a-zA-Z0-9_-]/g, '')}`
   const [mode, setMode] = useState<DiagramMode>(defaultMode)
   const [selectedIndex, setSelectedIndex] = useState<number>(defaultMode === 'ai' ? 1 : 2)
 
@@ -77,7 +79,7 @@ export function NestAiMcpDiagram({ defaultMode = 'mcp' }: { defaultMode?: Diagra
         >
           <defs>
             <marker
-              id="nest-flow-arrow"
+              id={arrowMarkerId}
               viewBox="0 0 10 10"
               refX="8"
               refY="5"
@@ -124,7 +126,7 @@ export function NestAiMcpDiagram({ defaultMode = 'mcp' }: { defaultMode?: Diagra
                   y2={120}
                   stroke="hsl(var(--chart-1))"
                   strokeWidth="2"
-                  markerEnd="url(#nest-flow-arrow)"
+                  markerEnd={`url(#${arrowMarkerId})`}
                 />
                 <text
                   x={midX}

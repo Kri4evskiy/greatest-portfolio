@@ -186,4 +186,40 @@ describe('DesktopArticleToc', () => {
       globalThis.IntersectionObserver = originalIntersectionObserver
     }
   })
+
+  it('decodes percent-encoded non-ASCII hashes on mount and hashchange without crashing on malformed escapes', () => {
+    const cyrillicId = 'архитектура-кэша'
+    const encodedHash = `#${encodeURIComponent(cyrillicId)}`
+    const cyrillicItems: readonly ArticleTocItem[] = [
+      { id: 'intro', text: 'Intro', level: 2 },
+      { id: cyrillicId, text: 'Архитектура кэша', level: 2 },
+    ]
+
+    window.history.replaceState(null, '', `/ru/knowledge-base/this-project/demo${encodedHash}`)
+    render(<DesktopArticleToc items={cyrillicItems} />)
+
+    const introBtn = screen.getByRole('button', { name: 'Intro' })
+    const cyrillicBtn = screen.getByRole('button', { name: 'Архитектура кэша' })
+    expect(cyrillicBtn).toHaveAttribute('aria-current', 'location')
+    expect(introBtn).not.toHaveAttribute('aria-current')
+
+    act(() => {
+      window.location.hash = '#intro'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(introBtn).toHaveAttribute('aria-current', 'location')
+
+    act(() => {
+      window.location.hash = encodedHash
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(cyrillicBtn).toHaveAttribute('aria-current', 'location')
+
+    // Malformed percent-escape must fall back cleanly instead of throwing URIError
+    act(() => {
+      window.history.replaceState(null, '', '/ru/knowledge-base/this-project/demo#%E0%A4%A')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(cyrillicBtn).toHaveAttribute('aria-current', 'location')
+  })
 })

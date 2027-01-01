@@ -66,6 +66,9 @@
     "lockedSectionDivider": "Закрытые разделы · Вход",
     "unlockInPlaceCta": "Войти",
     "cmdHintUnlock": "↵ войти и открыть",
-    "cmdGuestUnlockBanner": "Войдите в аккаунт, чтобы открыть все разделы Базы Знаний:"
+    "cmdGuestUnlockBanner": "Войдите в аккаунт, чтобы открыть все разделы Базы Знаний:",
+    "metaTitleSuffix": "Инженерная база знаний",
+    "metaFolderDescription": "{label} ({count, plural, one {# инженерная заметка} few {# инженерные заметки} many {# инженерных заметок} other {# инженерных заметок}})",
+    "metaNotFoundTitle": "Страница не найдена | База Знаний"
   }
 }

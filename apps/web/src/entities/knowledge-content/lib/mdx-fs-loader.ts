@@ -241,13 +241,20 @@ export function getKnowledgeTree(localeInput?: string): KnowledgeTreeFolderNode[
   return getKnowledgeTreeByLocale(normalizeLocale(localeInput))
 }
 
+const getFrontmatterEntryMapByLocale = cache((locale: SupportedLocale): Map<string, CachedFrontmatterEntry> => {
+  const map = new Map<string, CachedFrontmatterEntry>()
+  for (const entry of getAllCachedFrontmatterEntriesByLocale(locale)) {
+    map.set(entry.frontmatter.routePath, entry)
+  }
+  return map
+})
+
 /**
  * Primitive-keyed `React.cache` loader so `generateMetadata()` and `Page()`
  * share the exact same memoized entry even when Next.js passes distinct `slug[]` array instances.
  */
 const getArticleByRouteKey = cache((targetRoute: string, locale: SupportedLocale): MdxArticleDocument | null => {
-  const entries = getAllCachedFrontmatterEntriesByLocale(locale)
-  const matchedEntry = entries.find((e) => e.frontmatter.routePath === targetRoute)
+  const matchedEntry = getFrontmatterEntryMapByLocale(locale).get(targetRoute)
   if (!matchedEntry) {
     return null
   }

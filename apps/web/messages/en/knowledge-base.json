@@ -66,6 +66,9 @@
     "lockedSectionDivider": "Protected Notes · Sign In",
     "unlockInPlaceCta": "Sign In",
     "cmdHintUnlock": "↵ sign in & open",
-    "cmdGuestUnlockBanner": "Sign in to unlock all Knowledge Base notes:"
+    "cmdGuestUnlockBanner": "Sign in to unlock all Knowledge Base notes:",
+    "metaTitleSuffix": "Engineering Knowledge Base",
+    "metaFolderDescription": "{label} ({count, plural, one {# engineering note} other {# engineering notes}})",
+    "metaNotFoundTitle": "Not Found | Knowledge Base"
   }
 }
