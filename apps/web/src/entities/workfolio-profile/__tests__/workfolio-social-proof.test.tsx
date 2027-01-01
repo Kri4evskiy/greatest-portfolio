@@ -1,14 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { NextIntlClientProvider } from 'next-intl'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import homeMessages from '../../../../messages/en/home.json'
 import { CertificationActionControl } from '../ui/cv/certification-actions'
 import { RecommendationQuoteBody, TrackedRecommendationLink } from '../ui/endorsements/endorsements-islands'
 import { HeroActionRow } from '../ui/hero/hero-action-row'
 import { HeroMonogramMark } from '../ui/hero/hero-monogram-mark'
 import { ImpactMetricsStrip } from '../ui/shared/impact-metrics-strip'
-import { WorkfolioClosingCta } from '../ui/shared/workfolio-closing-cta'
+import {
+  type GuidedExplorationLabels,
+  GuidedExplorationTour,
+  WorkspaceUnlockButton,
+} from '../ui/shared/workfolio-closing-cta-islands'
 
 const { pushMock, openAuthModalMock, openCommandPaletteMock, trackEventMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
@@ -180,19 +182,42 @@ describe('Workfolio Social Proof, Certifications & Migrated Closing Tour', () =>
     expect(previewImg.getAttribute('src')).toBe('/certificates/nestjs-advanced-concepts.webp')
   })
 
-  it('renders migrated 6-milestone exploration tour inside WorkfolioClosingCta and opens Cmd+K', () => {
+  it('renders migrated 6-milestone exploration tour and workspace unlock island without NextIntlClientProvider', () => {
+    const labels: GuidedExplorationLabels = {
+      heading: 'Interactive Site Tour',
+      progressByCount: [
+        'Explored 0 / 6 live systems',
+        'Explored 1 / 6 live systems',
+        'Explored 2 / 6 live systems',
+        'Explored 3 / 6 live systems',
+        'Explored 4 / 6 live systems',
+        'Explored 5 / 6 live systems',
+      ],
+      progressAllDone: 'All 6 live systems explored',
+      nextPrefix: 'Next:',
+      stepLabels: {
+        cmd_k: '⌘K Search',
+        this_project_kb: 'This Project',
+        tech_radar_adr: '19 ADRs',
+        cv_view: 'CV & PDF',
+        system_status: 'Live Status',
+        interactive_lab: 'Interactive Lab',
+      },
+      nextSteps: {
+        cmd_k: 'Press ⌘K to search notes & ADRs',
+        this_project_kb: 'Read a This Project deep-dive',
+        tech_radar_adr: 'Browse Architecture & 19 ADRs',
+        cv_view: 'Open the PDF & ATS CV showcase',
+        system_status: 'Inspect live API, Redis & SSE',
+        interactive_lab: 'Try a sandbox in the Interactive Lab',
+      },
+    }
+
     render(
-      <NextIntlClientProvider locale="en" messages={{ Hero: homeMessages.Hero }}>
-        <WorkfolioClosingCta
-          eyebrow="NEXT STEP"
-          title="Explore the engineering depth behind this CV"
-          description="Browse architecture case studies and ADRs."
-          unlockCta="Unlock Engineering Workspace"
-          openKbCta="Open Knowledge Base"
-          architectureCta="Architecture & 19 ADRs"
-          cvCta="View CV (PDF)"
-        />
-      </NextIntlClientProvider>,
+      <>
+        <WorkspaceUnlockButton unlockCta="Unlock Engineering Workspace" openKbCta="Open Knowledge Base" />
+        <GuidedExplorationTour labels={labels} />
+      </>,
     )
 
     expect(screen.getByText('Interactive Site Tour')).toBeTruthy()
@@ -203,6 +228,10 @@ describe('Workfolio Social Proof, Certifications & Migrated Closing Tour', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Interactive Lab' }))
     expect(openAuthModalMock).toHaveBeenCalledWith('/lab')
     expect(trackEventMock).toHaveBeenCalledWith('auth_modal_opened', { source: 'bento_step_interactive_lab' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Engineering Workspace' }))
+    expect(openAuthModalMock).toHaveBeenCalledWith('/knowledge-base')
+    expect(trackEventMock).toHaveBeenCalledWith('auth_modal_opened', { source: 'home_closing_cta' })
   })
 
   it('renders HeroActionRow with direct unlocked links to /architecture and /cv', () => {
