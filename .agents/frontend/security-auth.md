@@ -6,7 +6,7 @@ Frontend auth boundaries, Silent Refresh flow, `AuthModal` invariants, and dev/p
 
 - **Route Boundary (`isProtectedRoutePath` in `apps/web/src/shared/i18n/app-routes.ts`):**
   - **Public SEO-indexed:** `/`, `/architecture`, `/cv`, `/privacy`.
-  - **Public `noindex`:** `/auth/verify-email`, `/auth/reset-password`.
+  - **Public `noindex`:** `/auth/verify-email`, `/auth/reset-password` (guarded by `isAuthActionTokenRoutePath` / `isValidAuthActionTokenFormat` Edge gate: `307` redirect to localized home with `Cache-Control: no-store, private` on missing/malformed `?token=`, and `Cache-Control: no-store, private` + `Referrer-Policy: no-referrer` on pass-through).
   - **Edge-protected:** `/knowledge-base*`, `/system-status*`, `/lab*`.
 - **Matcher Rule:** Explicitly exclude extensionless API/proxy/metadata paths (`api`, `monitoring`, `sentry-tunnel`, `ingest`, `search-index`, `icon`, `apple-icon`, `*opengraph-image*`) and use an explicit static-extension allowlist (never blanket `.*\..*`, so KB slugs containing dots cannot bypass Edge Auth).
 - **Edge JWT Verification (`apps/web/src/shared/lib/edge-jwt.ts`):** Native Web Crypto (`crypto.subtle` HS256, zero Node crypto imports), validating `alg`, `sub`, `sid`, `role`, `exp`, `nbf`. Fail-closed in production when `WORKFOLIO_DEMO_MODE !== 'true'`.

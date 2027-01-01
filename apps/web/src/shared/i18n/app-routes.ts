@@ -33,6 +33,8 @@ export type AppStaticRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES]
  *   (including `/knowledge-base` hub and `/knowledge-base/this-project/**`), `/system-status*`, and `/lab*`.
  */
 export const PROTECTED_ROUTE_PREFIXES = [APP_ROUTES.knowledgeBase, APP_ROUTES.systemStatus, APP_ROUTES.lab] as const
+export const AUTH_ACTION_TOKEN_ROUTES = [APP_ROUTES.authVerifyEmail, APP_ROUTES.authResetPassword] as const
+const AUTH_ACTION_TOKEN_FORMAT_REGEX = /^[A-Za-z0-9_-]{16,128}$/
 
 const LOCALE_PREFIX_REGEX = /^\/(en|ua|uk|ru)(?=\/|$)/
 
@@ -85,6 +87,16 @@ function normalizePathnameForProtection(pathname: string): string {
 export function isProtectedRoutePath(pathname: string): boolean {
   const normalized = normalizePathnameForProtection(pathname)
   return PROTECTED_ROUTE_PREFIXES.some((prefix) => isRouteActive(normalized, prefix, true))
+}
+
+export function isAuthActionTokenRoutePath(pathname: string): boolean {
+  const normalized = normalizePathnameForProtection(pathname)
+  return AUTH_ACTION_TOKEN_ROUTES.some((route) => isRouteActive(normalized, route, false))
+}
+
+export function isValidAuthActionTokenFormat(token: string | null | undefined): boolean {
+  const trimmed = token?.trim()
+  return Boolean(trimmed && AUTH_ACTION_TOKEN_FORMAT_REGEX.test(trimmed))
 }
 
 export function buildLocalizedPath(path: string, locale: string): string {

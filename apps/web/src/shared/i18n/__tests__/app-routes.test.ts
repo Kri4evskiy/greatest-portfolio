@@ -5,9 +5,11 @@ import {
   AUTH_REDIRECT_TARGETS,
   buildKnowledgeBasePath,
   buildLocalizedPath,
+  isAuthActionTokenRoutePath,
   isAuthRedirectTarget,
   isProtectedRoutePath,
   isRouteActive,
+  isValidAuthActionTokenFormat,
   normalizeAuthRedirectPath,
 } from '../app-routes'
 
@@ -99,5 +101,35 @@ describe('route helpers', () => {
     expect(isProtectedRoutePath('//knowledge-base/this-project')).toBe(true)
     expect(isProtectedRoutePath('/%6bnowledge-base/react')).toBe(true)
     expect(isProtectedRoutePath('/UA/LAB/redis-playground')).toBe(true)
+  })
+
+  it('matches normalized auth action token routes across locale prefixes and path tricks', () => {
+    expect(isAuthActionTokenRoutePath('/auth/verify-email')).toBe(true)
+    expect(isAuthActionTokenRoutePath('/ru/auth/verify-email/')).toBe(true)
+    expect(isAuthActionTokenRoutePath('/ua/auth/reset-password')).toBe(true)
+    expect(isAuthActionTokenRoutePath('/uk/auth/reset-password')).toBe(true)
+    expect(isAuthActionTokenRoutePath('/en/auth/verify-email')).toBe(true)
+    expect(isAuthActionTokenRoutePath('/AUTH/VERIFY-EMAIL')).toBe(true)
+    expect(isAuthActionTokenRoutePath('//auth/reset-password')).toBe(true)
+    expect(isAuthActionTokenRoutePath('/%61uth/verify-email')).toBe(true)
+
+    expect(isAuthActionTokenRoutePath('/')).toBe(false)
+    expect(isAuthActionTokenRoutePath('/auth')).toBe(false)
+    expect(isAuthActionTokenRoutePath('/auth/verify-email/extra')).toBe(false)
+    expect(isAuthActionTokenRoutePath('/knowledge-base')).toBe(false)
+  })
+
+  it('validates base64url auth action token format bounds', () => {
+    expect(isValidAuthActionTokenFormat('aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5zA7bC9d')).toBe(true)
+    expect(isValidAuthActionTokenFormat('a1b2c3d4e5f6g7h8')).toBe(true)
+
+    expect(isValidAuthActionTokenFormat(null)).toBe(false)
+    expect(isValidAuthActionTokenFormat(undefined)).toBe(false)
+    expect(isValidAuthActionTokenFormat('')).toBe(false)
+    expect(isValidAuthActionTokenFormat('   ')).toBe(false)
+    expect(isValidAuthActionTokenFormat('short123')).toBe(false)
+    expect(isValidAuthActionTokenFormat('a'.repeat(129))).toBe(false)
+    expect(isValidAuthActionTokenFormat('invalid!chars!1234567890')).toBe(false)
+    expect(isValidAuthActionTokenFormat('has spaces 1234567890')).toBe(false)
   })
 })
