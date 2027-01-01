@@ -14,13 +14,13 @@ export function HeroMonogramCodeOrbit() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none select-none hidden sm:block absolute right-0 top-1/2 z-0 -translate-y-1/2"
+      className="pointer-events-none select-none hidden sm:block absolute right-0 min-[930px]:right-6 top-1/2 z-0 -translate-y-1/2"
     >
       <svg
         viewBox="0 0 320 320"
         aria-hidden="true"
         focusable="false"
-        className="h-60 w-auto md:h-72 lg:h-78.75 opacity-[0.45] md:opacity-[0.72] lg:opacity-100 transition-opacity duration-300"
+        className="h-60 w-auto md:h-72 lg:h-78.75 opacity-[0.45] min-[831px]:opacity-100 transition-opacity duration-300"
         style={{ fontFamily: MONO_FONT_FAMILY }}
       >
         <defs>
