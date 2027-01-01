@@ -1,6 +1,7 @@
 import { formatKnowledgeSegmentLabel, type SupportedLocale } from '@repo/shared-schemas'
 import { cache } from 'react'
-import { getAllKnowledgeArticles, getAllKnowledgeFrontmatters, normalizeLocale } from './mdx-fs-loader'
+import { getAllKnowledgeArticles, getAllKnowledgeFrontmatters } from './mdx-fs-loader'
+import { normalizeLocale } from './mdx-tree-builder'
 import type { KnowledgeSearchItem } from './mdx-types'
 
 type TagCountEntry = { tag: string; count: number }

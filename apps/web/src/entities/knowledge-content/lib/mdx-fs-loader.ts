@@ -9,7 +9,6 @@ import {
 import { cache } from 'react'
 import { parseFrontmatterOnly, parseRawMdx } from './mdx-ast-parser'
 import {
-  buildKnowledgeBreadcrumbs,
   buildKnowledgeTree,
   collectStaticKnowledgeSlugArrays,
   findFolderInTree,
@@ -17,8 +16,6 @@ import {
   normalizeLocale,
 } from './mdx-tree-builder'
 import type { KnowledgeTreeFolderNode, MdxArticleDocument, MdxArticleFrontmatter } from './mdx-types'
-
-export { buildKnowledgeBreadcrumbs, normalizeLocale }
 
 interface CachedFrontmatterEntry {
   mtimeMs: number
@@ -61,27 +58,6 @@ function resolveContentRoot(): string {
 
 function extractBaseSlug(filename: string): string {
   return filename.replace(/\.(en|uk|ru)\.mdx$/, '').replace(/\.mdx$/, '')
-}
-
-export function toFrontmatter(doc: MdxArticleDocument): MdxArticleFrontmatter {
-  return {
-    slug: doc.slug,
-    leafSlug: doc.leafSlug,
-    category: doc.category,
-    pathSegments: doc.pathSegments,
-    routePath: doc.routePath,
-    locale: doc.locale,
-    isFallback: doc.isFallback,
-    title: doc.title,
-    sidebarLabel: doc.sidebarLabel,
-    summary: doc.summary,
-    readingTime: doc.readingTime,
-    publishedAt: doc.publishedAt,
-    order: doc.order,
-    format: doc.format,
-    tags: doc.tags,
-    tldr: doc.tldr,
-  }
 }
 
 function loadCachedFrontmatterEntry(
@@ -293,5 +269,5 @@ export function getAdjacentAndRelatedArticles(
   next: MdxArticleFrontmatter | null
   related: MdxArticleFrontmatter[]
 } {
-  return getAdjacentAndRelatedArticlesFromTree(getKnowledgeTree(normalizeLocale(localeInput)), currentRoutePath)
+  return getAdjacentAndRelatedArticlesFromTree(getKnowledgeTreeByLocale(normalizeLocale(localeInput)), currentRoutePath)
 }

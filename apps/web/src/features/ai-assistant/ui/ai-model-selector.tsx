@@ -52,7 +52,7 @@ export function AiModelSelector({
 }: AiModelSelectorProps) {
   const t = useTranslations('AiAssistant')
   const [menuOpen, setMenuOpen] = useState(false)
-  const listboxRef = useRef<HTMLDivElement | null>(null)
+  const optionRefs = useRef<Map<AiProviderId, HTMLButtonElement>>(new Map())
 
   const activeOption = providers.find((item) => item.id === selectedProvider) ?? providers[0]
   const activeProfile = AI_PROVIDER_PROFILES[selectedProvider]
@@ -68,13 +68,23 @@ export function AiModelSelector({
     setMenuOpen(false)
   }
 
+  const getEnabledOptionButtons = (): HTMLButtonElement[] => {
+    const buttons: HTMLButtonElement[] = []
+    for (const option of providers) {
+      if (!option.available) continue
+      const button = optionRefs.current.get(option.id)
+      if (button && !button.disabled) {
+        buttons.push(button)
+      }
+    }
+    return buttons
+  }
+
   const handleListboxKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!LISTBOX_NAV_KEYS.has(event.key)) {
       return
     }
-    const enabledOptions = Array.from(
-      listboxRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? [],
-    )
+    const enabledOptions = getEnabledOptionButtons()
     if (enabledOptions.length === 0) {
       return
     }
@@ -127,10 +137,9 @@ export function AiModelSelector({
           sideOffset={8}
           className="w-68 p-1"
           onOpenAutoFocus={(event) => {
+            const selectedButton = optionRefs.current.get(selectedProvider)
             const target =
-              listboxRef.current?.querySelector<HTMLButtonElement>(
-                '[role="option"][aria-selected="true"]:not(:disabled)',
-              ) ?? listboxRef.current?.querySelector<HTMLButtonElement>('[role="option"]:not(:disabled)')
+              selectedButton && !selectedButton.disabled ? selectedButton : (getEnabledOptionButtons()[0] ?? null)
             if (target) {
               event.preventDefault()
               target.focus()
@@ -139,7 +148,6 @@ export function AiModelSelector({
         >
           <TooltipProvider delayDuration={150}>
             <div
-              ref={listboxRef}
               role="listbox"
               aria-label={t('providers.selectorAria')}
               onKeyDown={handleListboxKeyDown}
@@ -154,6 +162,13 @@ export function AiModelSelector({
                 return (
                   <div key={option.id} className="flex items-center gap-0.5">
                     <Button
+                      ref={(element) => {
+                        if (element) {
+                          optionRefs.current.set(option.id, element)
+                        } else {
+                          optionRefs.current.delete(option.id)
+                        }
+                      }}
                       type="button"
                       role="option"
                       aria-selected={isSelected}
