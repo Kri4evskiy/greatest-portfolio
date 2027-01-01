@@ -69,7 +69,7 @@ export default async function EngineeringLabHubPage({ params }: EngineeringLabHu
               key={lab.slug}
               href={buildLabPath(lab.slug)}
               data-testid={`lab-card-${lab.slug}`}
-              className={`group flex flex-col justify-between rounded-lg border border-border/70 border-l-2 bg-background p-5 transition-colors hover:border-border hover:bg-surface-subtle/35 ${
+              className={`group flex flex-col justify-between rounded-lg border border-border/70 border-l-2 bg-surface-subtle/45 p-5 transition-colors hover:border-border hover:bg-surface-subtle/75 ${
                 isBackend ? 'border-l-brand-accent/80' : 'border-l-info/70'
               }`}
             >

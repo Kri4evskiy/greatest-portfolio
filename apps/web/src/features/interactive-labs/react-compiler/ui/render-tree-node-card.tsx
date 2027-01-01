@@ -17,10 +17,10 @@ interface RenderTreeNodeCardProps {
 }
 
 function getCardBorderClass(outcome: NodeRenderSnapshot['lastOutcome']): string {
-  if (outcome === 'rendered') return 'border-l-warning bg-background'
-  if (outcome === 'opt-out-rendered') return 'border-l-destructive bg-background'
-  if (outcome === 'skipped') return 'border-l-success bg-surface-subtle/40'
-  return 'border-l-border bg-background'
+  if (outcome === 'rendered') return 'border-l-warning bg-surface-subtle/45'
+  if (outcome === 'opt-out-rendered') return 'border-l-destructive bg-surface-subtle/45'
+  if (outcome === 'skipped') return 'border-l-success bg-surface-subtle/25'
+  return 'border-l-border bg-surface-subtle/45'
 }
 
 export function RenderTreeNodeCard({ spec, snapshot, mode, labels }: RenderTreeNodeCardProps) {

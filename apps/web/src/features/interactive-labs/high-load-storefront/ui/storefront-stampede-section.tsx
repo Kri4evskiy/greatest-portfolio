@@ -165,7 +165,7 @@ export function StorefrontStampedeSection() {
 
           <div className="grid gap-3 md:grid-cols-2">
             {/* Arm 1: Naive Cache Stampede */}
-            <div className="space-y-3 rounded-lg border border-border/70 border-l-2 border-l-warning bg-background p-4">
+            <div className="space-y-3 rounded-lg border border-border/70 border-l-2 border-l-warning bg-surface-subtle/45 p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
                   <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5 text-warning" />
@@ -195,7 +195,7 @@ export function StorefrontStampedeSection() {
             </div>
 
             {/* Arm 2: Single-Flight Promise Coalescing */}
-            <div className="space-y-3 rounded-lg border border-border/70 border-l-2 border-l-success bg-background p-4">
+            <div className="space-y-3 rounded-lg border border-border/70 border-l-2 border-l-success bg-surface-subtle/45 p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
                   <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-success" />

@@ -194,10 +194,10 @@ export function CapabilitiesMatrixCard({ locale }: { locale: SupportedLocale }) 
                     : t('statusCapabilityGated')
               const cardToneClass =
                 node.statusKind === 'online'
-                  ? 'border-l-success bg-background hover:border-border'
+                  ? 'border-l-success bg-surface-subtle/45 hover:border-border hover:bg-surface-subtle/70'
                   : node.statusKind === 'fallback'
-                    ? 'border-l-warning bg-background hover:border-border'
-                    : 'border-l-border bg-surface-subtle/40 hover:bg-surface-subtle/60'
+                    ? 'border-l-warning bg-surface-subtle/45 hover:border-border hover:bg-surface-subtle/70'
+                    : 'border-l-border bg-surface-subtle/20 hover:bg-surface-subtle/35'
 
               return (
                 <div
