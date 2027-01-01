@@ -11,7 +11,7 @@ export default async function LocaleNotFoundPage() {
       <Card className="w-full border-border bg-card shadow-sm">
         <CardHeader className="space-y-3 text-center sm:text-left">
           <div className="flex justify-center sm:justify-start">
-            <Badge variant="outline" className="gap-1.5 font-mono text-xs text-primary">
+            <Badge variant="outline" className="gap-1.5 border-brand-accent/35 font-mono text-xs text-brand-accent">
               <Compass className="h-3.5 w-3.5" />
               <span>{t('badge')}</span>
             </Badge>

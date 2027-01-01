@@ -146,7 +146,7 @@ export function ThemeToggle() {
                   <ToggleGroupItem
                     key={item.id}
                     value={item.id}
-                    className="h-auto w-full justify-between gap-2 whitespace-normal rounded-lg border-transparent bg-transparent px-2.5 py-1.5 text-left font-normal text-foreground hover:border-border/70 hover:bg-muted/50 hover:text-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
+                    className="h-auto w-full justify-between gap-2 whitespace-normal rounded-lg border-transparent bg-transparent px-2.5 py-1.5 text-left font-normal text-foreground hover:border-border/70 hover:bg-muted/50 hover:text-foreground data-[state=on]:border-brand-accent/45 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span

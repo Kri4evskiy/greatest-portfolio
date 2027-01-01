@@ -41,7 +41,7 @@ export function CodeCopyButton({ code }: { code: string }) {
       size="sm"
       onClick={() => void handleCopy()}
       aria-label={copied ? t('copiedCode') : t('copyCode')}
-      className="h-auto gap-1 rounded-sm border-code-border bg-background/80 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground hover:border-primary/40 hover:bg-accent hover:text-foreground"
+      className="h-auto gap-1 rounded-sm border-code-border bg-background/80 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground hover:border-brand-accent/45 hover:bg-accent hover:text-foreground"
     >
       {copied ? (
         <>

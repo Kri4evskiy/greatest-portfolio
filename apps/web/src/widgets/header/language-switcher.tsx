@@ -91,7 +91,7 @@ export function LanguageSwitcher() {
                   <span>{meta.nativeName}</span>
                   <span className="flex items-center gap-1 font-mono text-[10px]">
                     {meta.shortLabel}
-                    {isActive ? <Check className="h-3 w-3 text-primary" /> : null}
+                    {isActive ? <Check className="h-3 w-3 text-brand-accent" /> : null}
                   </span>
                 </Button>
               )

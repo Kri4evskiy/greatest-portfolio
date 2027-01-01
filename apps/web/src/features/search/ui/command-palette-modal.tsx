@@ -153,7 +153,7 @@ export function CommandPaletteModal({ locale }: CommandPaletteModalProps) {
           id="command-palette-listbox"
           role="listbox"
           aria-label={t('cmdArticlesHeading')}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 [scrollbar-gutter:stable] sm:p-2.5"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 scrollbar-gutter-stable sm:p-2.5"
         >
           {filteredEntries.length === 0 ? (
             <div className="py-10 text-center text-xs text-muted-foreground sm:text-sm">{t('cmdEmpty')}</div>

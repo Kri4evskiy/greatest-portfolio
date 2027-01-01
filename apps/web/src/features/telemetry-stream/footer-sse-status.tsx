@@ -30,7 +30,7 @@ export function FooterSseStatus({ waitingLabel, inspectLabel = 'Inspect Live API
         }
       }}
       aria-label={`${sseConnected ? 'SSE LIVE' : 'SSE STANDBY'} — ${inspectLabel}`}
-      className="group flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border/80 bg-background px-3 py-2 shadow-xs transition-colors hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex-nowrap sm:gap-3 sm:px-3.5"
+      className="group flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border/80 bg-background px-3 py-2 shadow-xs transition-colors hover:border-brand-accent/45 hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex-nowrap sm:gap-3 sm:px-3.5"
     >
       <div className="flex shrink-0 items-center gap-1.5">
         <span className={`h-2 w-2 rounded-full ${sseConnected ? 'animate-pulse bg-success' : 'bg-warning'}`} />
@@ -60,7 +60,7 @@ export function FooterSseStatus({ waitingLabel, inspectLabel = 'Inspect Live API
       </div>
       <Badge
         variant="outline"
-        className="ml-auto shrink-0 border-primary/30 bg-primary/5 font-mono text-[10px] text-primary transition-colors group-hover:border-primary group-hover:bg-primary/10"
+        className="ml-auto shrink-0 border-brand-accent/35 bg-brand-accent/8 font-mono text-[10px] text-brand-accent transition-colors group-hover:border-brand-accent group-hover:bg-brand-accent/15"
       >
         {!isUnlocked ? <Lock aria-hidden="true" className="h-2.5 w-2.5" /> : null}
         <span>{inspectLabel}</span>

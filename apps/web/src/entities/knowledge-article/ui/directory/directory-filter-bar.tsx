@@ -224,7 +224,7 @@ export function DirectoryFilterBar({
                   ) : null}
                 </div>
 
-                <div className="max-h-48 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]">
+                <div className="max-h-48 overflow-y-auto overscroll-contain pr-1 scrollbar-gutter-stable">
                   {filteredAllTags.length === 0 ? (
                     <p className="py-2 text-center font-mono text-xs text-muted-foreground">{t('noMatchingTags')}</p>
                   ) : (
