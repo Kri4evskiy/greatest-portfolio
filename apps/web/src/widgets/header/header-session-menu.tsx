@@ -1,6 +1,15 @@
 'use client'
 
-import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '@repo/ui'
+import {
+  Badge,
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@repo/ui'
 import { KeyRound, LogOut, Settings } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { APP_ROUTES } from '@/shared/i18n/app-routes'
@@ -41,6 +50,33 @@ function SettingsSoonRow({ className }: { readonly className: string }) {
         {t('menu.settingsSoon')}
       </Badge>
     </Button>
+  )
+}
+
+interface HeaderJoinButtonProps {
+  readonly onOpenAuthModal: () => void
+}
+
+export function HeaderJoinButton({ onOpenAuthModal }: HeaderJoinButtonProps) {
+  const t = useTranslations('Header')
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={t('menu.joinAria')}
+          onClick={onOpenAuthModal}
+          className="hidden h-8 items-center gap-1.5 border border-brand-accent/45 bg-brand-accent/10 px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:border-brand-accent hover:bg-brand-accent/18 hover:text-foreground lg:inline-flex"
+        >
+          <KeyRound aria-hidden="true" className="h-3 w-3 shrink-0 text-brand-accent" />
+          <span>{t('menu.join')}</span>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{t('menu.joinAria')}</TooltipContent>
+    </Tooltip>
   )
 }
 

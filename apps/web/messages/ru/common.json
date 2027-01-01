@@ -31,6 +31,8 @@
       "openAria": "Открыть меню навигации",
       "title": "Навигация",
       "sessionLabel": "Активная сессия",
+      "join": "Join",
+      "joinAria": "Присоединиться к Workfolio — вход или регистрация",
       "unlockAccess": "Вход / Регистрация",
       "settings": "Настройки",
       "settingsSoon": "Скоро",

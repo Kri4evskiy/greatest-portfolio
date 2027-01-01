@@ -14,7 +14,7 @@ import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import { useUIActions } from '@/shared/store/use-ui-store'
 import { ContactPopover } from './contact-popover'
 import { HeaderDesktopNav } from './header-desktop-nav'
-import { HeaderSessionPopover } from './header-session-menu'
+import { HeaderJoinButton, HeaderSessionPopover } from './header-session-menu'
 import { LanguageSwitcher } from './language-switcher'
 import { MobileNavSheet } from './mobile-nav-sheet'
 import { ThemeToggle } from './theme-toggle'
@@ -59,6 +59,11 @@ export function WorkfolioHeader() {
     event.preventDefault()
     trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: `header_${href.slice(1)}` })
     openAuthModal(href)
+  }
+
+  const handleJoinClick = () => {
+    trackEvent(CLIENT_ANALYTICS_EVENTS.authModalOpened, { source: 'header_join' })
+    openAuthModal(null)
   }
 
   return (
@@ -126,7 +131,11 @@ export function WorkfolioHeader() {
               isLoggingOut={isLoggingOut}
               onLogout={handleLogout}
             />
-          ) : null}
+          ) : isSessionChecking ? (
+            <span aria-hidden="true" className="hidden h-8 w-16 shrink-0 lg:inline-block" />
+          ) : (
+            <HeaderJoinButton onOpenAuthModal={handleJoinClick} />
+          )}
 
           <MobileNavSheet
             isUnlocked={isUnlocked}

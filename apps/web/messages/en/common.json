@@ -31,6 +31,8 @@
       "openAria": "Open navigation menu",
       "title": "Navigation",
       "sessionLabel": "Active session",
+      "join": "Join",
+      "joinAria": "Join Workfolio — Sign in or sign up",
       "unlockAccess": "Sign In / Sign Up",
       "settings": "Settings",
       "settingsSoon": "Soon",
