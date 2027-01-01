@@ -160,14 +160,17 @@ export function ReactCompilerLab() {
       </div>
 
       {/* Hierarchical Render Tree */}
-      <div className="space-y-3 border-y border-border/60 py-5">
+      <div className="border-y border-border/60 py-5">
         {rootNode ? (
-          <div className="mx-auto max-w-md">
-            <RenderTreeNodeCard spec={rootNode} snapshot={snapshots[rootNode.id]} mode={mode} labels={nodeLabels} />
-          </div>
+          <>
+            <div className="mx-auto max-w-md">
+              <RenderTreeNodeCard spec={rootNode} snapshot={snapshots[rootNode.id]} mode={mode} labels={nodeLabels} />
+            </div>
+            <div aria-hidden="true" className="mx-auto h-3 w-px bg-border/80" />
+          </>
         ) : null}
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2">
           {branchNodes.map((node) => (
             <RenderTreeNodeCard
               key={node.id}
@@ -180,9 +183,12 @@ export function ReactCompilerLab() {
         </div>
 
         {leafNode ? (
-          <div className="ml-auto max-w-sm">
-            <RenderTreeNodeCard spec={leafNode} snapshot={snapshots[leafNode.id]} mode={mode} labels={nodeLabels} />
-          </div>
+          <>
+            <div aria-hidden="true" className="ml-auto mr-8 h-3 w-px bg-border/80 sm:mr-24" />
+            <div className="ml-auto max-w-sm">
+              <RenderTreeNodeCard spec={leafNode} snapshot={snapshots[leafNode.id]} mode={mode} labels={nodeLabels} />
+            </div>
+          </>
         ) : null}
       </div>
 
@@ -203,7 +209,7 @@ export function ReactCompilerLab() {
                   <span className="text-foreground">{entry.trigger}</span>
                 </div>
                 <div className="flex items-center gap-3 text-[11px]">
-                  <span className="text-foreground">{entry.renderedCount} rendered</span>
+                  <span className="text-warning">{entry.renderedCount} rendered</span>
                   <span className="text-success">{entry.skippedCount} skipped</span>
                   <span className="text-muted-foreground">~{entry.estimatedMs}ms</span>
                 </div>

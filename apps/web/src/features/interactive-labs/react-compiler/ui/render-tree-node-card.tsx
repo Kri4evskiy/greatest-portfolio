@@ -17,8 +17,8 @@ interface RenderTreeNodeCardProps {
 }
 
 function getCardBorderClass(outcome: NodeRenderSnapshot['lastOutcome']): string {
-  if (outcome === 'rendered') return 'border-l-brand-accent bg-background'
-  if (outcome === 'opt-out-rendered') return 'border-l-warning bg-background'
+  if (outcome === 'rendered') return 'border-l-warning bg-background'
+  if (outcome === 'opt-out-rendered') return 'border-l-destructive bg-background'
   if (outcome === 'skipped') return 'border-l-success bg-surface-subtle/40'
   return 'border-l-border bg-background'
 }
@@ -36,16 +36,22 @@ export function RenderTreeNodeCard({ spec, snapshot, mode, labels }: RenderTreeN
           : labels.idle
 
   const badgeVariant =
-    snapshot.lastOutcome === 'skipped' ? 'success' : snapshot.lastOutcome === 'opt-out-rendered' ? 'warning' : 'outline'
+    snapshot.lastOutcome === 'skipped'
+      ? 'success'
+      : snapshot.lastOutcome === 'rendered'
+        ? 'warning'
+        : snapshot.lastOutcome === 'opt-out-rendered'
+          ? 'destructive'
+          : 'outline'
 
   return (
     <div
       data-testid={`compiler-node-${spec.id}`}
       className={`rounded-lg border border-border/70 border-l-2 p-3 transition-colors ${getCardBorderClass(snapshot.lastOutcome)}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-xs font-semibold text-foreground">{spec.label}</span>
-        <Badge variant={badgeVariant} size="sm" className="font-mono text-[10px]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-mono text-xs font-semibold text-foreground">{spec.label}</span>
+        <Badge variant={badgeVariant} size="sm" className="shrink-0 font-mono text-[10px]">
           {statusText}
         </Badge>
       </div>
