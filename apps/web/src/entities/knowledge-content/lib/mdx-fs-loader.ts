@@ -2,21 +2,23 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   DEFAULT_LOCALE,
-  formatKnowledgeSegmentLabel,
   KNOWLEDGE_CATEGORY_LABELS,
   type KnowledgeCategory,
   type SupportedLocale,
-  SupportedLocaleEnum,
 } from '@repo/shared-schemas'
 import { cache } from 'react'
 import { parseFrontmatterOnly, parseRawMdx } from './mdx-ast-parser'
-import type {
-  KnowledgeBreadcrumbItem,
-  KnowledgeTreeFolderNode,
-  KnowledgeTreeNode,
-  MdxArticleDocument,
-  MdxArticleFrontmatter,
-} from './mdx-types'
+import {
+  buildKnowledgeBreadcrumbs,
+  buildKnowledgeTree,
+  collectStaticKnowledgeSlugArrays,
+  findFolderInTree,
+  getAdjacentAndRelatedArticlesFromTree,
+  normalizeLocale,
+} from './mdx-tree-builder'
+import type { KnowledgeTreeFolderNode, MdxArticleDocument, MdxArticleFrontmatter } from './mdx-types'
+
+export { buildKnowledgeBreadcrumbs, normalizeLocale }
 
 interface CachedFrontmatterEntry {
   mtimeMs: number
@@ -59,11 +61,6 @@ function resolveContentRoot(): string {
 
 function extractBaseSlug(filename: string): string {
   return filename.replace(/\.(en|uk|ru)\.mdx$/, '').replace(/\.mdx$/, '')
-}
-
-export function normalizeLocale(localeInput?: string): SupportedLocale {
-  const parsed = SupportedLocaleEnum.safeParse(localeInput)
-  return parsed.success ? parsed.data : DEFAULT_LOCALE
 }
 
 export function toFrontmatter(doc: MdxArticleDocument): MdxArticleFrontmatter {
@@ -236,101 +233,8 @@ export function getAllKnowledgeArticles(localeInput?: string): MdxArticleDocumen
   return getAllKnowledgeArticlesByLocale(normalizeLocale(localeInput))
 }
 
-function insertArticleIntoFolder(
-  folder: KnowledgeTreeFolderNode,
-  remainingSegments: readonly string[],
-  article: MdxArticleFrontmatter,
-  locale: SupportedLocale,
-): void {
-  folder.articleCount += 1
-  folder.minOrder = Math.min(folder.minOrder, article.order)
-
-  if (remainingSegments.length <= 1) {
-    folder.children.push({
-      type: 'article',
-      pathKey: article.routePath,
-      article,
-    })
-    return
-  }
-
-  const nextSegment = remainingSegments[0]
-  if (!nextSegment) return
-
-  const nextPathSegments = [...folder.pathSegments, nextSegment]
-  const nextPathKey = nextPathSegments.join('/')
-
-  let childFolder = folder.children.find(
-    (child): child is KnowledgeTreeFolderNode => child.type === 'folder' && child.pathKey === nextPathKey,
-  )
-
-  if (!childFolder) {
-    childFolder = {
-      type: 'folder',
-      pathKey: nextPathKey,
-      segment: nextSegment,
-      label: formatKnowledgeSegmentLabel(nextSegment, locale),
-      pathSegments: nextPathSegments,
-      articleCount: 0,
-      minOrder: article.order,
-      children: [],
-    }
-    folder.children.push(childFolder)
-  }
-
-  insertArticleIntoFolder(childFolder, remainingSegments.slice(1), article, locale)
-}
-
-function sortTreeNodesRecursively(nodes: KnowledgeTreeNode[]): void {
-  nodes.sort((a, b) => {
-    if (a.type !== b.type) {
-      return a.type === 'folder' ? -1 : 1
-    }
-    if (a.type === 'folder' && b.type === 'folder') {
-      return a.minOrder - b.minOrder || a.label.localeCompare(b.label)
-    }
-    if (a.type === 'article' && b.type === 'article') {
-      return a.article.order - b.article.order || a.article.sidebarLabel.localeCompare(b.article.sidebarLabel)
-    }
-    return 0
-  })
-
-  for (const node of nodes) {
-    if (node.type === 'folder') {
-      sortTreeNodesRecursively(node.children)
-    }
-  }
-}
-
 const getKnowledgeTreeByLocale = cache((locale: SupportedLocale): KnowledgeTreeFolderNode[] => {
-  const frontmatters = getAllKnowledgeFrontmattersByLocale(locale)
-  const categories = Object.keys(KNOWLEDGE_CATEGORY_LABELS) as KnowledgeCategory[]
-  const rootFolders: KnowledgeTreeFolderNode[] = []
-
-  for (const category of categories) {
-    const categoryArticles = frontmatters.filter((a) => a.category === category)
-    if (categoryArticles.length === 0) continue
-
-    const rootFolder: KnowledgeTreeFolderNode = {
-      type: 'folder',
-      pathKey: category,
-      segment: category,
-      label: formatKnowledgeSegmentLabel(category, locale),
-      pathSegments: [category],
-      articleCount: 0,
-      minOrder: 999,
-      children: [],
-    }
-
-    for (const frontmatter of categoryArticles) {
-      insertArticleIntoFolder(rootFolder, frontmatter.pathSegments.slice(1), frontmatter, locale)
-    }
-
-    sortTreeNodesRecursively(rootFolder.children)
-    rootFolders.push(rootFolder)
-  }
-
-  return rootFolders
+  return buildKnowledgeTree(getAllKnowledgeFrontmattersByLocale(locale), locale)
 })
 
 export function getKnowledgeTree(localeInput?: string): KnowledgeTreeFolderNode[] {
@@ -359,20 +263,7 @@ export function getArticleByPathSegments(segments: readonly string[], localeInpu
 
 const getFolderByRouteKey = cache((routeKey: string, locale: SupportedLocale): KnowledgeTreeFolderNode | null => {
   if (!routeKey) return null
-  const segments = routeKey.split('/')
-  const tree = getKnowledgeTreeByLocale(locale)
-  const rootSegment = segments[0]
-  let current: KnowledgeTreeFolderNode | undefined = tree.find((node) => node.segment === rootSegment)
-
-  for (let i = 1; i < segments.length; i += 1) {
-    if (!current) return null
-    const seg = segments[i]
-    current = current.children.find(
-      (child): child is KnowledgeTreeFolderNode => child.type === 'folder' && child.segment === seg,
-    )
-  }
-
-  return current ?? null
+  return findFolderInTree(getKnowledgeTreeByLocale(locale), routeKey.split('/'))
 })
 
 export function getFolderByPathSegments(
@@ -383,46 +274,8 @@ export function getFolderByPathSegments(
   return getFolderByRouteKey(segments.join('/'), normalizeLocale(localeInput))
 }
 
-export function buildKnowledgeBreadcrumbs(
-  segments: readonly string[],
-  localeInput?: string,
-  leafOverrideTitle?: string,
-): KnowledgeBreadcrumbItem[] {
-  const locale = normalizeLocale(localeInput)
-  const crumbs: KnowledgeBreadcrumbItem[] = []
-
-  for (let i = 0; i < segments.length; i += 1) {
-    const seg = segments[i]
-    if (!seg) continue
-    const isLast = i === segments.length - 1
-    const href = `/knowledge-base/${segments.slice(0, i + 1).join('/')}`
-    const label = isLast && leafOverrideTitle ? leafOverrideTitle : formatKnowledgeSegmentLabel(seg, locale)
-    crumbs.push({ label, href })
-  }
-
-  return crumbs
-}
-
 export function getAllStaticKnowledgeSlugArrays(localeInput: SupportedLocale = DEFAULT_LOCALE): string[][] {
-  const tree = getKnowledgeTree(localeInput)
-  const paths: string[][] = []
-
-  const walk = (node: KnowledgeTreeNode) => {
-    if (node.type === 'folder') {
-      paths.push(node.pathSegments)
-      for (const child of node.children) {
-        walk(child)
-      }
-    } else {
-      paths.push(node.article.pathSegments)
-    }
-  }
-
-  for (const root of tree) {
-    walk(root)
-  }
-
-  return paths
+  return collectStaticKnowledgeSlugArrays(getKnowledgeTree(localeInput))
 }
 
 export function getAdjacentAndRelatedArticles(
@@ -433,52 +286,5 @@ export function getAdjacentAndRelatedArticles(
   next: MdxArticleFrontmatter | null
   related: MdxArticleFrontmatter[]
 } {
-  const locale = normalizeLocale(localeInput)
-  const tree = getKnowledgeTree(locale)
-  const orderedFrontmatters: MdxArticleFrontmatter[] = []
-
-  const flattenArticles = (nodes: readonly KnowledgeTreeNode[]) => {
-    for (const node of nodes) {
-      if (node.type === 'article') {
-        orderedFrontmatters.push(node.article)
-      } else {
-        flattenArticles(node.children)
-      }
-    }
-  }
-
-  flattenArticles(tree)
-
-  const currentIdx = orderedFrontmatters.findIndex((a) => a.routePath === currentRoutePath)
-  const current = currentIdx !== -1 ? orderedFrontmatters[currentIdx] : undefined
-  const prev = currentIdx > 0 ? (orderedFrontmatters[currentIdx - 1] ?? null) : null
-  const next =
-    currentIdx !== -1 && currentIdx < orderedFrontmatters.length - 1
-      ? (orderedFrontmatters[currentIdx + 1] ?? null)
-      : null
-
-  if (!current) {
-    return { prev, next, related: [] }
-  }
-
-  const currentTagSet = new Set(current.tags)
-  const related = orderedFrontmatters
-    .filter((candidate) => candidate.routePath !== current.routePath)
-    .map((candidate) => {
-      let sharedTags = 0
-      for (const tag of candidate.tags) {
-        if (currentTagSet.has(tag)) sharedTags += 1
-      }
-      const sameCategoryBonus = candidate.category === current.category ? 0.5 : 0
-      return {
-        candidate,
-        score: sharedTags + sameCategoryBonus,
-      }
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || a.candidate.order - b.candidate.order)
-    .slice(0, 3)
-    .map((entry) => entry.candidate)
-
-  return { prev, next, related }
+  return getAdjacentAndRelatedArticlesFromTree(getKnowledgeTree(normalizeLocale(localeInput)), currentRoutePath)
 }
