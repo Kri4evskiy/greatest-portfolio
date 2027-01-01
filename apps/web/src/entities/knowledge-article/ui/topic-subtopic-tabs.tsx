@@ -1,4 +1,3 @@
-import { Badge } from '@repo/ui'
 import { FolderTree, Layers, Sparkles } from 'lucide-react'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
 import { Link } from '@/shared/i18n/navigation'
@@ -27,45 +26,51 @@ export function TopicSubtopicTabs({
   const isThisProject = rootTopic.segment === 'this-project'
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px] uppercase tracking-wider">
-            {topicBadgeLabel}
-          </Badge>
-          <Link
-            href={rootHref}
-            className="inline-flex items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-primary"
-          >
-            {isThisProject ? (
-              <Sparkles className="h-4 w-4 text-primary" />
-            ) : (
-              <FolderTree className="h-4 w-4 text-primary" />
-            )}
-            <span className="text-lg sm:text-xl">{rootTopic.label}</span>
-          </Link>
-        </div>
-
-        <span className="font-mono text-[11px] text-muted-foreground">
-          {subtopics.length} • {rootTopic.articleCount} MDX
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-accent">
+          {topicBadgeLabel}
+        </p>
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+          {subtopics.length} · {rootTopic.articleCount} MDX
         </span>
       </div>
 
-      {/* Horizontal Subtopic Tabs (Вкладки подтем внутри выбранной Темы) */}
-      <nav aria-label={`${rootTopic.label} subtopics`} className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1">
+      <Link href={rootHref} className="group inline-flex items-center gap-2 text-foreground">
+        {isThisProject ? (
+          <Sparkles className="h-5 w-5 shrink-0 text-brand-accent" />
+        ) : (
+          <FolderTree className="h-5 w-5 shrink-0 text-brand-accent" />
+        )}
+        {isAllActive ? (
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground transition-colors group-hover:text-brand-accent sm:text-3xl">
+            {rootTopic.label}
+          </h1>
+        ) : (
+          <span className="text-xl font-semibold tracking-[-0.025em] text-foreground transition-colors group-hover:text-brand-accent sm:text-2xl">
+            {rootTopic.label}
+          </span>
+        )}
+      </Link>
+
+      {/* Horizontal Subtopic Underline Tabs */}
+      <nav
+        aria-label={`${rootTopic.label} subtopics`}
+        className="mt-4 flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-border/60"
+      >
         <Link
           href={rootHref}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+          className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
             isAllActive
-              ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-              : 'border-border/80 bg-muted/30 text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-foreground'
+              ? 'border-brand-accent text-foreground'
+              : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
           }`}
         >
-          <Layers className="h-3.5 w-3.5 shrink-0" />
+          <Layers className={`h-3.5 w-3.5 shrink-0 ${isAllActive ? 'text-brand-accent' : ''}`} />
           <span>{allSubtopicsLabel}</span>
           <span
-            className={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] ${
-              isAllActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-background text-muted-foreground'
+            className={`font-mono text-[11px] tabular-nums ${
+              isAllActive ? 'text-brand-accent' : 'text-muted-foreground/80'
             }`}
           >
             {rootTopic.articleCount}
@@ -79,18 +84,16 @@ export function TopicSubtopicTabs({
             <Link
               key={sub.pathKey}
               href={subHref}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+              className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 isSubActive
-                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                  : 'border-border/80 bg-muted/30 text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-foreground'
+                  ? 'border-brand-accent text-foreground'
+                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
               <span>{sub.label}</span>
               <span
-                className={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] ${
-                  isSubActive
-                    ? 'bg-primary-foreground/20 text-primary-foreground'
-                    : 'bg-background text-muted-foreground'
+                className={`font-mono text-[11px] tabular-nums ${
+                  isSubActive ? 'text-brand-accent' : 'text-muted-foreground/80'
                 }`}
               >
                 {sub.articleCount}

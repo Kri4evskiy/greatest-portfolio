@@ -1,6 +1,6 @@
 import { getKnowledgeFormatLabel, type SupportedLocale } from '@repo/shared-schemas'
-import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui'
-import { ArrowRight, ChevronRight, Clock, FolderOpen, Sparkles } from 'lucide-react'
+import { Badge } from '@repo/ui'
+import { ArrowUpRight, ChevronRight, Clock, FolderOpen } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import type {
   KnowledgeBreadcrumbItem,
@@ -44,23 +44,25 @@ function ArticlePreviewCard({
 }) {
   return (
     <Link href={`/knowledge-base/${item.routePath}`} className="group block h-full">
-      <Card className="flex h-full flex-col justify-between transition-all group-hover:border-primary/50 group-hover:shadow-md">
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-1.5 @xs:flex-row @xs:items-center @xs:justify-between">
-            <Badge variant="outline" className="w-fit font-mono text-[10px] text-primary">
+      <article className="flex h-full flex-col justify-between rounded-xl border border-border/75 bg-surface-subtle/45 p-4 transition-colors group-hover:border-brand-accent/45 group-hover:bg-surface-subtle/75 sm:p-5">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium text-brand-accent">
               {getKnowledgeFormatLabel(item.format, locale)}
-            </Badge>
-            <span className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+            </span>
+            <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-muted-foreground">
               <Clock className="h-3 w-3" />
               {item.readingTime}
             </span>
           </div>
-          <CardTitle className="mt-1.5 text-base leading-snug transition-colors group-hover:text-primary @sm:text-lg">
+
+          <h3 className="mt-2.5 text-base font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-accent sm:text-lg">
             {item.title}
-          </CardTitle>
-          <CardDescription className="text-xs leading-relaxed">{item.summary}</CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0">
+          </h3>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.summary}</p>
+        </div>
+
+        <div className="mt-4">
           {item.tags.length > 0 ? (
             <div className="mb-3 flex flex-wrap gap-1">
               {item.tags.slice(0, 4).map((tag) => (
@@ -71,15 +73,12 @@ function ArticlePreviewCard({
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between border-t border-border/60 pt-3 font-mono text-xs text-primary">
-            <span className="flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5" />
-              {openLabel}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+          <div className="flex items-center justify-between border-t border-border/60 pt-3 font-mono text-xs text-brand-accent">
+            <span>{openLabel}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </article>
     </Link>
   )
 }
@@ -97,8 +96,10 @@ export async function KnowledgeFolderView({
   const directArticles = folder.children.filter((c): c is KnowledgeTreeArticleNode => c.type === 'article')
 
   return (
-    <div className="space-y-5">
-      {/* Topic + Subtopic Tabs Header on Hub Pages */}
+    <div className="space-y-6">
+      <BreadcrumbsNav rootLabel={t('breadcrumbsRoot')} items={breadcrumbs} />
+
+      {/* Topic + Subtopic Underline Tabs Header on Hub Pages */}
       {rootTopic ? (
         <TopicSubtopicTabs
           rootTopic={rootTopic}
@@ -108,107 +109,96 @@ export async function KnowledgeFolderView({
         />
       ) : null}
 
-      <div className="space-y-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-7">
-        <BreadcrumbsNav rootLabel={t('breadcrumbsRoot')} items={breadcrumbs} />
-
-        {/* When viewing a specific Subtopic (Level 2+), show clear Subtopic header */}
-        {!isRootTopic ? (
-          <header className="space-y-2 border-b border-border/70 pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="font-mono text-[10px] uppercase tracking-wider">
-                  {t('subtopicBadge')}
-                </Badge>
-                <FolderOpen className="h-5 w-5 text-primary" />
-                <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{folder.label}</h1>
-              </div>
-              <Badge variant="secondary" className="font-mono text-xs">
-                {t('itemsCountBadge', { count: folder.articleCount })}
-              </Badge>
-            </div>
-          </header>
-        ) : null}
-
-        {/* Level 1 Topic View: Group articles cleanly under each Subtopic */}
-        {isRootTopic && subFolders.length > 0 ? (
-          <div className="space-y-7">
-            {subFolders.map((sub) => {
-              const subArticles = collectFolderArticles(sub)
-              return (
-                <section key={sub.pathKey} className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
-                    <Link
-                      href={`/knowledge-base/${sub.pathKey}`}
-                      className="group inline-flex items-center gap-2 text-base font-semibold text-foreground transition-colors hover:text-primary"
-                    >
-                      <FolderOpen className="h-4 w-4 text-primary" />
-                      <span>{sub.label}</span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {t('itemsCountBadge', { count: sub.articleCount })}
-                    </Badge>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {subArticles.map((item) => (
-                      <ArticlePreviewCard
-                        key={item.routePath}
-                        item={item}
-                        locale={locale}
-                        openLabel={t('openArticleCta')}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )
-            })}
+      {/* When viewing a specific Subtopic (Level 2+), show clean open Subtopic header */}
+      {!isRootTopic ? (
+        <header className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <FolderOpen className="h-4.5 w-4.5 shrink-0 text-brand-accent" />
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{folder.label}</h1>
           </div>
-        ) : null}
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+            {t('itemsCountBadge', { count: folder.articleCount })}
+          </span>
+        </header>
+      ) : null}
 
-        {/* Nested Subfolders inside a deeper level */}
-        {!isRootTopic && subFolders.length > 0 ? (
-          <section className="space-y-3">
-            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('subtopicsHeading')}
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {subFolders.map((sub) => (
-                <Link key={sub.pathKey} href={`/knowledge-base/${sub.pathKey}`} className="group block">
-                  <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 p-4 transition-all group-hover:border-primary/50 group-hover:bg-accent/40">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <FolderOpen className="h-4 w-4 shrink-0 text-primary" />
-                      <span className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
-                        {sub.label}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {sub.articleCount}
-                      </Badge>
-                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                    </div>
+      {/* Level 1 Topic View: Group articles cleanly under each Subtopic */}
+      {isRootTopic && subFolders.length > 0 ? (
+        <div className="space-y-8">
+          {subFolders.map((sub) => {
+            const subArticles = collectFolderArticles(sub)
+            return (
+              <section key={sub.pathKey} className="space-y-4">
+                <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                  <Link
+                    href={`/knowledge-base/${sub.pathKey}`}
+                    className="group inline-flex items-center gap-2 text-base font-semibold text-foreground transition-colors hover:text-brand-accent"
+                  >
+                    <FolderOpen className="h-4 w-4 shrink-0 text-brand-accent" />
+                    <span>{sub.label}</span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                  </Link>
+                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                    {t('itemsCountBadge', { count: sub.articleCount })}
+                  </span>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {subArticles.map((item) => (
+                    <ArticlePreviewCard
+                      key={item.routePath}
+                      item={item}
+                      locale={locale}
+                      openLabel={t('openArticleCta')}
+                    />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      ) : null}
+
+      {/* Nested Subfolders inside a deeper level */}
+      {!isRootTopic && subFolders.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('subtopicsHeading')}
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {subFolders.map((sub) => (
+              <Link key={sub.pathKey} href={`/knowledge-base/${sub.pathKey}`} className="group block">
+                <div className="flex items-center justify-between rounded-xl border border-border/75 bg-surface-subtle/45 p-4 transition-colors group-hover:border-brand-accent/45 group-hover:bg-surface-subtle/75">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <FolderOpen className="h-4 w-4 shrink-0 text-brand-accent" />
+                    <span className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-brand-accent">
+                      {sub.label}
+                    </span>
                   </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ) : null}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{sub.articleCount}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
-        {/* Direct articles inside the selected Subtopic */}
-        {directArticles.length > 0 ? (
-          <section className="space-y-3">
-            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('articlesInSectionHeading')}
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {directArticles.map(({ article: item }) => (
-                <ArticlePreviewCard key={item.routePath} item={item} locale={locale} openLabel={t('openArticleCta')} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-      </div>
+      {/* Direct articles inside the selected Subtopic */}
+      {directArticles.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            {t('articlesInSectionHeading')}
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {directArticles.map(({ article: item }) => (
+              <ArticlePreviewCard key={item.routePath} item={item} locale={locale} openLabel={t('openArticleCta')} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }

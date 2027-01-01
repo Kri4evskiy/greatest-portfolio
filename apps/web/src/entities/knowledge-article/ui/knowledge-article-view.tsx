@@ -56,7 +56,7 @@ export async function KnowledgeArticleView({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd }} />
       <article
         data-testid="kb-article-content"
-        className="min-w-0 flex-1 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-8"
+        className="min-w-0 flex-1 rounded-xl border border-border/75 bg-surface-subtle/35 p-5 sm:p-8"
       >
         <BreadcrumbsNav rootLabel={t('breadcrumbsRoot')} items={breadcrumbs} />
 
@@ -66,25 +66,25 @@ export async function KnowledgeArticleView({
           </Callout>
         ) : null}
 
-        <header className="space-y-3 border-b border-border/70 pb-5">
+        <header className="space-y-3 border-b border-border/60 pb-5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="font-mono text-xs">
+            <Badge variant="secondary" className="font-mono text-[11px]">
               {getKnowledgeCategoryLabel(article.category, locale)}
             </Badge>
-            <Badge variant="outline" className="font-mono text-xs text-primary">
+            <Badge variant="outline" className="border-brand-accent/35 font-mono text-[11px] text-brand-accent">
               {getKnowledgeFormatLabel(article.format, locale)}
             </Badge>
-            <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+            <span className="flex items-center gap-1 font-mono text-xs tabular-nums text-muted-foreground">
               <Clock className="h-3.5 w-3.5" />
               {article.readingTime}
             </span>
-            <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+            <span className="flex items-center gap-1 font-mono text-xs tabular-nums text-muted-foreground">
               <Calendar className="h-3.5 w-3.5" />
               {article.publishedAt}
             </span>
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{article.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl">{article.title}</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">{article.summary}</p>
 
           {article.tags.length > 0 ? (
@@ -93,7 +93,7 @@ export async function KnowledgeArticleView({
                 <Link
                   key={tag}
                   href={`/knowledge-base?tag=${encodeURIComponent(tag)}`}
-                  className="rounded-md border border-border/80 bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
+                  className="rounded-md border border-border/75 bg-background/75 px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-brand-accent/45 hover:bg-brand-accent/10 hover:text-brand-accent"
                 >
                   #{tag}
                 </Link>
@@ -104,9 +104,9 @@ export async function KnowledgeArticleView({
 
         {/* Quick Recall (TL;DR) Cheat-Sheet Box */}
         {article.tldr.length > 0 ? (
-          <div className="my-5 rounded-xl border border-primary/30 bg-primary/5 p-4">
-            <div className="mb-2 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-              <Zap className="h-4 w-4 text-warning" />
+          <div className="my-5 rounded-xl border border-border/70 border-l-2 border-l-brand-accent bg-background/65 p-4">
+            <div className="mb-2 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
+              <Zap className="h-4 w-4 text-brand-accent" />
               <span>{t('tldrTitle')}</span>
             </div>
             <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-foreground/90 sm:text-sm">
@@ -130,7 +130,7 @@ export async function KnowledgeArticleView({
                 className="group flex items-center justify-between gap-3 py-3 transition-colors"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-brand-accent/30 bg-card text-brand-accent">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-brand-accent/30 bg-background/80 text-brand-accent">
                     <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0 space-y-0.5">

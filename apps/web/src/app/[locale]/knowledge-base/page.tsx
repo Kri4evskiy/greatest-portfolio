@@ -58,11 +58,6 @@ export default async function KnowledgeBaseIndexPage({ params }: { params: Promi
       <Suspense fallback={<KnowledgeDirectorySkeleton />}>
         <KnowledgeDirectoryExplorer tree={tree} articles={lightweightArticles} tags={tags} locale={resolvedLocale} />
       </Suspense>
-
-      <div className="border-t border-border/60 pt-5 text-xs text-muted-foreground">
-        <p className="font-mono font-medium text-foreground">{t('howToAddTitle')}</p>
-        <p className="mt-1 max-w-3xl leading-relaxed">{t('howToAddBody')}</p>
-      </div>
     </div>
   )
 }

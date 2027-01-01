@@ -5,8 +5,6 @@
     "openArticleCta": "Читать конспект",
     "relatedLabEyebrow": "Интерактивная лаборатория",
     "openInteractiveLabCta": "Открыть Lab",
-    "howToAddTitle": "Как добавлять вложенные разделы, подпункты и статьи:",
-    "howToAddBody": "Создавайте подпапки любой глубины внутри apps/web/content/[category]/[subtopic]/... и добавляйте файлы .en.mdx, .uk.mdx или .ru.mdx. Рекурсивный SSG-сканер автоматически построит дерево в сайдбаре, хлебные крошки и статические маршруты.",
     "sidebarNavTitle": "База Знаний",
     "sidebarOverview": "Все разделы",
     "expandAllTree": "Развернуть все ветки",

@@ -5,8 +5,6 @@
     "openArticleCta": "Читати конспект",
     "relatedLabEyebrow": "Інтерактивна лабораторія",
     "openInteractiveLabCta": "Відкрити Lab",
-    "howToAddTitle": "Як додавати вкладені розділи, підпункти та статті:",
-    "howToAddBody": "Створюйте будь-яку глибину підпапок усередині apps/web/content/[category]/[subtopic]/... та додавайте файли .en.mdx, .uk.mdx або .ru.mdx. Рекурсивний SSG-сканер автоматично побудує дерево сайдбару, хлібні крихти та маршрути.",
     "sidebarNavTitle": "База Знань",
     "sidebarOverview": "Усі розділи",
     "expandAllTree": "Розгорнути всі гілки",

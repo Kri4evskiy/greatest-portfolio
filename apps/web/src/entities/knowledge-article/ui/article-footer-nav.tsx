@@ -1,5 +1,4 @@
 import { formatKnowledgeSegmentLabel, getKnowledgeFormatLabel, type SupportedLocale } from '@repo/shared-schemas'
-import { Badge } from '@repo/ui'
 import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react'
 import type { MdxArticleFrontmatter } from '@/entities/knowledge-content'
 import { Link } from '@/shared/i18n/navigation'
@@ -42,13 +41,13 @@ export function ArticleFooterNav({
           {prev ? (
             <Link
               href={`/knowledge-base/${prev.routePath}`}
-              className="group flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-4 transition-all hover:border-primary/50 hover:bg-accent/40"
+              className="group flex flex-col justify-between rounded-xl border border-border/75 bg-background/70 p-4 transition-colors hover:border-brand-accent/45 hover:bg-background"
             >
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                 <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
                 <span>{prevLabel}</span>
               </span>
-              <span className="mt-2 text-sm font-semibold leading-snug text-foreground group-hover:text-primary">
+              <span className="mt-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-brand-accent">
                 {prev.sidebarLabel}
               </span>
               <span className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
@@ -62,13 +61,13 @@ export function ArticleFooterNav({
           {next ? (
             <Link
               href={`/knowledge-base/${next.routePath}`}
-              className="group flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-4 text-left transition-all hover:border-primary/50 hover:bg-accent/40 sm:items-end sm:text-right"
+              className="group flex flex-col justify-between rounded-xl border border-border/75 bg-background/70 p-4 text-left transition-colors hover:border-brand-accent/45 hover:bg-background sm:items-end sm:text-right"
             >
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                 <span>{nextLabel}</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </span>
-              <span className="mt-2 text-sm font-semibold leading-snug text-foreground group-hover:text-primary">
+              <span className="mt-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-brand-accent">
                 {next.sidebarLabel}
               </span>
               <span className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
@@ -83,7 +82,7 @@ export function ArticleFooterNav({
       {related.length > 0 ? (
         <div className="space-y-2.5">
           <div className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <Sparkles className="h-3.5 w-3.5 text-brand-accent" />
             <span>{relatedHeading}</span>
           </div>
 
@@ -92,17 +91,17 @@ export function ArticleFooterNav({
               <Link
                 key={item.routePath}
                 href={`/knowledge-base/${item.routePath}`}
-                className="group flex flex-col justify-between rounded-lg border border-border/80 bg-background p-3.5 transition-all hover:border-primary/50 hover:shadow-xs"
+                className="group flex flex-col justify-between rounded-xl border border-border/75 bg-background/70 p-3.5 transition-colors hover:border-brand-accent/45 hover:bg-background"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-mono text-[10px] text-muted-foreground">
                     {formatArticleContext(item, locale)}
                   </span>
-                  <Badge variant="outline" className="shrink-0 px-1.5 py-0 font-mono text-[10px]">
+                  <span className="shrink-0 font-mono text-[10px] font-medium text-brand-accent">
                     {getKnowledgeFormatLabel(item.format, locale)}
-                  </Badge>
+                  </span>
                 </div>
-                <span className="mt-1.5 text-xs font-semibold leading-snug text-foreground group-hover:text-primary sm:text-sm">
+                <span className="mt-1.5 text-xs font-semibold leading-snug text-foreground transition-colors group-hover:text-brand-accent sm:text-sm">
                   {item.title}
                 </span>
               </Link>
@@ -114,7 +113,7 @@ export function ArticleFooterNav({
       <div>
         <Link
           href={backHref}
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{backLabel}</span>
