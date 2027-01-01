@@ -3,6 +3,7 @@ import { EditorialSectionHeader, HairlineList, HairlineRow } from '@repo/ui'
 import { ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
+import { ScrollReveal } from '@/shared/ui/scroll-reveal'
 import { AUTHOR_PROFILE, AUTHOR_SKILL_GROUPS, pickLocalized } from '../../author-profile'
 import { ImpactMetricsStrip } from '../shared/impact-metrics-strip'
 import { HeroActionRow } from './hero-action-row'
@@ -107,15 +108,16 @@ export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale
 
         <HairlineList>
           {AUTHOR_SKILL_GROUPS.map((group) => (
-            <HairlineRow
-              key={group.id}
-              className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8"
-            >
-              <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
-                {pickLocalized(group.label, locale)}
-              </span>
-              <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
-            </HairlineRow>
+            <div key={group.id}>
+              <ScrollReveal>
+                <HairlineRow className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8">
+                  <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
+                    {pickLocalized(group.label, locale)}
+                  </span>
+                  <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
+                </HairlineRow>
+              </ScrollReveal>
+            </div>
           ))}
         </HairlineList>
       </div>
