@@ -72,7 +72,7 @@ export function RedisBatchBenchmarkSection() {
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 bg-card p-5">
+    <section className="space-y-4 border-t border-border/60 pt-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -94,7 +94,8 @@ export function RedisBatchBenchmarkSection() {
         </Button>
       </div>
 
-      <div className="space-y-3 border-y border-border/60 py-3 font-mono text-xs">
+      {/* Unified Calm Control Strip */}
+      <div className="space-y-3 rounded-lg border border-border/60 bg-surface-subtle/40 px-4 py-3 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] text-muted-foreground">{t('eventsLabel')}:</span>
@@ -110,7 +111,11 @@ export function RedisBatchBenchmarkSection() {
               aria-label={t('eventsLabel')}
             >
               {EVENT_COUNT_OPTIONS.map((count) => (
-                <ToggleGroupItem key={count} value={String(count)} className="font-mono">
+                <ToggleGroupItem
+                  key={count}
+                  value={String(count)}
+                  className="font-mono data-[state=on]:text-brand-accent"
+                >
                   {count.toLocaleString('en-US')}
                 </ToggleGroupItem>
               ))}
@@ -131,7 +136,7 @@ export function RedisBatchBenchmarkSection() {
               aria-label={t('bucketLabel')}
             >
               {BUCKET_CAPACITY_OPTIONS.map((cap) => (
-                <ToggleGroupItem key={cap} value={String(cap)} className="font-mono">
+                <ToggleGroupItem key={cap} value={String(cap)} className="font-mono data-[state=on]:text-brand-accent">
                   {cap.toLocaleString('en-US')}
                 </ToggleGroupItem>
               ))}
@@ -140,7 +145,7 @@ export function RedisBatchBenchmarkSection() {
         </div>
 
         {/* Instant live configuration preview so changing Events / Bucket cap gives immediate feedback */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-subtle/60 px-3 py-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5 text-[11px] tabular-nums text-muted-foreground">
           <span>
             {t('batchPreview', {
               events: eventCount.toLocaleString('en-US'),
@@ -151,7 +156,7 @@ export function RedisBatchBenchmarkSection() {
             })}
           </span>
           {isConfigDirty ? (
-            <Badge variant="outline" className="border-warning/50 font-mono text-[10px] text-warning">
+            <Badge variant="warning" size="sm" className="font-mono text-[10px]">
               {t('configChangedHint')}
             </Badge>
           ) : null}
@@ -168,7 +173,7 @@ export function RedisBatchBenchmarkSection() {
       {batchResult ? (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
               <span>
                 {t('metricBackpressure')}: {Math.round((batchResult.acceptedCount / batchResult.eventCount) * 100)}%{' '}
                 {t('acceptedLabel')}
@@ -189,43 +194,45 @@ export function RedisBatchBenchmarkSection() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-border/70 bg-surface-subtle/50 p-3">
+          <div className="grid gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="bg-surface-subtle/35 px-3.5 py-3">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 {t('metricThroughput')}
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-foreground">
+              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
                 {batchResult.eventsPerSec.toLocaleString('en-US')}/s
               </p>
-              <p className="font-mono text-[10px] text-muted-foreground">{batchResult.totalDurationMs} ms total</p>
+              <p className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                {batchResult.totalDurationMs} ms total
+              </p>
             </div>
 
-            <div className="rounded-lg border border-border/70 bg-surface-subtle/50 p-3">
+            <div className="bg-surface-subtle/35 px-3.5 py-3">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 {t('metricBackpressure')}
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-foreground">
+              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
                 {batchResult.acceptedCount.toLocaleString('en-US')} /{' '}
                 {batchResult.throttledCount.toLocaleString('en-US')}
               </p>
               <p className="font-mono text-[10px] text-muted-foreground">{t('acceptedVsThrottled')}</p>
             </div>
 
-            <div className="rounded-lg border border-border/70 bg-surface-subtle/50 p-3">
+            <div className="bg-surface-subtle/35 px-3.5 py-3">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 {t('metricChunkLatency')}
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-foreground">
+              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
                 {batchResult.p50ChunkMs} / {batchResult.p95ChunkMs} ms
               </p>
               <p className="font-mono text-[10px] text-muted-foreground">p50 / p95 (250 events/chunk)</p>
             </div>
 
-            <div className="rounded-lg border border-border/70 bg-surface-subtle/50 p-3">
+            <div className="bg-surface-subtle/35 px-3.5 py-3">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 {t('metricRamDelta')}
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-foreground">
+              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
                 {batchResult.ramDeltaMb >= 0 ? `+${batchResult.ramDeltaMb}` : batchResult.ramDeltaMb} MB
               </p>
               <p className="font-mono text-[10px] text-muted-foreground">V8 heap delta · {batchResult.backend}</p>
@@ -233,7 +240,7 @@ export function RedisBatchBenchmarkSection() {
           </div>
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-border/80 bg-surface-subtle/40 px-4 py-6 text-center font-mono text-xs text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border/60 bg-surface-subtle/30 px-4 py-5 text-center font-mono text-xs text-muted-foreground">
           {t('batchEmptyHint')}
         </p>
       )}

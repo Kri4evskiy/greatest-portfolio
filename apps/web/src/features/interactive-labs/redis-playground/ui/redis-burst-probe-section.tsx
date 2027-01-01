@@ -65,7 +65,7 @@ export function RedisBurstProbeSection() {
   const throttledCount = burstRuns.filter((r) => r.outcome === 'RATE_LIMITED').length
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 bg-card p-5">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -90,28 +90,40 @@ export function RedisBurstProbeSection() {
       {burstRuns.length > 0 ? (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2 font-mono text-[11px]">
-            <Badge variant="outline">MISS: {missCount}</Badge>
-            <Badge variant="secondary">HIT: {hitCount}</Badge>
-            <Badge variant={throttledCount > 0 ? 'destructive' : 'outline'}>429: {throttledCount}</Badge>
+            <Badge variant="warning" size="sm" className="font-mono text-[10px] tabular-nums">
+              MISS: {missCount}
+            </Badge>
+            <Badge variant="success" size="sm" className="font-mono text-[10px] tabular-nums">
+              HIT: {hitCount}
+            </Badge>
+            <Badge
+              variant={throttledCount > 0 ? 'destructive' : 'outline'}
+              size="sm"
+              className="font-mono text-[10px] tabular-nums"
+            >
+              429: {throttledCount}
+            </Badge>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border/70">
+          <div className="overflow-x-auto border-y border-border/60">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="border-b border-border/70 bg-surface-subtle/60 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <thead className="border-b border-border/70 bg-surface-subtle/40 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">HTTP</th>
-                  <th className="px-3 py-2">{t('colOutcome')}</th>
-                  <th className="px-3 py-2">{t('colLatency')}</th>
-                  <th className="px-3 py-2">Server-Timing</th>
+                  <th className="w-px whitespace-nowrap px-3 py-2 font-medium">#</th>
+                  <th className="w-px whitespace-nowrap px-3 py-2 font-medium">HTTP</th>
+                  <th className="w-px whitespace-nowrap px-3 py-2 font-medium">{t('colOutcome')}</th>
+                  <th className="w-px whitespace-nowrap px-3 py-2 font-medium">{t('colLatency')}</th>
+                  <th className="w-full px-3 py-2 font-medium">Server-Timing</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {burstRuns.map((row) => (
-                  <tr key={row.index} className="bg-card">
-                    <td className="px-3 py-1.5 text-muted-foreground">#{row.index}</td>
-                    <td className="px-3 py-1.5 font-semibold">{row.httpStatus}</td>
-                    <td className="px-3 py-1.5">
+                  <tr key={row.index} className="bg-background transition-colors hover:bg-surface-subtle/50">
+                    <td className="w-px whitespace-nowrap px-3 py-1.5 tabular-nums text-muted-foreground">
+                      #{row.index}
+                    </td>
+                    <td className="w-px whitespace-nowrap px-3 py-1.5 font-semibold tabular-nums">{row.httpStatus}</td>
+                    <td className="w-px whitespace-nowrap px-3 py-1.5">
                       <span
                         className={
                           row.outcome === 'HIT'
@@ -124,8 +136,8 @@ export function RedisBurstProbeSection() {
                         {row.outcome}
                       </span>
                     </td>
-                    <td className="px-3 py-1.5">{row.durationMs.toFixed(2)} ms</td>
-                    <td className="px-3 py-1.5 text-[11px] text-muted-foreground">{row.serverTiming}</td>
+                    <td className="w-px whitespace-nowrap px-3 py-1.5 tabular-nums">{row.durationMs.toFixed(2)} ms</td>
+                    <td className="w-full min-w-0 px-3 py-1.5 text-[11px] text-muted-foreground">{row.serverTiming}</td>
                   </tr>
                 ))}
               </tbody>
@@ -133,7 +145,7 @@ export function RedisBurstProbeSection() {
           </div>
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-border/80 bg-surface-subtle/40 px-4 py-6 text-center font-mono text-xs text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border/60 bg-surface-subtle/30 px-4 py-5 text-center font-mono text-xs text-muted-foreground">
           {t('burstEmptyHint')}
         </p>
       )}

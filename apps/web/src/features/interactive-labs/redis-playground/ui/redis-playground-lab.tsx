@@ -16,12 +16,20 @@ export function RedisPlaygroundLab() {
   const isRedisLive = capabilities?.integrations.redisCache === true || capabilities?.rateLimiter === 'redis'
 
   return (
-    <div data-testid="redis-playground-root" className="space-y-6">
+    <div data-testid="redis-playground-root" className="space-y-8">
       {/* Live Capability Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-surface-subtle/60 px-4 py-3 text-xs">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 border-l-2 bg-surface-subtle/40 px-3.5 py-2.5 text-xs ${
+          isRedisLive ? 'border-l-success' : 'border-l-warning'
+        }`}
+      >
         <div className="flex items-center gap-2 font-mono">
-          <Database aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
-          <span className="font-semibold text-foreground">
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${isRedisLive ? 'bg-success' : 'bg-warning'}`}
+          />
+          <Database aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className={`font-medium ${isRedisLive ? 'text-foreground' : 'text-warning'}`}>
             {isRedisLive ? t('backendRedisLive') : t('backendFallback')}
           </span>
         </div>
@@ -32,7 +40,7 @@ export function RedisPlaygroundLab() {
       <RedisBatchBenchmarkSection />
 
       {/* Mutual Cross-Link to Client-Side High-Load Companion Lab */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-surface-subtle/50 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5">
         <div className="min-w-0 flex-1 space-y-1">
           <p className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
             <Cpu aria-hidden="true" className="h-3.5 w-3.5 text-brand-accent" />
