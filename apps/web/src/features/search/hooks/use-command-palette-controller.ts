@@ -13,6 +13,7 @@ import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
 import {
   APP_ROUTES,
+  type AppStaticRoute,
   buildKnowledgeBasePath,
   isProtectedRoutePath,
   normalizeRoutePathname,
@@ -23,7 +24,17 @@ import {
   filterCommandPaletteEntries,
   type PaletteEntry,
   type QuickActionPaletteEntry,
+  type QuickActionType,
 } from '../lib/filter-command-entries'
+
+const QUICK_ACTION_TARGETS: Record<QuickActionType, { path: AppStaticRoute; hash?: string }> = {
+  'cv-home': { path: APP_ROUTES.home },
+  'cv-pdf': { path: APP_ROUTES.cv },
+  'system-status': { path: APP_ROUTES.systemStatus },
+  'tech-radar': { path: APP_ROUTES.architecture, hash: 'tech-radar' },
+  roadmap: { path: APP_ROUTES.architecture, hash: 'roadmap' },
+  'kb-overview': { path: APP_ROUTES.knowledgeBase },
+}
 
 export function useCommandPaletteController(locale: SupportedLocale) {
   const t = useTranslations('KnowledgeBase')
@@ -179,16 +190,11 @@ export function useCommandPaletteController(locale: SupportedLocale) {
       }
 
       if (entry.kind === 'quick-action') {
-        if (entry.actionType === 'cv-home') navigateToRoute(APP_ROUTES.home)
-        else if (entry.actionType === 'cv-pdf') navigateToRoute(APP_ROUTES.cv)
-        else if (entry.actionType === 'system-status') {
-          if (isUnlocked) navigateToRoute(APP_ROUTES.systemStatus)
-          else openAuthModal(APP_ROUTES.systemStatus)
-        } else if (entry.actionType === 'tech-radar') navigateToRoute(APP_ROUTES.architecture, 'tech-radar')
-        else if (entry.actionType === 'roadmap') navigateToRoute(APP_ROUTES.architecture, 'roadmap')
-        else if (entry.actionType === 'kb-overview') {
-          if (isUnlocked) navigateToRoute(APP_ROUTES.knowledgeBase)
-          else openAuthModal(APP_ROUTES.knowledgeBase)
+        const { path, hash } = QUICK_ACTION_TARGETS[entry.actionType]
+        if (!isUnlocked && isProtectedRoutePath(path)) {
+          openAuthModal(hash ? `${path}#${hash}` : path)
+        } else {
+          navigateToRoute(path, hash)
         }
         return
       }
