@@ -23,7 +23,11 @@ export function CommandPaletteLoader({ locale }: { locale: SupportedLocale }) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        (event.code === 'KeyK' || event.key.toLowerCase() === 'k')
+      ) {
         event.preventDefault()
         if (isOpen) {
           closePalette()
