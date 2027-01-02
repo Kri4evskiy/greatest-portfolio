@@ -139,8 +139,8 @@ export async function CvStructuredResume({ locale }: { locale: SupportedLocale }
                     <Image
                       src={rec.avatarPath}
                       alt={rec.authorName}
-                      width={40}
-                      height={40}
+                      width={36}
+                      height={36}
                       unoptimized
                       className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-border/70"
                     />

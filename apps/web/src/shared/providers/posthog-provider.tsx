@@ -37,6 +37,7 @@ function ensurePosthogInitialized(): boolean {
     capture_pageview: false,
     capture_pageleave: true,
     capture_dead_clicks: true,
+    disable_surveys: true,
     session_recording: {
       maskAllInputs: true,
     },

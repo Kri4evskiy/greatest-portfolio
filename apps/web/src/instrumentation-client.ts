@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs'
 import posthog from 'posthog-js'
+import { z } from 'zod'
 import { isWebPosthogEnabled } from './shared/config/posthog/posthog.config'
 import {
   isWebSentryEnabled,
@@ -11,6 +12,11 @@ import {
   sampleWebSentryTrace,
   sanitizeWebSentryEvent,
 } from './shared/config/sentry/sentry.config'
+
+// Skip Zod v4's `allowsEval()` `new Function("")` probe on the client: under our strict production CSP
+// (no `'unsafe-eval'`), that caught probe still triggers a Chrome DevTools / Lighthouse `script-src` violation
+// before falling back to jitless mode anyway. Runs before React hydration (zero prod perf impact, server/API unaffected).
+z.config({ jitless: true })
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
 

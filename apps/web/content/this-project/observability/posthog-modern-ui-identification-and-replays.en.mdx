@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
 }
 ```
 
-Constants `POSTHOG_INGEST_PROXY_PATH = '/ingest'` and `POSTHOG_EU_UI_HOST = 'https://eu.posthog.com'` live in `apps/web/src/shared/config/posthog/posthog.config.ts` and are wired into `posthog.init(...)` inside `apps/web/src/shared/providers/posthog-provider.tsx` alongside `capture_dead_clicks: true` and global **Super Properties** (`posthog.register({ locale, theme, palette })` + `auth_state` from `<ObservabilityIdentityBridge />`). This lets you slice any funnel by language or auth state at zero extra event cost.
+Constants `POSTHOG_INGEST_PROXY_PATH = '/ingest'` and `POSTHOG_EU_UI_HOST = 'https://eu.posthog.com'` live in `apps/web/src/shared/config/posthog/posthog.config.ts` and are wired into `posthog.init(...)` inside `apps/web/src/shared/providers/posthog-provider.tsx` alongside `capture_dead_clicks: true`, `disable_surveys: true` (avoids downloading the unused `surveys.js` bundle and eliminates its duplicated `property-matching.mjs` chunk), and global **Super Properties** (`posthog.register({ locale, theme, palette })` + `auth_state` from `<ObservabilityIdentityBridge />`). This lets you slice any funnel by language or auth state at zero extra event cost.
 
 > [!WARNING]
 > **Two Critical Next.js 16 + `next-intl` Checks:**

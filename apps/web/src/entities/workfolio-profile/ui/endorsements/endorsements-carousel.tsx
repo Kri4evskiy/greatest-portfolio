@@ -139,12 +139,12 @@ export function EndorsementsCarousel({ items, showOriginalBadge, linkedinAllUrl,
                   </div>
 
                   <footer className="border-t border-border/55 pt-3.5">
-                    <div className="flex min-h-[4.75rem] items-center gap-3">
+                    <div className="flex min-h-19 items-center gap-3">
                       <RecommendationAvatar
                         authorName={rec.authorName}
                         avatarPath={rec.avatarPath}
                         sizeClass="h-9 w-9"
-                        px={40}
+                        px={36}
                       />
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <p className="truncate text-sm font-semibold tracking-tight text-foreground">

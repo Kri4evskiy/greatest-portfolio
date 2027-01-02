@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
 }
 ```
 
-В `apps/web/src/shared/config/posthog/posthog.config.ts` объявлены константы `POSTHOG_INGEST_PROXY_PATH = '/ingest'` и `POSTHOG_EU_UI_HOST = 'https://eu.posthog.com'`, которые `PostHogProvider` (`apps/web/src/shared/providers/posthog-provider.tsx`) передаёт в `posthog.init(...)` вместе с `capture_dead_clicks: true` и глобальными **Super Properties** (`posthog.register({ locale, theme, palette })` + `auth_state` из `<ObservabilityIdentityBridge />`). Это позволяет резать любую воронку по языку и статусу авторизации с нулевым расходом квоты.
+В `apps/web/src/shared/config/posthog/posthog.config.ts` объявлены константы `POSTHOG_INGEST_PROXY_PATH = '/ingest'` и `POSTHOG_EU_UI_HOST = 'https://eu.posthog.com'`, которые `PostHogProvider` (`apps/web/src/shared/providers/posthog-provider.tsx`) передаёт в `posthog.init(...)` вместе с `capture_dead_clicks: true`, `disable_surveys: true` (исключает загрузку неиспользуемого бандла `surveys.js` и убирает дублирующийся модуль `property-matching.mjs`) и глобальными **Super Properties** (`posthog.register({ locale, theme, palette })` + `auth_state` из `<ObservabilityIdentityBridge />`). Это позволяет резать любую воронку по языку и статусу авторизации с нулевым расходом квоты.
 
 > [!WARNING]
 > **Две критичные проверки для Next.js 16 + `next-intl`:**
