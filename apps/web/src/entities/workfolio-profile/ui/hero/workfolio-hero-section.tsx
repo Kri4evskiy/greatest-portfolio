@@ -1,5 +1,5 @@
 import type { SupportedLocale } from '@repo/shared-schemas'
-import { EditorialSectionHeader, HairlineList, HairlineRow } from '@repo/ui'
+import { EditorialSectionHeader, HairlineRow } from '@repo/ui'
 import { ArrowUpRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { CopyEmailButton } from '@/shared/ui/copy-email-button'
@@ -99,29 +99,26 @@ export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale
       </div>
 
       {/* 01 / CAPABILITIES — Border-Diet Hairline Skills Table */}
-      <ScrollReveal>
-        <div className="space-y-6">
-          <EditorialSectionHeader
-            indexLabel={t('capabilitiesIndex')}
-            title={t('capabilitiesTitle')}
-            description={t('capabilitiesSubtitle')}
-          />
+      <div className="space-y-6">
+        <EditorialSectionHeader
+          indexLabel={t('capabilitiesIndex')}
+          title={t('capabilitiesTitle')}
+          description={t('capabilitiesSubtitle')}
+        />
 
-          <HairlineList>
-            {AUTHOR_SKILL_GROUPS.map((group) => (
-              <HairlineRow
-                key={group.id}
-                className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8"
-              >
+        <div>
+          {AUTHOR_SKILL_GROUPS.map((group) => (
+            <ScrollReveal key={group.id} className="border-t border-border/60 last:border-b">
+              <HairlineRow className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8">
                 <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
                   {pickLocalized(group.label, locale)}
                 </span>
                 <span className="text-sm leading-relaxed text-foreground">{group.skills.join(' · ')}</span>
               </HairlineRow>
-            ))}
-          </HairlineList>
+            </ScrollReveal>
+          ))}
         </div>
-      </ScrollReveal>
+      </div>
     </section>
   )
 }
