@@ -26,7 +26,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', '/api/capabilities'],
         disallow: ['/api/', '/search-index/', ...buildProtectedRouteDisallowRules()],
       },
     ],

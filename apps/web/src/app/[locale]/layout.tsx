@@ -129,6 +129,7 @@ export default async function LocaleRootLayout({
       suppressHydrationWarning
     >
       <head>
+        <link rel="describedby" href="/llms.txt" type="text/markdown" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Static compile-time PALETTE_INIT_SCRIPT executed synchronously before first paint to prevent palette FOUC */}
         <script id="palette-init" dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
       </head>

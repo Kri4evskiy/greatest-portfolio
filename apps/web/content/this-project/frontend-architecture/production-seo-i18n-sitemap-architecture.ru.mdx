@@ -1,7 +1,7 @@
 ---
 title: "Архитектура Production SEO в Next.js 16: Strict Edge Auth Sitemap, Hreflang-матрица и OpenGraph"
 sidebarLabel: "Production SEO и Sitemap"
-summary: "Инженерный справочник по мультиязычному SEO в Next.js 16 за Strict Edge Auth Gate: единый контракт LOCALE_METADATA, гигиена sitemap/robots без редиректов 307, нативный next/root-params i18n, XSS-безопасный JSON-LD, OpenGraph-карточки и /llms.txt."
+summary: "Инженерный справочник по мультиязычному SEO в Next.js 16 за Strict Edge Auth Gate: единый контракт LOCALE_METADATA, гигиена sitemap/robots без редиректов 307, нативный next/root-params i18n, XSS-безопасный JSON-LD, OpenGraph-карточки и /llms.txt + /llms-full.txt."
 category: "this-project"
 format: "deep-dive"
 tags: ["seo", "nextjs", "i18n", "ssg", "sitemap", "architecture"]
@@ -84,13 +84,14 @@ Next.js выполняет **поверхностное слияние (shallow 
 
 1. **Строго публичный Sitemap (`apps/web/src/app/sitemap.ts`):**
    - Использует `export const dynamic = 'force-static'`.
-   - Включает **только публичные страницы** (`PUBLIC_SITEMAP_ROUTES`): `/` (`priority: 1.0`), `/architecture` (`0.9`) и `/cv` (`0.9`) во всех 3 локалях (`en`, `uk`, `ru`) с полным набором `alternates.languages` (`x-default`, `en`, `uk`, `ru`).
-   - Страницы `/knowledge-base/**` и `/system-status` намеренно не попадают в карту сайта.
-2. **Динамический Disallow (`apps/web/src/app/robots.ts`):**
+   - Включает **только публичные страницы** (`PUBLIC_SITEMAP_ROUTES`): `/` (`priority: 1.0`), `/architecture` (`0.9`), `/cv` (`0.9`) и `/privacy` (`0.4`) во всех 3 локалях (`en`, `uk`, `ru`) с полным набором `alternates.languages` (`x-default`, `en`, `uk`, `ru`).
+   - Страницы `/knowledge-base/**`, `/lab/**` и `/system-status` намеренно не попадают в карту сайта.
+2. **Динамический Disallow и разрешение `/api/capabilities` (`apps/web/src/app/robots.ts`):**
    - Использует `export const dynamic = 'force-static'`.
-   - `buildProtectedRouteDisallowRules()` проходит по `SUPPORTED_LOCALES` × `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base`, `/system-status`) и закрывает их наряду с `/api/` и `/search-index/` для `''`, `/ua` и `/ru`.
+   - `buildProtectedRouteDisallowRules()` проходит по `SUPPORTED_LOCALES` × `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base`, `/system-status`, `/lab`) и закрывает их наряду с `/api/` и `/search-index/` для `''`, `/ua` и `/ru`.
+   - Явно задаёт `allow: ['/', '/api/capabilities']`, чтобы добросовестные LLM-агенты могли читать живой JSON-пруф, а сам `GET /api/capabilities` отдаёт `X-Robots-Tag: noindex, nofollow`, чтобы поисковики не индексировали сырой JSON.
 3. **Точечный Matcher в `apps/web/src/proxy.ts`:**
-   - Служебные роуты метаданных (`sitemap.xml`, `robots.txt`, `llms.txt`, `icon`, `apple-icon`, `*opengraph-image*`, `manifest.webmanifest`) и same-origin прокси наблюдаемости (`monitoring`, `sentry-tunnel`, `ingest`) исключены из `config.matcher` вместе с белым списком расширений статики (`ico|png|...|webmanifest`).
+   - Служебные роуты метаданных (`sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `icon`, `apple-icon`, `*opengraph-image*`, `manifest.webmanifest`) и same-origin прокси наблюдаемости (`monitoring`, `sentry-tunnel`, `ingest`) исключены из `config.matcher` вместе с белым списком расширений статики (`ico|png|...|webmanifest`).
    - Мы сознательно **не** исключаем любой URL с точкой (`.*\\..*`), чтобы будущие слаги Базы Знаний с точками (например, `next.js-16`) не смогли случайно обойти Edge JWT-проверку.
 4. **Строгий HTTP 404 и Noindex:**
    - Неизвестные пути локали попадают в `app/[locale]/[...rest]/page.tsx` -> `notFound()` (`404`).
@@ -98,7 +99,7 @@ Next.js выполняет **поверхностное слияние (shallow 
 
 ---
 
-## 4. XSS-безопасный `JSON-LD`, локализованные `OG`-карточки и `/llms.txt`
+## 4. XSS-безопасный `JSON-LD`, локализованные `OG`-карточки и `/llms.txt` + `/llms-full.txt`
 
 ### Защищённая сериализация JSON-LD
 Даже внутри `<script type="application/ld+json">` неэкранированный символ `<` или разделители строк способны закрыть тег скрипта и создать XSS-вектор. Функция `serializeSafeJsonLd()` экранирует пять опасных последовательностей:
@@ -120,8 +121,10 @@ export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
 ### Локализованные OpenGraph-карточки (`EN / UA / RU`) с `Inter` TTF и офлайн-фолбеком
 Файл `apps/web/src/app/[locale]/opengraph-image.tsx` (`1200×630`, `generateStaticParams` по `SUPPORTED_LOCALES`) загружает TTF-шрифты `Inter` (`400` и `700`) с поддержкой кириллицы через `fetchGoogleFontTtf()` (`AbortSignal.timeout(4000)`) и кэширует промис в памяти. В изолированных Docker/CI-сборках без сети (`fonts.length === 0`) генератор автоматически откатывается на `OG_LOCALE_COPY.en` и `sans-serif`, исключая «квадратики» (`□□□`) вместо кириллицы.
 
-### Манифест для AI-поисковиков (`/llms.txt`)
-Роут `apps/web/src/app/llms.txt/route.ts` (`force-static`) отдаёт структурированное Markdown-досье: позиционирование, публичные входы (`/`, `/architecture`, `/cv`, `/privacy`, `/api/capabilities`), облачную топологию (`Vercel + Render + Neon Postgres + Upstash Redis`), 19 ADR и 4-уровневую пирамиду QA (`Vitest` unit/integration + NestJS `Supertest` HTTP E2E + live Postgres/Redis интеграция + `Playwright` POM), честно указывая, что `/knowledge-base/**`, `/lab/**` и `/system-status` защищены Email-Verified Edge JWT.
+### Пара для AI-обнаружения (`/llms.txt` и `/llms-full.txt`)
+Оба роута используют `dynamic = 'force-static'` и отдают `Content-Type: text/markdown; charset=utf-8` (ссылка discovery в `<head>`: `<link rel="describedby" href="/llms.txt" type="text/markdown" />`):
+- **`apps/web/src/app/llms.txt/route.ts`:** Строгий компактный индекс стандарта `llmstxt.org` v2.1 (`# H1`, `> blockquote`, `Base URL`, преамбула с `### Executive Snapshot`, `##`-списки строго по 1 ссылке и `## Optional` для `/ua`, `/ru`, `/privacy` и `/sitemap.xml`) со ссылками на `/llms-full.txt`, `/api/capabilities`, канонические EN-страницы, PDF-резюме и контакты — без `307`-ловушек на закрытые маршруты.
+- **`apps/web/src/app/llms-full.txt/route.ts`:** Полное инженерное досье в одном файле: позиционирование, облачная топология (`Vercel + Render + Neon Postgres + Upstash Redis`), точная структура `/api/capabilities`, 4-уровневая пирамида QA, коммерческий опыт, явное разделение стека проекта и прошлых компаний, образование и курсы, сертификаты, рекомендации LinkedIn, 19 ADR, 5 стендов `/lab` и вычитанные описания `THIS_PROJECT_PUBLIC_GUIDES` (общий SSoT с AI Concierge), с честным указанием, что `/knowledge-base/**`, `/lab/**` и `/system-status` защищены Email-Verified Edge JWT.
 
 ---
 
@@ -134,6 +137,6 @@ export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
 - **`307 Temporary Redirect`:** HTTP-редирект с сохранением метода и тела запроса; возвращается из `proxy.ts` при попытке неавторизованного доступа к закрытому маршруту.
 - **Crawl Budget (Краулинговый бюджет):** Лимит частоты и объёма обхода сайта поисковым роботом; деградирует, если в `sitemap.xml` лежат закрытые `307` или `404` ссылки.
 - **`robots.txt` (`robots.ts`):** Файл инструкций для поисковых роботов со списком запрещённых префиксов (`/api/`, `/search-index/`, приватных разделов) и ссылкой на `sitemap.xml`.
-- **`llms.txt`:** Стандарт Markdown-досье (`/llms.txt`), предоставляющий AI-агентам и нейропоиску компактное структурированное описание архитектуры и API проекта.
+- **`llms.txt` / `llms-full.txt`:** Двухуровневая пара Markdown-манифестов `llmstxt.org` — `/llms.txt` даёт компактный валидный индекс навигации, а `/llms-full.txt` содержит полное досье архитектуры и возможностей проекта в одном файле.
 - **Open Graph (`og:*`):** Протокол метатегов (`og:title`, `og:locale`, `og:image`), по которому Telegram, Slack, LinkedIn и X рисуют карточки ссылок.
 - **Edge Proxy (`proxy.ts`):** Периферийный перехватчик запросов в Next.js 16, исполняемый до рендера страниц для i18n-маршрутизации и криптографической проверки HS256 JWT.

@@ -11,7 +11,7 @@ Operational guide for `apps/web` (`Next.js 16`, `React 19 Compiler`, `FSD-Modula
   - `/[locale]/privacy`: Static privacy policy (OAuth & GDPR).
   - `/[locale]/auth/{verify-email,reset-password}`: Public `noindex` token-handling pages (`replaceState` scrubbing).
 - **Edge-protected routes (`apps/web/src/proxy.ts`):** `/[locale]/knowledge-base*`, `/[locale]/system-status*`, `/[locale]/lab*`.
-- **Static & tunnel routes:** `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/search-index/[locale]`, `/monitoring`, `/sentry-tunnel`, `/ingest/*` (PostHog rewrite).
+- **Static & tunnel routes:** `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, `/search-index/[locale]`, `/monitoring`, `/sentry-tunnel`, `/ingest/*` (PostHog rewrite).
 
 ## 2. i18n (`next-intl`) & SEO
 

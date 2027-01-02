@@ -15,6 +15,8 @@
   &nbsp;·&nbsp;
   <a href="https://greatest-workfolio.vercel.app/llms.txt"><code>/llms.txt</code></a>
   &nbsp;·&nbsp;
+  <a href="https://greatest-workfolio.vercel.app/llms-full.txt"><code>/llms-full.txt</code></a>
+  &nbsp;·&nbsp;
   <a href="https://greatest-workfolio.vercel.app/api/capabilities"><code>/api/capabilities</code></a>
 </p>
 

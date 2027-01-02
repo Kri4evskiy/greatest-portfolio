@@ -34,7 +34,8 @@ apps/web/
     │   ├── global-error.tsx              # Глобальный Error Boundary (аварийный fallback всего <html>)
     │   ├── icon.tsx                      # Статическая фавиконка 32×32 (Obsidian Terminal Prompt >_)
     │   ├── apple-icon.tsx                # Иконка 180×180 для Apple / мобильных закладок
-    │   ├── llms.txt/route.ts             # Статический SSG AI-манифест /llms.txt для LLM-поисковиков (force-static)
+    │   ├── llms.txt/route.ts             # Компактный SSG-индекс /llms.txt по стандарту llmstxt.org (text/markdown, force-static)
+    │   ├── llms-full.txt/route.ts        # Полное SSG инженерное досье /llms-full.txt для LLM-агентов (text/markdown, force-static)
     │   ├── monitoring/route.ts           # Same-origin stealth Sentry v11 туннель (/monitoring ➔ @sentry/nextjs/tunnel, обход AdBlock & SSRF)
     │   ├── sentry-tunnel/route.ts        # Типизированный managed tunnel handler для Vercel builds (предотвращает генерацию untyped route.js)
     │   ├── robots.ts                     # Статический SSG /robots.txt (force-static)
@@ -189,22 +190,22 @@ apps/web/
 
 ### Основные маршруты (`apps/web/src/app`)
 
-| Маршрут                              | Тип рендеринга                | Назначение                                                                                      |
-| :----------------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------------- |
-| `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero, KPI, Core Stack, D3 Timeline, Experience, Endorsements, CTA   |
-| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Header + Bento, 19 ADR Tech Radar, `this-project` кейсы, Backlog |
-| `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим            |
-| `/[locale]/privacy`                  | `SSG`                         | Публичная политика конфиденциальности (Google/GitHub OAuth & GDPR)                              |
-| `/[locale]/auth/*`                   | `SSG` (`noindex`)             | Подтверждение email (`verify-email`) и сброс пароля (`reset-password`) с `replaceState`         |
-| `/[locale]/system-status`            | `SSG` + Edge JWT              | Инспектор API: матрица `/api/capabilities`, Cursor-лог событий (`SSE`), Offset-рейтинг и FinOps |
-| `/[locale]/lab` и `/lab/[slug]`      | `SSG` + Edge JWT              | Интерактивная лаборатория (5 живых стендов, `next/dynamic ssr: false`, Zero-JS гайды)           |
-| `/[locale]/knowledge-base`           | `SSG` + Edge JWT              | Обзорный каталог Базы Знаний с фильтром по категориям, форматам и `#тегам`                      |
-| `/[locale]/knowledge-base/[...slug]` | `SSG` + Edge JWT              | Универсальный catch-all роут: хабы тем, вкладки подтем и статьи с `TOC` и метриками             |
-| `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout             |
-| `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)           |
-| `/llms.txt`                          | Static Route (`force-static`) | Машиночитаемый Markdown-паспорт портфолио, 19 ADR и каталога статей для AI-агентов              |
-| `/monitoring` и `/sentry-tunnel`     | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)          |
-| `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                        |
+| Маршрут                              | Тип рендеринга                | Назначение                                                                                         |
+| :----------------------------------- | :---------------------------- | :------------------------------------------------------------------------------------------------- |
+| `/[locale]` (`/`, `/ua`, `/ru`)      | `SSG`                         | Главная страница Workfolio: Hero, KPI, Core Stack, D3 Timeline, Experience, Endorsements, CTA      |
+| `/[locale]/architecture`             | `SSG`                         | Публичная витрина архитектуры: Header + Bento, 19 ADR Tech Radar, `this-project` кейсы, Backlog    |
+| `/[locale]/cv`                       | `SSG`                         | Страница резюме: встроенный просмотр `public/cv/*.pdf` и структурированный ATS-режим               |
+| `/[locale]/privacy`                  | `SSG`                         | Публичная политика конфиденциальности (Google/GitHub OAuth & GDPR)                                 |
+| `/[locale]/auth/*`                   | `SSG` (`noindex`)             | Подтверждение email (`verify-email`) и сброс пароля (`reset-password`) с `replaceState`            |
+| `/[locale]/system-status`            | `SSG` + Edge JWT              | Инспектор API: матрица `/api/capabilities`, Cursor-лог событий (`SSE`), Offset-рейтинг и FinOps    |
+| `/[locale]/lab` и `/lab/[slug]`      | `SSG` + Edge JWT              | Интерактивная лаборатория (5 живых стендов, `next/dynamic ssr: false`, Zero-JS гайды)              |
+| `/[locale]/knowledge-base`           | `SSG` + Edge JWT              | Обзорный каталог Базы Знаний с фильтром по категориям, форматам и `#тегам`                         |
+| `/[locale]/knowledge-base/[...slug]` | `SSG` + Edge JWT              | Универсальный catch-all роут: хабы тем, вкладки подтем и статьи с `TOC` и метриками                |
+| `/[locale]/[...rest]`                | `RSC` (`notFound()`)          | Перехват неизвестных URL внутри локали с рендером `[locale]/not-found.tsx` в layout                |
+| `/robots.txt` и `/sitemap.xml`       | Static Route (`force-static`) | SSG-правила индексации и мультиязычная карта сайта с матрицей `hreflang` (`en/uk/ru`)              |
+| `/llms.txt` и `/llms-full.txt`       | Static Route (`force-static`) | `text/markdown` пара по `llmstxt.org`: компактный индекс и полное инженерное досье (19 ADR, гайды) |
+| `/monitoring` и `/sentry-tunnel`     | Dynamic Route (`POST`)        | Same-origin Sentry v11 туннель (`@sentry/nextjs/tunnel`, обход AdBlock + без кук/SSRF)             |
+| `/search-index/[locale]`             | Static Route (`force-static`) | Предсобранный JSON-индекс для мгновенного поиска `Cmd+K`                                           |
 
 ### Команды разработки
 

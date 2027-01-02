@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Optional } from '@nestjs/common'
+import { Controller, Get, Header, Inject, Optional } from '@nestjs/common'
 import { SkipThrottle } from '@nestjs/throttler'
 import { type SystemCapabilities, SystemCapabilitiesSchema } from '@repo/shared-schemas'
 import { appConfig } from './config/app.config.js'
@@ -31,6 +31,7 @@ export class AppController {
     }
   }
 
+  @Header('X-Robots-Tag', 'noindex, nofollow')
   @Get('capabilities')
   async getCapabilities(): Promise<SystemCapabilities> {
     const telemetryTcpConnected = await this.telemetry.checkMicroserviceConnected()

@@ -48,6 +48,6 @@ pnpm run build && pnpm run test:e2e        # Full-Stack Playwright E2E against p
 
 ## 5. Test Count Zero-Drift Rule
 
-1. Keep exact Vitest file/test counts strictly in **two places only**: `apps/web/src/app/llms.txt/route.ts` and `.agents/tech-debt-backlog.md` (Production Baseline line).
+1. Keep exact Vitest file/test counts strictly in **two places only**: `apps/web/src/app/llms-full.txt/route.ts` and `.agents/tech-debt-backlog.md` (Production Baseline line).
 2. After adding/removing tests, run `pnpm run test`, sum `Test Files` and `Tests` across `@repo/shared-schemas`, `@repo/telemetry-ms`, `@repo/api`, and `@repo/web`, and update both files in the same commit.
 3. Never hardcode exact test counts in `README.md`, `apps/*/README.md`, `engineering-roadmap.ts`, or `.mdx` articles.

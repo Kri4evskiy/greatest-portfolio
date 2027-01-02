@@ -37,6 +37,20 @@ describe('AppController (/api/health & /api/capabilities)', () => {
     expect(Reflect.getMetadata(skipThrottleKey as string, AppController.prototype.check)).toBe(true)
   })
 
+  it('marks GET /api/capabilities with X-Robots-Tag: noindex, nofollow', () => {
+    const metadataKeys = Reflect.getMetadataKeys(AppController.prototype.getCapabilities) as unknown[]
+    const headersKey = metadataKeys.find((key): key is string => typeof key === 'string' && key.includes('__headers__'))
+    expect(headersKey).toBeDefined()
+    const headers = Reflect.getMetadata(headersKey as string, AppController.prototype.getCapabilities) as Array<{
+      name: string
+      value: string
+    }>
+    expect(headers).toContainEqual({
+      name: 'X-Robots-Tag',
+      value: 'noindex, nofollow',
+    })
+  })
+
   it('reports telemetryMode=in-process-fallback when TCP microservice is disconnected', async () => {
     const prisma = {
       isDatabaseConnected: vi.fn().mockReturnValue(false),

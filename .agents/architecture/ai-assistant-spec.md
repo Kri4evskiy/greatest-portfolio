@@ -263,7 +263,7 @@ Both articles are written as **deep, unrestricted-length learning blueprints & r
 
 1. `apps/web/src/app/[locale]/privacy/page.tsx` + `messages/{en,ru,uk}/auth.json` (`kb_ai_guest_id` in `cookieRows`; `Cloudflare Turnstile` & `AI Inference Providers` in `processorRows`).
 2. `SECURITY.md` + `apps/web/content/this-project/security/compliance-reality-check-gdpr-soc2-owasp-finops.ru.mdx` (synced `en`/`ru`/`uk`).
-3. `apps/web/src/app/llms.txt/route.ts` (public AI Assistant, `/api/ai/*`, updated Vitest test count).
+3. `apps/web/src/app/llms.txt/route.ts` and `apps/web/src/app/llms-full.txt/route.ts` (public AI Assistant, `/api/capabilities`, updated Vitest test count).
 4. `apps/web/src/entities/engineering-roadmap/engineering-roadmap.ts` & `.agents/tech-debt-backlog.md`.
 5. `apps/web/README.md` & `apps/api/README.md`.
 
@@ -284,6 +284,6 @@ Both articles are written as **deep, unrestricted-length learning blueprints & r
 Whenever portfolio facts or architecture evolve, keep the read-only AI Assistant accurate by updating ONLY the affected SSoT files (triggered by root `AGENTS.md` Docs Sync Checklist #5):
 
 - **CV, Contacts, Education, Commercial Experience, or `this-project/*` MDX guides added/edited:** update `packages/shared-schemas/src/workfolio-profile.schema.ts` (`AUTHOR_PROFILE`, `AUTHOR_SKILL_GROUPS`, `COMMERCIAL_EXPERIENCE`, `THIS_PROJECT_PUBLIC_GUIDES`), rebuild `@repo/shared-schemas`, and sync `apps/api/src/modules/ai/data/curated-starter-answers.ts` if featured companies/metrics changed.
-- **New public route, `/lab` sandbox, or workspace capability:** update `AI_PUBLIC_ROUTES` in `apps/api/src/modules/ai/ai.constants.ts`, `buildStaticCoreProfile()` in `apps/api/src/modules/ai/services/ai-context-builder.service.ts`, `curated-starter-answers.ts`, and `apps/web/src/app/llms.txt/route.ts`.
+- **New public route, `/lab` sandbox, or workspace capability:** update `AI_PUBLIC_ROUTES` in `apps/api/src/modules/ai/ai.constants.ts`, `buildStaticCoreProfile()` in `apps/api/src/modules/ai/services/ai-context-builder.service.ts`, `curated-starter-answers.ts`, `apps/web/src/app/llms.txt/route.ts`, and `apps/web/src/app/llms-full.txt/route.ts`.
 - **New technical domain keywords in RU/UK:** add compact technical stem aliases to `CROSS_LINGUAL_TECH_ALIASES` in `apps/api/src/modules/ai/utils/ai-grounding-lexicon.ts` (`MiniSearch` BM25/TF-IDF, zero stopword list) so Cyrillic visitor prompts continue matching English-only `THIS_PROJECT_PUBLIC_GUIDES` summaries, and bump `AI_CACHE_PROMPT_EPOCH` in `apps/api/src/modules/ai/ai.constants.ts` when changing `STATIC_SYSTEM_RULES`.
 - **Provider model or quota limit change:** update `DEFAULT_AI_MODELS` in `apps/api/src/config/app.config.ts` and/or `AI_PROVIDER_PROFILES` in `packages/shared-schemas/src/ai.schema.ts` (rebuild `@repo/shared-schemas`), then verify `apps/web/messages/{en,ru,uk}/ai-assistant.json` descriptions still match.

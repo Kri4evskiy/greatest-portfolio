@@ -1,7 +1,7 @@
 ---
 title: "Production SEO in Next.js 16: Strict Edge Auth Sitemap, Locale Hreflang Matrix & OpenGraph"
 sidebarLabel: "Production SEO & Sitemap"
-summary: "Complete blueprint for multilingual SEO in Next.js 16 under a Strict Edge Auth Gate: LOCALE_METADATA single source of truth, zero-307 public sitemap/robots hygiene, native next/root-params i18n, XSS-safe JSON-LD, Inter TTF OpenGraph cards, and /llms.txt."
+summary: "Complete blueprint for multilingual SEO in Next.js 16 under a Strict Edge Auth Gate: LOCALE_METADATA single source of truth, zero-307 public sitemap/robots hygiene, native next/root-params i18n, XSS-safe JSON-LD, Inter TTF OpenGraph cards, and /llms.txt + /llms-full.txt."
 category: "this-project"
 format: "deep-dive"
 tags: ["seo", "nextjs", "i18n", "ssg", "sitemap", "architecture"]
@@ -84,13 +84,14 @@ If `sitemap.xml` advertises routes guarded by Edge authentication, Googlebot was
 
 1. **Strict Public Sitemap (`apps/web/src/app/sitemap.ts`):**
    - Marked `export const dynamic = 'force-static'`.
-   - Emits **strictly public routes** (`PUBLIC_SITEMAP_ROUTES`): `/` (`priority: 1.0`), `/architecture` (`0.9`), and `/cv` (`0.9`) across `en`, `uk`, and `ru` with full `alternates.languages` (`x-default`, `en`, `uk`, `ru`).
-   - Excluded: `/knowledge-base/**` and `/system-status` (protected by Edge JWT).
-2. **Dynamic Protected Disallow (`apps/web/src/app/robots.ts`):**
+   - Emits **strictly public routes** (`PUBLIC_SITEMAP_ROUTES`): `/` (`priority: 1.0`), `/architecture` (`0.9`), `/cv` (`0.9`), and `/privacy` (`0.4`) across `en`, `uk`, and `ru` with full `alternates.languages` (`x-default`, `en`, `uk`, `ru`).
+   - Excluded: `/knowledge-base/**`, `/lab/**`, and `/system-status` (protected by Edge JWT).
+2. **Dynamic Protected Disallow & Capabilities Allow (`apps/web/src/app/robots.ts`):**
    - Marked `export const dynamic = 'force-static'`.
-   - `buildProtectedRouteDisallowRules()` iterates `SUPPORTED_LOCALES` × `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base`, `/system-status`), outputting explicit `disallow` rules alongside `/api/` and `/search-index/` across `''`, `/ua`, and `/ru`.
+   - `buildProtectedRouteDisallowRules()` iterates `SUPPORTED_LOCALES` × `PROTECTED_ROUTE_PREFIXES` (`/knowledge-base`, `/system-status`, `/lab`), outputting explicit `disallow` rules alongside `/api/` and `/search-index/` across `''`, `/ua`, and `/ru`.
+   - Explicitly sets `allow: ['/', '/api/capabilities']` so compliant LLM agents can read the live JSON proof endpoint while `GET /api/capabilities` sends `X-Robots-Tag: noindex, nofollow` so search engines never index raw JSON.
 3. **Explicit Proxy Matcher Exclusions (`apps/web/src/proxy.ts`):**
-   - Metadata routes (`sitemap.xml`, `robots.txt`, `llms.txt`, `icon`, `apple-icon`, `*opengraph-image*`, `manifest.webmanifest`) and same-origin telemetry proxies (`monitoring`, `sentry-tunnel`, `ingest`) are explicitly excluded in `config.matcher` alongside known static file extensions (`ico|png|...|webmanifest`).
+   - Metadata routes (`sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `icon`, `apple-icon`, `*opengraph-image*`, `manifest.webmanifest`) and same-origin telemetry proxies (`monitoring`, `sentry-tunnel`, `ingest`) are explicitly excluded in `config.matcher` alongside known static file extensions (`ico|png|...|webmanifest`).
    - We intentionally avoid a blanket `.*\\..*` dot exclusion so future Knowledge Base slugs containing dots (e.g., `next.js-16`) can never accidentally bypass Edge JWT protection.
 4. **Strict HTTP 404 & Noindex Hygiene:**
    - Unmatched locale paths hit `app/[locale]/[...rest]/page.tsx` -> `notFound()` (`404`).
@@ -98,7 +99,7 @@ If `sitemap.xml` advertises routes guarded by Edge authentication, Googlebot was
 
 ---
 
-## 4. XSS-Safe `JSON-LD`, Localized `OG` Cards & `/llms.txt`
+## 4. XSS-Safe `JSON-LD`, Localized `OG` Cards & `/llms.txt` + `/llms-full.txt`
 
 ### Hardened JSON-LD Serialization
 Even inside `<script type="application/ld+json">`, unescaped `<` or line separators can break out of script tags or trigger XSS if user/MDX metadata ever contains `</script>`. `serializeSafeJsonLd()` neutralizes all five hazardous sequences:
@@ -120,8 +121,10 @@ export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
 ### Localized OpenGraph Cards (`EN / UA / RU`) with `Inter` TTF & Offline Fallback
 `apps/web/src/app/[locale]/opengraph-image.tsx` (`1200×630`, `generateStaticParams` over `SUPPORTED_LOCALES`) loads Cyrillic-capable `Inter` `.ttf` fonts (`400` and `700`) via `fetchGoogleFontTtf()` (`AbortSignal.timeout(4000)`) with module-level promise caching. In air-gapped CI/Docker builds where fonts cannot be fetched (`fonts.length === 0`), it falls back to `OG_LOCALE_COPY.en` and `sans-serif` so Satori never renders missing-glyph tofu boxes (`□□□`).
 
-### AI Discovery Manifest (`/llms.txt`)
-`apps/web/src/app/llms.txt/route.ts` (`force-static`) serves a machine-readable Markdown dossier covering executive positioning, `/`, `/architecture`, `/cv`, `/privacy`, `/api/capabilities`, cloud topology (`Vercel + Render + Neon Postgres + Upstash Redis`), the 19 ADRs, and the 4-tier automated QA pyramid (`Vitest` unit/integration + NestJS `Supertest` HTTP E2E + live Postgres/Redis integration + `Playwright` POM), while accurately documenting that `/knowledge-base/**`, `/lab/**`, and `/system-status` require Email-Verified Edge JWT access.
+### AI Discovery Pair (`/llms.txt` & `/llms-full.txt`)
+Both routes run with `dynamic = 'force-static'` and serve `Content-Type: text/markdown; charset=utf-8` (advertised from `<head>` via `<link rel="describedby" href="/llms.txt" type="text/markdown" />`):
+- **`apps/web/src/app/llms.txt/route.ts`:** Strict `llmstxt.org` v2.1 compact index (`# H1`, `> blockquote`, `Base URL`, preamble with `### Executive Snapshot`, single-link `##` file lists, and `## Optional` for `/ua`, `/ru`, `/privacy`, and `/sitemap.xml`) linking directly to `/llms-full.txt`, `/api/capabilities`, canonical EN pages, PDF CVs, and contacts — zero `307` traps to protected routes.
+- **`apps/web/src/app/llms-full.txt/route.ts`:** Complete single-file engineering dossier covering executive positioning, cloud topology (`Vercel + Render + Neon Postgres + Upstash Redis`), accurate `/api/capabilities` payload shape, 4-tier automated QA pyramid, commercial experience, explicit project vs career stack separation, education/courses, certifications, LinkedIn endorsements, all 19 ADRs, the 5 `/lab` sandboxes, and curated `THIS_PROJECT_PUBLIC_GUIDES` summaries (shared SSoT with the AI Concierge), while documenting that `/knowledge-base/**`, `/lab/**`, and `/system-status` require Email-Verified Edge JWT access.
 
 ---
 
@@ -134,6 +137,6 @@ export function serializeSafeJsonLd(payload: Record<string, unknown>): string {
 - **`307 Temporary Redirect`:** HTTP redirect preserving method/body semantics; returned by `proxy.ts` when an unauthenticated crawler or guest requests an Edge-protected route.
 - **Crawl Budget:** The finite rate and page count search engine bots allocate to indexing a domain; wasted when sitemaps point bots at gated `307` or `404` URLs.
 - **`robots.txt` (`robots.ts`):** Crawler directive file specifying disallowed path prefixes (`/api/`, `/search-index/`, protected routes) and pointing to `sitemap.xml`.
-- **`llms.txt`:** Emerging Markdown endpoint (`/llms.txt`) providing LLM agents and AI search crawlers with structured, token-efficient project architecture and capability summaries.
+- **`llms.txt` / `llms-full.txt`:** Two-tier `llmstxt.org` Markdown discovery pair — `/llms.txt` provides a compact spec-compliant navigation index, while `/llms-full.txt` supplies the complete single-file architecture and capability dossier for LLM agents.
 - **Open Graph (`og:*`):** Metadata tags (`og:title`, `og:locale`, `og:image`) consumed by Slack, Telegram, LinkedIn, and X to generate rich link preview cards.
 - **Edge Proxy (`proxy.ts`):** Next.js 16 edge request interceptor running before page/route execution to enforce locale routing and HS256 JWT route gating.
