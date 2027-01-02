@@ -8,7 +8,7 @@ import type { MouseEvent } from 'react'
 import { useState } from 'react'
 import { Link } from '@/shared/i18n/navigation'
 import { APP_ROUTES, type AppStaticRoute, isRouteActive } from '@/shared/routes/app-routes'
-import { HEADER_OVERVIEW_ROUTES, HEADER_PRIMARY_ROUTES } from './header-nav-config'
+import { HEADER_OVERVIEW_ROUTES, HEADER_PRIMARY_ROUTES, type PrimaryNavRouteConfig } from './header-nav-config'
 
 interface HeaderDesktopNavProps {
   readonly pathname: string
@@ -29,6 +29,44 @@ export function HeaderDesktopNav({
   const isHomeActive = isRouteActive(pathname, APP_ROUTES.home)
   const isArchitectureActive = isRouteActive(pathname, APP_ROUTES.architecture)
   const isOverviewActive = isHomeActive || isArchitectureActive
+
+  const publicRoutes = HEADER_PRIMARY_ROUTES.filter((item) => !item.protectedRoute)
+  const workspaceRoutes = HEADER_PRIMARY_ROUTES.filter((item) => item.protectedRoute)
+
+  const renderRouteLink = (item: PrimaryNavRouteConfig) => {
+    const isActive = isRouteActive(pathname, item.href, item.matchPrefix)
+    const showSubtleLock = Boolean(item.protectedRoute && !isUnlocked && !isSessionChecking)
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={isActive ? 'page' : undefined}
+        onClick={item.protectedRoute ? (event) => onProtectedLinkClick(event, item.href) : undefined}
+        className={`relative flex h-full items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-3 xl:text-[13px] ${
+          isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        {item.liveDot ? (
+          <span aria-hidden="true" className="relative flex h-1.5 w-1.5 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-70" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
+          </span>
+        ) : null}
+        {item.compactLabelKey ? (
+          <>
+            <span className="xl:hidden">{t(item.compactLabelKey)}</span>
+            <span className="hidden xl:inline">{t(item.labelKey)}</span>
+          </>
+        ) : (
+          <span>{t(item.labelKey)}</span>
+        )}
+        {showSubtleLock ? <Lock aria-hidden="true" className="h-2.5 w-2.5 shrink-0 opacity-55" /> : null}
+        {isActive ? (
+          <span aria-hidden="true" className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-brand-accent" />
+        ) : null}
+      </Link>
+    )
+  }
 
   return (
     <nav aria-label="Primary" className="hidden h-full items-center gap-1 lg:flex xl:gap-2">
@@ -92,41 +130,10 @@ export function HeaderDesktopNav({
         </PopoverContent>
       </Popover>
 
-      {/* Primary Route Links */}
-      {HEADER_PRIMARY_ROUTES.map((item) => {
-        const isActive = isRouteActive(pathname, item.href, item.matchPrefix)
-        const showSubtleLock = Boolean(item.protectedRoute && !isUnlocked && !isSessionChecking)
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isActive ? 'page' : undefined}
-            onClick={item.protectedRoute ? (event) => onProtectedLinkClick(event, item.href) : undefined}
-            className={`relative flex h-full items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-3 xl:text-[13px] ${
-              isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {item.liveDot ? (
-              <span aria-hidden="true" className="relative flex h-1.5 w-1.5 shrink-0">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />
-              </span>
-            ) : null}
-            {item.compactLabelKey ? (
-              <>
-                <span className="xl:hidden">{t(item.compactLabelKey)}</span>
-                <span className="hidden xl:inline">{t(item.labelKey)}</span>
-              </>
-            ) : (
-              <span>{t(item.labelKey)}</span>
-            )}
-            {showSubtleLock ? <Lock aria-hidden="true" className="h-2.5 w-2.5 shrink-0 opacity-55" /> : null}
-            {isActive ? (
-              <span aria-hidden="true" className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-brand-accent" />
-            ) : null}
-          </Link>
-        )
-      })}
+      {/* Primary Route Links: Public Portfolio | Protected Workspace */}
+      {publicRoutes.map(renderRouteLink)}
+      <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-border/60 xl:mx-1" />
+      {workspaceRoutes.map(renderRouteLink)}
     </nav>
   )
 }

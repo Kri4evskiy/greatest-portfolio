@@ -41,6 +41,10 @@ export const HEADER_OVERVIEW_ROUTES: readonly OverviewRouteConfig[] = [
 
 export const HEADER_PRIMARY_ROUTES: readonly PrimaryNavRouteConfig[] = [
   {
+    href: APP_ROUTES.cv,
+    labelKey: 'routes.cv',
+  },
+  {
     href: APP_ROUTES.knowledgeBase,
     labelKey: 'routes.knowledgeBase',
     compactLabelKey: 'routes.knowledgeBaseCompact',
@@ -48,8 +52,10 @@ export const HEADER_PRIMARY_ROUTES: readonly PrimaryNavRouteConfig[] = [
     protectedRoute: true,
   },
   {
-    href: APP_ROUTES.cv,
-    labelKey: 'routes.cv',
+    href: APP_ROUTES.lab,
+    labelKey: 'routes.lab',
+    matchPrefix: true,
+    protectedRoute: true,
   },
   {
     href: APP_ROUTES.systemStatus,
@@ -57,12 +63,6 @@ export const HEADER_PRIMARY_ROUTES: readonly PrimaryNavRouteConfig[] = [
     matchPrefix: true,
     protectedRoute: true,
     liveDot: true,
-  },
-  {
-    href: APP_ROUTES.lab,
-    labelKey: 'routes.lab',
-    matchPrefix: true,
-    protectedRoute: true,
   },
 ] as const
 
