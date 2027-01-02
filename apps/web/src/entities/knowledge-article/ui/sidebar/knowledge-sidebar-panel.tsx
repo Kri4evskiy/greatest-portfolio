@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl'
 import type { KnowledgeTreeFolderNode } from '@/entities/knowledge-content'
 import { prefetchKnowledgeSearchIndex } from '@/shared/api/search-index-client'
 import { Link } from '@/shared/i18n/navigation'
-import { APP_ROUTES, isRouteActive } from '@/shared/routes/app-routes'
+import { APP_ROUTES, isRouteActive, normalizeRoutePathname } from '@/shared/routes/app-routes'
 import { KnowledgeTreeItem } from './knowledge-tree-item'
 
 interface KnowledgeSidebarPanelProps {
@@ -37,7 +37,7 @@ export function KnowledgeSidebarPanel({
 }: KnowledgeSidebarPanelProps) {
   const t = useTranslations('KnowledgeBase')
   const toggleAllLabel = hasAnyExpanded ? t('collapseAllTree') : t('expandAllTree')
-  const isOverviewActive = isRouteActive(pathname, APP_ROUTES.knowledgeBase)
+  const isOverviewActive = isRouteActive(normalizeRoutePathname(pathname), APP_ROUTES.knowledgeBase)
 
   const toggleAllButton = (
     <Button
@@ -81,7 +81,13 @@ export function KnowledgeSidebarPanel({
         <div className="flex items-center gap-1">
           <Link
             href={APP_ROUTES.knowledgeBase}
-            onClick={() => {
+            aria-current={isOverviewActive ? 'page' : undefined}
+            onClick={(event) => {
+              const isModifiedClick =
+                event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
+              if (isOverviewActive && !isModifiedClick) {
+                event.preventDefault()
+              }
               if (closeOnSelect) onSelectLeaf()
             }}
             className={`flex min-w-0 flex-1 items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${

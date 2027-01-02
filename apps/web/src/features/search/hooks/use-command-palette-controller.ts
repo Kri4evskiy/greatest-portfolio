@@ -9,9 +9,14 @@ import {
   loadKnowledgeSearchIndex,
 } from '@/shared/api/search-index-client'
 import { useCachedAuth } from '@/shared/hooks/use-cached-auth'
-import { useRouter } from '@/shared/i18n/navigation'
+import { usePathname, useRouter } from '@/shared/i18n/navigation'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
-import { APP_ROUTES, buildKnowledgeBasePath, isProtectedRoutePath } from '@/shared/routes/app-routes'
+import {
+  APP_ROUTES,
+  buildKnowledgeBasePath,
+  isProtectedRoutePath,
+  normalizeRoutePathname,
+} from '@/shared/routes/app-routes'
 import { useCommandPaletteInitialQuery, useIsCommandPaletteOpen, useUIActions } from '@/shared/store/use-ui-store'
 import {
   createKnowledgeSearchEngine,
@@ -22,6 +27,7 @@ import {
 
 export function useCommandPaletteController(locale: SupportedLocale) {
   const t = useTranslations('KnowledgeBase')
+  const pathname = usePathname()
   const router = useRouter()
   const { isUnlocked } = useCachedAuth()
 
@@ -151,36 +157,57 @@ export function useCommandPaletteController(locale: SupportedLocale) {
     (entry: PaletteEntry) => {
       closePalette()
 
+      const currentPath = normalizeRoutePathname(pathname)
+      const scrollToInPageHash = (hashId: string) => {
+        const element = document.getElementById(hashId)
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+        const nextHash = `#${hashId}`
+        if (window.location.hash !== nextHash) {
+          window.history.replaceState(null, '', nextHash)
+        }
+      }
+      const navigateToRoute = (targetPath: string, hashId?: string) => {
+        if (normalizeRoutePathname(targetPath) === currentPath) {
+          if (hashId) {
+            scrollToInPageHash(hashId)
+          }
+          return
+        }
+        router.push(hashId ? `${targetPath}#${hashId}` : targetPath)
+      }
+
       if (entry.kind === 'quick-action') {
-        if (entry.actionType === 'cv-home') router.push(APP_ROUTES.home)
-        else if (entry.actionType === 'cv-pdf') router.push(APP_ROUTES.cv)
+        if (entry.actionType === 'cv-home') navigateToRoute(APP_ROUTES.home)
+        else if (entry.actionType === 'cv-pdf') navigateToRoute(APP_ROUTES.cv)
         else if (entry.actionType === 'system-status') {
-          if (isUnlocked) router.push(APP_ROUTES.systemStatus)
+          if (isUnlocked) navigateToRoute(APP_ROUTES.systemStatus)
           else openAuthModal(APP_ROUTES.systemStatus)
-        } else if (entry.actionType === 'tech-radar') router.push(`${APP_ROUTES.architecture}#tech-radar`)
-        else if (entry.actionType === 'roadmap') router.push(`${APP_ROUTES.architecture}#roadmap`)
+        } else if (entry.actionType === 'tech-radar') navigateToRoute(APP_ROUTES.architecture, 'tech-radar')
+        else if (entry.actionType === 'roadmap') navigateToRoute(APP_ROUTES.architecture, 'roadmap')
         else if (entry.actionType === 'kb-overview') {
-          if (isUnlocked) router.push(APP_ROUTES.knowledgeBase)
+          if (isUnlocked) navigateToRoute(APP_ROUTES.knowledgeBase)
           else openAuthModal(APP_ROUTES.knowledgeBase)
         }
         return
       }
 
       const baseArticlePath = buildKnowledgeBasePath(entry.item.routePath)
-      const hashSuffix = entry.matchedHeading ? `#${entry.matchedHeading.id}` : ''
-      const targetHref = `${baseArticlePath}${hashSuffix}`
+      const matchedHeadingId = entry.matchedHeading?.id
+      const targetHref = matchedHeadingId ? `${baseArticlePath}#${matchedHeadingId}` : baseArticlePath
       trackEvent(CLIENT_ANALYTICS_EVENTS.commandPaletteArticleSelected, {
         routePath: entry.item.routePath,
         query: query.trim(),
       })
 
       if (isUnlocked || !isProtectedRoutePath(baseArticlePath)) {
-        router.push(targetHref)
+        navigateToRoute(baseArticlePath, matchedHeadingId)
       } else {
         openAuthModal(targetHref)
       }
     },
-    [closePalette, isUnlocked, openAuthModal, query, router],
+    [closePalette, isUnlocked, openAuthModal, pathname, query, router],
   )
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

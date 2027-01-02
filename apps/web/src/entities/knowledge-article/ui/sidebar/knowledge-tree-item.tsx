@@ -13,7 +13,7 @@ import { ChevronRight, Folder, FolderOpen, Layers, Sparkles } from 'lucide-react
 import type { ReactElement } from 'react'
 import type { KnowledgeTreeFolderNode, KnowledgeTreeNode } from '@/entities/knowledge-content'
 import { Link } from '@/shared/i18n/navigation'
-import { buildKnowledgeBasePath } from '@/shared/routes/app-routes'
+import { buildKnowledgeBasePath, normalizeRoutePathname } from '@/shared/routes/app-routes'
 import { useIsKbFolderExpanded, useUIActions } from '@/shared/store/use-ui-store'
 
 interface OptionalTooltipProps {
@@ -46,19 +46,25 @@ export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSele
   // Level 3 (or deepest leaf): Article inside a Subtopic — zero Zustand subscriptions needed
   if (node.type === 'article') {
     const href = buildKnowledgeBasePath(node.article.routePath)
-    const isActive = pathname === href
+    const isActive = normalizeRoutePathname(pathname) === normalizeRoutePathname(href)
 
     return (
       <OptionalTooltip disabled={closeOnSelect} content={node.article.title}>
         <Link
           href={href}
           prefetch={false}
-          onClick={() => {
+          aria-current={isActive ? 'page' : undefined}
+          onClick={(event) => {
+            const isModifiedClick =
+              event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
+            if (isActive && !isModifiedClick) {
+              event.preventDefault()
+            }
             if (closeOnSelect) onSelectLeaf()
           }}
           className={`group flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors ${
             isActive
-              ? 'bg-brand-accent/10 font-medium text-brand-accent'
+              ? 'cursor-default bg-brand-accent/10 font-medium text-brand-accent'
               : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
           }`}
         >
@@ -99,8 +105,10 @@ function KnowledgeFolderTreeItem({ node, depth, pathname, closeOnSelect, onSelec
 
   // Level 1 (Root Topic, e.g. React) or Level 2+ (Subtopic, e.g. React Compiler)
   const folderHref = buildKnowledgeBasePath(node.pathKey)
-  const isExactFolderActive = pathname === folderHref
-  const isInsideBranch = isExactFolderActive || pathname.startsWith(`${folderHref}/`)
+  const normalizedPathname = normalizeRoutePathname(pathname)
+  const normalizedFolderHref = normalizeRoutePathname(folderHref)
+  const isExactFolderActive = normalizedPathname === normalizedFolderHref
+  const isInsideBranch = isExactFolderActive || normalizedPathname.startsWith(`${normalizedFolderHref}/`)
   const isThisProjectRoot = depth === 0 && node.segment === 'this-project'
 
   const levelIcon = isThisProjectRoot ? (
@@ -145,7 +153,13 @@ function KnowledgeFolderTreeItem({ node, depth, pathname, closeOnSelect, onSelec
         <Link
           href={folderHref}
           prefetch={false}
-          onClick={() => {
+          aria-current={isExactFolderActive ? 'page' : undefined}
+          onClick={(event) => {
+            const isModifiedClick =
+              event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
+            if (isExactFolderActive && !isModifiedClick) {
+              event.preventDefault()
+            }
             if (!isExpanded || isExactFolderActive) {
               toggleFolder(node.pathKey)
             }
