@@ -111,9 +111,9 @@ export function WorkfolioHeader() {
                 onMouseEnter={() => prefetchKnowledgeSearchIndex(locale, isUnlocked)}
                 onFocus={() => prefetchKnowledgeSearchIndex(locale, isUnlocked)}
                 onClick={() => openCommandPalette('')}
-                className="h-8 w-8 px-0 font-normal text-muted-foreground hover:text-foreground xl:w-auto xl:gap-1.5 xl:border xl:border-border/70 xl:bg-surface-subtle/60 xl:px-2.5"
+                className="group h-8 w-8 px-0 font-normal text-muted-foreground hover:text-foreground xl:w-auto xl:gap-1.5 xl:border xl:border-border/70 xl:bg-surface-subtle/60 xl:px-2.5 xl:hover:border-brand-accent/50"
               >
-                <Search className="h-3.5 w-3.5 shrink-0" />
+                <Search className="h-3.5 w-3.5 shrink-0 transition-colors group-hover:text-brand-accent" />
                 <kbd className="hidden font-mono text-[10px] text-muted-foreground xl:inline">⌘K</kbd>
               </Button>
             </TooltipTrigger>
