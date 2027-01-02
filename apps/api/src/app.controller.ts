@@ -14,9 +14,11 @@ export class AppController {
     @Optional() @Inject(RedisService) private readonly redis?: RedisService,
   ) {}
 
-  // Infrastructure liveness probe (Render 5s healthcheck + cron-job.org 10m keep-alive):
+  // Infrastructure liveness probe (Render 5s healthcheck + Docker HEALTHCHECK + cron-job.org 10m keep-alive):
   // MUST stay @SkipThrottle() so cloud orchestrator probes perform 0 SQL and 0 Redis commands.
+  // `Cache-Control: no-store` ensures proxies/CDNs never serve a cached 200 OK instead of waking/probing the live API.
   @SkipThrottle()
+  @Header('Cache-Control', 'no-store')
   @Get('health')
   check() {
     return {
@@ -31,7 +33,11 @@ export class AppController {
     }
   }
 
+  // Live runtime snapshot with a fresh `timestamp` on every call (so ETag/`no-cache` revalidation never returns 304).
+  // `Cache-Control: no-store` prevents stale browser/CDN/proxy caching while TanStack Query (`staleTime: 30s`) handles
+  // client caching and `TelemetryService` caches TCP probe results server-side (10s RAM / 15s Redis `telemetryStats`).
   @Header('X-Robots-Tag', 'noindex, nofollow')
+  @Header('Cache-Control', 'no-store')
   @Get('capabilities')
   async getCapabilities(): Promise<SystemCapabilities> {
     const telemetryTcpConnected = await this.telemetry.checkMicroserviceConnected()

@@ -28,16 +28,27 @@ describe('AppController (/api/health & /api/capabilities)', () => {
     expect(redis.isReady).not.toHaveBeenCalled()
   })
 
-  it('marks GET /api/health with @SkipThrottle() so cloud health probes consume 0 Redis commands', () => {
+  it('marks GET /api/health with @SkipThrottle() and Cache-Control: no-store so probes hit the live process with 0 Redis commands', () => {
     const metadataKeys = Reflect.getMetadataKeys(AppController.prototype.check) as unknown[]
     const skipThrottleKey = metadataKeys.find(
       (key): key is string => typeof key === 'string' && key.includes('THROTTLER:SKIP'),
     )
     expect(skipThrottleKey).toBeDefined()
     expect(Reflect.getMetadata(skipThrottleKey as string, AppController.prototype.check)).toBe(true)
+
+    const headersKey = metadataKeys.find((key): key is string => typeof key === 'string' && key.includes('__headers__'))
+    expect(headersKey).toBeDefined()
+    const headers = Reflect.getMetadata(headersKey as string, AppController.prototype.check) as Array<{
+      name: string
+      value: string
+    }>
+    expect(headers).toContainEqual({
+      name: 'Cache-Control',
+      value: 'no-store',
+    })
   })
 
-  it('marks GET /api/capabilities with X-Robots-Tag: noindex, nofollow', () => {
+  it('marks GET /api/capabilities with X-Robots-Tag: noindex, nofollow and Cache-Control: no-store', () => {
     const metadataKeys = Reflect.getMetadataKeys(AppController.prototype.getCapabilities) as unknown[]
     const headersKey = metadataKeys.find((key): key is string => typeof key === 'string' && key.includes('__headers__'))
     expect(headersKey).toBeDefined()
@@ -48,6 +59,10 @@ describe('AppController (/api/health & /api/capabilities)', () => {
     expect(headers).toContainEqual({
       name: 'X-Robots-Tag',
       value: 'noindex, nofollow',
+    })
+    expect(headers).toContainEqual({
+      name: 'Cache-Control',
+      value: 'no-store',
     })
   })
 
