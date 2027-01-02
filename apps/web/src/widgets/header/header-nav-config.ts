@@ -75,5 +75,9 @@ export const MOBILE_NAV_ROUTES: readonly PrimaryNavRouteConfig[] = [
     href: APP_ROUTES.architecture,
     labelKey: 'routes.overviewArchitectureTitle',
   },
-  ...HEADER_PRIMARY_ROUTES,
+  {
+    href: APP_ROUTES.cv,
+    labelKey: 'routes.cv',
+  },
+  ...HEADER_PRIMARY_ROUTES.filter((item) => item.protectedRoute),
 ] as const

@@ -30,6 +30,8 @@
     "menu": {
       "openAria": "Open navigation menu",
       "title": "Navigation",
+      "publicSection": "Portfolio",
+      "workspaceSection": "Workspace",
       "sessionLabel": "Active session",
       "join": "Join",
       "joinAria": "Join Workfolio — Sign in or sign up",

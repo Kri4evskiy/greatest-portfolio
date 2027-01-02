@@ -30,6 +30,8 @@
     "menu": {
       "openAria": "Открыть меню навигации",
       "title": "Навигация",
+      "publicSection": "Портфолио",
+      "workspaceSection": "Workspace",
       "sessionLabel": "Активная сессия",
       "join": "Join",
       "joinAria": "Присоединиться к Workfolio — вход или регистрация",
