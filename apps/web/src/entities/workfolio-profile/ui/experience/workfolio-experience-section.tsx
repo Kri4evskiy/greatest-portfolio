@@ -126,10 +126,10 @@ export async function WorkfolioExperienceSection({ locale }: { locale: Supported
             <p className="text-sm font-medium text-foreground">{t('certificationsSummary')}</p>
             <Link
               href={`${APP_ROUTES.cv}#certifications`}
-              className="group inline-flex items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-brand-accent"
+              className="group inline-flex items-center gap-1 font-mono text-xs font-medium text-brand-accent transition-opacity hover:opacity-80"
             >
               <span>{t('certificationsCta')}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-accent" />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>
