@@ -193,7 +193,10 @@ const useUIStoreBase = create<UIStore>((set) => ({
         return { expandedKbFolders: next }
       }),
     collapseAllKbFolders: () =>
-      set(() => {
+      set((state) => {
+        if (Object.keys(state.expandedKbFolders).length === 0) {
+          return state
+        }
         persistExpandedFoldersToSession({})
         return { expandedKbFolders: {} }
       }),
@@ -254,6 +257,9 @@ export const useSelectedAdrItem = () => useUIStoreBase((s) => s.selectedAdrItem)
 export const useTechRadarCategoryFilter = () => useUIStoreBase((s) => s.techRadarCategoryFilter)
 export const useTechRadarSearch = () => useUIStoreBase((s) => s.techRadarSearch)
 export const useExpandedKbFolders = () => useUIStoreBase((s) => s.expandedKbFolders)
+export const useIsKbFolderExpanded = (pathKey: string) => useUIStoreBase((s) => s.expandedKbFolders[pathKey] ?? false)
+export const useHasAnyExpandedKbFolder = (pathKeys: readonly string[]) =>
+  useUIStoreBase((s) => pathKeys.some((key) => Boolean(s.expandedKbFolders[key])))
 export const usePalette = () => useUIStoreBase((s) => s.palette)
 export const useHasHydratedPalette = () => useUIStoreBase((s) => s.hasHydratedPalette)
 export const useCvViewMode = () => useUIStoreBase((s) => s.cvViewMode)
