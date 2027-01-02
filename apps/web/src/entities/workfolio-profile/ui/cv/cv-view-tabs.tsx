@@ -6,10 +6,9 @@ import { FileText, LayoutList } from 'lucide-react'
 import { Activity, type ReactNode, useEffect, useState } from 'react'
 import { useTrackExploration } from '@/shared/hooks/use-track-exploration'
 import { CLIENT_ANALYTICS_EVENTS, trackEvent } from '@/shared/lib/analytics'
+import { useCvPdfVariant, useCvViewMode, useUIActions } from '@/shared/store/use-ui-store'
 import type { CvDocumentsCollection, CvDocumentVariant } from '../../cv-file'
 import { CvDownloadActions, CvPdfViewer, type CvPdfViewerLabels } from './cv-pdf-viewer'
-
-type CvViewMode = 'pdf' | 'structured'
 
 export interface CvWorkspaceLabels extends CvPdfViewerLabels {
   updatedLabel: string
@@ -43,9 +42,15 @@ export function CvDocumentWorkspace({
   discoverabilitySlot,
   structuredSlot,
 }: CvDocumentWorkspaceProps) {
-  const [selectedVariant, setSelectedVariant] = useState<CvDocumentVariant>(cvDocs.defaultVariant)
-  const [mountedVariants, setMountedVariants] = useState<readonly CvDocumentVariant[]>([cvDocs.defaultVariant])
-  const [viewMode, setViewMode] = useState<CvViewMode>('pdf')
+  const viewMode = useCvViewMode()
+  const storedVariant = useCvPdfVariant()
+  const { setCvViewMode, setCvPdfVariant } = useUIActions()
+
+  const selectedVariant: CvDocumentVariant =
+    storedVariant && cvDocs.variants.some((doc) => doc.variant === storedVariant)
+      ? storedVariant
+      : cvDocs.defaultVariant
+  const [mountedVariants, setMountedVariants] = useState<readonly CvDocumentVariant[]>(() => [selectedVariant])
 
   useTrackExploration(EXPLORATION_STEPS.CV_VIEW)
 
@@ -61,7 +66,7 @@ export function CvDocumentWorkspace({
       if (window.location.hash.replace(/^#/, '') !== 'certifications') {
         return
       }
-      setViewMode('structured')
+      setCvViewMode('structured')
       window.cancelAnimationFrame(outerRaf)
       window.cancelAnimationFrame(innerRaf)
       outerRaf = window.requestAnimationFrame(() => {
@@ -78,7 +83,7 @@ export function CvDocumentWorkspace({
       window.cancelAnimationFrame(outerRaf)
       window.cancelAnimationFrame(innerRaf)
     }
-  }, [])
+  }, [setCvViewMode])
 
   const activeDoc = cvDocs.variants.find((doc) => doc.variant === selectedVariant) ?? cvDocs.primary
 
@@ -120,7 +125,7 @@ export function CvDocumentWorkspace({
         value={viewMode}
         onValueChange={(nextValue) => {
           if (nextValue === 'pdf' || nextValue === 'structured') {
-            setViewMode(nextValue)
+            setCvViewMode(nextValue)
           }
         }}
         className="space-y-6 pt-2 sm:pt-3"
@@ -151,9 +156,9 @@ export function CvDocumentWorkspace({
               mountedVariants={mountedVariants}
               labels={labels}
               tabStructuredCvLabel={labels.tabStructuredCv}
-              onSelectVariant={setSelectedVariant}
+              onSelectVariant={setCvPdfVariant}
               onEnsureVariantMounted={ensureVariantMounted}
-              onSwitchToStructured={() => setViewMode('structured')}
+              onSwitchToStructured={() => setCvViewMode('structured')}
               onTrackDownload={handleDownloadClick}
             />
           </Activity>

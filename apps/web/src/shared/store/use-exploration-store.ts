@@ -90,8 +90,9 @@ export const explorationStore: Pick<StoreApi<ExplorationStore>, 'getState' | 'su
   subscribe: useExplorationStoreBase.subscribe,
 }
 
+export const useExplorationActions = () => useExplorationStoreBase((s) => s.actions)
+
 export const useExplorationProgress = () => useExplorationStoreBase((s) => s.progress)
 export const useExploredMilestones = () => useExplorationStoreBase((s) => s.progress.steps)
 export const useIsOnboardingCompleted = () => useExplorationStoreBase((s) => s.progress.completedAt !== null)
 export const useHasHydratedExploration = () => useExplorationStoreBase((s) => s.hasHydrated)
-export const useExplorationActions = () => useExplorationStoreBase((s) => s.actions)

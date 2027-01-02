@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { uiStore } from '@/shared/store/use-ui-store'
 import { type CvDocumentsCollection, getCvDocumentsCollection } from '../cv-file'
 import { CvDocumentWorkspace, type CvWorkspaceLabels } from '../ui/cv/cv-view-tabs'
 
@@ -15,12 +17,6 @@ vi.mock('@/shared/hooks/use-track-exploration', () => ({
 
 vi.mock('@/shared/hooks/use-cached-auth', () => ({
   useCachedAuth: () => ({ isUnlocked: false }),
-}))
-
-vi.mock('@/shared/store/use-ui-store', () => ({
-  useUIActions: () => ({
-    openAuthModal: vi.fn(),
-  }),
 }))
 
 vi.mock('@/shared/i18n/navigation', () => ({
@@ -93,6 +89,8 @@ const SAMPLE_CV_LABELS: CvWorkspaceLabels = {
 describe('Dual-CV Loader & Switcher', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    uiStore.getState().actions.setCvViewMode('pdf')
+    uiStore.getState().actions.setCvPdfVariant(null)
   })
 
   it('deterministically resolves ATS monochrome PDF first and Visual colored PDF second from public/cv', () => {
@@ -228,5 +226,39 @@ describe('Dual-CV Loader & Switcher', () => {
       cancelRafSpy.mockRestore()
       Element.prototype.scrollIntoView = origScrollIntoView
     }
+  })
+
+  it('preserves active CV view mode and PDF variant across remounts (locale switch)', async () => {
+    const user = userEvent.setup()
+    const props = {
+      cvDocs: SAMPLE_CV_DOCS,
+      labels: SAMPLE_CV_LABELS,
+      backLinkSlot: <a href="/">Back to Profile</a>,
+      identitySlot: <h1>Stanislav Krychevskyi</h1>,
+      contactsSlot: <div>Contacts</div>,
+      discoverabilitySlot: <aside>Discover</aside>,
+      structuredSlot: <article>Structured CV</article>,
+    }
+
+    const firstRender = render(<CvDocumentWorkspace {...props} />)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Visual (Colored)' }))
+    await user.click(screen.getByRole('tab', { name: 'Full Web / ATS Version' }))
+    expect(screen.getByRole('tab', { name: 'Full Web / ATS Version' }).getAttribute('aria-selected')).toBe('true')
+
+    firstRender.unmount()
+
+    const { container } = render(<CvDocumentWorkspace {...props} />)
+
+    expect(screen.getByRole('tab', { name: 'Full Web / ATS Version' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('PDF · 182 KB · Updated: 2026-12-29')).toBeTruthy()
+
+    await user.click(screen.getByRole('tab', { name: 'PDF Document' }))
+
+    const visualToggle = screen.getByRole('radio', { name: 'Visual (Colored)' })
+    expect(visualToggle.getAttribute('aria-checked')).toBe('true')
+    expect(container.querySelector('object[aria-hidden="false"]')?.getAttribute('data')).toBe(
+      '/cv/CV_Krichevskiy_Fullstack_colored.pdf?v=1002#navpanes=0&view=FitH',
+    )
   })
 })

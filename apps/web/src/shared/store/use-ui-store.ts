@@ -49,6 +49,8 @@ function persistExpandedFoldersToSession(folders: Record<string, boolean>): void
 }
 
 export type AuthModalInitialTab = 'signin' | 'signup'
+export type CvViewMode = 'pdf' | 'structured'
+export type CvPdfVariant = 'ats' | 'visual'
 
 export interface UIState {
   isAuthModalOpen: boolean
@@ -63,6 +65,8 @@ export interface UIState {
   hasHydratedKbFolders: boolean
   palette: WorkfolioPalette
   hasHydratedPalette: boolean
+  cvViewMode: CvViewMode
+  cvPdfVariant: CvPdfVariant | null
 }
 
 export interface UIActions {
@@ -81,6 +85,8 @@ export interface UIActions {
   expandAllKbFolders: (pathKeys: readonly string[]) => void
   syncPaletteFromStorage: () => void
   setPalette: (palette: WorkfolioPalette) => void
+  setCvViewMode: (mode: CvViewMode) => void
+  setCvPdfVariant: (variant: CvPdfVariant | null) => void
 }
 
 export type UIStore = UIState & {
@@ -102,6 +108,8 @@ const initialState: UIState = {
   hasHydratedKbFolders: false,
   palette: 'default',
   hasHydratedPalette: false,
+  cvViewMode: 'pdf',
+  cvPdfVariant: null,
 }
 
 // Keep base hook private so components cannot subscribe to the whole store without a selector.
@@ -218,6 +226,14 @@ const useUIStoreBase = create<UIStore>((set) => ({
         hasHydratedPalette: true,
       })
     },
+    setCvViewMode: (mode) =>
+      set({
+        cvViewMode: mode,
+      }),
+    setCvPdfVariant: (variant) =>
+      set({
+        cvPdfVariant: variant,
+      }),
   },
 }))
 
@@ -228,6 +244,7 @@ export const uiStore: Pick<StoreApi<UIStore>, 'getState' | 'subscribe'> = {
 }
 
 export const useUIActions = () => useUIStoreBase((s) => s.actions)
+
 export const useIsAuthModalOpen = () => useUIStoreBase((s) => s.isAuthModalOpen)
 export const useAuthModalInitialTab = () => useUIStoreBase((s) => s.authModalInitialTab)
 export const usePendingRedirectPath = () => useUIStoreBase((s) => s.pendingRedirectPath)
@@ -239,3 +256,5 @@ export const useTechRadarSearch = () => useUIStoreBase((s) => s.techRadarSearch)
 export const useExpandedKbFolders = () => useUIStoreBase((s) => s.expandedKbFolders)
 export const usePalette = () => useUIStoreBase((s) => s.palette)
 export const useHasHydratedPalette = () => useUIStoreBase((s) => s.hasHydratedPalette)
+export const useCvViewMode = () => useUIStoreBase((s) => s.cvViewMode)
+export const useCvPdfVariant = () => useUIStoreBase((s) => s.cvPdfVariant)
