@@ -108,7 +108,11 @@ export async function WorkfolioHeroSection({ locale }: { locale: SupportedLocale
 
         <div>
           {AUTHOR_SKILL_GROUPS.map((group) => (
-            <ScrollReveal key={group.id} className="border-t border-border/60 last:border-b">
+            <ScrollReveal
+              key={group.id}
+              rootMargin="0px 0px -6% 0px"
+              className="border-t border-border/60 last:border-b"
+            >
               <HairlineRow className="grid gap-1.5 py-4 sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-8">
                 <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
                   {pickLocalized(group.label, locale)}
