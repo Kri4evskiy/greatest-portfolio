@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from 'react'
 import type { KnowledgeTreeFolderNode, KnowledgeTreeNode } from '@/entities/knowledge-content'
 import { APP_ROUTES } from '@/shared/routes/app-routes'
-import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
+import { useHasAnyExpandedKbFolder, useUIActions } from '@/shared/store/use-ui-store'
 
 function collectAllFolderKeys(nodes: readonly KnowledgeTreeNode[]): string[] {
   const keys: string[] = []
@@ -20,14 +20,10 @@ function collectAllFolderKeys(nodes: readonly KnowledgeTreeNode[]): string[] {
 }
 
 export function useKbSidebarTree(tree: readonly KnowledgeTreeFolderNode[], pathname: string) {
-  const expandedFolders = useExpandedKbFolders()
   const { hydrateKbFoldersFromSession, expandKbAncestors, collapseAllKbFolders, expandAllKbFolders } = useUIActions()
 
   const allFolderKeys = useMemo(() => collectAllFolderKeys(tree), [tree])
-  const hasAnyExpanded = useMemo(
-    () => allFolderKeys.some((key) => Boolean(expandedFolders[key])),
-    [allFolderKeys, expandedFolders],
-  )
+  const hasAnyExpanded = useHasAnyExpandedKbFolder(allFolderKeys)
 
   useEffect(() => {
     hydrateKbFoldersFromSession()

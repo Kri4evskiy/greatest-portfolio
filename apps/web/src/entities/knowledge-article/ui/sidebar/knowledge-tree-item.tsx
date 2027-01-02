@@ -11,10 +11,10 @@ import {
 } from '@repo/ui'
 import { ChevronRight, Folder, FolderOpen, Layers, Sparkles } from 'lucide-react'
 import type { ReactElement } from 'react'
-import type { KnowledgeTreeNode } from '@/entities/knowledge-content'
+import type { KnowledgeTreeFolderNode, KnowledgeTreeNode } from '@/entities/knowledge-content'
 import { Link } from '@/shared/i18n/navigation'
 import { buildKnowledgeBasePath } from '@/shared/routes/app-routes'
-import { useExpandedKbFolders, useUIActions } from '@/shared/store/use-ui-store'
+import { useIsKbFolderExpanded, useUIActions } from '@/shared/store/use-ui-store'
 
 interface OptionalTooltipProps {
   disabled: boolean
@@ -43,10 +43,7 @@ interface KnowledgeTreeItemProps {
 }
 
 export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSelectLeaf }: KnowledgeTreeItemProps) {
-  const expandedFolders = useExpandedKbFolders()
-  const { toggleKbFolder: toggleFolder } = useUIActions()
-
-  // Level 3 (or deepest leaf): Article inside a Subtopic
+  // Level 3 (or deepest leaf): Article inside a Subtopic — zero Zustand subscriptions needed
   if (node.type === 'article') {
     const href = buildKnowledgeBasePath(node.article.routePath)
     const isActive = pathname === href
@@ -76,11 +73,34 @@ export function KnowledgeTreeItem({ node, depth, pathname, closeOnSelect, onSele
     )
   }
 
+  return (
+    <KnowledgeFolderTreeItem
+      node={node}
+      depth={depth}
+      pathname={pathname}
+      closeOnSelect={closeOnSelect}
+      onSelectLeaf={onSelectLeaf}
+    />
+  )
+}
+
+interface KnowledgeFolderTreeItemProps {
+  node: KnowledgeTreeFolderNode
+  depth: number
+  pathname: string
+  closeOnSelect: boolean
+  onSelectLeaf: () => void
+}
+
+function KnowledgeFolderTreeItem({ node, depth, pathname, closeOnSelect, onSelectLeaf }: KnowledgeFolderTreeItemProps) {
+  // Atomic boolean subscription: only this folder re-renders when its own expanded state changes
+  const isExpanded = useIsKbFolderExpanded(node.pathKey)
+  const { toggleKbFolder: toggleFolder } = useUIActions()
+
   // Level 1 (Root Topic, e.g. React) or Level 2+ (Subtopic, e.g. React Compiler)
   const folderHref = buildKnowledgeBasePath(node.pathKey)
   const isExactFolderActive = pathname === folderHref
   const isInsideBranch = isExactFolderActive || pathname.startsWith(`${folderHref}/`)
-  const isExpanded = expandedFolders[node.pathKey] ?? false
   const isThisProjectRoot = depth === 0 && node.segment === 'this-project'
 
   const levelIcon = isThisProjectRoot ? (
